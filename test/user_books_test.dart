@@ -128,4 +128,44 @@ void main() {
     final chapter = UserChapter.fromJson({'p': 'docs/a.md', 't': 'A'});
     expect(chapter!.depth, 0);
   });
+
+  test('duplicate chapter paths are dropped on read', () {
+    final root = sourceRoot('dupes');
+    UserBookStore.save(root, [
+      UserBook(
+        id: '1',
+        title: '去重',
+        chapters: const [
+          UserChapter(path: 'docs/a.md', title: 'A'),
+          UserChapter(path: './docs/a.md', title: 'A again'),
+          UserChapter(path: 'docs/b.md', title: 'B'),
+        ],
+      ),
+    ]);
+
+    final chapters = UserBookStore.read(root).single.chapters;
+    expect(chapters.map((c) => c.path), ['docs/a.md', 'docs/b.md']);
+    expect(chapters.first.title, 'A');
+  });
+
+  test('save is atomic and leaves no temporary file behind', () {
+    final root = sourceRoot('atomic');
+    expect(UserBookStore.save(root, [sampleBook('1')]), isTrue);
+
+    final storeFile = File(
+      '${tempDir.path}${Platform.pathSeparator}.meta'
+      '${Platform.pathSeparator}user_books'
+      '${Platform.pathSeparator}atomic.json',
+    );
+    expect(storeFile.existsSync(), isTrue);
+    expect(File('${storeFile.path}.tmp').existsSync(), isFalse);
+  });
+
+  test('source roots with a trailing separator share the same store', () {
+    final root = sourceRoot('repo');
+    UserBookStore.save(root, [sampleBook('1')]);
+
+    final withSeparator = '$root${Platform.pathSeparator}';
+    expect(UserBookStore.read(withSeparator), hasLength(1));
+  });
 }

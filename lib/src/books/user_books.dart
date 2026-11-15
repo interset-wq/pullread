@@ -25,8 +25,12 @@ class UserChapter {
     if (p is! String || p.isEmpty) return null;
     // 路径保持原样：%20 转义由 BookOutlineReader.read 对照真实文件
     // 解析（原始路径存在就用原始，解码后存在才用解码），盲目解码会把
-    // 字面含 %20 的真实文件名破坏掉
-    final path = p.replaceAll('\\', '/');
+    // 字面含 %20 的真实文件名破坏掉。仅去掉编辑器/旧数据常见的 `./`。
+    var path = p.replaceAll('\\', '/');
+    while (path.startsWith('./')) {
+      path = path.substring(2);
+    }
+    if (path.isEmpty) return null;
     final d = raw['d'];
     return UserChapter(
       path: path,
@@ -67,8 +71,14 @@ class UserBook {
     final chapters = raw['chapters'];
     if (id is! String || id.isEmpty) return null;
     if (chapters is! List) return null;
+    // 旧版/手改 JSON 可能有重复章节；编辑器用 path 作为 key，
+    // 重复项会触发 Duplicate keys，故读取时按 path 去重（保留第一次）。
+    final seen = <String>{};
     final parsed = <UserChapter>[
-      for (final c in chapters) ?UserChapter.fromJson(c),
+      for (final c in chapters)
+        if (UserChapter.fromJson(c) case final chapter?
+            when seen.add(chapter.path))
+          chapter,
     ];
     if (parsed.isEmpty) return null;
     return UserBook(
@@ -87,9 +97,7 @@ class UserBook {
 class UserBookStore {
   static List<UserBook> read(String sourceRoot) {
     try {
-      final file = _file(sourceRoot);
-      if (!file.existsSync()) return const [];
-      final raw = jsonDecode(file.readAsStringSync());
+      final raw = jsonDecode(_readText(sourceRoot));
       if (raw is! Map) return const [];
       final books = raw['books'];
       if (books is! List) return const [];
@@ -101,25 +109,45 @@ class UserBookStore {
     }
   }
 
-  static void save(String sourceRoot, List<UserBook> books) {
+  /// 原子替换书单文件：先写 `.tmp` 再改名，进程被杀/断电时旧文件或
+  /// 完整临时文件至少有一个可用；返回是否真正落盘，供 UI 提示失败。
+  static bool save(String sourceRoot, List<UserBook> books) {
     try {
       final file = _file(sourceRoot);
       file.parent.createSync(recursive: true);
-      file.writeAsStringSync(
+      final temp = File('${file.path}.tmp');
+      temp.writeAsStringSync(
         jsonEncode({
           'version': 1,
           'books': [for (final book in books) book.toJson()],
         }),
         flush: true,
       );
+      if (file.existsSync()) file.deleteSync();
+      temp.renameSync(file.path);
+      return true;
     } on Object {
-      // 书单写失败不影响仓库功能
+      return false;
     }
   }
 
+  static String _readText(String sourceRoot) {
+    final file = _file(sourceRoot);
+    for (final candidate in [file, File('${file.path}.tmp')]) {
+      try {
+        if (candidate.existsSync()) return candidate.readAsStringSync();
+      } on Object {
+        // 继续尝试下一个候选
+      }
+    }
+    throw FileSystemException('书单文件不存在');
+  }
+
   static File _file(String sourceRoot) {
-    final name = sourceRoot.split(Platform.pathSeparator).last;
-    final parent = Directory(sourceRoot).parent.path;
+    final normalized = sourceRoot.replaceAll(RegExp(r'[\\/]+$'), '');
+    final parts = normalized.split(RegExp(r'[\\/]'));
+    final name = parts.isEmpty ? '' : parts.last;
+    final parent = Directory(normalized).parent.path;
     return File(
       '$parent${Platform.pathSeparator}.meta'
       '${Platform.pathSeparator}user_books'
