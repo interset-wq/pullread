@@ -523,6 +523,8 @@ class ReaderPaneState extends State<ReaderPane> {
     final scheme = theme.colorScheme;
     final paper = ReadingPaper.resolve(context, AppPrefs.instance);
     final current = _siblingIndex < 0 ? 0 : _siblingIndex;
+    // 一次算完：每行调用 getter 会重复读 .meta 并重建编号，长书非常卡。
+    final numbers = _bookNumbers;
     return Container(
       width: 280,
       color: paper.background,
@@ -573,7 +575,7 @@ class ReaderPaneState extends State<ReaderPane> {
               itemBuilder: (context, index) => _bookChapterTile(
                 theme,
                 index,
-                number: _bookNumbers?[index],
+                number: numbers?[index],
                 onTap: () => _openSibling(_bookNote(book.chapters[index])),
               ),
             ),
@@ -588,6 +590,7 @@ class ReaderPaneState extends State<ReaderPane> {
     if (book == null) return;
     final theme = Theme.of(context);
     final paper = ReadingPaper.resolve(context, AppPrefs.instance);
+    final numbers = _bookNumbers;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -638,7 +641,7 @@ class ReaderPaneState extends State<ReaderPane> {
                   itemBuilder: (_, index) => _bookChapterTile(
                     theme,
                     index,
-                    number: _bookNumbers?[index],
+                    number: numbers?[index],
                     onTap: () {
                       Navigator.pop(sheetContext);
                       _openSibling(_bookNote(book.chapters[index]));
@@ -2738,7 +2741,14 @@ class ReaderPaneState extends State<ReaderPane> {
     // 这里用宽容解码，畸形 % 也不会崩
     final decoded = decodeUriPathLenient(pathPart);
     final target = _resolveLocalPath(decoded);
-    if (target == null || !target.startsWith(widget.repoRoot)) {
+    // 前缀比较必须带分隔符：`/repo2` 也 startsWith `/repo`，
+    // ../../repo2/x 这类链接会绕过仓库边界。
+    final rootPrefix =
+        widget.repoRoot.endsWith(Platform.pathSeparator)
+            ? widget.repoRoot
+            : '${widget.repoRoot}${Platform.pathSeparator}';
+    if (target == null ||
+        (target != widget.repoRoot && !target.startsWith(rootPrefix))) {
       return;
     }
     if (Directory(target).existsSync()) {
