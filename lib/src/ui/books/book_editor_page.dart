@@ -59,13 +59,10 @@ class BookEditorPage extends StatefulWidget {
         inside = path.substring(scanDir.length + 1);
       }
       final depth = inside.split('/').length - 1;
-      // 目录 item 一律使用文件名（去扩展名、逐字保留）：
-      // 编号系统负责区分层级与顺序，标题不再做数字剥离等加工
-      final fileName = file.fileName;
       chapters.add(
         UserChapter(
           path: path,
-          title: fileName,
+          title: chapterTitleForPath(path),
           depth: depth,
         ),
       );
@@ -81,6 +78,20 @@ class BookEditorPage extends StatefulWidget {
     final base = path.replaceAll('\\', '/').split('/').last;
     final dot = base.lastIndexOf('.');
     return dot > 0 ? base.substring(0, dot) : base;
+  }
+
+  /// README 是目录入口而不是独立章节：用父目录名作标题，避免整本书
+  /// 出现一排同名的「README」。其他文件仍用文件名。
+  static String chapterTitleForPath(String path) {
+    final base = baseTitleForPath(path);
+    if (base.toLowerCase() != 'readme') return base;
+    final parts = path
+        .replaceAll('\\', '/')
+        .split('/')
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.length >= 2) return parts[parts.length - 2];
+    return base;
   }
 
   @override
@@ -120,6 +131,12 @@ class _BookEditorPageState extends State<BookEditorPage> {
     _loadFiles();
   }
 
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadFiles() async {
     final source = _source;
     if (source == null) return;
@@ -136,7 +153,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
         files = const [];
       }
     }
-    if (!mounted) return;
+    // 切换来源时旧请求可能晚于新请求返回；必须丢弃，否则会把上一个
+    // 来源的章节路径塞进新书单（保存后全部被当缺失章节过滤）。
+    if (!mounted || _source != source) return;
     setState(() {
       _files = files;
       _loadingFiles = false;
@@ -149,7 +168,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
         _scanDir = '';
         scanned = _scanDocDirs();
       }
-      if (scanned.isNotEmpty && mounted) {
+      if (scanned.isNotEmpty && mounted && _source == source) {
         setState(() => _chapters.addAll(scanned));
       }
     }
@@ -238,7 +257,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
         _chapters.add(
           UserChapter(
             path: path,
-            title: BookEditorPage.baseTitleForPath(path),
+            title: BookEditorPage.chapterTitleForPath(path),
           ),
         );
       }
@@ -274,7 +293,13 @@ class _BookEditorPageState extends State<BookEditorPage> {
     if (confirmed != true) return;
     final books = [...UserBookStore.read(source.path)];
     books.removeWhere((book) => book.id == id);
-    UserBookStore.save(source.path, books);
+    if (!UserBookStore.save(source.path, books)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('删除失败：书单文件无法写入')),
+      );
+      return;
+    }
     if (mounted) Navigator.pop(context);
   }
 
@@ -282,14 +307,27 @@ class _BookEditorPageState extends State<BookEditorPage> {
     final source = _source;
     if (source == null || !_canSave) return;
     final books = [...UserBookStore.read(source.path)];
+    final seen = <String>{};
+    final chapters = [
+      for (final chapter in _chapters)
+        if (seen.add(chapter.path)) chapter,
+    ];
     final book = UserBook(
       id: _editId ??= DateTime.now().microsecondsSinceEpoch.toString(),
       title: _titleController.text.trim(),
-      chapters: List.of(_chapters),
+      // 编辑时保留原书根；新建默认仓库根，避免保存后书单被移到别的根。
+      rootPath: widget.book?.rootPath ?? '',
+      chapters: chapters,
     );
     books.removeWhere((b) => b.id == book.id);
     books.add(book);
-    UserBookStore.save(source.path, books);
+    if (!UserBookStore.save(source.path, books)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('保存失败：书单文件无法写入')),
+      );
+      return;
+    }
     if (mounted) Navigator.pop(context, book);
   }
 
@@ -362,6 +400,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
                 setState(() {
                   _source = value;
                   _files = const [];
+                  // 扫描范围是上一个来源的一级目录；保留会让 Dropdown
+                  // 的值不在新选项里直接触发断言，也会扫错目录。
+                  _scanDir = null;
                   // 新建时切换来源必须清空已扫章节：章节路径相对来源根，
                   // 混入其他来源的路径会在读取时被当缺失章节全部过滤
                   if (widget.book == null) _chapters.clear();
