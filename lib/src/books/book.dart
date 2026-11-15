@@ -31,10 +31,19 @@ enum BookOutlineSource { user, manifest, summary, sidebar, inferred }
 ///
 /// 深度回退时深层计数器复位：1.2 之后回到 1.2.1 而不是 1.2.2。
 List<String> computeChapterNumbers(List<int> depths) {
+  if (depths.isEmpty) return const [];
+  // 扫描结果常以书根下的第一层目录为 depth 1（docs/ch1/README.md），
+  // 若直接按 depth 编号，整本书会从 1.1 开始。以最浅章节为基准 0，
+  // 让第一层始终显示 1、2、3。
+  final normalized = [for (final depth in depths) depth < 0 ? 0 : depth];
+  var base = normalized.first;
+  for (final depth in normalized) {
+    if (depth < base) base = depth;
+  }
   final counters = <int>[];
   final out = <String>[];
-  for (final depth in depths) {
-    final d = depth < 0 ? 0 : depth;
+  for (final raw in normalized) {
+    final d = raw - base;
     while (counters.length <= d) {
       counters.add(0);
     }

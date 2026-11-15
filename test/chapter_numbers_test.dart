@@ -25,4 +25,9 @@ void main() {
       ['1', '1.0.1', '1.0.2', '2'],
     );
   });
+
+  test('chapters starting at directory depth 1 still begin at 1', () {
+    expect(computeChapterNumbers([1, 1, 2]), ['1', '2', '2.1']);
+    expect(computeChapterNumbers([1, 2]), ['1', '1.1']);
+  });
 }
