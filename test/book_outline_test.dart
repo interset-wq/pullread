@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/books/book.dart';
 import 'package:pullread/src/books/book_outline.dart';
+import 'package:pullread/src/books/user_books.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 
 NoteFile _note(String relativePath) => NoteFile(
@@ -130,6 +131,53 @@ void main() {
       expect(outline.chapters.single.path, 'start.md');
     });
 
+    test('用户书单优先，重复路径只保留第一次', () {
+      write('a.md', '# A');
+      UserBookStore.save(temp.path, [
+        UserBook(
+          id: '1',
+          title: '我的书',
+          chapters: const [
+            UserChapter(path: 'a.md', title: '第一次'),
+            UserChapter(path: './a.md', title: '重复'),
+          ],
+        ),
+      ]);
+
+      final outline = BookOutlineReader.read(
+        temp.path,
+        '',
+        [_note('a.md')],
+      );
+      expect(outline!.source, BookOutlineSource.user);
+      expect(outline.title, '我的书');
+      expect(outline.chapters, hasLength(1));
+      expect(outline.chapters.single.title, '第一次');
+    });
+
+    test('用户书单章节全缺失时不回退成别的书', () {
+      write('a.md', '# A');
+      write('SUMMARY.md', '- [自动章节](a.md)\n');
+      UserBookStore.save(temp.path, [
+        UserBook(
+          id: '1',
+          title: '我的书',
+          chapters: const [
+            UserChapter(path: 'gone.md', title: '已删除'),
+          ],
+        ),
+      ]);
+
+      final outline = BookOutlineReader.read(
+        temp.path,
+        '',
+        [_note('a.md'), _note('SUMMARY.md')],
+      );
+      expect(outline!.source, BookOutlineSource.user);
+      expect(outline.title, '我的书');
+      expect(outline.chapters, isEmpty);
+    });
+
     test('都没有时自动推断并按自然顺序', () {
       final files = [
         _note('book/chapter10.md'),
@@ -164,6 +212,11 @@ void main() {
             basePath: 'book'),
         'shared/a.md',
       );
+    });
+
+    test('书根越界段被丢弃，不会把 IO 引到仓库外', () {
+      expect(BookOutlineReader.normalizeRoot('../../secret'), 'secret');
+      expect(BookOutlineReader.normalizeRoot('book/../shared'), 'shared');
     });
 
     test('拒绝外部链接与非文档', () {

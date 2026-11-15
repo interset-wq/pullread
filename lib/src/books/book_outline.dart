@@ -43,9 +43,10 @@ class BookOutlineReader {
       if (normalizeRoot(userBook.rootPath) != root) continue;
       // 按真实文件过滤：pull 删文件 / 缓存过期 / 转义不一致都不再进入阅读
       final chapters = <BookChapter>[];
+      final seen = <String>{};
       for (final chapter in userBook.chapters) {
         final path = resolvePath(chapter.path);
-        if (path == null) continue;
+        if (path == null || !seen.add(path)) continue;
         chapters.add(
           BookChapter(
             title: chapter.title,
@@ -54,7 +55,8 @@ class BookOutlineReader {
           ),
         );
       }
-      if (chapters.isEmpty) continue;
+      // 即使章节全缺失也保留用户书单本身：否则会静默回退到自动推断，
+      // 打开后显示成另一本书。UI 用空目录提示用户去编辑/重新扫描。
       return BookOutline(
         rootPath: root,
         title: userBook.title,
@@ -366,10 +368,17 @@ class BookOutlineReader {
   }
 
   static String normalizeRoot(String path) {
-    final parts = path
-        .replaceAll('\\', '/')
-        .split('/')
-        .where((part) => part.isNotEmpty && part != '.');
+    final parts = <String>[];
+    for (final part in path.replaceAll('\\', '/').split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        // 书根必须是仓库内路径；越界段直接丢弃，避免 .meta 里的手改/旧数据
+        // 把 IO 引到仓库外。
+        if (parts.isNotEmpty) parts.removeLast();
+        continue;
+      }
+      parts.add(part);
+    }
     return parts.join('/');
   }
 
