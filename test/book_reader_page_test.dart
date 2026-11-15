@@ -45,4 +45,23 @@ void main() {
     expect(find.textContaining('上次读到：第二章'), findsOneWidget);
   });
 
+  testWidgets('上次章节文件缺失时继续读下一个可用章节', (tester) async {
+    RepoMeta.saveBookProgress(temp.path, '', 'a.md');
+    File('${temp.path}${Platform.pathSeparator}a.md').deleteSync();
+    await pumpPage(tester);
+
+    expect(find.textContaining('上次章节已缺失，继续读：第二章'), findsOneWidget);
+    expect(find.text('文件缺失'), findsOneWidget);
+  });
+
+  testWidgets('目录编号只显示在序号位，不重复拼进标题', (tester) async {
+    RepoMeta.saveBookNumbering(temp.path, '', true);
+    await pumpPage(tester);
+
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('第一章'), findsOneWidget);
+    expect(find.text('1  第一章'), findsNothing);
+  });
+
 }

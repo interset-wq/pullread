@@ -46,6 +46,11 @@ class _BookReaderPageState extends State<BookReaderPage> {
   /// 目录编号开关：每本书独立记忆，未设置时跟随全局 `AppPrefs.tocNumbering`。
   bool _numbering = false;
 
+  /// 当前大纲里实际不存在的文件；只在加载/重扫/切根时算一次，
+  /// 避免每行 build 都做同步 IO。打开章节时仍会再校验一次。
+  Set<String> _missingPaths = const {};
+  bool _rescanning = false;
+
   @override
   void initState() {
     super.initState();
@@ -85,16 +90,21 @@ class _BookReaderPageState extends State<BookReaderPage> {
       _files = files;
       _outline = state.outline;
       _roots = state.roots;
-      _numbering =
-          RepoMeta.readBookNumbering(widget.repoRoot, _rootPath) ??
-          AppPrefs.instance?.tocNumbering ??
-          false;
+      _numbering = _numberingFor(_rootPath);
+      _missingPaths = _missingFor(state.outline);
       _loading = false;
     });
   }
 
+  bool _numberingFor(String rootPath) =>
+      RepoMeta.readBookNumbering(widget.repoRoot, rootPath) ??
+      AppPrefs.instance?.tocNumbering ??
+      false;
+
   /// 后台重扫并刷新书目录；失败保持现状，不影响已渲染内容。
   Future<void> _rescanInBackground() async {
+    if (_rescanning) return;
+    _rescanning = true;
     try {
       final files = await scanNotesInBackground(widget.repoRoot);
       await NoteIndexCache.write(widget.repoRoot, files);
@@ -106,9 +116,12 @@ class _BookReaderPageState extends State<BookReaderPage> {
         _files = files;
         _outline = state.outline;
         _roots = state.roots;
+        _missingPaths = _missingFor(state.outline);
       });
     } on Object {
       // 重扫失败保持现状
+    } finally {
+      _rescanning = false;
     }
   }
 
@@ -141,6 +154,10 @@ class _BookReaderPageState extends State<BookReaderPage> {
       _rootPath = path;
       _outline = state.outline;
       _roots = state.roots;
+      // 编号是每本书的设置；切根后必须换成新根的偏好，否则切换
+      // 按钮会显示旧书状态并把旧值写进新书。
+      _numbering = _numberingFor(path);
+      _missingPaths = _missingFor(state.outline);
     });
   }
 
@@ -149,6 +166,18 @@ class _BookReaderPageState extends State<BookReaderPage> {
       if (note.relativePath.replaceAll('\\', '/') == path) return note;
     }
     return null;
+  }
+
+  Set<String> _missingFor(BookOutline? outline) {
+    if (outline == null) return const {};
+    final sep = Platform.pathSeparator;
+    return {
+      for (final chapter in outline.chapters)
+        if (!File(
+          '${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}',
+        ).existsSync())
+          chapter.path,
+    };
   }
 
   Future<void> _openChapter(BookOutline outline, int index) async {
@@ -160,7 +189,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
         SnackBar(content: Text('章节文件不存在：${chapter.path}')),
       );
       // 缓存可能过期（pull 删文件等），后台重扫刷新书单来源
-      unawaited(_rescanAfterMissingChapter());
+      unawaited(_rescanInBackground());
       return;
     }
     RepoMeta.saveBookProgress(widget.repoRoot, outline.rootPath, chapter.path);
@@ -174,30 +203,22 @@ class _BookReaderPageState extends State<BookReaderPage> {
         ),
       ),
     );
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _rescanAfterMissingChapter() async {
-    try {
-      final files = await scanNotesInBackground(widget.repoRoot);
-      await NoteIndexCache.write(widget.repoRoot, files);
-      if (!mounted) return;
-      final state = _resolve(files, _rootPath);
-      BookOutlineReader.cacheRoots(widget.repoRoot, state.roots);
-      setState(() {
-        _files = files;
-        _outline = state.outline;
-        _roots = state.roots;
-      });
-    } on Object {
-      // 重扫失败保持现状，下一次打开会再触发
+    if (mounted) {
+      setState(() => _missingPaths = _missingFor(_outline));
     }
   }
 
   int _continueIndex(BookOutline outline) {
     final saved = RepoMeta.readBookProgress(widget.repoRoot, outline.rootPath);
     final index = saved == null ? -1 : outline.indexOfPath(saved);
-    return index < 0 ? 0 : index;
+    if (index < 0) return 0;
+    if (!_missingPaths.contains(saved)) return index;
+    // 上次读的文件被 pull 删掉时，从它之后的第一个可用章节继续，
+    // 而不是把「继续阅读」指向一个必然打开失败的条目。
+    for (var i = index + 1; i < outline.chapters.length; i++) {
+      if (!_missingPaths.contains(outline.chapters[i].path)) return i;
+    }
+    return 0;
   }
 
   /// 切换目录编号：每本书独立记忆（rootPath 维度），不影响其他书。
@@ -295,8 +316,15 @@ class _BookReaderPageState extends State<BookReaderPage> {
       widget.repoRoot,
       outline.rootPath,
     );
-    final hasProgress = progressPath != null &&
-        outline.indexOfPath(progressPath) >= 0;
+    final hasProgress =
+        progressPath != null && outline.indexOfPath(progressPath) >= 0;
+    final savedMissing =
+        hasProgress && _missingPaths.contains(progressPath);
+    final numbers = _numbering
+        ? computeChapterNumbers(
+            [for (final chapter in outline.chapters) chapter.depth],
+          )
+        : const <String>[];
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -363,7 +391,9 @@ class _BookReaderPageState extends State<BookReaderPage> {
                   const SizedBox(height: 14),
                   Text(
                     hasProgress
-                        ? '上次读到：${currentChapter.title}'
+                        ? savedMissing
+                            ? '上次章节已缺失，继续读：${currentChapter.title}'
+                            : '上次读到：${currentChapter.title}'
                         : '从第一章开始阅读',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -425,11 +455,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
                       outline,
                       i,
                       progressPath,
-                      _numbering
-                          ? computeChapterNumbers(
-                              [for (final c in outline.chapters) c.depth],
-                            )[i]
-                          : null,
+                      numbers.isEmpty ? null : numbers[i],
                     ),
                     if (i != outline.chapters.length - 1)
                       Divider(
@@ -457,13 +483,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final chapter = outline.chapters[index];
     final current = chapter.path == progressPath;
     // 缺失文件灰显标记：pull 删文件或缓存过期时用户一眼可辨，点击仍有提示
-    final sep = Platform.pathSeparator;
-    final missing = !File(
-      '${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}',
-    ).existsSync();
-    final title = number == null
-        ? chapter.title
-        : '$number  ${chapter.title}';
+    final missing = _missingPaths.contains(chapter.path);
     return InkWell(
       onTap: () => _openChapter(outline, index),
       borderRadius: BorderRadius.circular(16),
@@ -484,19 +504,23 @@ class _BookReaderPageState extends State<BookReaderPage> {
         child: Row(
           children: [
             SizedBox(
-              width: 32,
-              child: Text(
-                '${index + 1}'.padLeft(2, '0'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: current ? tokens.green : tokens.meta,
-                  fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+              width: 38,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  number ?? '${index + 1}'.padLeft(2, '0'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: current ? tokens.green : tokens.meta,
+                    fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
               ),
             ),
             Expanded(
               child: Text(
-                title,
+                chapter.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
