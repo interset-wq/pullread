@@ -38,15 +38,26 @@
   fallback for reading, never the source of an "official" book.
 - **Creation** (`BookEditorPage`): pick a source, then either one-tap scan of
   `docs/` / `doc/` Markdown (natural-sorted) or manual multi-select from the
-  file list; chapters reorder by drag and are stored in `.meta`.
+  file list; chapters reorder by drag and are stored in `.meta`. `README.md`
+  chapters are titled with their parent directory so a docs tree does not turn
+  into a list of identical "README" rows. Switching source resets the scan
+  scope and discards any in-flight scan from the previous source.
+- **User-book storage**: `UserBookStore` writes `.meta/user_books/<来源名>.json`
+  via a flushed temporary file + rename, and reads the temp file if the final
+  rename was interrupted. Duplicate chapter paths are dropped on read.
 - **Reading**: book-level TOC sidebar (wide) / bottom sheet (narrow), chapter
   prev/next, book progress ("which chapter last") in `.meta` `bookProgress`,
   derived from per-file scroll progress. Discovered roots are cached in
   `.meta` `bookRoots` for instant switcher display, recomputed from real files
-  on every open so stale entries never win.
+  on every open so stale entries never win. TOC numbering treats the shallowest
+  chapter as level 1 (a `docs/` scan starts at 1, not 1.1), and its on/off
+  preference is stored per book root.
 - **Missing chapters**: outlines may reference files deleted by a later pull
   while the note index is stale; opening validates the file first, shows a
-  snackbar and rescans in the background instead of crashing.
+  snackbar and rescans in the background instead of crashing. "Continue" skips
+  the missing previous chapter and opens the next available one. A user book
+  whose chapters are all missing stays an empty book instead of silently
+  falling back to an auto-inferred outline from another directory.
 
 ## Reading flow (`markdown_viewer.dart`, `reader/reader_pane.dart`)
 
