@@ -37,6 +37,43 @@ void _registerBundledLicenses() {
       'JetBrains Mono',
     ], await rootBundle.loadString('LICENSES/JetBrainsMono-OFL.txt'));
   });
+  // Web 阅读器（assets/reader/）离线打包的前端库。
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'markdown-it',
+    ], await rootBundle.loadString('LICENSES/markdown-it-MIT.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      const ['markdown-it-anchor'],
+      await rootBundle.loadString('LICENSES/markdown-it-anchor-Unlicense.txt'),
+    );
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'markdown-it-footnote',
+    ], await rootBundle.loadString('LICENSES/markdown-it-footnote-MIT.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'markdown-it-task-lists',
+    ], await rootBundle.loadString('LICENSES/markdown-it-task-lists-ISC.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'DOMPurify',
+    ], await rootBundle.loadString('LICENSES/dompurify-Apache-2.0.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'KaTeX',
+    ], await rootBundle.loadString('LICENSES/katex-MIT.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'highlight.js',
+    ], await rootBundle.loadString('LICENSES/highlight.js-BSD-3-Clause.txt'));
+  });
 }
 
 /// 启动初始化：Android 与 iOS 都必须先初始化 libgit2、再配置 CA 证书路径，

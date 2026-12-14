@@ -41,7 +41,11 @@ class ReaderController {
   String get rawLanguage => rawIsNotebook ? 'json' : 'markdown';
 
   /// 读取当前文件并刷新解析状态，返回渲染正文。
-  Future<String> load() async {
+  ///
+  /// [normalizeHtml] 为 false 时保留原始 Markdown/HTML（front-matter、ipynb、
+  /// MDX 模块语法仍会处理），供 WebView 阅读器交给前端 markdown-it 渲染；
+  /// 原生阅读器保持默认的正则清洗路径。
+  Future<String> load({bool normalizeHtml = true}) async {
     String raw;
     try {
       raw = decodeTextBytes(await File(note.absolutePath).readAsBytes());
@@ -81,7 +85,7 @@ class ReaderController {
       // 但原始源码视图（[rawSource]）仍保留完整内容。
       if (isMdx) body = stripMdxModuleSyntax(body);
     }
-    body = normalizeHtmlImages(body);
+    if (normalizeHtml) body = normalizeHtmlImages(body);
     bodySource = body;
     toc = extractToc(body);
     imageUrls = collectImageUrls(body);

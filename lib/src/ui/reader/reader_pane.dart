@@ -48,6 +48,7 @@ import '../open_note.dart';
 import '../repo_image.dart';
 import '../tag_page.dart';
 import 'reader_controller.dart';
+import 'web_reader_page.dart';
 
 /// 笔记阅读页：Markdown 渲染 + 代码高亮 + 相对路径图片。
 /// 移动端优先：舒适边距、字号调节、顶栏菜单。
@@ -1044,6 +1045,8 @@ class ReaderPaneState extends State<ReaderPane> {
                   setState(() => _showRaw = enteringRaw);
                 case 'font':
                   _showFontSheet();
+                case 'web':
+                  _openWebReader();
                 case 'bookmark':
                   _addBookmark();
                 case 'bookmarks':
@@ -1100,6 +1103,26 @@ class ReaderPaneState extends State<ReaderPane> {
                     ],
                   ),
                 ),
+              // 实验入口：用离线 WebView 前端渲染同一篇正文，便于对照
+              // 复杂 HTML 的支持度；不改现有原生渲染路径。
+              PopupMenuItem(
+                value: 'web',
+                height: 40,
+                child: Row(
+                  children: [
+                    const Icon(Icons.language, size: 17),
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('网页渲染')),
+                    Text(
+                      '实验',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               if (!_showRaw) ...[
                 _menuHeader('书签'),
                 PopupMenuItem(
@@ -1605,6 +1628,19 @@ class ReaderPaneState extends State<ReaderPane> {
   bool get _isLocalMirrorMd =>
       widget.note.isMarkdown &&
       LocalFolderService.isLocalMirror(widget.repoRoot);
+
+  /// 打开实验性 Web 渲染页：保留当前原生页面在导航栈里，返回即可对照。
+  void _openWebReader() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => WebReaderPage(
+          note: widget.note,
+          repoRoot: widget.repoRoot,
+        ),
+      ),
+    );
+  }
 
   /// 进编辑器；保存返回后重载正文，让修改立即反映在阅读页。
   Future<void> _openEditor() async {

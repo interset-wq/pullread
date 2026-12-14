@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>PullRead</title>
+  <link rel="stylesheet" href="vendor/github.min.css" id="hljs-light">
+  <link rel="stylesheet" href="vendor/github-dark.min.css" id="hljs-dark" disabled>
+  <link rel="stylesheet" href="vendor/katex.min.css">
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+  <div id="loading" class="loading">正在渲染…</div>
+  <main id="content" class="markdown-body" aria-busy="true"></main>
+  <div id="error" class="error" hidden></div>
+
+  <script src="vendor/markdown-it.min.js"></script>
+  <script src="vendor/markdown-it-task-lists.min.js"></script>
+  <script src="vendor/markdown-it-footnote.min.js"></script>
+  <script src="vendor/markdown-it-anchor.umd.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="vendor/highlight.min.js"></script>
+  <script src="vendor/hljs-languages.min.js"></script>
+  <script src="vendor/katex.min.js"></script>
+  <script src="vendor/katex-auto-render.min.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>

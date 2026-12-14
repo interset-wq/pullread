@@ -32,6 +32,8 @@ PullRead 本体以 [MIT](../LICENSE) 发布。本文件列出随应用一起分�
 | [`share_plus`](https://pub.dev/packages/share_plus) | 13.3.1 | BSD-3-Clause | 图片/文件分享 |
 | [`gal`](https://pub.dev/packages/gal) | 2.3.3 | BSD-3-Clause | 保存图片到相册 |
 | [`url_launcher`](https://pub.dev/packages/url_launcher) | 6.3.3 | BSD-3-Clause | 打开外部链接 |
+| [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | 实验性 Web 渲染阅读器（Android/iOS WebView） |
+| [`path`](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | 仓库内链接与本地路径归一化 |
 | [`wakelock_plus`](https://pub.dev/packages/wakelock_plus) | 1.8.2 | BSD-3-Clause | 阅读时屏幕常亮 |
 | [`scroll_to_index`](https://pub.dev/packages/scroll_to_index) | 3.0.1 | MIT | 长文档定位滚动 |
 
@@ -45,6 +47,13 @@ PullRead 本体以 [MIT](../LICENSE) 发布。本文件列出随应用一起分�
 | JetBrains Mono | 2.211 | SIL OFL-1.1 | 代码字体；全文见 [`LICENSES/JetBrainsMono-OFL.txt`](../LICENSES/JetBrainsMono-OFL.txt) |
 | Material Icons | Flutter 内置 | Apache-2.0 | 界面图标 |
 | 应用图标与 Logo | 本项目 | MIT | `assets/icons/`、`assets/icon/`、`design/icons/` |
+| markdown-it | 15.0.3 | MIT | Web 阅读器 Markdown 解析（`assets/reader/vendor/`） |
+| markdown-it-anchor | 10.1.0 | Unlicense | 标题锚点 |
+| markdown-it-footnote | 4.0.0 | MIT | 脚注 |
+| markdown-it-task-lists | 2.1.1 | ISC | 任务列表 |
+| DOMPurify | 3.5.1 | Apache-2.0 | 仓库 HTML 清洗 |
+| KaTeX | 0.19.1 | MIT | Web 阅读器数学公式与本地字体 |
+| highlight.js | 11.12.0 | BSD-3-Clause | Web 阅读器代码高亮与 GitHub 主题 |
 
 ### 关于 libgit2 的 GPL 例外
 
@@ -54,7 +63,7 @@ libgit2 采用 GPL-2.0 + linking exception：把**未修改的** libgit2 链接�
 
 ## 3. 完整依赖清单
 
-下表包含 `pubspec.lock` 中全部 125 个 hosted 包（不含 Flutter/Dart SDK 自带包）。
+下表包含 `pubspec.lock` 中全部 137 个 hosted 包（不含 Flutter/Dart SDK 自带包）。
 「传递」表示由直接依赖间接引入，实际同样随应用打包；「开发」仅用于构建、图标生成
 和测试，不进入应用包。
 
@@ -136,7 +145,7 @@ libgit2 采用 GPL-2.0 + linking exception：把**未修改的** libgit2 链接�
 | [`package_config`](https://pub.dev/packages/package_config) | 3.0.0 | BSD-3-Clause | 传递 |
 | [`package_info_plus`](https://pub.dev/packages/package_info_plus) | 10.2.2 | BSD-3-Clause | 传递 |
 | [`package_info_plus_platform_interface`](https://pub.dev/packages/package_info_plus_platform_interface) | 4.1.0 | BSD-3-Clause | 传递 |
-| [`path`](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | 传递 |
+| [`path`](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | 运行时 |
 | [`path_parsing`](https://pub.dev/packages/path_parsing) | 1.1.0 | MIT | 传递 |
 | [`path_provider_android`](https://pub.dev/packages/path_provider_android) | 2.3.1 | BSD-3-Clause | 传递 |
 | [`path_provider_foundation`](https://pub.dev/packages/path_provider_foundation) | 2.6.0 | BSD-3-Clause | 传递 |
@@ -181,6 +190,10 @@ libgit2 采用 GPL-2.0 + linking exception：把**未修改的** libgit2 链接�
 | [`wakelock_plus_platform_interface`](https://pub.dev/packages/wakelock_plus_platform_interface) | 1.7.0 | BSD-3-Clause | 传递 |
 | [`web`](https://pub.dev/packages/web) | 1.1.2 | BSD-3-Clause | 传递 |
 | [`webdriver`](https://pub.dev/packages/webdriver) | 3.2.0 | Apache-2.0 | 传递 |
+| [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | 运行时 |
+| [`webview_flutter_android`](https://pub.dev/packages/webview_flutter_android) | 4.14.1 | BSD-3-Clause | 传递 |
+| [`webview_flutter_platform_interface`](https://pub.dev/packages/webview_flutter_platform_interface) | 2.15.1 | BSD-3-Clause | 传递 |
+| [`webview_flutter_wkwebview`](https://pub.dev/packages/webview_flutter_wkwebview) | 3.27.2 | BSD-3-Clause | 传递 |
 | [`win32`](https://pub.dev/packages/win32) | 6.4.0 | BSD-3-Clause | 传递 |
 | [`xdg_directories`](https://pub.dev/packages/xdg_directories) | 1.1.0 | BSD-3-Clause | 传递 |
 | [`xml`](https://pub.dev/packages/xml) | 7.0.1 | MIT | 传递 |
@@ -202,8 +215,9 @@ libgit2 采用 GPL-2.0 + linking exception：把**未修改的** libgit2 链接�
 「设置 → 关于 PullRead → 开源许可证」使用 Flutter 的 `LicenseRegistry`：
 
 - Flutter 构建时会自动把每个 pub 包的 `LICENSE` 收集进 `NOTICES` 资源；
-- `lib/main.dart` 额外注册 libgit2 与 JetBrains Mono 两份许可证，保证原生组件和
-  字体在应用内也能查到全文。
+- `lib/main.dart` 额外注册 libgit2、JetBrains Mono，以及 `assets/reader/`
+  离线打包的 markdown-it / DOMPurify / KaTeX / highlight.js 等前端库许可证，
+  保证原生组件、字体和 Web 阅读器依赖在应用内也能查到全文。
 
 ## 5. 维护
 
@@ -215,5 +229,6 @@ flutter pub deps --style=compact   # 查看依赖树
 升级依赖后：
 
 1. 重新生成第 3 节表格（版本、许可证可能变化）；
-2. 若新增原生二进制、字体或静态资源，补充第 2 节与应用内注册；
+2. 若新增原生二进制、字体或静态资源，补充第 2 节与应用内注册；`assets/reader/`
+   里的前端库升级时同步版本号、LICENSES 文本与 `main.dart` 注册；
 3. 若引入 GPL/LGPL/MPL 等 copyleft 依赖，先评估分发方式再合并。

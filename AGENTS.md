@@ -42,12 +42,11 @@ with the code in the same commit (see "Maintenance").
 
 ## 2. Stack and identity
 
-- **Framework**: Flutter, Dart 3 / Flutter 3.47+. The product is cross-platform but
-  mobile-first: Android is the primary release target, iOS/iPadOS is built from
-  source and awaiting real-device acceptance, Windows is a secondary desktop target
-  built from source and accepted on Windows 11 (shortcuts, window sizing, local
-  folders). Linux/macOS have no platform directory yet. iOS work cannot be verified
-  on this machine (no macOS host).
+- **Framework**: Flutter, Dart 3 / Flutter 3.47+. The product is mobile-only:
+  Android is the primary release target, iOS/iPadOS is built from source and awaiting
+  real-device acceptance. Desktop targets (Windows/Linux/macOS) are out of scope and
+  their platform directories are not maintained. iOS work cannot be verified on this
+  machine (no macOS host).
 - **Package id**: `com.intersetwq.pullread` for Android `applicationId`/`namespace`
   and the iOS bundle id. Kotlin `MainActivity` lives in
   `android/app/src/main/kotlin/com/intersetwq/pullread/`. Renamed from
@@ -135,7 +134,9 @@ rationale live in the docs below; read the matching doc before editing that area
   slots stay contiguous; only capture/export switches to the eager layout.
 - Line height is measured with `TextPainter`, never `fontSize × height`.
 - Reading progress is written only after user-initiated scrolls.
-- Server content is never executed: unknown HTML/JSX stays inert text.
+- Server content is never executed. The native reader keeps unknown HTML/JSX inert;
+  the experimental Web reader sanitizes repository HTML with DOMPurify and strips
+  scripts, iframes and event handlers before rendering.
 
 ### 5.3 Startup, icons and local write-back
 

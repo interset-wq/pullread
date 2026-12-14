@@ -82,6 +82,54 @@
   surface color so the gallery copy is not transparent). Capture runs only after the
   user picks an action.
 
+## Experimental WebView renderer (PoC)
+
+The native pipeline above is still the default. For Markdown with heavy or arbitrary
+raw HTML, the regex-based `normalizeHtmlImages` is inherently lossy (quoted `>` in
+attributes, nested tables, `<picture>` without `<img>`, `<svg>/<video>/<iframe>`,
+four-backtick fences, entities, etc.). A separate, opt-in viewer validates a mature
+frontend stack before deciding whether to migrate the reading core.
+
+- Entry: reader overflow menu → **网页渲染（实验）**. It pushes `WebReaderPage`; the
+  native page stays in the navigation stack so the two renderers can be compared.
+- Frontend bundle: `assets/reader/` (offline, no CDN): markdown-it 15 + DOMPurify 3,
+  markdown-it-anchor/footnote/task-lists, highlight.js 11 + GitHub themes (+ a curated
+  `hljs-languages.min.js` for Dart/Dockerfile/Nginx/PowerShell/Groovy/CMake/protobuf/
+  HTTP/Elixir/Erlang/Scala/Haskell/Julia, since the common CDN build omits them), KaTeX
+  0.19 with local fonts. `index.html` loads them with a same-origin CSP.
+- Data path: `ReaderController.load(normalizeHtml: false)` strips front-matter /
+  converts ipynb / removes MDX module syntax but **keeps raw HTML**.
+  `LocalReaderServer` exposes it on `127.0.0.1:<random port>/t/<random token>/`:
+  `/reader/*` serves bundled assets, `/api/note` returns JSON `{markdown, title,
+  noteBaseUrl, repoBaseUrl}`, `/repo/*` serves only image/audio/video extensions
+  inside the repo (canonical-path check, symlink escape denied). The token prevents
+  other local apps/browsers from guessing the endpoint.
+- Markdown parity: GFM alerts/table/task-list/footnote/anchor, fenced code with
+  language highlighting, `<details>/<summary>`, `<dl>`, nested tables (inner tables do
+  not stretch to the outer cell), and `protectTableMathPipes()` — the JS counterpart of
+  the native issue-#2 fix, so `$|x|$` inside a table cell is not split by the `|`
+  delimiter.
+- Security: DOMPurify sanitizes all repository HTML (`script/style/link/meta/base`
+  tags, `iframe`, forms and event handlers removed; SVG profile enabled; `style`
+  attributes are kept for README colors/alignment but cannot execute script).
+  `iframe` becomes a link card; `<picture>` without `<img>` gets a fallback image;
+  relative media (including SVG `xlink:href`) is rewritten against the note/repo base
+  URL. Markdown-it never evaluates JSX.
+- Bridge: JS posts `ready/toc/scroll/link/findResult/error`; Dart calls
+  `window.reader.setTheme/setFontSize/scrollToId/find/findNext`. Scroll progress is
+  written only when `manual: true` (same invariant as the native reader). TOC,
+  in-text find and internal `.md/.mdx/.ipynb` links work; external links open in the
+  system browser.
+- Known PoC limits: mermaid is shown as a labeled source block (mermaid.js not
+  bundled); `/repo/*` serves whole files, so HTTP Range/seek for large video/audio is
+  not supported yet; long-image export and share-card still use the native renderer;
+  the WebView is a platform view, so `RepaintBoundary` cannot capture it. These must
+  be solved before any full switch.
+
+Network config: Android allows cleartext only for `127.0.0.1`/`localhost` via
+`res/xml/network_security_config.xml`; iOS uses `NSAllowsLocalNetworking` plus
+`localhost` and `127.0.0.1` ATS exceptions. Do not enable global cleartext traffic.
+
 ## Code viewer
 
 - Non-Markdown files open in a syntax-highlighted read-only viewer

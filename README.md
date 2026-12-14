@@ -8,9 +8,9 @@
 
 *Clone once. Read, pull, repeat.*
 
-跨平台原生笔记仓库阅读器 · Android / iPadOS / Windows
+移动端原生笔记仓库阅读器 · Android / iPadOS
 
-[![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS%20%7C%20Windows-4c8f56)](#-平台支持)
+[![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)](#-平台支持)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Release](https://img.shields.io/github/v/release/interset-wq/pullread?include_prereleases&sort=semver&label=release&color=f5b301)](https://github.com/interset-wq/pullread/releases)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -23,8 +23,8 @@ PullRead 把任意公开 Git 笔记仓库克隆到设备，用原生界面阅读
 Notebook 和代码。没有后端、没有构建步骤、没有托管服务；仓库是唯一数据源，
 `pull` 一下，内容继续生长，阅读体验不变。
 
-移动端是当前开发与发布的核心；同一套代码同时维护 Windows 桌面端，并提供
-iPadOS / iOS 的源码构建路径。
+移动端是当前开发与发布的核心；Android 与 iPadOS / iOS 共享同一套阅读管线，
+桌面端已不再维护。
 
 ## 🔁 核心工作流
 
@@ -54,8 +54,8 @@ PullRead 只是给它一个舒服的阅读界面。
 | --- | --- | --- |
 | **Android** | 主要发布平台，已提供 arm64 APK | [GitHub Releases](https://github.com/interset-wq/pullread/releases) |
 | **iPadOS / iOS** | 同一代码库，源码构建；iPad 大屏适配与真机验收进行中 | 在 macOS + Xcode 上 `flutter build ios`（暂无签名安装包） |
-| **Windows** | 次级桌面目标，源码构建；目录选择、键鼠滚动、快捷键与窗口布局已通过真机验收 | 在 Windows + Visual Studio 上 `flutter build windows` |
-| **Linux / macOS** | 尚未接入平台目录与构建流程 | 欢迎贡献 |
+
+> 桌面端（Windows / Linux / macOS）已从产品范围移除，不再提供构建与验收。
 
 > 每个设备的克隆副本、阅读进度和收藏都保存在本机（`<应用文档目录>/repos` 与
 > `.meta/`），**不提供跨设备同步**。同一仓库可以在多台设备分别 clone。
@@ -170,22 +170,6 @@ Sideloadly、AltStore 或 Xcode 以个人 Apple ID / 开发者证书重签
 App Store 或 TestFlight 签名包；iPad 大屏布局、分屏和手势仍属于真机验收项。
 Bundle id 为 `com.intersetwq.pullread`。
 
-### Windows（桌面端源码构建）
-
-需要 Windows 10/11、Visual Studio 2022（Desktop development with C++）、
-Flutter SDK：
-
-```powershell
-flutter pub get
-flutter build windows --release
-```
-
-产物在 `build\windows\x64\runner\Release\`。桌面端复用移动端的阅读管线，
-支持本地目录选择、键鼠滚动和窗口缩放。默认窗口 1280×800 并居中，最小 720×520；
-快捷键包括 `Ctrl+F`（全局/仓库/文内查找）、`Esc`、`PageUp/PageDown`、`Space`
-（`Shift+Space` 上翻）、`Home/End`，编辑器内 `Ctrl+S` 保存。尚未实现多窗口。
-Linux / macOS 尚未配置平台目录。
-
 ## 🚀 从源码运行
 
 ```bash
@@ -199,9 +183,6 @@ flutter test
 
 # Android release APK（仅 arm64）
 flutter build apk --split-per-abi --target-platform android-arm64
-
-# Windows release（在 Windows 主机上执行）
-flutter build windows --release
 ```
 
 - Android 真机/模拟器：`flutter devices` 查看设备 id，必要时 `flutter run -d <id>`。
@@ -211,11 +192,12 @@ flutter build windows --release
 ## 🧱 技术架构
 
 - **框架**：Flutter / Dart 3（Flutter 3.47+）；Android 与 iOS/iPadOS 为主要目标，
-  Windows 为次级桌面目标，共享同一套 UI 与业务代码。
+  共享同一套 UI 与业务代码；桌面端不在支持范围。
 - **git 层**：libgit2 FFI（`git2dart`），只使用 clone / fetch / pull / checkout 等只读能力；
   Git 操作在后台 isolate 执行，原生错误在跨 isolate 前转成普通异常。
 - **渲染**：`markdown_widget` + `flutter_math_fork`（KaTeX）+ `mermaid_flutter`
-  （纯 Dart 绘制，不依赖 WebView）。
+  （纯 Dart 绘制）；实验性的 WebView 阅读器离线打包 markdown-it / DOMPurify /
+  highlight.js / KaTeX，用于验证复杂 HTML 的长尾兼容性。
 - **本地能力**：`saf`（Android SAF）、`file_selector`（桌面目录选择）、
   `path_provider`、`shared_preferences`、`gal` / `share_plus`（图片保存与分享）。
 - **存储**：偏好设置走 `shared_preferences`；阅读进度、收藏、最近阅读和更新标记
@@ -240,13 +222,15 @@ lib/
 - **本地优先**：没有账号系统、没有服务端，仓库和元数据都在设备上。
 - **仓库只读**：clone / pull / 切换分支可以，commit / push / 改写历史永远不做。
 - **渲染优先**：长文档懒布局，表格/公式/Mermaid/代码块不能比博客更差。
-- **内容不执行**：未知 HTML/JSX 只作为文本展示，Notebook 图片不写回 Markdown 源码。
+- **内容不执行**：原生渲染把未知 HTML/JSX 当作惰性文本；实验性 Web 阅读器先用
+  DOMPurify 清洗仓库 HTML，剥离脚本、iframe 与事件属性后再渲染，Notebook 图片
+  不写回 Markdown 源码。
 - **每台设备独立**：不做跨设备同步；换设备是重新 clone，而不是「续读接力」。
 
 ## 🗺 路线图
 
-**v1（已完成）**：仓库切换分支、Mermaid 导出、设置页重构与视觉统一、Windows
-桌面体验、纸感阅读主题、文内查找精确跳转、TOC 筛选与层级编号、更新收件箱。
+**v1（已完成）**：仓库切换分支、Mermaid 导出、设置页重构与视觉统一、纸感阅读
+主题、文内查找精确跳转、TOC 筛选与层级编号、更新收件箱。
 
 **v2（阅读体验深化）**：范围与阶段见 [`docs/v2-roadmap.md`](docs/v2-roadmap.md)。
 
@@ -287,7 +271,7 @@ commit，分支请从最新 `origin/main` 拉出并保持单一主题。
 3. GitHub Actions 校验 tag 与 pubspec 版本一致，构建 arm64 APK 并创建 Release。
 4. 带 SemVer 预发布后缀的 tag 会标记为 prerelease；稳定版没有后缀。
 
-官方 Release 目前只包含 Android APK；iOS/iPadOS 与 Windows 由源码构建，
+官方 Release 目前只包含 Android APK；iOS/iPadOS 由源码构建，
 不提供手动上传的二进制，避免与 tag 源码不一致。
 
 ## 📄 许可证

@@ -14,24 +14,12 @@ Authentication: tokens, if ever added, stay on device only — never hardcode th
 log them. Only public repositories are supported (the user explicitly does not want
 private-repo support).
 
-### Windows desktop
+### Desktop targets
 
-- `windows/runner/main.cpp` creates a 1280×800 window and calls
-  `CenterOnScreen(0.9)`: the window is centered on the monitor work area, and is
-  shrunk proportionally only when it would exceed 90% of that area. `WM_GETMINMAXINFO`
-  in `win32_window.cpp` enforces a 720×520 logical minimum (scaled for the current
-  DPI).
-- Keyboard handling lives in `DesktopShortcuts` (`lib/src/ui/desktop_shortcuts.dart`),
-  which wraps each page in `CallbackShortcuts` + an autofocused `Focus` and is a no-op
-  off desktop. `Ctrl+F` opens global search on home, focuses repository search, or
-  opens the reader find bar; `Esc` closes/clears. The reader and code viewer add
-  `PageUp/PageDown`, `Space`/`Shift+Space`, `Home`/`End`; text inputs keep their normal
-  editing keys while focused (see `isTextInputFocused`). The Markdown editor binds
-  `Ctrl+S` and intercepts window close through `AppLifecycleListener.onExitRequested`
-  when there are unsaved changes.
-- Layout breakpoints are shared with tablets: the home page switches at 1000 dp, while
-  the repository body caps content at 1040 dp and the editor at 860 dp.
-- There is no multi-window support and no Windows icon switching.
+Windows/Linux/macOS support was removed in 2026-12. The `windows/` runner directory
+is no longer maintained; `DesktopShortcuts` remains as a no-op on mobile but must not
+be treated as a supported platform surface. Layout breakpoints shared with tablets
+(home 1000 dp, repository 1040 dp, editor 860 dp) are still valid for iPad.
 
 ## Startup chain
 
@@ -63,7 +51,7 @@ Hard constraints:
 
 ## Icons and logo
 
-- Desktop icon is selectable in settings (five designs: open book, page-as-arrow,
+- Launcher icon is selectable in settings (five designs: open book, page-as-arrow,
   pull-page arrow, converge-pages arrow, page-stack arrow; pine green on paper
   white). Android implements this with five `activity-alias` entries
   (`MainActivityBook/Page/Arrow/Converge/Tray`); exactly one is enabled at a time and
@@ -74,9 +62,9 @@ Hard constraints:
   inset occupies only about 1/9), with `@color/brand_icon_paper` background
   (`#E3D6BC`, one step darker than the splash paper so the icon stays visible on a
   light iPad dock / launcher). The splash keeps `@color/brand_paper` (`#FBFAF6`).
-- iOS/Windows icon switching is not implemented (the iOS alternate-icon API needs
-  real-device verification; Windows has no such concept). On platforms without the
-  channel, `setAppIcon` persists the preference and silently does nothing.
+- iOS alternate-icon switching is not implemented (the iOS alternate-icon API needs
+  real-device verification). On platforms without the channel, `setAppIcon` persists
+  the preference and silently does nothing.
 - In-app logo: transparent `assets/icon/app_logo.png` is used in the home header and
   the settings "about" page (a full set `app_logo_<key>.png` covers all five marks).
   Never use a white-background version in-app (it looks wrong in dark mode). Larger
@@ -84,7 +72,7 @@ Hard constraints:
   sets: appicon / adaptive foreground / transparent in-app logo, see its README)
   with the logo-design skill renderer.
 - `assets/icon/app_icon.png` and `app_icon_foreground.png` (book, 1024px) are the
-  `flutter_launcher_icons` sources for the iOS AppIcon set and Windows `icon.ico`.
+  `flutter_launcher_icons` sources for the iOS AppIcon set.
   **Set `android: false` in pubspec before running the tool and restore it
   afterwards**: the tool overwrites the hand-maintained
   `mipmap-anydpi-v26/ic_launcher.xml` (0% inset + foreground) and related default

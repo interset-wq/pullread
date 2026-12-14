@@ -17,7 +17,7 @@
   `dart format`，只格式化改动片段，避免几百行无关 diff。
 - 改 Git 层（`lib/src/git/`）必须先在本文件登记，并说明数据安全分析；只读原则不变。
 - 新增依赖、修改 `AGENTS.md` 中的硬约束，同样先登记。
-- 本机无法构建/验收 iOS 与 Windows：涉及手势 / SAF 写回 / 图标切换 / 音量键的改动
+- 本机无法构建/验收 iOS：涉及手势 / SAF 写回 / 图标切换 / 音量键的改动
   只能靠 analyze + 测试，真机验收项集中在第 5 节；iPad 由其他 agent 按
   `docs/ios-test-plan.md` 执行。
 
@@ -31,8 +31,8 @@
 - 许可证：`THIRD_PARTY_NOTICES.md` + `LICENSES/` 覆盖 pub 包、libgit2
   （GPL-2.0 + linking exception）、JetBrains Mono（OFL-1.1）；关于页接入
   `showLicensePage`。升级依赖时必须同步清单。
-- 平台：Android 主要发布；Windows 11 已通过键鼠/窗口/本地写回验收；iOS/iPadOS
-  由源码构建，真机验收仍未完成（见第 5 节）。
+- 平台：Android 主要发布；iOS/iPadOS 由源码构建，真机验收仍未完成（见第 5 节）；
+  桌面端（Windows/Linux/macOS）已取消，不再维护平台目录。
 - 文档：v1 的一次性计划与审计快照已清理；常青技术文档与 `docs/ui/`（含 HTML
   设计稿，PNG 已删除）保留；v2 详细设计按里程碑补 `docs/ui/<topic>.md`。
 
@@ -53,6 +53,7 @@ v2 阅读内核 / 电子书 MVP 正在本分支推进；以下文件暂由本任
 | 任务 | 状态 | 涉及文件 |
 | --- | --- | --- |
 | M0 阅读内核 + M2 电子书 + M3 多开 | 进行中 | `lib/src/ui/reader/reader_pane.dart`、`lib/src/ui/reader/book_reader_page.dart`、`lib/src/ui/reader/split_reader_page.dart`、`lib/src/ui/reader/reader_session.dart`、`lib/src/ui/home_page.dart`、`lib/src/ui/markdown_viewer.dart`、`lib/src/books/`、`lib/src/ui/books/`、`lib/src/git/repo_meta.dart`、`lib/src/ui/repo_page.dart` |
+| Web 渲染 PoC（实验） | 进行中 | `lib/src/ui/reader/web_reader_page.dart`、`lib/src/ui/reader/local_reader_server.dart`、`lib/src/ui/reader/reader_controller.dart`、`lib/src/ui/reader/reader_pane.dart`（仅菜单入口）、`assets/reader/`、`pubspec.yaml`、`lib/main.dart`（许可证）、`android/`/`ios/` 回环网络配置、`test/web_reader_server_test.dart` |
 
 ## 5. 真机验收清单（v1 收尾，不阻塞 v2）
 
