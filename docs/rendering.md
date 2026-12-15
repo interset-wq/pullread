@@ -118,9 +118,18 @@ the values can be re-applied after `ready`.
 
 ### Reading features in the Web page
 
-Menu: 原文源码 (`CodeViewerPage` on the raw Markdown), 字号, 加书签/书签列表,
-复制全文 (Markdown / plain text), 编辑 (local mirrors only), 分享卡片 (`ShareCard`),
-原生渲染（长图导出）, 重新加载, 返回. App bar: star toggle, TOC sheet, in-text find.
+Menu: 导航 (从头读 / 所在目录), 原文源码 (`CodeViewerPage` on the raw
+Markdown), 字号, 加书签/书签列表, 复制全文 (Markdown / plain text), 编辑 (local
+mirrors only), 分享卡片 (`ShareCard`), 原生渲染（长图导出）, 重新加载, 返回. App
+bar: star toggle, TOC sheet, in-text find.
+
+A persistent footer bar switches to the previous/next note in the same directory.
+The ordering comes from `siblingsInDirectory()` — the same helper the native reader
+uses, so both engines always turn to the same note — and the tap goes through
+`MarkdownViewerPage`, which keeps the engine routing intact (an adjacent `.ipynb`
+falls back to native). Navigation uses `pushReplacement`, so flipping through a
+directory never grows the back stack.
+
 Bookmarks are paragraph-level (`RepoMeta.bookmarks`) and can be jumped to from the
 sheet or the cross-source bookmarks page. Search results and bookmarks open the page
 with `initialFindQuery`/`initialFraction`.

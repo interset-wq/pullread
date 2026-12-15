@@ -45,6 +45,43 @@ void main() {
     });
   });
 
+  group('同目录上一篇/下一篇', () {
+    NoteFile note(String rel) => NoteFile(
+          relativePath: rel,
+          absolutePath: '/repo/$rel',
+          modified: DateTime.fromMillisecondsSinceEpoch(0),
+          sizeBytes: 0,
+        );
+
+    test('只取同目录 Markdown，按文件名自然排序', () {
+      final files = [
+        note('docs/10.md'),
+        note('docs/2.md'),
+        note('docs/a.png'),
+        note('docs/sub/3.md'),
+        note('other.md'),
+        note('docs/1.mdx'),
+      ];
+      expect(
+        siblingsInDirectory(files, 'docs/10.md')
+            .map((n) => n.relativePath),
+        ['docs/1.mdx', 'docs/2.md', 'docs/10.md'],
+      );
+    });
+
+    test('仓库根只列根目录下的笔记', () {
+      final files = [
+        note('b.md'),
+        note('a.md'),
+        note('docs/c.md'),
+      ];
+      expect(
+        siblingsInDirectory(files, 'b.md').map((n) => n.relativePath),
+        ['a.md', 'b.md'],
+      );
+    });
+  });
+
   test('后台 isolate 扫描能把 NoteFile 带回主 isolate', () async {
     final dir = Directory(
       'temp/note-index-scan-${DateTime.now().microsecondsSinceEpoch}',

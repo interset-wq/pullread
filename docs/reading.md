@@ -79,14 +79,19 @@
   local; closing a pane clears only that slot. Panes use the native engine
   (`forceNative`).
 - **Open and resume**: after the first layout, restore the last position (heading
-  anchor first, fraction fallback). The native reader additionally offers "read from
-  start" in a SnackBar; the Web reader restores silently (no modal on every open).
-  The Web engine restores the same `RepoMeta` fraction/heading, so switching engines
-  resumes at the same spot.
-- **Not yet at parity in the Web reader**: previous/next note in the same directory,
-  "read from start", and long-image export stay native-only; the Web page covers
-  star, TOC, find, raw source, copy, bookmarks, font size, share card and native
-  fallback.
+  anchor first, fraction fallback). Both engines offer "read from start" as a SnackBar
+  action; the Web reader shows the hint after `ready`, but not when the page was
+  opened with an explicit find/bookmark/anchor target. The Web engine restores the
+  same `RepoMeta` fraction/heading, so switching engines resumes at the same spot.
+- **Same-directory navigation**: both engines show a persistent previous/next bar
+  ordered by `siblingsInDirectory()` (`notes/note_index.dart`). The native page keeps
+  book chapters as its sibling list; the Web page opens the neighbour through
+  `MarkdownViewerPage` with `pushReplacement`, so an adjacent `.ipynb` still falls
+  back to native and the back stack stays flat. 从头读 and 所在目录 (a `RepoPage` for
+  the note's directory) live in the Web menu's 导航 section.
+- **Still native-only**: long-image export. Everything else in the reading contract
+  — star, TOC, find, raw source, copy, bookmarks, font size, typography, share card,
+  sibling navigation and native fallback — is covered by the Web page.
 - **Write progress only for user scrolls**: the native reader restores with
   `animateTo`/`scrollToIndex`, which also fires the `ScrollController` listener, so
   it confirms the round of scrolling was user-initiated

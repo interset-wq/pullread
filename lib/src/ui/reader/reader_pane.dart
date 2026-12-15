@@ -47,6 +47,7 @@ import '../open_note.dart';
 import '../repo_image.dart';
 import '../tag_page.dart';
 import 'reader_controller.dart';
+import 'reader_nav.dart';
 import 'reading_wakelock.dart';
 import 'share_card.dart';
 import 'web_reader_page.dart';
@@ -226,9 +227,6 @@ class ReaderPaneState extends State<ReaderPane> {
       });
       return;
     }
-    final dirPart = rel.contains('/')
-        ? rel.substring(0, rel.lastIndexOf('/') + 1)
-        : '';
     var files = NoteIndexCache.read(widget.repoRoot);
     if (files == null) {
       try {
@@ -239,20 +237,7 @@ class ReaderPaneState extends State<ReaderPane> {
       }
     }
     if (!mounted) return;
-    final siblings =
-        files
-            .where((n) => n.isMarkdown)
-            .where(
-              (n) => n.relativePath.replaceAll('\\', '/').startsWith(dirPart),
-            )
-            .where(
-              (n) => !n.relativePath
-                  .replaceAll('\\', '/')
-                  .substring(dirPart.length)
-                  .contains('/'),
-            )
-            .toList()
-          ..sort((a, b) => compareNatural(a.fileName, b.fileName));
+    final siblings = siblingsInDirectory(files, rel);
     setState(() {
       _siblings = siblings;
       _siblingTitles = [for (final note in siblings) note.fileName];
@@ -2045,7 +2030,7 @@ class ReaderPaneState extends State<ReaderPane> {
           ),
         ),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: _PrevNextNav(
+        child: ReaderPrevNextNav(
           siblings: _siblings,
           labels: _siblingTitles,
           index: _siblingIndex,
@@ -3601,59 +3586,6 @@ class _ReaderFabSmall extends StatelessWidget {
           child: SizedBox(width: 36, height: 36, child: Icon(icon, size: 20)),
         ),
       ),
-    );
-  }
-}
-
-class _PrevNextNav extends StatelessWidget {
-  const _PrevNextNav({
-    required this.siblings,
-    this.labels,
-    required this.index,
-    required this.onOpen,
-  });
-
-  final List<NoteFile> siblings;
-  final List<String>? labels;
-  final int index;
-  final ValueChanged<NoteFile> onOpen;
-
-  String _label(int i) {
-    final custom = labels;
-    if (custom != null && i >= 0 && i < custom.length) return custom[i];
-    return siblings[i].fileName;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final prev = index > 0 ? siblings[index - 1] : null;
-    final next = index < siblings.length - 1 ? siblings[index + 1] : null;
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: prev == null ? null : () => onOpen(prev),
-            icon: const Icon(Icons.chevron_left),
-            label: Text(
-              prev == null ? '已是第一篇' : _label(index - 1),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: next == null ? null : () => onOpen(next),
-            icon: const Icon(Icons.chevron_right),
-            label: Text(
-              next == null ? '已是最后一篇' : _label(index + 1),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

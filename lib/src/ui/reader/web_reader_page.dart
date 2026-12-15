@@ -10,15 +10,19 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
+import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../../theme/app_prefs.dart';
 import '../../utils/markdown_plain_text.dart';
 import '../../utils/uri_text.dart';
 import '../code_viewer.dart';
 import '../markdown_editor.dart';
+import '../markdown_viewer.dart';
 import '../open_note.dart';
+import '../repo_page.dart';
 import 'local_reader_server.dart';
 import 'reader_controller.dart';
+import 'reader_nav.dart';
 import 'reader_pane.dart';
 import 'reading_wakelock.dart';
 import 'share_card.dart';
@@ -79,6 +83,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   bool? _lastDark;
 
+  /// 同目录的 Markdown 笔记（上一篇/下一篇）与当前位置。
+  List<NoteFile> _siblings = const [];
+  int _siblingIndex = -1;
+
+  /// 续读提示只弹一次（ready 可能在重载时重复到达）。
+  bool _restoredHinted = false;
+
   /// 原始 Markdown（front-matter 之后的正文源码）：复制全文、分享卡片用。
   String? _rawMarkdown;
   bool _starred = false;
@@ -104,6 +115,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
       unawaited(ReadingWakelock.acquire());
     }
     unawaited(_boot());
+    // 先同步读文件索引缓存（有缓存时翻页条首帧就在），缺失再后台扫描。
+    final cached = NoteIndexCache.read(widget.repoRoot);
+    if (cached != null) {
+      _setSiblingState(cached);
+    } else {
+      unawaited(_rescanSiblings());
+    }
   }
 
   @override
@@ -317,6 +335,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         });
         _sendAppearance();
         _applyInitialFindQuery();
+        _showRestoredHint(_fraction);
       case 'toc':
         // 当前版本 ready 已带目录；保留增量消息兼容后续扩展。
         break;
@@ -659,6 +678,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
         _openNativeReader();
       case 'reload':
         _reload();
+      case 'top':
+        _scrollToTop();
+      case 'dir':
+        _openRepoDir();
       case 'close':
         Navigator.pop(context);
     }
@@ -709,6 +732,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
         '字号',
         detail: '${AppPrefs.instance?.readingFontSize.round() ?? 16} dp',
       ),
+      header('导航'),
+      tile('top', Icons.vertical_align_top, '从头读'),
+      tile('dir', Icons.folder_outlined, '所在目录'),
       header('书签'),
       tile('bookmark', Icons.bookmark_add_outlined, '在此处加书签'),
       tile(
@@ -967,6 +993,117 @@ class _WebReaderPageState extends State<WebReaderPage> {
     );
   }
 
+  /// 同目录文章列表：底部翻页条与「所在目录」共用。
+  /// 与原生阅读页一样优先用文件索引缓存，缺失时才后台扫描并回写，
+  /// 大仓库打开文章不会被全仓扫描拖慢首帧。
+  void _setSiblingState(List<NoteFile> files) {
+    final rel = widget.note.relativePath.replaceAll('\\', '/');
+    final siblings = siblingsInDirectory(files, rel);
+    _siblings = siblings;
+    _siblingIndex = siblings.indexWhere(
+      (note) => note.relativePath.replaceAll('\\', '/') == rel,
+    );
+  }
+
+  Future<void> _rescanSiblings() async {
+    try {
+      final files = await scanNotesInBackground(widget.repoRoot);
+      await NoteIndexCache.write(widget.repoRoot, files);
+      if (!mounted) return;
+      setState(() => _setSiblingState(files));
+    } on Object {
+      // 扫描失败只影响翻页条，阅读本身不受影响。
+    }
+  }
+
+  /// 上一篇/下一篇：与原生一致用 pushReplacement，连续翻页不堆路由，
+  /// 返回时直接回到打开阅读页的目录/列表。经 [MarkdownViewerPage] 路由，
+  /// 相邻的 `.ipynb` 仍会按规则回退到原生引擎。
+  void _openSibling(NoteFile note) {
+    if (!File(note.absolutePath).existsSync()) {
+      _hint('文件不存在：${note.relativePath}');
+      unawaited(_rescanSiblings());
+      return;
+    }
+    Navigator.pushReplacement<void, void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => MarkdownViewerPage(
+          note: note,
+          repoRoot: widget.repoRoot,
+        ),
+      ),
+    );
+  }
+
+  /// 从头读：回到文首，并把进度写成 0（否则退出后又会跳回原处）。
+  void _scrollToTop() {
+    unawaited(_evaluate('window.reader && window.reader.scrollToFraction(0)'));
+    _fraction = 0;
+    _heading = -1;
+    _manualScroll = true;
+    _saveProgress(force: true);
+  }
+
+  /// 打开笔记所在目录（原生阅读页的面包屑等价入口）。
+  void _openRepoDir() {
+    final rel = widget.note.relativePath.replaceAll('\\', '/');
+    final slash = rel.lastIndexOf('/');
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RepoPage(
+          repoDir: Directory(widget.repoRoot),
+          subPath: slash <= 0 ? '' : rel.substring(0, slash),
+        ),
+      ),
+    );
+  }
+
+  /// 续读提示：与原生一致给「从头读」撤销入口，不弹模态框打断。
+  void _showRestoredHint(double fraction) {
+    if (_restoredHinted || !mounted) return;
+    // 从查找/书签/锚点进来时落点是明确的，不提示「回到上次位置」。
+    final explicit = (widget.initialFindQuery ?? '').trim().isNotEmpty ||
+        widget.initialFraction != null ||
+        (widget.initialAnchor ?? '').isNotEmpty;
+    if (explicit || fraction <= 0.005) return;
+    _restoredHinted = true;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('已回到上次位置（约 ${(fraction * 100).round()}%）'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        persist: false,
+        action: SnackBarAction(label: '从头读', onPressed: _scrollToTop),
+      ),
+    );
+  }
+
+  Widget? _buildFooterNav() {
+    if (_siblings.length < 2 || _siblingIndex < 0) return null;
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(
+            top: BorderSide(color: scheme.outlineVariant),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: ReaderPrevNextNav(
+          siblings: _siblings,
+          index: _siblingIndex,
+          onOpen: _openSibling,
+        ),
+      ),
+    );
+  }
+
   void _reload() {
     _readyTimer?.cancel();
     setState(() {
@@ -1047,6 +1184,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
               )
             : null,
       ),
+      bottomNavigationBar: _buildFooterNav(),
       body: Stack(
         children: [
           Positioned.fill(
