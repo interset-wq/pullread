@@ -6,8 +6,8 @@
   the `saf` package to authorize a tree URI (persisted; no real path, so `dart:io`
   cannot read it) and **incrementally mirrors** it to `<docs>/local/<name>`, then
   reuses `RepoPage` and the whole rendering pipeline — treat it as a repository, do
-  not invent a second content-source abstraction. Desktop uses `file_selector` with a
-  real path. A `.pullread_local` marker distinguishes local sources; "sync" means
+  not invent a second content-source abstraction. A `.pullread_local` marker
+  distinguishes local sources; "sync" means
   re-mirror. Mirror only md/ipynb/code/images (skip files >32 MB); append a numeric
   suffix on name collisions.
 - **iOS** cannot keep access to a picked path across launches. `IosFolderAccess`
@@ -32,7 +32,7 @@
   reader's "edit" action for mirrored Markdown. Source/preview toggle, manual save,
   unsaved-changes prompt on exit. Saving writes both the mirror (dart:io) and the
   original folder (Android SAF `writeFileBytes(overwrite:)`, resolving each path
-  segment with `child()`; desktop writes the real path). Returning to the reader
+  segment with `child()`). Returning to the reader
   reloads automatically. Repository files remain read-only and are never committed.
 - If write-back fails, record the file in `.pullread_pending.json` next to
   `.pullread_manifest.json`. Later incremental syncs **skip** those files and retry

@@ -1,15 +1,24 @@
 # AGENTS.md
 
-**PullRead** is a mobile-first reader for note repositories. It clones a Git
-repository (GitHub, Gitee, GitCode/AtomGit, GitLab, self-hosted Gitea, …) onto the
-device and renders it natively: Markdown and Jupyter notebooks, syntax-highlighted
-code, article TOC, original directory tree, tags, bookmarks and full-text search.
-There is no backend, no build step and no hosting to maintain.
+**PullRead** is a mobile-first, offline reader for note repositories. It clones a
+public Git repository (or mirrors an authorized local folder) onto the device and
+renders it with an **offline WebView frontend bundled in `assets/reader/`**:
+Markdown, GFM, raw HTML, Jupyter notebooks, math, highlighted code and mermaid-as-
+source, plus article TOC, the original directory tree, tags, bookmarks, reading
+progress and full-text search. A native Flutter renderer (`ReaderPane`) remains as a
+compatibility fallback. There is no backend, no account and no hosting.
+
+> **Design reset (2026-12).** The native-first rendering stack and the desktop
+> targets are retired: raw HTML on arbitrary note repositories was the product's
+> weakest point, and a browser engine solves it. New rendering work goes into
+> `assets/reader/` + `WebReaderPage`. The native renderer is maintained only for the
+> surfaces the Web engine does not cover yet (ebook chapters, split view, long-image
+> export, `.ipynb`). Do not grow new native rendering features.
 
 This file is the engineering contract for everyone (human or agent) changing the
-code. It is descriptive of the system *and* prescriptive: constraints marked **must**
-exist because ignoring them caused real regressions or data loss. Keep it in sync
-with the code in the same commit (see "Maintenance").
+code. It is descriptive *and* prescriptive: rules marked **must** exist because
+ignoring them caused real regressions or data loss. Keep it in sync with the code in
+the same commit.
 
 ---
 
@@ -17,47 +26,42 @@ with the code in the same commit (see "Maintenance").
 
 **In scope**
 
-- Clone a whole repository, then read it comfortably. Rendering quality is the
-  number-one priority.
+- Clone a whole repository, then read it comfortably. Rendering fidelity is the
+  number-one priority; on any HTML/Markdown edge case the browser wins.
 - Browse the original directory structure. **Never flatten the tree.**
 - Global search across repositories and local folders.
-- Local folders (SAF on Android / security-scoped bookmarks on iOS / directory
-  picker on desktop) with the same reading pipeline as Git repositories, plus a
-  Markdown editor that writes back.
+- Local folders (SAF on Android / security-scoped bookmarks on iOS), mirrored onto the
+  device and read through the same pipeline, plus a Markdown editor that writes back.
 - Reading progress, bookmarks, tags, link checking and update awareness.
 
 **Out of scope — do not add**
 
-- Backlinks/graphs, collaboration, private repositories, TTS, PDF, reading stats,
-  deployment/CI/static-site generation.
-- Platform REST APIs. See `docs/platform.md`.
+- Backend, accounts, private-repository auth, collaboration/backlinks/graphs, TTS,
+  PDF, reading statistics, static-site generation, platform REST APIs.
+- Desktop (Windows/Linux/macOS). The product is Android + iOS/iPadOS only.
 
 **Non-negotiables**
 
 - Rendering must never be worse than a typical blog.
-- Sync conflicts or content loss are unacceptable. Any change to the Git layer must
-  be self-reviewed against this rule before commit.
+- Content loss is unacceptable: sync conflicts, overwritten local edits and
+  half-cloned repositories are all release blockers.
 
 ---
 
 ## 2. Stack and identity
 
-- **Framework**: Flutter, Dart 3 / Flutter 3.47+. The product is mobile-only:
-  Android is the primary release target, iOS/iPadOS is built from source and awaiting
-  real-device acceptance. Desktop targets (Windows/Linux/macOS) are out of scope and
-  their platform directories are not maintained. iOS work cannot be verified on this
-  machine (no macOS host).
+- **Framework**: Flutter, Dart 3 / Flutter 3.47+. Android is the release target;
+  iOS/iPadOS builds from source and is accepted on a device by a human (no macOS host
+  in this environment).
 - **Package id**: `com.intersetwq.pullread` for Android `applicationId`/`namespace`
   and the iOS bundle id. Kotlin `MainActivity` lives in
-  `android/app/src/main/kotlin/com/intersetwq/pullread/`. Renamed from
-  `com.intersetwq.reader` in 2026-10: the old package is not upgraded in place and
-  its data is not migrated.
-- **No new heavy dependencies without justification**. The Git layer is already the
-  riskiest part of the project.
-- **Dependency licenses are tracked in `THIRD_PARTY_NOTICES.md`**. When
-  `pubspec.lock` changes, update the inventory; new bundled binaries, fonts or
-  assets must also be registered in `main.dart`'s `LicenseRegistry`. A GPL/LGPL/MPL
-  addition needs an explicit distribution review before merge.
+  `android/app/src/main/kotlin/com/intersetwq/pullread/`.
+- **No new heavy dependencies without justification.** The Git layer (`git2dart`) is
+  the riskiest part; the reader frontend is vendored, not fetched at runtime.
+- **Dependency licenses are tracked in `THIRD_PARTY_NOTICES.md`.** When
+  `pubspec.lock` or `assets/reader/vendor/` changes, update the inventory; new
+  bundled binaries, fonts or JS must be registered in `main.dart`'s
+  `LicenseRegistry`. GPL/LGPL/MPL additions need a distribution review before merge.
 
 ---
 
@@ -66,198 +70,235 @@ with the code in the same commit (see "Maintenance").
 | Path | Responsibility |
 | --- | --- |
 | `lib/main.dart` | Startup, `_bootstrap()` (libgit2 + CA), theme, routing to `HomePage` |
-| `lib/src/git/` | libgit2 FFI wrapper (`sync_service.dart`), repo metadata (`repo_meta.dart`) |
-| `lib/src/notes/` | Note scanning/index, Markdown source, notebook conversion, TOC, tags, link check, code outline |
+| `lib/src/git/` | libgit2 wrapper (`sync_service.dart`), repo metadata (`repo_meta.dart`) |
+| `lib/src/notes/` | Note index/scan, Markdown source, notebook conversion, TOC, tags, link check, code outline |
 | `lib/src/search/` | Filename/full-text search, snippets, search models |
-| `lib/src/local/` | SAF/iOS-bookmark/desktop folder authorization and incremental mirroring |
-| `lib/src/books/` | Book outline models, `.pullread-book.json` / `SUMMARY.md` / `_sidebar.md` parsing, root discovery, user-created book store (`user_books.dart`) |
-| `lib/src/ui/` | Pages and shared widgets (reader, code view, image cache/actions, settings, …) |
-| `lib/src/ui/reader/` | Reading core (`ReaderPane`) and ebook entry (`BookReaderPage`) |
-| `lib/src/ui/books/` | Ebook tab (`BooksHomePage`) and book creation/reordering editor (`BookEditorPage`) |
-| `lib/src/theme/` | `AppPrefs`, app theme |
-| `lib/src/utils/` | Text encoding, directory size, small helpers |
+| `lib/src/local/` | SAF/iOS-bookmark authorization, incremental mirroring, pending write-backs |
+| `lib/src/books/` | Book outlines: `SUMMARY.md` / `_sidebar.md` / manifest parsing, user books |
+| `lib/src/ui/markdown_viewer.dart` | **The only engine routing point** (`web` vs `native`) |
+| `lib/src/ui/reader/web_reader_page.dart` | Default reading surface (WebView, menus, TOC, find, bookmarks, share card) |
+| `lib/src/ui/reader/local_reader_server.dart` | Tokenized loopback HTTP server for the note + bundled frontend + repo media |
+| `lib/src/ui/reader/reader_controller.dart` | Renderer-independent load (front matter, ipynb, MDX strip) |
+| `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (ebook chapters, split view, long image) |
+| `lib/src/ui/reader/{share_card,reading_wakelock}.dart` | Renderer-independent share card and ref-counted wakelock |
+| `assets/reader/` | Offline Web frontend: `index.html`, `reader.js`, `reader.css`, vendored markdown-it/DOMPurify/KaTeX/highlight.js |
+| `lib/src/ui/` | Home, repo tree, search, tags, editor, code viewer, settings |
+| `lib/src/theme/` | `AppPrefs`, app theme, reading paper |
+| `docs/` | Rendering, reading, git, local folders, platform, UI style |
 | `test/`, `integration_test/` | Unit/widget tests, real-device render baseline |
-| `docs/` | Detail docs (`git-sync`, `rendering`, `reading`, `local-folders`, `platform`), perf baseline, proposals |
 
 ---
 
 ## 4. Non-negotiable invariants
 
-These cut across features. Violating any of them has already caused a bug in this
-project or would cause data loss.
+Violating any of these has already caused a bug or data loss in this project.
 
-1. **Never delete outside the intended target.** Repo names and target paths must be
-   derived safely (see §5.1), and deletion helpers must refuse roots.
-3. **All Git work runs in a background isolate**, and native errors must be converted
-   to plain Dart errors before crossing the isolate boundary.
-4. **The UI isolate never does recursive filesystem scans.** Use isolates plus the
+1. **Never delete outside the intended target.** Repo names and target paths are
+   derived safely (§5.1) and deletion helpers refuse roots.
+2. **All Git work runs in a background isolate**, and native errors are converted to
+   plain Dart errors before crossing the isolate boundary.
+3. **The UI isolate never does recursive filesystem scans.** Use isolates plus the
    on-disk index cache.
-5. **Long documents are lazily laid out.** Eager layout is only for capture/export.
-6. **Reading progress is written only for user-initiated scrolls**, never for
-   programmatic restore/animations.
-7. **Server data is never rendered as executable/inline payloads**: notebook images
-   go to a side store, not into Markdown source as base64.
-8. **No secrets in code or logs.** Tokens, if ever added, stay on device.
-9. **Startup shows exactly one splash image** and never a spinner.
-10. **Pending local edits win over a stale source folder.** Never overwrite the
-    mirror with older source content.
+4. **Repository content is data, never code.** The Web engine sanitizes HTML with
+   DOMPurify, serves the note over a tokenized loopback origin, and only exposes
+   media extensions from the repo. Never `file://`, never `eval`, never a second
+   executable origin.
+5. **Reading progress is written only for user-initiated scrolls**, never for
+   programmatic restore/animations. Both engines write the same `RepoMeta`
+   fraction/heading, so switching engines resumes at the same place.
+6. **Wakelock is reference-counted** (`ReadingWakelock`); reading pages must never
+   call `WakelockPlus` directly.
+7. **Server data is never inlined as executable payloads**: notebook images go to
+   `IpynbImageStore`, not into Markdown source as base64.
+8. **Pending local edits win over a stale source folder.** Never overwrite the
+   mirror with older source content.
+9. **Exactly one splash image, never a spinner.**
+10. **One ABI per build.** Never build multiple ABIs, a fat APK, or two Gradle/
+    Flutter builds at once (OOM).
 
 ---
 
 ## 5. Hard rules by area
 
-Violating any of these has already caused regressions or data loss. Full designs and
-rationale live in the docs below; read the matching doc before editing that area.
+Read the matching doc before editing an area; the docs below carry the full designs
+and rationale.
 
 ### 5.1 Git and sync (`lib/src/git/`)
 
-- Repo names come from `Uri.parse(url).pathSegments`, strip only a trailing `.git`, and
-  must reject empty, `.`, `..`, dot-leading names, separators and Windows-illegal
+- Repo names come from `Uri.parse(url).pathSegments`, strip only a trailing `.git`,
+  and must reject empty, `.`, `..`, dot-leading names, separators and illegal
   characters. The clone target's parent must be exactly the repos root, and
   `_prepareTarget()` / `deleteRepo()` must refuse the repos root, `.meta`, the
   local-mirror root and the documents root.
-- Clone and pull run with `Isolate.spawn` (progress through `ReceivePort`);
-  `checkRemote` uses `Isolate.run`. Convert native errors to plain Dart errors before
-  crossing the isolate boundary.
-- Clone's timeout must `Isolate.kill` the worker and clean the target directory.
+- Clone and pull use `Isolate.spawn` + `ReceivePort`; `checkRemote` uses
+  `Isolate.run`. Clone's timeout must `Isolate.kill` the worker and clean the target.
 - Never pass `checkoutBranch` to clone; read the real branch with `readHeadBranch`.
-- Branch switching only checkouts existing local/remote refs; validate the branch
-  name and clear the index cache afterwards (details in `docs/git-sync.md`).
-- Pull is not cancellable; a diverged branch asks before delete + re-clone.
+- Branch switching only checks out existing refs; validate the name and clear the
+  index cache afterwards. Pull is not cancellable; a diverged branch asks before
+  delete + re-clone.
 - Every test that touches URLs or paths uses temporary directories only.
 
-### 5.2 Rendering and reading
+### 5.2 Rendering (`markdown_viewer.dart`, `ui/reader/`, `assets/reader/`)
 
-- Notebook images stay in `IpynbImageStore`; never put base64 into the Markdown body.
-- Call `protectTableMathPipes()` before every `MarkdownGenerator.buildWidgets` call.
-- Long documents stay lazily laid out: every block keeps an `AutoScrollTag` and heading
-  slots stay contiguous; only capture/export switches to the eager layout.
-- Line height is measured with `TextPainter`, never `fontSize × height`.
-- Reading progress is written only after user-initiated scrolls.
-- Server content is never executed. The native reader keeps unknown HTML/JSX inert;
-  the experimental Web reader sanitizes repository HTML with DOMPurify and strips
-  scripts, iframes and event handlers before rendering.
+- **Two engines, one routing point.** `MarkdownViewerPage` sends Markdown notes to
+  `WebReaderPage` (default) or `ReaderPane` (native fallback). Routing falls back to
+  native when: `AppPrefs.readerEngine == native`, the note is `.ipynb`, an ebook
+  outline is present (`book != null`), `forceNative` is set, or the platform has no
+  WebView. Keep every such condition in `_useWebReader`; do not scatter
+  `Platform`/preference checks through pages.
+- The Web engine gets **raw** Markdown (`ReaderController.load(normalizeHtml: false)`),
+  never the native-normalized HTML, and never a copy of the body on disk.
+- Frontend assets are vendored under `assets/reader/vendor/` and loaded from the
+  loopback server with a same-origin CSP. **No CDN, no runtime download, no network
+  fetch for rendering.**
+- Bridge contract: JS posts `ready/toc/scroll/link/findResult/error`; Dart calls
+  `window.reader.setTheme/setFontSize/scrollToId/scrollToFraction/scrollByScreens/
+  find/findNext`. Adding a bridge method means updating both sides and
+  `reader.js`'s exports.
+- Native-only rules that still apply to the fallback: `protectTableMathPipes()`
+  before every `MarkdownGenerator.buildWidgets`; lazy block layout with contiguous
+  heading slots; line height measured with `TextPainter`.
+- `.ipynb` stays on the native engine (notebook images live in `IpynbImageStore`).
+  If the Web engine ever renders notebooks, keep base64 out of the document body.
 
-### 5.3 Startup, icons and local write-back
+### 5.3 Reading UI and shared reading state
+
+- The share card is renderer-independent (`ShareCard` in `ui/reader/share_card.dart`).
+  Both engines call it; do not re-implement card drawing in a page.
+- Bookmarks, TOC, in-text find, raw source, copy-full-text, font size and star must
+  behave the same in both engines. Previous/next note, "read from start" and
+  long-image export currently exist only in the native engine.
+- `initialFindQuery` (from search results) takes precedence over
+  `initialFraction` (from bookmarks/recents), and both skip auto-resume.
+- Recent reading/recents/progress are keyed by source root: git repos share
+  `<reposRoot>/.meta/recents.json`; local mirrors pass `recentsRoot: <docs>/local`.
+
+### 5.4 Startup, icons and build
 
 - The native splash paints only the paper color (no logo, no spinner); `runApp` runs
-  before the libgit2/CA bootstrap; all five `activity-alias` entries use `LaunchTheme`.
-- Never overwrite a newer local edit with a stale source folder; failed write-backs go
-  to `.pullread_pending.json` and are retried, never dropped.
-- No secrets in code or logs.
+  before the libgit2/CA bootstrap; all five `activity-alias` entries use
+  `LaunchTheme`. Details in `docs/platform.md`.
+- Launcher icon switching is Android-only and can only be verified on a release
+  build (debug/profile manifests replace the aliases).
+- Builds: one target platform and one ABI per invocation (§7.2).
 
-## 6. Detail docs and ownership
+### 5.5 Local write-back
+
+- Never overwrite a newer local edit with a stale source folder; failed write-backs
+  go to `.pullread_pending.json` and are retried, never dropped.
+- SAF authorization must request write permission, or the editor cannot save back.
+- Repository files are read-only; only mirrored local folders are writable.
+
+---
+
+## 6. Docs
 
 | Topic | Doc |
 | --- | --- |
-| Git/sync internals, change markers, Android build requirements | `docs/git-sync.md` |
-| Markdown/notebook rendering, math, images, mermaid, code viewer | `docs/rendering.md` |
-| Reading flow, find, bookmarks, index/search, tags, link check, storage, settings | `docs/reading.md` |
-| Local folders, SAF/bookmark mirroring, editor, pending write-backs | `docs/local-folders.md` |
-| Platform adaptation, startup chain, launcher icons | `docs/platform.md` |
-| Render performance baseline | `docs/perf.md` |
-| Global UI tokens and per-page design specs | `docs/ui/` (start with `global-style.md`) |
-| iOS / iPadOS real-device acceptance | `docs/ios-test-plan.md` |
-| v2 scope, decisions, milestones and acceptance | `docs/v2-roadmap.md` |
-| Current priorities, queue and file ownership | `PLAN.md` |
+| What the product is, features, install, release flow | `README.md` |
+| Current state, next steps, acceptance checklist | `PLAN.md` |
+| Rendering: Web engine, security, bridge, native fallback, known gaps | `docs/rendering.md` |
+| Reading flow, ebook mode, split view, bookmarks, search, tags, storage, settings | `docs/reading.md` |
+| Git layer, path safety, TLS bootstrap, branch switching, sync markers | `docs/git-sync.md` |
+| Local folders: SAF/bookmark mirroring, editor, pending write-backs | `docs/local-folders.md` |
+| Platform adaptation, startup chain, launcher icons, Android build | `docs/platform.md` |
+| UI tokens, layout breakpoints, page checklist | `docs/style.md` |
+| Third-party licenses | `THIRD_PARTY_NOTICES.md`, `LICENSES/` |
 
-Keep this file to rules that change behavior; put feature walkthroughs and rationale in
-the matching doc. When a change alters a doc, update it in the same commit.
+Rules belong in this file; walkthroughs and rationale belong in the matching doc.
+When a change alters a doc, update it in the same commit.
+
+---
 
 ## 7. Development workflow
 
 ### 7.1 Conventions
 
 - Commits: English Conventional Commits (`feat/fix/chore/docs/test/…`), atomic.
-  **Push requires explicit user approval.**
-- v2 scope lives in `docs/v2-roadmap.md`; current priorities and file ownership live in
-  `PLAN.md`. Read both before starting cross-cutting work and register overlapping files
-  in `PLAN.md`.
+  Push requires explicit approval.
+- Do not `dart format` whole historical files (`home_page.dart`, `repo_page.dart`,
+  `markdown_viewer.dart`, …); format only the touched hunks to keep diffs reviewable.
 - Temporary files go in `temp/` (git-ignored), not the system temp directory.
-- No TDD/SDD process. When a change touches behavior already covered by tests,
-  update or extend those tests in the same commit.
-- On Windows, Python file reads must pass `encoding="utf-8"` explicitly.
+- No TDD/SDD process, but a behavior change covered by tests updates those tests in
+  the same commit.
 - Comments and UI copy are Chinese; identifiers and commit messages are English.
 
 ### 7.2 Commands
 
 ```bash
 flutter pub get
-flutter run                 # device/emulator; see the alias note for dev manifests
+flutter run
+
 flutter analyze --fatal-infos
 flutter test
 
-# Release APK: arm64 only, fixed command
+# Device install (debug, arm64 only)
+flutter build apk --debug --target-platform android-arm64
+
+# Release APK: arm64 only, same command as CI
 flutter build apk --split-per-abi --target-platform android-arm64
 
-# Long-document render baseline (real device, profile mode)
+# Long-document render baseline (real device, profile mode; native engine)
 flutter drive --profile -d <deviceId> \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/render_perf_test.dart
-# Single size / cleaner memory: add --dart-define=PERF_SIZES=10000
 ```
 
-APK packaging: only arm64-v8a (mainstream phones). Output is
-`build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (~32 MB; the fat APK is
-~79 MB). Do **not** use gradle `ndk.abiFilters` to restrict ABIs — it does not affect
-Flutter-injected `.so` files and conflicts with `--split-per-abi`. x86_64 emulators
-cannot install this APK; use a debug build for emulator work.
+**Never build multiple ABIs, a fat APK, or run two builds concurrently** — it OOMs
+the machine. Output for release is
+`build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`.
 
 ### 7.3 Verification
 
 - Every change: `flutter analyze --fatal-infos` and `flutter test`.
-- Git-layer changes: add isolated tests (temp dirs only) and manually reason about
-  data-loss and fast-forward behavior.
-- UI changes that depend on gestures, SAF write-back, icon switching or volume keys
-  need real-device verification; widget tests are not enough. Icon switching in
-  particular can only be tested on a release build.
-- Startup changes: verify cold start light and dark, and confirm there is exactly one
-  splash image and no green dot.
+- Rendering changes: open both a plain note and a heavy note (large tables, raw
+  HTML, `<details>`, math, footnotes, long code fences) in the Web engine, then
+  switch to the native engine once to confirm the fallback still works.
+- Gestures, SAF write-back, icon switching, volume keys and share sheets need
+  real-device verification; widget tests are not enough.
+- Git-layer changes: isolated tests (temp dirs only) plus an explicit data-loss and
+  fast-forward review.
 
 ### 7.4 CI
 
 `.github/workflows/ci.yml` runs `flutter analyze --fatal-infos` + `flutter test` on
-PRs and pushes to `main`. The separate debug-APK `build-apk` job was removed (too
-costly for Actions); a real assemble now happens only in release builds triggered by
-`v*` tags via `release.yml`. `.github/workflows/ios.yml` is a manual macOS job that produces an
-**unsigned** iOS IPA artifact for self-signing; it never publishes a Release.
+PRs and pushes to `main`. `release.yml` builds the arm64 APK on `v*` tags.
+`.github/workflows/ios.yml` is a manual macOS job producing an **unsigned** IPA for
+self-signing; it never publishes a release.
 
 ### 7.5 Release
 
-- Official releases come only from GitHub (`interset-wq/pullread`). Push a `v*` tag;
-  `.github/workflows/release.yml` validates that the tag matches the pubspec
-  `version`, builds the arm64 APK and creates the GitHub Release. **Never upload an
-  APK manually** — it would diverge from the tagged source.
-- Flow: bump `pubspec.yaml` version → commit → push the matching tag.
-- **Prerelease**: a SemVer prerelease suffix (e.g. tag `v1.12.0-rc1`, pubspec
-  `1.12.0-rc1+21`) uses the same build but is marked prerelease on GitHub, meaning it
-  has not passed real-device acceptance yet. Tags without `-` are stable releases.
-  Version comparison ignores the `+build` suffix.
-- Actions → Release → Run workflow (`workflow_dispatch`) performs a build + signature
-  smoke test only and **creates no Release** (version validation and publishing are
-  tag-gated). Use it after upgrading actions or the build environment.
-- Signing: local release builds use a different key from the official APK, so
-  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` is expected. For local installs, use a
-  temporary `applicationIdSuffix` and never commit it.
+- Official releases come only from GitHub (`interset-wq/pullread`). Bump
+  `pubspec.yaml` version → commit → push the matching `v*` tag; `release.yml`
+  validates tag == pubspec version and uploads the arm64 APK. **Never upload an APK
+  manually.**
+- A SemVer prerelease suffix (`2.0.0-rc4`) marks a build that has not passed
+  real-device acceptance; tags without `-` are stable.
+- Local builds are signed with a different key, so
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` is expected after installing an official APK;
+  uninstall first (this wipes app data) or use a temporary `applicationIdSuffix`
+  that is never committed.
 
 ---
 
 ## 8. Testing notes
 
 - `test/widget_test.dart` injects a fake `PathProviderPlatform` pointing at a temp
-  directory. Never let tests touch the real `~/Documents` (or any user data
-  directory), and avoid real IO inside fake-async widget tests.
-- Prefer `pump` with fixed durations over `pumpAndSettle` when pages contain image
-  decoding or indefinite animations.
-- Rendering baselines and their definitions live in `docs/perf.md`.
-- v1 one-off proposals and audit snapshots were removed; remaining v1 backlog lives in
-  `PLAN.md` §6. v2 scope is binding via `docs/v2-roadmap.md`; per-feature designs go to
-  `docs/ui/<topic>.md` before implementation.
+  directory. Never let tests touch real user data; avoid real IO inside fake-async
+  widget tests.
+- Prefer `pump` with fixed durations over `pumpAndSettle` when pages decode images or
+  run indefinite animations.
+- Widget tests route notes to the **native** engine (no WebView in the test
+  environment). Web-engine logic is covered by `test/web_reader_server_test.dart`
+  (server, token, path whitelist) and by device verification.
+- The reader perf baseline (`integration_test/render_perf_test.dart`) measures the
+  native engine; it exists to catch layout regressions in the fallback, not to
+  benchmark the browser.
 
 ---
 
 ## 9. Maintenance
 
-If project structure, build/test commands, architecture boundaries, conventions or any
-other fact recorded here changes, update this file in the same commit. Outdated
+If project structure, build/test commands, architecture boundaries, conventions or
+any other fact recorded here changes, update this file in the same commit. Outdated
 instructions are worse than no instructions.

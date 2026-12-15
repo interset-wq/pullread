@@ -1,6 +1,6 @@
 # Git and sync layer
 
-> 细节文档：`AGENTS.md` 第 5 节只保留红线，这里记录完整设计与原因。
+> 细节文档：`AGENTS.md` §5.1 只保留红线，这里记录完整设计与原因。
 > 改这一层前先通读，并在 `PLAN.md` 登记。
 
 ## Scope

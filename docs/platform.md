@@ -1,25 +1,20 @@
 # Platform, startup and icons
 
-> 细节文档：平台适配、启动链与桌面图标。
+> 细节文档：平台识别、启动链、应用图标与 Android 构建要求。
 
 ## Platform adaptation
 
 Clone only needs the **full URL** the user provides. The `GitPlatform` enum is for
 display and for turning "username/repo" into a URL; business code must never call
-platform REST APIs. The old `RepositoryAdapter` / adapter factory / four platform
-adapters were deleted in 2026-10. Adding a platform means adding an enum value and a
-`guessPlatform` case — do not reintroduce an HTTP abstraction layer.
+platform REST APIs. Adding a platform means adding an enum value and a
+`guessPlatform` case — do not reintroduce an HTTP adapter layer.
 
-Authentication: tokens, if ever added, stay on device only — never hardcode them or
-log them. Only public repositories are supported (the user explicitly does not want
-private-repo support).
-
-### Desktop targets
-
-Windows/Linux/macOS support was removed in 2026-12. The `windows/` runner directory
-is no longer maintained; `DesktopShortcuts` remains as a no-op on mobile but must not
-be treated as a supported platform surface. Layout breakpoints shared with tablets
-(home 1000 dp, repository 1040 dp, editor 860 dp) are still valid for iPad.
+Authentication: tokens, if ever added, stay on device only — never hardcode or log
+them. Only public repositories are supported (private-repo support is explicitly out
+of scope). Desktop (Windows/Linux/macOS) is not a target; `DesktopShortcuts` is a
+no-op on mobile and must not be treated as a supported surface. Tablet breakpoints
+(home 1000 dp, repository 1040 dp, editor 860 dp, split reader 900 dp) are for iPad
+and large Android screens.
 
 ## Startup chain
 
@@ -32,9 +27,9 @@ user sees a single splash.
 
 Hard constraints:
 
-1. `main()` must call `runApp` immediately. libgit2/CA initialization (Android and
-   iOS) happens in `_bootstrap()` after the first frame; doing it before `runApp`
-   shows a black surface for hundreds of ms to seconds.
+1. `main()` must call `runApp` immediately. libgit2/CA initialization happens in
+   `_bootstrap()` after the first frame; doing it before `runApp` shows a black
+   surface for hundreds of ms to seconds.
 2. All five `activity-alias` entries must use `android:theme="@style/LaunchTheme"`;
    otherwise a release build (launched from an alias) shows black in dark mode.
 3. `NormalTheme` must also use `@drawable/launch_background` as `windowBackground`;
@@ -68,21 +63,17 @@ Hard constraints:
 - In-app logo: transparent `assets/icon/app_logo.png` is used in the home header and
   the settings "about" page (a full set `app_logo_<key>.png` covers all five marks).
   Never use a white-background version in-app (it looks wrong in dark mode). Larger
-  marks are generated losslessly from the SVG sources in `design/icons/` (all three
-  sets: appicon / adaptive foreground / transparent in-app logo, see its README)
-  with the logo-design skill renderer.
+  marks are generated losslessly from the SVG sources in `design/icons/` (appicon /
+  adaptive foreground / transparent in-app logo sets, see its README).
 - `assets/icon/app_icon.png` and `app_icon_foreground.png` (book, 1024px) are the
   `flutter_launcher_icons` sources for the iOS AppIcon set.
   **Set `android: false` in pubspec before running the tool and restore it
   afterwards**: the tool overwrites the hand-maintained
   `mipmap-anydpi-v26/ic_launcher.xml` (0% inset + foreground) and related default
-  launcher resources. The five alias-specific mipmap/fg files have distinct names and
-  are not touched.
-- `assets/icons/` holds five **opaque** desktop icon PNGs (settings preview + launcher
-  mipmap source). Never replace them with transparent versions — Android launcher
-  icons must not be transparent.
-
----
+  launcher resources.
+- `assets/icons/` holds five **opaque** launcher icon PNGs (settings preview +
+  launcher mipmap source). Never replace them with transparent versions — Android
+  launcher icons must not be transparent.
 
 ## Android build requirements
 
@@ -97,6 +88,7 @@ Hard constraints:
   builds do not read those directories, which means **icon switching can only be
   verified on a release build**. Do not touch those two manifests while working on
   icons.
-
----
-
+- Cleartext HTTP is allowed only for the loopback reader server
+  (`network_security_config` / `NSAllowsLocalNetworking`); nothing else should talk
+  plain HTTP.
+- Build one ABI at a time (`--target-platform android-arm64`); see `AGENTS.md` §7.2.
