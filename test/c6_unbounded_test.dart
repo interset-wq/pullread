@@ -23,10 +23,11 @@ void main() {
     );
     if (!file.existsSync()) {
       // 本机无该文件时用等价结构的合成内容验证：嵌套列表中的代码块
-      final tmp = File(
-        '${Directory.systemTemp.createTempSync('reader-c6').path}'
-        '${Platform.pathSeparator}case.md',
-      )..writeAsStringSync('''
+      final tmp =
+          File(
+            '${Directory.systemTemp.createTempSync('reader-c6').path}'
+            '${Platform.pathSeparator}case.md',
+          )..writeAsStringSync('''
 # 案例
 
 ## 步骤

@@ -87,7 +87,8 @@ class _SettingsPageState extends State<SettingsPage> {
         title: '阅读与显示',
         subtitle: '行距、边距与代码块',
         tone: SettingsTone.pine,
-        value: '${prefs.lineHeight.toStringAsFixed(2)} / ${prefs.pageMargin.round()} dp',
+        value:
+            '${prefs.lineHeight.toStringAsFixed(2)} / ${prefs.pageMargin.round()} dp',
         page: ReadingSettingsPage(prefs: prefs),
       ),
       _SettingsCategory(
@@ -170,10 +171,11 @@ class _SettingsPageState extends State<SettingsPage> {
                           key: ValueKey(_selectedCategory),
                           // 独立 Navigator：嵌入页无返回箭头，子页推进留在右栏内
                           child: Navigator(
-                            onGenerateRoute: (settings) => MaterialPageRoute<
-                                void>(
-                              builder: (_) => categories[_selectedCategory].page,
-                            ),
+                            onGenerateRoute: (settings) =>
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      categories[_selectedCategory].page,
+                                ),
                           ),
                         ),
                       ),
@@ -361,8 +363,7 @@ class _CategoryPane extends StatelessWidget {
                               const SizedBox(width: 13),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       category.title,
@@ -370,11 +371,11 @@ class _CategoryPane extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleSmall
                                           ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: index == selectedIndex
-                                            ? Colors.white
-                                            : null,
-                                      ),
+                                            fontWeight: FontWeight.w600,
+                                            color: index == selectedIndex
+                                                ? Colors.white
+                                                : null,
+                                          ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
@@ -383,11 +384,12 @@ class _CategoryPane extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
-                                        color: index == selectedIndex
-                                            ? Colors.white.withAlpha(191)
-                                            : theme
-                                                .colorScheme.onSurfaceVariant,
-                                      ),
+                                            color: index == selectedIndex
+                                                ? Colors.white.withAlpha(191)
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
                                     ),
                                   ],
                                 ),

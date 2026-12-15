@@ -6,7 +6,8 @@ import 'package:pullread/src/notes/link_check.dart';
 void main() {
   group('extractLocalLinks', () {
     test('识别图片与链接，跳过外部 URL / 锚点 / mailto', () {
-      const md = '![ok](img/a.png)\n'
+      const md =
+          '![ok](img/a.png)\n'
           '[doc](../notes/b.md)\n'
           '[ext](https://example.com)\n'
           '[anchor](#top)\n'
@@ -21,7 +22,8 @@ void main() {
     });
 
     test('代码块与行内代码里的链接不算引用', () {
-      const md = '```md\n[in fence](nope.md)\n```\n'
+      const md =
+          '```md\n[in fence](nope.md)\n```\n'
           '`[inline](alsonope.md)`\n'
           '[real](ok.md)\n';
       final links = LinkChecker.extractLocalLinks(md);
@@ -68,7 +70,10 @@ void main() {
         LinkChecker.resolveTarget('x.md?raw=1#sec', fromFile: 'a/c.md'),
         'a/x.md',
       );
-      expect(LinkChecker.resolveTarget('https://a.b/c', fromFile: 'c.md'), isNull);
+      expect(
+        LinkChecker.resolveTarget('https://a.b/c', fromFile: 'c.md'),
+        isNull,
+      );
       expect(LinkChecker.resolveTarget('#local', fromFile: 'c.md'), isNull);
       expect(LinkChecker.resolveTarget('//cdn/x', fromFile: 'c.md'), isNull);
     });
@@ -81,8 +86,7 @@ void main() {
     addTearDown(() {
       if (root.existsSync()) root.deleteSync(recursive: true);
     });
-    File('${root.path}${Platform.pathSeparator}b.md')
-        .writeAsStringSync('# b');
+    File('${root.path}${Platform.pathSeparator}b.md').writeAsStringSync('# b');
     File('${root.path}${Platform.pathSeparator}a.md').writeAsStringSync(
       '[ok](b.md)\n![bad](img/missing.png)\n[ext](https://example.com)\n',
     );

@@ -25,8 +25,7 @@ void main() {
 
   test('extensions are classified once', () {
     expect(
-      NoteScanner.mdExtensions
-          .intersection(NoteScanner.codeExtensions),
+      NoteScanner.mdExtensions.intersection(NoteScanner.codeExtensions),
       isEmpty,
       reason: '一个扩展名不能同时算 Markdown 和代码',
     );

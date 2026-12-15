@@ -38,11 +38,7 @@ void main() {
     });
 
     test('同一行多处命中只产生一条摘要，但计数照算', () {
-      final r = searchInText(
-        relativePath: 'a',
-        content: 'a a a a',
-        query: 'a',
-      );
+      final r = searchInText(relativePath: 'a', content: 'a a a a', query: 'a');
       expect(r!.matches, 4);
       expect(r.snippets.length, 1);
     });
@@ -67,11 +63,7 @@ void main() {
       final prefix = 'x' * 200;
       final suffix = 'y' * 200;
       final content = '$prefix关键词$suffix';
-      final r = searchInText(
-        relativePath: 'a',
-        content: content,
-        query: '关键词',
-      );
+      final r = searchInText(relativePath: 'a', content: content, query: '关键词');
       final s = r!.snippets.single;
       expect(s.text.length, lessThan(120));
       final h = s.highlights.single;
@@ -132,8 +124,7 @@ void main() {
     });
 
     test('拆分查询词的纯函数', () {
-      expect(splitSearchTerms('  Flutter  状态　管理 '),
-          ['flutter', '状态', '管理']);
+      expect(splitSearchTerms('  Flutter  状态　管理 '), ['flutter', '状态', '管理']);
       expect(splitSearchTerms('   '), isEmpty);
     });
   });

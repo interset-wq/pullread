@@ -18,7 +18,9 @@ void main() {
     stopwatch.stop();
     final head = repo.head;
     final commit = Commit.lookup(repo: repo, oid: head.target);
-    print('clone ok in ${stopwatch.elapsedMilliseconds}ms, HEAD=${commit.oid.sha}');
+    print(
+      'clone ok in ${stopwatch.elapsedMilliseconds}ms, HEAD=${commit.oid.sha}',
+    );
     commit.free();
     head.free();
     repo.free();

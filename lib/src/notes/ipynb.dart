@@ -39,7 +39,10 @@ class IpynbConverter {
         case 'code':
           final lang = _cellLanguage(cell, json);
           out.add(_fence(src, lang));
-          final outputMd = _outputsToMarkdown(cell['outputs'], includeImages: includeImages);
+          final outputMd = _outputsToMarkdown(
+            cell['outputs'],
+            includeImages: includeImages,
+          );
           if (outputMd.isNotEmpty) out.add(outputMd);
         case 'raw':
           if (src.isNotEmpty) out.add(src);

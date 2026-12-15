@@ -115,10 +115,9 @@ void main() {
     expect(kept.existsSync(), isTrue);
 
     // 缺失的条目被跳过，也不会占用 limit 名额
-    expect(
-      collectHomeRecents([repoA], const [], limit: 1),
-      [(repoA, 'kept.md')],
-    );
+    expect(collectHomeRecents([repoA], const [], limit: 1), [
+      (repoA, 'kept.md'),
+    ]);
   });
 
   test('没有任何来源时返回空列表', () {

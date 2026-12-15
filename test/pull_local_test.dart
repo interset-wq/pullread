@@ -37,10 +37,7 @@ void main() {
     await _git(['init', '--bare', remote], temp);
     // 裸仓库默认 HEAD 指向 master，而内容推到 main：修正 HEAD，
     // 否则「检出远端 HEAD」的克隆会得到一个空工作区
-    await _git(
-      ['symbolic-ref', 'HEAD', 'refs/heads/main'],
-      Directory(remote),
-    );
+    await _git(['symbolic-ref', 'HEAD', 'refs/heads/main'], Directory(remote));
     await _git(['remote', 'add', 'origin', remote], work);
     await _git(['push', '-u', 'origin', 'main'], work);
 
@@ -57,8 +54,10 @@ void main() {
       parentDir: reposRoot,
     );
     final cloned = Directory(clonePath);
-    expect(File('${cloned.path}${Platform.pathSeparator}a.md').readAsStringSync(),
-        'one');
+    expect(
+      File('${cloned.path}${Platform.pathSeparator}a.md').readAsStringSync(),
+      'one',
+    );
 
     // 远端新增一个文件、修改一个文件
     File('${work.path}${Platform.pathSeparator}a.md').writeAsStringSync('two');
@@ -76,10 +75,7 @@ void main() {
     expect(outcome.result, PullResult.fastForwarded);
     final paths = outcome.changes.map((c) => c.path).toSet();
     expect(paths, containsAll(['a.md', 'b.md']));
-    expect(
-      outcome.changes.firstWhere((c) => c.path == 'b.md').added,
-      isTrue,
-    );
+    expect(outcome.changes.firstWhere((c) => c.path == 'b.md').added, isTrue);
     expect(
       File('${cloned.path}${Platform.pathSeparator}a.md').readAsStringSync(),
       'two',

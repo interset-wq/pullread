@@ -27,9 +27,8 @@ void main() {
       '${repo.path}${Platform.pathSeparator}$first'
       '${Platform.pathSeparator}$second',
     )..createSync(recursive: true);
-    final file = File(
-      '${dir.path}${Platform.pathSeparator}note.md',
-    )..writeAsStringSync('# Title\n\nbody text\n');
+    final file = File('${dir.path}${Platform.pathSeparator}note.md')
+      ..writeAsStringSync('# Title\n\nbody text\n');
     final note = NoteFile(
       relativePath: '$first/$second/note.md',
       absolutePath: file.path,

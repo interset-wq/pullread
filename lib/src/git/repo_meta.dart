@@ -30,12 +30,12 @@ class Bookmark {
   final DateTime createdAt;
 
   Map<String, Object?> toJson() => {
-        'p': relativePath,
-        'f': fraction,
-        't': title,
-        'ts': createdAt.toIso8601String(),
-        if (headingIndex != null) 'h': headingIndex,
-      };
+    'p': relativePath,
+    'f': fraction,
+    't': title,
+    'ts': createdAt.toIso8601String(),
+    if (headingIndex != null) 'h': headingIndex,
+  };
 
   static Bookmark? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -48,7 +48,8 @@ class Bookmark {
       relativePath: path.replaceAll('\\', '/'),
       fraction: fraction.clamp(0.0, 1.0).toDouble(),
       title: title is String && title.isNotEmpty ? title : path.split('/').last,
-      createdAt: DateTime.tryParse(ts is String ? ts : '') ??
+      createdAt:
+          DateTime.tryParse(ts is String ? ts : '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       headingIndex: raw['h'] is int ? raw['h'] as int : null,
     );
@@ -59,12 +60,7 @@ class Bookmark {
 /// 存于 `<reposRoot>/.meta/<仓库名>.json` —— 刻意放在克隆仓库之外，
 /// 不污染只读仓库内容，pull 也不会触碰它。
 class RepoMeta {
-  const RepoMeta({
-    this.url,
-    this.branch,
-    this.lastOpened,
-    this.syncedAt,
-  });
+  const RepoMeta({this.url, this.branch, this.lastOpened, this.syncedAt});
 
   final String? url;
   final String? branch;
@@ -195,15 +191,13 @@ class RepoMeta {
   /// 记录 pull 带来的文件变更（「更新后的阅读感知」打标数据）。
   /// 覆盖同名条目；超过 [_maxRecentChanges] 条时整体清空——打标只是
   /// 提示，不是账本，与其算淘汰不如提示"这轮更新很多"。
-  static void setRecentChanges(
-    String repoRoot,
-    Iterable<RepoChange> changes,
-  ) {
+  static void setRecentChanges(String repoRoot, Iterable<RepoChange> changes) {
     final raw = _readRaw(repoRoot);
     final map = <String, String>{
       if (raw['recentChanges'] is Map)
         for (final e in (raw['recentChanges'] as Map).entries)
-          if (e.key is String && e.value is String) e.key as String: e.value as String,
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
     };
     for (final c in changes) {
       map[c.path] = c.added ? 'a' : 'm';
@@ -221,7 +215,8 @@ class RepoMeta {
     if (raw is! Map) return const {};
     return {
       for (final e in raw.entries)
-        if (e.key is String && e.value is String) e.key as String: e.value as String,
+        if (e.key is String && e.value is String)
+          e.key as String: e.value as String,
     };
   }
 
@@ -248,9 +243,8 @@ class RepoMeta {
   static List<Bookmark> readBookmarks(String repoRoot) {
     final raw = _readRaw(repoRoot)['bookmarks'];
     if (raw is! List) return const [];
-    final out = [
-      for (final item in raw) ?Bookmark.fromJson(item),
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final out = [for (final item in raw) ?Bookmark.fromJson(item)]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return out;
   }
 
@@ -263,9 +257,11 @@ class RepoMeta {
         ?Bookmark.fromJson(item),
     ];
     const epsilon = 0.01;
-    list.removeWhere((b) =>
-        b.relativePath == bookmark.relativePath &&
-        (b.fraction - bookmark.fraction).abs() < epsilon);
+    list.removeWhere(
+      (b) =>
+          b.relativePath == bookmark.relativePath &&
+          (b.fraction - bookmark.fraction).abs() < epsilon,
+    );
     list.insert(0, bookmark);
     if (list.length > _maxBookmarks) {
       list.removeRange(_maxBookmarks, list.length);
@@ -279,13 +275,13 @@ class RepoMeta {
     final raw = _readRaw(repoRoot);
     final rawList = raw['bookmarks'];
     if (rawList is! List) return;
-    final list = [
-      for (final item in rawList) ?Bookmark.fromJson(item),
-    ];
+    final list = [for (final item in rawList) ?Bookmark.fromJson(item)];
     final before = list.length;
-    list.removeWhere((b) =>
-        b.relativePath == bookmark.relativePath &&
-        b.createdAt == bookmark.createdAt);
+    list.removeWhere(
+      (b) =>
+          b.relativePath == bookmark.relativePath &&
+          b.createdAt == bookmark.createdAt,
+    );
     if (list.length == before) return;
     raw['bookmarks'] = [for (final b in list) b.toJson()];
     _write(repoRoot, raw);
@@ -293,10 +289,7 @@ class RepoMeta {
 
   /// 读取文章的已保存进度，返回 (比例 0~1, 最近标题索引)。
   /// 兼容旧数据：只存了比例（num）时标题索引为 null。
-  static (double, int?) readProgressInfo(
-    String repoRoot,
-    String relativePath,
-  ) {
+  static (double, int?) readProgressInfo(String repoRoot, String relativePath) {
     final map = _readRaw(repoRoot)['progress'];
     if (map is! Map<String, dynamic>) return (0.0, null);
     final v = map[relativePath.replaceAll('\\', '/')];
@@ -319,7 +312,7 @@ class RepoMeta {
     int? headingIndex,
   ) {
     final raw = _readRaw(repoRoot);
-    final map = (raw['progress'] as Map<String, dynamic>? ) ?? {};
+    final map = (raw['progress'] as Map<String, dynamic>?) ?? {};
     map[relativePath.replaceAll('\\', '/')] = {
       'f': fraction,
       if (headingIndex != null && headingIndex >= 0) 'h': headingIndex,
@@ -350,9 +343,7 @@ class RepoMeta {
   ) {
     final raw = _readRaw(repoRoot);
     final map = (raw['bookProgress'] as Map<String, dynamic>?) ?? {};
-    map[_bookKey(bookRootPath)] = {
-      'p': chapterPath.replaceAll('\\', '/'),
-    };
+    map[_bookKey(bookRootPath)] = {'p': chapterPath.replaceAll('\\', '/')};
     raw['bookProgress'] = map;
     _write(repoRoot, raw);
   }
@@ -429,11 +420,11 @@ class RepoMeta {
       if (key is! String) continue;
       final value = entry.value;
       if (value is num) {
-        out[key.replaceAll('\\', '/')] =
-            value.clamp(0.0, 1.0).toDouble();
+        out[key.replaceAll('\\', '/')] = value.clamp(0.0, 1.0).toDouble();
       } else if (value is Map && value['f'] is num) {
-        out[key.replaceAll('\\', '/')] =
-            (value['f'] as num).clamp(0.0, 1.0).toDouble();
+        out[key.replaceAll('\\', '/')] = (value['f'] as num)
+            .clamp(0.0, 1.0)
+            .toDouble();
       }
     }
     return out;
@@ -442,8 +433,7 @@ class RepoMeta {
   /// 文章是否已收藏。
   static bool isStarred(String repoRoot, String relativePath) {
     final list = _readRaw(repoRoot)['starred'];
-    return list is List &&
-        list.contains(relativePath.replaceAll('\\', '/'));
+    return list is List && list.contains(relativePath.replaceAll('\\', '/'));
   }
 
   /// 切换收藏状态，返回切换后的状态。
@@ -459,8 +449,7 @@ class RepoMeta {
 
   /// 全仓库收藏列表（按收藏先后，新的在前）。
   static List<String> starredFiles(String repoRoot) =>
-      ((read(repoRoot) == null ? null : _readRaw(repoRoot)['starred'])
-              as List?)
+      ((read(repoRoot) == null ? null : _readRaw(repoRoot)['starred']) as List?)
           ?.cast<String>()
           .toList() ??
       const [];
@@ -520,8 +509,7 @@ class RepoMeta {
   ///
   /// 设置页「清空收藏」用它显示数量；按 `.meta/*.json` 统计，避免逐目录扫描。
   static int countStars(String sourcesRoot) {
-    final metaDir =
-        Directory('$sourcesRoot${Platform.pathSeparator}.meta');
+    final metaDir = Directory('$sourcesRoot${Platform.pathSeparator}.meta');
     if (!metaDir.existsSync()) return 0;
     var total = 0;
     for (final f in metaDir.listSync(followLinks: false)) {
@@ -537,8 +525,7 @@ class RepoMeta {
   /// 仓库与本地镜像的元数据都放在来源根的 `.meta/<name>.json`，直接按文件
   /// 清理即可；旧实现只遍历带 `.git` 的目录，本地文件夹的收藏永远清不掉。
   static void clearAllStars(String reposRoot) {
-    final metaDir =
-        Directory('$reposRoot${Platform.pathSeparator}.meta');
+    final metaDir = Directory('$reposRoot${Platform.pathSeparator}.meta');
     if (!metaDir.existsSync()) return;
     for (final f in metaDir.listSync(followLinks: false)) {
       if (f is! File || !f.path.endsWith('.json')) continue;
@@ -552,16 +539,15 @@ class RepoMeta {
   /// 全局最近阅读列表（旧→新按文件内顺序，新的在前），每条为
   /// (仓库名, 相对路径)；需要跨来源按时间排序时用 [readRecentEntries]。
   static List<(String, String)> readRecents(String reposRoot) => [
-        for (final e in readRecentEntries(reposRoot))
-          (e.repoName, e.relativePath),
-      ];
+    for (final e in readRecentEntries(reposRoot)) (e.repoName, e.relativePath),
+  ];
 
   /// 全局最近阅读条目，含记录时间（旧条目为 null）。
   ///
   /// 每个来源根目录（`<repos>/`、`<docs>/local/`）各有一份
   /// `.meta/recents.json`；首页合并两份后按时间倒序展示。
   static List<({String repoName, String relativePath, DateTime? at})>
-      readRecentEntries(String reposRoot) {
+  readRecentEntries(String reposRoot) {
     final out = <({String repoName, String relativePath, DateTime? at})>[];
     for (final entry
         in ((_readJson(_recentsFile(reposRoot))['recents'] as List?) ??
@@ -604,10 +590,9 @@ class RepoMeta {
   /// repoRoot 可传仓库目录（取其父级）或 repos 根目录本身。
   static File _recentsFile(String repoOrReposRoot) {
     final p = repoOrReposRoot;
-    final reposRoot =
-        Directory('$p${Platform.pathSeparator}.git').existsSync()
-            ? Directory(p).parent.path
-            : p;
+    final reposRoot = Directory('$p${Platform.pathSeparator}.git').existsSync()
+        ? Directory(p).parent.path
+        : p;
     return File(
       '$reposRoot${Platform.pathSeparator}.meta'
       '${Platform.pathSeparator}recents.json',

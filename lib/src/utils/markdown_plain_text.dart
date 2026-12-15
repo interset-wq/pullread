@@ -38,11 +38,7 @@ List<String> _extractBlocks(String source) {
   return out.map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
 }
 
-void _walkBlock(
-  m.Node node,
-  List<String> out, {
-  required int depth,
-}) {
+void _walkBlock(m.Node node, List<String> out, {required int depth}) {
   if (node is m.Text) {
     final t = node.text.trim();
     if (t.isNotEmpty) out.add(t);
@@ -76,10 +72,21 @@ void _walkBlock(
         // 行内内容并进标记行；嵌套块（段落/子列表/代码块）换行续排
         final parts = <String>[];
         for (final c in li.children ?? const <m.Node>[]) {
-          final nested = c is m.Element &&
+          final nested =
+              c is m.Element &&
               const {
-                'p', 'ul', 'ol', 'pre', 'blockquote',
-                'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table',
+                'p',
+                'ul',
+                'ol',
+                'pre',
+                'blockquote',
+                'h1',
+                'h2',
+                'h3',
+                'h4',
+                'h5',
+                'h6',
+                'table',
               }.contains(c.tag);
           if (nested) {
             _walkBlock(c, parts, depth: depth + 1);

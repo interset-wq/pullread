@@ -10,7 +10,8 @@ void main() {
 
     test('行内三反引号（```text```）不是围栏，不翻转状态', () {
       // 复现 llm-universe C2.md L731：代码块内的行内代码注释
-      const md = '## 2.3 节\n'
+      const md =
+          '## 2.3 节\n'
           '```python\n'
           '# 使用分隔符(指令内容，使用 ``` 来分隔指令和待总结的内容)\n'
           'print(1)\n'
@@ -51,7 +52,8 @@ void main() {
     });
 
     test('CRLF 行尾（Windows 仓库）围栏正常开闭', () {
-      const md = '# a\r\n```json\r\n# 注释\r\n```\r\n## b\r\n'
+      const md =
+          '# a\r\n```json\r\n# 注释\r\n```\r\n## b\r\n'
           '```python\r\n# 行内```陷阱```\r\n```\r\n### c\r\n';
       final toc = extractToc(md);
       expect(toc.map((e) => e.text), ['a', 'b', 'c']);

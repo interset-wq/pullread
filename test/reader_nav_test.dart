@@ -5,11 +5,11 @@ import 'package:pullread/src/ui/reader/reader_nav.dart';
 
 void main() {
   NoteFile note(String rel) => NoteFile(
-        relativePath: rel,
-        absolutePath: '/repo/$rel',
-        modified: DateTime.fromMillisecondsSinceEpoch(0),
-        sizeBytes: 0,
-      );
+    relativePath: rel,
+    absolutePath: '/repo/$rel',
+    modified: DateTime.fromMillisecondsSinceEpoch(0),
+    sizeBytes: 0,
+  );
 
   testWidgets('首尾按钮置灰，点击相邻项回调对应笔记', (tester) async {
     final siblings = [note('a.md'), note('b.md')];

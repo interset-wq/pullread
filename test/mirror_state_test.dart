@@ -9,8 +9,7 @@ void main() {
     });
 
     test('快照一致时不重复拷贝，任一维度变化都要拷贝', () {
-      final m = MirrorManifest.empty()
-        ..record('a.md', 10, 1000);
+      final m = MirrorManifest.empty()..record('a.md', 10, 1000);
       expect(m.needsCopy('a.md', 10, 1000), isFalse);
       expect(m.needsCopy('a.md', 11, 1000), isTrue);
       expect(m.needsCopy('a.md', 10, 1001), isTrue);
@@ -24,8 +23,7 @@ void main() {
     });
 
     test('encode/decode 往返保持快照', () {
-      final m = MirrorManifest.empty()
-        ..record('目录/中文 名.md', 42, 1712345678000);
+      final m = MirrorManifest.empty()..record('目录/中文 名.md', 42, 1712345678000);
       final back = MirrorManifest.decode(m.encode());
       expect(back.length, 1);
       expect(back.stampOf('目录/中文 名.md'), const MirrorStamp(42, 1712345678000));
@@ -48,14 +46,18 @@ void main() {
   group('PendingEdits 待写回集合', () {
     test('去重、可移除、冲突标记可往返', () {
       final p = PendingEdits.empty()
-        ..put(const PendingEdit(
-          relativePath: 'notes/a.md',
-          base: MirrorStamp(10, 100),
-        ))
-        ..put(const PendingEdit(
-          relativePath: 'notes/a.md',
-          base: MirrorStamp(11, 200),
-        ));
+        ..put(
+          const PendingEdit(
+            relativePath: 'notes/a.md',
+            base: MirrorStamp(10, 100),
+          ),
+        )
+        ..put(
+          const PendingEdit(
+            relativePath: 'notes/a.md',
+            base: MirrorStamp(11, 200),
+          ),
+        );
       expect(p.length, 1);
       expect(p['notes/a.md']!.base, const MirrorStamp(11, 200));
 

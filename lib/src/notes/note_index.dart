@@ -14,12 +14,16 @@ import 'note_scanner.dart';
 class NoteIndexCache {
   /// 缓存有效期不设 TTL：每次打开都会后台重扫校正，缓存只负责首帧。
   static String encode(List<NoteFile> files) => jsonEncode({
-        'version': 1,
-        'files': [
-          for (final f in files)
-            {'p': f.relativePath, 'm': f.modified.millisecondsSinceEpoch, 's': f.sizeBytes},
-        ],
-      });
+    'version': 1,
+    'files': [
+      for (final f in files)
+        {
+          'p': f.relativePath,
+          'm': f.modified.millisecondsSinceEpoch,
+          's': f.sizeBytes,
+        },
+    ],
+  });
 
   /// 解析缓存；损坏/结构不符返回 null（调用方回退为直接扫描）。
   static List<NoteFile>? decode(String text, String repoRoot) {
@@ -42,8 +46,7 @@ class NoteIndexCache {
         out.add(
           NoteFile(
             relativePath: rel,
-            absolutePath:
-                '$repoRoot$sep${rel.replaceAll('/', sep)}',
+            absolutePath: '$repoRoot$sep${rel.replaceAll('/', sep)}',
             modified: DateTime.fromMillisecondsSinceEpoch(modified.toInt()),
             sizeBytes: size.toInt(),
           ),
@@ -105,23 +108,16 @@ class NoteIndexCache {
 ///
 /// 上一篇/下一篇在原生与 Web 两套引擎里必须给出相同顺序，否则同一篇笔记
 /// 在两套引擎里翻页会跳到不同文章，所以规则只保留这一份。
-List<NoteFile> siblingsInDirectory(
-  List<NoteFile> files,
-  String relativePath,
-) {
+List<NoteFile> siblingsInDirectory(List<NoteFile> files, String relativePath) {
   final rel = relativePath.replaceAll('\\', '/');
   final dirPart = rel.contains('/')
       ? rel.substring(0, rel.lastIndexOf('/') + 1)
       : '';
-  return files
-      .where((note) => note.isMarkdown)
-      .where((note) {
-        final path = note.relativePath.replaceAll('\\', '/');
-        return path.startsWith(dirPart) &&
-            !path.substring(dirPart.length).contains('/');
-      })
-      .toList()
-    ..sort((a, b) => compareNatural(a.fileName, b.fileName));
+  return files.where((note) => note.isMarkdown).where((note) {
+    final path = note.relativePath.replaceAll('\\', '/');
+    return path.startsWith(dirPart) &&
+        !path.substring(dirPart.length).contains('/');
+  }).toList()..sort((a, b) => compareNatural(a.fileName, b.fileName));
 }
 
 /// 在后台 isolate 扫描仓库文件；返回值可直接跨 isolate 传递（纯数据对象）。
@@ -131,7 +127,9 @@ Future<List<NoteFile>> scanNotesInBackground(
   List<String> customRules = const [],
 }) {
   return Isolate.run(
-    () => NoteScanner(useDefaults: useDefaults, customRules: customRules)
-        .scan(repoRoot),
+    () => NoteScanner(
+      useDefaults: useDefaults,
+      customRules: customRules,
+    ).scan(repoRoot),
   );
 }

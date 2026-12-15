@@ -14,8 +14,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('search filters by file name and toggles content mode',
-      (tester) async {
+  testWidgets('search filters by file name and toggles content mode', (
+    tester,
+  ) async {
     final repo = Directory.systemTemp.createTempSync('repo-search-ui');
     addTearDown(() {
       if (repo.existsSync()) repo.deleteSync(recursive: true);
@@ -25,9 +26,7 @@ void main() {
     File('${repo.path}${Platform.pathSeparator}beta.md')
         .writeAsStringSync('# beta\n\n别的正文');
 
-    await tester.pumpWidget(
-      MaterialApp(home: RepoPage(repoDir: repo)),
-    );
+    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
     // 后台 isolate 扫描需要真实异步时间
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
@@ -68,9 +67,7 @@ void main() {
     File('${repo.path}${Platform.pathSeparator}beta.md')
         .writeAsStringSync('# beta\n');
 
-    await tester.pumpWidget(
-      MaterialApp(home: RepoPage(repoDir: repo)),
-    );
+    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );
@@ -94,4 +91,3 @@ void main() {
     expect(find.text('beta.md'), findsWidgets);
   });
 }
-

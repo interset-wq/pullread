@@ -54,9 +54,7 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
 
   Future<void> _removeRule(String rule) async {
     final rules = widget.prefs.ignoreRules;
-    await _prefs.setIgnoreRules(
-      rules.where((r) => r != rule).toList(),
-    );
+    await _prefs.setIgnoreRules(rules.where((r) => r != rule).toList());
   }
 
   @override
@@ -80,56 +78,55 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                   subtitle: '点开头的文件与目录',
                   value: _prefs.ignoreDefaults,
                   onChanged: (v) => unawaited(_prefs.setIgnoreDefaults(v)),
-                  help:
-                      '.git 始终忽略；开启后其他以点开头的文件和目录也会从仓库列表隐藏。',
+                  help: '.git 始终忽略；开启后其他以点开头的文件和目录也会从仓库列表隐藏。',
                 ),
               ),
               // 规则行：点按就地展开 chips 增删 + 单行添加，不再弹 dialog
               SettingsAnchor(
                 id: 'ignoreRules',
                 child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() {
-                  _expanded = !_expanded;
-                  if (!_expanded) _addFocus.unfocus();
-                }),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    children: [
-                      const SettingsIconTile(icon: Icons.rule_outlined),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Text(
-                          '自定义隐藏规则',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => setState(() {
+                    _expanded = !_expanded;
+                    if (!_expanded) _addFocus.unfocus();
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        const SettingsIconTile(icon: Icons.rule_outlined),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Text(
+                            '自定义隐藏规则',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
-                      ),
-                      Text(
-                        _prefs.ignoreRules.isEmpty
-                            ? '未添加'
-                            : '${_prefs.ignoreRules.length} 条',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        Text(
+                          _prefs.ignoreRules.isEmpty
+                              ? '未添加'
+                              : '${_prefs.ignoreRules.length} 条',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      AnimatedRotation(
-                        turns: _expanded ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 22,
-                          color: theme.colorScheme.onSurfaceVariant,
+                        AnimatedRotation(
+                          turns: _expanded ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 22,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: !_expanded
@@ -153,11 +150,13 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                                         labelStyle: TextStyle(
                                           fontSize: 12.5,
                                           color: theme
-                                              .colorScheme.onSurfaceVariant,
+                                              .colorScheme
+                                              .onSurfaceVariant,
                                         ),
-                                        backgroundColor:
-                                            theme.colorScheme.onSurface
-                                                .withAlpha(14),
+                                        backgroundColor: theme
+                                            .colorScheme
+                                            .onSurface
+                                            .withAlpha(14),
                                         side: BorderSide.none,
                                         visualDensity: VisualDensity.compact,
                                         deleteIcon: const Icon(
@@ -176,40 +175,37 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                                 controller: _addController,
                                 focusNode: _addFocus,
                                 textInputAction: TextInputAction.done,
-                                onSubmitted: (v) =>
-                                    unawaited(_addRule(v)),
+                                onSubmitted: (v) => unawaited(_addRule(v)),
                                 decoration: settingsInputDecoration(
                                   context,
                                   hint: '输入文件或目录名，如 dist',
                                   suffix: Padding(
                                     padding: const EdgeInsets.only(right: 8),
                                     child: TextButton(
-                                      onPressed: _addController.text.trim()
-                                              .isEmpty
+                                      onPressed:
+                                          _addController.text.trim().isEmpty
                                           ? null
-                                          : () =>
-                                              unawaited(_addRule(
-                                                  _addController.text)),
+                                          : () => unawaited(
+                                              _addRule(_addController.text),
+                                            ),
                                       style: TextButton.styleFrom(
-                                        backgroundColor: _addController
-                                                .text.trim()
-                                                .isEmpty
+                                        backgroundColor:
+                                            _addController.text.trim().isEmpty
                                             ? theme.colorScheme.onSurface
-                                                .withAlpha(20)
+                                                  .withAlpha(20)
                                             : const Color(0xFF1F6F54),
-                                        foregroundColor: _addController
-                                                .text.trim()
-                                                .isEmpty
-                                            ? theme
-                                                .colorScheme.onSurfaceVariant
+                                        foregroundColor:
+                                            _addController.text.trim().isEmpty
+                                            ? theme.colorScheme.onSurfaceVariant
                                             : Colors.white,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 14,
                                         ),
                                         minimumSize: const Size(0, 32),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(9),
+                                          borderRadius: BorderRadius.circular(
+                                            9,
+                                          ),
                                         ),
                                       ),
                                       child: const Text('添加'),

@@ -101,11 +101,11 @@ class MirrorManifest {
       _files.keys.where((k) => !present.contains(k)).toList();
 
   String encode() => jsonEncode({
-        'version': 1,
-        'files': {
-          for (final entry in _files.entries) entry.key: entry.value.toJson(),
-        },
-      });
+    'version': 1,
+    'files': {
+      for (final entry in _files.entries) entry.key: entry.value.toJson(),
+    },
+  });
 }
 
 /// 一条待写回记录：编辑器里保存过、但写回原文件夹失败的镜像文件。
@@ -127,16 +127,16 @@ class PendingEdit {
   final bool conflict;
 
   PendingEdit copyWith({MirrorStamp? base, bool? conflict}) => PendingEdit(
-        relativePath: relativePath,
-        base: base ?? this.base,
-        conflict: conflict ?? this.conflict,
-      );
+    relativePath: relativePath,
+    base: base ?? this.base,
+    conflict: conflict ?? this.conflict,
+  );
 
   Map<String, Object> toJson() => {
-        'p': relativePath,
-        if (base != null) 'b': base!.toJson(),
-        if (conflict) 'c': true,
-      };
+    'p': relativePath,
+    if (base != null) 'b': base!.toJson(),
+    if (conflict) 'c': true,
+  };
 
   static PendingEdit? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -195,7 +195,7 @@ class PendingEdits {
   }
 
   String encode() => jsonEncode({
-        'version': 1,
-        'files': [for (final edit in _items.values) edit.toJson()],
-      });
+    'version': 1,
+    'files': [for (final edit in _items.values) edit.toJson()],
+  });
 }

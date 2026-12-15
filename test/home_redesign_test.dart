@@ -63,14 +63,12 @@ void main() {
       '${docs.path}${Platform.pathSeparator}local'
       '${Platform.pathSeparator}本地笔记',
     )..createSync(recursive: true);
-    File(
-      '${localMirror.path}${Platform.pathSeparator}.pullread_local',
-    ).writeAsStringSync('');
+    File('${localMirror.path}${Platform.pathSeparator}.pullread_local')
+        .writeAsStringSync('');
 
     final files = <String>[
       continueFile,
-      for (var i = 1; i <= 8; i++)
-        '${i.toString().padLeft(2, '0')}-笔记$i.md',
+      for (var i = 1; i <= 8; i++) '${i.toString().padLeft(2, '0')}-笔记$i.md',
     ];
     for (final name in files) {
       writeFile(repo, name);
@@ -84,13 +82,17 @@ void main() {
             '${now.subtract(Duration(hours: i)).toIso8601String()}',
     ];
     writeJson(
-      File('${reposRoot.path}${Platform.pathSeparator}.meta'
-          '${Platform.pathSeparator}recents.json'),
+      File(
+        '${reposRoot.path}${Platform.pathSeparator}.meta'
+        '${Platform.pathSeparator}recents.json',
+      ),
       {'recents': recents},
     );
     writeJson(
-      File('${reposRoot.path}${Platform.pathSeparator}.meta'
-          '${Platform.pathSeparator}math.json'),
+      File(
+        '${reposRoot.path}${Platform.pathSeparator}.meta'
+        '${Platform.pathSeparator}math.json',
+      ),
       {
         'url': 'https://atomgit.com/interset/math.git',
         'pinned': true,
@@ -132,8 +134,7 @@ void main() {
     await pumpHome(tester);
 
     // 区块顺序：继续阅读 → 最近阅读 → 切换器。
-    final continueY =
-        tester.getTopLeft(find.textContaining('继续阅读').first).dy;
+    final continueY = tester.getTopLeft(find.textContaining('继续阅读').first).dy;
     final recentsY = tester.getTopLeft(find.text('最近阅读')).dy;
     final tabsY = tester.getTopLeft(find.text('仓库 · 1')).dy;
     expect(continueY, lessThan(recentsY));
@@ -172,7 +173,8 @@ void main() {
       for (var i = 1; i <= 3; i++)
         NoteFile(
           relativePath: '01-入门/0$i-intro.md',
-          absolutePath: '${repo.path}${Platform.pathSeparator}01-入门'
+          absolutePath:
+              '${repo.path}${Platform.pathSeparator}01-入门'
               '${Platform.pathSeparator}0$i-intro.md',
           modified: DateTime(2026, 11, i),
           sizeBytes: 100,
@@ -180,16 +182,19 @@ void main() {
       for (var i = 1; i <= 2; i++)
         NoteFile(
           relativePath: '02-进阶/0$i-advanced.md',
-          absolutePath: '${repo.path}${Platform.pathSeparator}02-进阶'
+          absolutePath:
+              '${repo.path}${Platform.pathSeparator}02-进阶'
               '${Platform.pathSeparator}0$i-advanced.md',
           modified: DateTime(2026, 11, i),
           sizeBytes: 100,
         ),
     ];
     writeJson(
-      File('${reposRoot.path}${Platform.pathSeparator}.meta'
-          '${Platform.pathSeparator}index'
-          '${Platform.pathSeparator}math.json'),
+      File(
+        '${reposRoot.path}${Platform.pathSeparator}.meta'
+        '${Platform.pathSeparator}index'
+        '${Platform.pathSeparator}math.json',
+      ),
       jsonDecode(NoteIndexCache.encode(indexed)) as Map<String, dynamic>,
     );
 

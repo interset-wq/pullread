@@ -64,30 +64,29 @@ class IpynbImageStore {
 /// 不做半吊子的错位渲染。
 String? htmlTableToMarkdown(String html) {
   if (html.contains('rowspan') || html.contains('colspan')) return null;
-  final tableMatch =
-      RegExp(r'<table[\s\S]*?</table>', caseSensitive: false).firstMatch(html);
+  final tableMatch = RegExp(
+    r'<table[\s\S]*?</table>',
+    caseSensitive: false,
+  ).firstMatch(html);
   if (tableMatch == null) return null;
-  final rows = RegExp(r'<tr[\s\S]*?</tr>', caseSensitive: false)
-      .allMatches(tableMatch.group(0)!)
-      .map((m) => m.group(0)!)
-      .toList();
+  final rows = RegExp(
+    r'<tr[\s\S]*?</tr>',
+    caseSensitive: false,
+  ).allMatches(tableMatch.group(0)!).map((m) => m.group(0)!).toList();
   if (rows.isEmpty) return null;
   final parsed = <List<String>>[];
   for (final row in rows) {
-    final cells = RegExp(r'<t[hd][^>]*>([\s\S]*?)</t[hd]>', caseSensitive: false)
-        .allMatches(row)
-        .map((m) => _cellText(m.group(1)!))
-        .toList();
+    final cells = RegExp(
+      r'<t[hd][^>]*>([\s\S]*?)</t[hd]>',
+      caseSensitive: false,
+    ).allMatches(row).map((m) => _cellText(m.group(1)!)).toList();
     if (cells.isNotEmpty) parsed.add(cells);
   }
   if (parsed.isEmpty) return null;
   final width = parsed.map((r) => r.length).reduce((a, b) => a > b ? a : b);
   if (width == 0 || width > 30 || parsed.length > 100) return null;
   String line(List<String> cells) {
-    final padded = [
-      ...cells,
-      for (var i = cells.length; i < width; i++) '',
-    ];
+    final padded = [...cells, for (var i = cells.length; i < width; i++) ''];
     return '| ${padded.join(' | ')} |';
   }
 

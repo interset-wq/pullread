@@ -49,11 +49,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ReaderPane(
-          note: first,
-          repoRoot: temp.path,
-          book: outline,
-        ),
+        home: ReaderPane(note: first, repoRoot: temp.path, book: outline),
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));
@@ -80,11 +76,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ReaderPane(
-          note: first,
-          repoRoot: temp.path,
-          book: outline,
-        ),
+        home: ReaderPane(note: first, repoRoot: temp.path, book: outline),
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));

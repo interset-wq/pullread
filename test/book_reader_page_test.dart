@@ -11,9 +11,8 @@ void main() {
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('pullread-book-ui-');
-    File('${temp.path}${Platform.pathSeparator}SUMMARY.md').writeAsStringSync(
-      '# 测试书\n\n- [第一章](a.md)\n- [第二章](b.md)\n',
-    );
+    File('${temp.path}${Platform.pathSeparator}SUMMARY.md')
+        .writeAsStringSync('# 测试书\n\n- [第一章](a.md)\n- [第二章](b.md)\n');
     File('${temp.path}${Platform.pathSeparator}a.md')
         .writeAsStringSync('# 第一章\n\n正文 A');
     File('${temp.path}${Platform.pathSeparator}b.md')
@@ -63,5 +62,4 @@ void main() {
     expect(find.text('第一章'), findsOneWidget);
     expect(find.text('1  第一章'), findsNothing);
   });
-
 }

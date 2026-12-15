@@ -21,8 +21,9 @@ class ImageGalleryPage extends StatefulWidget {
 }
 
 class _ImageGalleryPageState extends State<ImageGalleryPage> {
-  late final PageController _controller =
-      PageController(initialPage: widget.initialIndex);
+  late final PageController _controller = PageController(
+    initialPage: widget.initialIndex,
+  );
   final TransformationController _transformer = TransformationController();
   TapDownDetails _lastTapDown = TapDownDetails();
 

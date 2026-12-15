@@ -35,7 +35,10 @@ class SearchSnippetText extends StatelessWidget {
     var cursor = 0;
     for (final highlight in highlights) {
       final start = highlight.start.clamp(0, text.length);
-      final end = (highlight.start + highlight.length).clamp(start, text.length);
+      final end = (highlight.start + highlight.length).clamp(
+        start,
+        text.length,
+      );
       // 重叠区间（例如同时搜 "ab" 与 "bc"）只保留第一段，避免样式打架
       if (start < cursor || end <= start) continue;
       if (start > cursor) {

@@ -48,11 +48,7 @@ class BookOutlineReader {
         final path = resolvePath(chapter.path);
         if (path == null || !seen.add(path)) continue;
         chapters.add(
-          BookChapter(
-            title: chapter.title,
-            path: path,
-            depth: chapter.depth,
-          ),
+          BookChapter(title: chapter.title, path: path, depth: chapter.depth),
         );
       }
       // 即使章节全缺失也保留用户书单本身：否则会静默回退到自动推断，
@@ -229,10 +225,7 @@ class BookOutlineReader {
   }
 
   /// 发现所有可切换的书根（含仓库根与用户创建的书单）。
-  static List<BookRoot> discover(
-    String repoRoot,
-    List<NoteFile> files,
-  ) {
+  static List<BookRoot> discover(String repoRoot, List<NoteFile> files) {
     final candidates = <String>{''};
     // 用户创建的书单永远可见，即使书根下没有任何清单/目录文件
     for (final userBook in UserBookStore.read(repoRoot)) {
@@ -265,9 +258,10 @@ class BookOutlineReader {
     roots.sort((a, b) {
       final bySource = a.source.index.compareTo(b.source.index);
       if (bySource != 0) return bySource;
-      final byDepth = a.path.split('/').length.compareTo(
-            b.path.split('/').length,
-          );
+      final byDepth = a.path
+          .split('/')
+          .length
+          .compareTo(b.path.split('/').length);
       if (byDepth != 0) return byDepth;
       return compareNatural(a.path, b.path);
     });
@@ -292,8 +286,9 @@ class BookOutlineReader {
           path: path,
           title: entry['title'] is String ? entry['title'] as String : path,
           source: BookOutlineSource.values[sourceIndex],
-          chapterCount:
-              entry['chapterCount'] is int ? entry['chapterCount'] as int : 0,
+          chapterCount: entry['chapterCount'] is int
+              ? entry['chapterCount'] as int
+              : 0,
         ),
       );
     }
@@ -303,18 +298,15 @@ class BookOutlineReader {
   /// 把发现结果写回 `.meta` 书单缓存；写失败不影响功能。
   static void cacheRoots(String repoRoot, List<BookRoot> roots) {
     try {
-      RepoMeta.saveBookRootsCache(
-        repoRoot,
-        [
-          for (final root in roots)
-            {
-              'path': root.path,
-              'title': root.title,
-              'source': root.source.index,
-              'chapterCount': root.chapterCount,
-            },
-        ],
-      );
+      RepoMeta.saveBookRootsCache(repoRoot, [
+        for (final root in roots)
+          {
+            'path': root.path,
+            'title': root.title,
+            'source': root.source.index,
+            'chapterCount': root.chapterCount,
+          },
+      ]);
     } on Object {
       // 缓存仅用于展示加速
     }
@@ -329,10 +321,7 @@ class BookOutlineReader {
   }
 
   /// 把大纲里的链接规范成仓库根相对路径；外部链接/越界/非文档返回 null。
-  static String? normalizeChapterPath(
-    String href, {
-    required String basePath,
-  }) {
+  static String? normalizeChapterPath(String href, {required String basePath}) {
     var raw = href.trim();
     if (raw.isEmpty || raw.startsWith('#')) return null;
     if (raw.startsWith('<') && raw.endsWith('>')) {

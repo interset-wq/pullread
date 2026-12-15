@@ -38,9 +38,9 @@ void main() {
   });
 
   File recentsFile(Directory root) => File(
-        '${root.path}${Platform.pathSeparator}.meta'
-        '${Platform.pathSeparator}recents.json',
-      );
+    '${root.path}${Platform.pathSeparator}.meta'
+    '${Platform.pathSeparator}recents.json',
+  );
 
   test('Git 仓库记录写到 repos 根的共享文件', () {
     RepoMeta.pushRecent(repoA.path, 'note.md');
@@ -53,16 +53,8 @@ void main() {
   });
 
   test('本地镜像显式传入 recentsRoot 时共用 <docs>/local 的记录', () {
-    RepoMeta.pushRecent(
-      mirrorB.path,
-      'b.md',
-      recentsRoot: localRoot.path,
-    );
-    RepoMeta.pushRecent(
-      mirrorC.path,
-      'c.md',
-      recentsRoot: localRoot.path,
-    );
+    RepoMeta.pushRecent(mirrorB.path, 'b.md', recentsRoot: localRoot.path);
+    RepoMeta.pushRecent(mirrorC.path, 'c.md', recentsRoot: localRoot.path);
 
     expect(recentsFile(localRoot).existsSync(), isTrue);
     expect(recentsFile(mirrorB).existsSync(), isFalse);

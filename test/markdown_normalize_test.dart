@@ -19,7 +19,8 @@ void main() {
     });
 
     test('自闭合 img 与单引号属性', () {
-      const src = '<a href="https://x.com">\n'
+      const src =
+          '<a href="https://x.com">\n'
           "  <img src='https://example.com/avatar.png' />\n"
           '</a>\n';
       final out = normalizeHtmlImages(src);
@@ -29,7 +30,8 @@ void main() {
     });
 
     test('徽章式链接图片直接忽略（不渲染 SVG 徽章）', () {
-      const src = '[![Stars](https://img.shields.io/stars?style=social)]'
+      const src =
+          '[![Stars](https://img.shields.io/stars?style=social)]'
           '(https://github.com/a/b/stargazers)\n'
           '![GitHub forks](https://img.shields.io/forks)\n'
           '<a href="https://x.com">\n'
@@ -71,10 +73,7 @@ void main() {
 
     test('collectImageUrls 按文档顺序收集', () {
       const body = '![logo](figures/a.png)\n\n![](https://x.io/b.svg)\n';
-      expect(
-        collectImageUrls(body),
-        ['figures/a.png', 'https://x.io/b.svg'],
-      );
+      expect(collectImageUrls(body), ['figures/a.png', 'https://x.io/b.svg']);
     });
 
     test('行内样式标签 strong/em/code 均转 Markdown 语法', () {
@@ -109,7 +108,8 @@ void main() {
     });
 
     test('围栏代码块内 img/div/br 等剥离类标签同样原样保留', () {
-      const src = '```html\n'
+      const src =
+          '```html\n'
           '<div class="a">box</div>\n'
           '<img src="x.png">\n'
           'a<br>b\n'

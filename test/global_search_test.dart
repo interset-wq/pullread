@@ -50,14 +50,14 @@ void main() {
     }
   }
 
-  testWidgets('groups hits by repo and re-runs when the filter changes',
-      (tester) async {
+  testWidgets('groups hits by repo and re-runs when the filter changes', (
+    tester,
+  ) async {
     await pumpPage(tester);
     await tester.enterText(find.byType(TextField), 'flutter');
     await settleSearch(tester, 450);
 
-    expect(find.byType(ListTile), findsNWidgets(2),
-        reason: '两个仓库各命中一条');
+    expect(find.byType(ListTile), findsNWidgets(2), reason: '两个仓库各命中一条');
 
     // 只选仓库 a：过滤条件变化的当下就应重跑，不需要再改查询
     await tester.tap(find.widgetWithText(FilterChip, 'a'));
@@ -65,8 +65,9 @@ void main() {
     expect(find.byType(ListTile), findsOneWidget);
   });
 
-  testWidgets('searches local mirrors and labels them apart from repos',
-      (tester) async {
+  testWidgets('searches local mirrors and labels them apart from repos', (
+    tester,
+  ) async {
     final localRoot = Directory('${root.path}${Platform.pathSeparator}local')
       ..createSync();
     final mirror = Directory('${localRoot.path}${Platform.pathSeparator}a')

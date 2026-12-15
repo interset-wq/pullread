@@ -125,8 +125,9 @@ class _SettingsBodyState extends State<SettingsBody> {
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+              constraints: const BoxConstraints(
+                maxWidth: kSettingsContentMaxWidth,
+              ),
               child: SingleChildScrollView(
                 controller: _scrollController,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

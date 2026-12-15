@@ -35,11 +35,7 @@ void main() {
       service.clone(repo: repo, parentDir: parent),
       throwsA(isA<SyncException>()),
     );
-    expect(
-      target.existsSync(),
-      isFalse,
-      reason: '失败后必须清理目标目录，否则重试会被「目录已存在」挡住',
-    );
+    expect(target.existsSync(), isFalse, reason: '失败后必须清理目标目录，否则重试会被「目录已存在」挡住');
 
     // 再次尝试同样不应因目录残留而报「已存在」，而是同样的克隆失败
     await expectLater(

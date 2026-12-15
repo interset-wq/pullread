@@ -195,84 +195,91 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
           if (!didPop && _dirty) _confirmDiscard();
         },
         child: Scaffold(
-        backgroundColor: ReadingPaper.resolve(context, AppPrefs.instance)
-            .background,
-        appBar: AppBar(
-          backgroundColor:
-              ReadingPaper.resolve(context, AppPrefs.instance).appBar,
-          foregroundColor:
-              ReadingPaper.resolve(context, AppPrefs.instance).onAppBar,
-          title: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  widget.displayTitle,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-              if (_dirty)
-                Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: Icon(
-                    Icons.fiber_manual_record,
-                    size: 10,
-                    color: theme.colorScheme.primary,
+          backgroundColor: ReadingPaper.resolve(
+            context,
+            AppPrefs.instance,
+          ).background,
+          appBar: AppBar(
+            backgroundColor: ReadingPaper.resolve(
+              context,
+              AppPrefs.instance,
+            ).appBar,
+            foregroundColor: ReadingPaper.resolve(
+              context,
+              AppPrefs.instance,
+            ).onAppBar,
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.displayTitle,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge,
                   ),
                 ),
+                if (_dirty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Icon(
+                      Icons.fiber_manual_record,
+                      size: 10,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: _preview ? '编辑' : '预览',
+                icon: Icon(
+                  _preview ? Icons.edit_outlined : Icons.visibility_outlined,
+                ),
+                onPressed: () => setState(() => _preview = !_preview),
+              ),
+              IconButton(
+                tooltip: '保存',
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.save_outlined,
+                        color: _dirty ? theme.colorScheme.primary : null,
+                      ),
+                onPressed: _saving ? null : () => _save(),
+              ),
             ],
           ),
-          actions: [
-            IconButton(
-              tooltip: _preview ? '编辑' : '预览',
-              icon: Icon(
-                _preview ? Icons.edit_outlined : Icons.visibility_outlined,
-              ),
-              onPressed: () => setState(() => _preview = !_preview),
-            ),
-            IconButton(
-              tooltip: '保存',
-              icon: _saving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      Icons.save_outlined,
-                      color: _dirty ? theme.colorScheme.primary : null,
-                    ),
-              onPressed: _saving ? null : () => _save(),
-            ),
-          ],
-        ),
-        body: _preview
-            ? _buildPreview(theme)
-            : Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 860),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: TextField(
-                      controller: _controller,
-                      maxLines: null,
-                      expands: true,
-                      textAlignVertical: TextAlignVertical.top,
-                      keyboardType: TextInputType.multiline,
-                      // 未保存状态驱动保存按钮颜色、「未保存」圆点与 PopScope.canPop；
-                      // 在桌面端关闭编辑器离开时会弹提醒（canPop 不是绝对值）。
-                      onChanged: (_) => setState(() {}),
-                      style: currentCodeFontStyle().copyWith(
-                        fontSize: 14,
-                        height: AppPrefs.instance?.lineHeight ?? 1.75,
+          body: _preview
+              ? _buildPreview(theme)
+              : Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 860),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: TextField(
+                        controller: _controller,
+                        maxLines: null,
+                        expands: true,
+                        textAlignVertical: TextAlignVertical.top,
+                        keyboardType: TextInputType.multiline,
+                        // 未保存状态驱动保存按钮颜色、「未保存」圆点与 PopScope.canPop；
+                        // 在桌面端关闭编辑器离开时会弹提醒（canPop 不是绝对值）。
+                        onChanged: (_) => setState(() {}),
+                        style: currentCodeFontStyle().copyWith(
+                          fontSize: 14,
+                          height: AppPrefs.instance?.lineHeight ?? 1.75,
+                        ),
+                        decoration: const InputDecoration.collapsed(
+                          hintText: '',
+                        ),
                       ),
-                      decoration:
-                          const InputDecoration.collapsed(hintText: ''),
                     ),
                   ),
                 ),
-              ),
         ),
       ),
     );

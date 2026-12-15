@@ -14,7 +14,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    final data = await rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf');
+    final data = await rootBundle.load(
+      'assets/fonts/JetBrainsMono-Regular.ttf',
+    );
     final loader = FontLoader('JetBrains Mono')
       ..addFont(Future.value(ByteData.sublistView(data)));
     await loader.load();
@@ -89,11 +91,7 @@ void main() {
 
     // 高度必须覆盖 6 个完整行距（第 5–10 行）。旧实现按 19.5 硬算，
     // 这里会是 117 而不是真实的 120，正好能抓到这个回归。
-    expect(
-      overlay.height,
-      closeTo(covered, 0.5),
-      reason: '高亮高度应覆盖选区全部行（含行距）',
-    );
+    expect(overlay.height, closeTo(covered, 0.5), reason: '高亮高度应覆盖选区全部行（含行距）');
     // 高亮按「行盒」绘制，起点允许比字形盒高半行以内，但不能整行错位。
     expect(
       overlay.top,

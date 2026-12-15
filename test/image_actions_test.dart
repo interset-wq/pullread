@@ -37,8 +37,9 @@ void main() {
     });
   });
 
-  testWidgets('svgToPng rasterizes vector diagrams for album/share',
-      (tester) async {
+  testWidgets('svgToPng rasterizes vector diagrams for album/share', (
+    tester,
+  ) async {
     final svg = Uint8List.fromList(
       utf8.encode(
         '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">'
@@ -47,10 +48,16 @@ void main() {
     );
     final png = await tester.runAsync(() => svgToPng(svg));
     expect(png, isNotNull);
-    expect(
-      png!.take(8).toList(),
-      [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
-    );
+    expect(png!.take(8).toList(), [
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x0D,
+      0x0A,
+      0x1A,
+      0x0A,
+    ]);
   });
 
   group('imageExtensionFor', () {
@@ -58,7 +65,9 @@ void main() {
 
     test('detects common raster signatures', () {
       expect(
-        imageExtensionFor(bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])),
+        imageExtensionFor(
+          bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+        ),
         '.png',
       );
       expect(imageExtensionFor(bytes([0xFF, 0xD8, 0xFF, 0xE0])), '.jpg');

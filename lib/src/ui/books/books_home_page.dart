@@ -106,10 +106,8 @@ class _BooksHomePageState extends State<BooksHomePage> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => BookReaderPage(
-          repoRoot: source.path,
-          rootPath: book.rootPath,
-        ),
+        builder: (_) =>
+            BookReaderPage(repoRoot: source.path, rootPath: book.rootPath),
       ),
     );
     if (mounted) setState(() {});

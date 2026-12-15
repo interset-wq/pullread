@@ -15,15 +15,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('find bar counts matches and cycles through them', (tester) async {
+  testWidgets('find bar counts matches and cycles through them', (
+    tester,
+  ) async {
     final repo = Directory.systemTemp.createTempSync('reader-find-repo');
     addTearDown(() {
       if (repo.existsSync()) repo.deleteSync(recursive: true);
     });
     final file = File('${repo.path}${Platform.pathSeparator}note.md')
-      ..writeAsStringSync(
-        '# 第一章\n\n关键词 在这里\n\n## 第二章\n\n再来一个关键词\n',
-      );
+      ..writeAsStringSync('# 第一章\n\n关键词 在这里\n\n## 第二章\n\n再来一个关键词\n');
     final note = NoteFile(
       relativePath: 'note.md',
       absolutePath: file.path,
@@ -110,16 +110,15 @@ void main() {
     expect(find.text('在本文中查找'), findsOneWidget);
   });
 
-  testWidgets('opening from a search result pre-fills the find bar',
-      (tester) async {
+  testWidgets('opening from a search result pre-fills the find bar', (
+    tester,
+  ) async {
     final repo = Directory.systemTemp.createTempSync('reader-find-initial');
     addTearDown(() {
       if (repo.existsSync()) repo.deleteSync(recursive: true);
     });
     final file = File('${repo.path}${Platform.pathSeparator}note.md')
-      ..writeAsStringSync(
-        '# 一\n\n关键词 A\n\n## 二\n\n关键词 B\n\n关键词 C\n',
-      );
+      ..writeAsStringSync('# 一\n\n关键词 A\n\n## 二\n\n关键词 B\n\n关键词 C\n');
     final note = NoteFile(
       relativePath: 'note.md',
       absolutePath: file.path,

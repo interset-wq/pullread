@@ -68,9 +68,7 @@ void main() {
     // 面包屑行是横向 Scrollable，这里要的是代码区的纵向滚动
     final scrollable = tester.state<ScrollableState>(
       find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axis == Axis.vertical,
-          )
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
           .first,
     );
     final expected = 16.0 + 4 * 19.5;
@@ -136,7 +134,9 @@ void main() {
     expect(rich.text.toPlainText(), contains('中文'));
   });
 
-  testWidgets('chip row shows language dot, line count and size', (tester) async {
+  testWidgets('chip row shows language dot, line count and size', (
+    tester,
+  ) async {
     await pumpPage(tester);
 
     // 规范 2.1：语言圆点 chip + 行数 chip + 体积 chip + 唯一复制钮
@@ -145,8 +145,9 @@ void main() {
     expect(find.byTooltip('复制代码'), findsOneWidget);
   });
 
-  testWidgets('selection shows the floating light toolbar with 3 actions',
-      (tester) async {
+  testWidgets('selection shows the floating light toolbar with 3 actions', (
+    tester,
+  ) async {
     await pumpPage(tester);
 
     // 长按代码区进入选择态：底部浮出白卡工具条（复制/分享/取消）
@@ -164,8 +165,9 @@ void main() {
     expect(find.byTooltip('复制选中行'), findsNothing);
   });
 
-  testWidgets('wide layout shows the symbol sidebar with T/F prefixes',
-      (tester) async {
+  testWidgets('wide layout shows the symbol sidebar with T/F prefixes', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

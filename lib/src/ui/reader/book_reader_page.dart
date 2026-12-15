@@ -173,9 +173,8 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final sep = Platform.pathSeparator;
     return {
       for (final chapter in outline.chapters)
-        if (!File(
-          '${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}',
-        ).existsSync())
+        if (!File('${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}')
+            .existsSync())
           chapter.path,
     };
   }
@@ -185,9 +184,8 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final chapter = outline.chapters[index];
     final note = _noteFor(chapter.path);
     if (note == null || !File(note.absolutePath).existsSync()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('章节文件不存在：${chapter.path}')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('章节文件不存在：${chapter.path}')));
       // 缓存可能过期（pull 删文件等），后台重扫刷新书单来源
       unawaited(_rescanInBackground());
       return;
@@ -289,10 +287,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
                         ),
                         Text(
                           '${root.chapterCount} 章',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: tokens.meta,
-                          ),
+                          style: TextStyle(fontSize: 12, color: tokens.meta),
                         ),
                       ],
                     ),
@@ -304,8 +299,8 @@ class _BookReaderPageState extends State<BookReaderPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : outline == null || outline.isEmpty
-              ? _emptyState(tokens)
-              : _bookView(tokens, outline),
+          ? _emptyState(tokens)
+          : _bookView(tokens, outline),
     );
   }
 
@@ -318,12 +313,11 @@ class _BookReaderPageState extends State<BookReaderPage> {
     );
     final hasProgress =
         progressPath != null && outline.indexOfPath(progressPath) >= 0;
-    final savedMissing =
-        hasProgress && _missingPaths.contains(progressPath);
+    final savedMissing = hasProgress && _missingPaths.contains(progressPath);
     final numbers = _numbering
-        ? computeChapterNumbers(
-            [for (final chapter in outline.chapters) chapter.depth],
-          )
+        ? computeChapterNumbers([
+            for (final chapter in outline.chapters) chapter.depth,
+          ])
         : const <String>[];
     return Align(
       alignment: Alignment.topCenter,
@@ -392,15 +386,12 @@ class _BookReaderPageState extends State<BookReaderPage> {
                   Text(
                     hasProgress
                         ? savedMissing
-                            ? '上次章节已缺失，继续读：${currentChapter.title}'
-                            : '上次读到：${currentChapter.title}'
+                              ? '上次章节已缺失，继续读：${currentChapter.title}'
+                              : '上次读到：${currentChapter.title}'
                         : '从第一章开始阅读',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: tokens.secondary,
-                    ),
+                    style: TextStyle(fontSize: 13, color: tokens.secondary),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -458,11 +449,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
                       numbers.isEmpty ? null : numbers[i],
                     ),
                     if (i != outline.chapters.length - 1)
-                      Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: tokens.divider,
-                      ),
+                      Divider(height: 1, thickness: 1, color: tokens.divider),
                   ],
                 ],
               ),
@@ -489,12 +476,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
-        padding: EdgeInsets.fromLTRB(
-          14 + chapter.depth * 16,
-          9,
-          12,
-          9,
-        ),
+        padding: EdgeInsets.fromLTRB(14 + chapter.depth * 16, 9, 12, 9),
         decoration: current
             ? BoxDecoration(
                 color: tokens.greenTint,
@@ -530,19 +512,15 @@ class _BookReaderPageState extends State<BookReaderPage> {
                   color: missing
                       ? tokens.meta
                       : current
-                          ? tokens.green
-                          : tokens.secondary,
-                  decoration:
-                      missing ? TextDecoration.lineThrough : null,
+                      ? tokens.green
+                      : tokens.secondary,
+                  decoration: missing ? TextDecoration.lineThrough : null,
                 ),
               ),
             ),
             const SizedBox(width: 8),
             if (missing)
-              Text(
-                '文件缺失',
-                style: TextStyle(fontSize: 11.5, color: tokens.meta),
-              )
+              Text('文件缺失', style: TextStyle(fontSize: 11.5, color: tokens.meta))
             else
               Icon(
                 current ? Icons.play_arrow_rounded : Icons.chevron_right,
@@ -589,11 +567,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
               '放入 Markdown 文件，或添加 .pullread-book.json、'
               'SUMMARY.md、_sidebar.md 作为书单。',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.5,
-                color: tokens.meta,
-              ),
+              style: TextStyle(fontSize: 13.5, height: 1.5, color: tokens.meta),
             ),
           ],
         ),
@@ -602,10 +576,10 @@ class _BookReaderPageState extends State<BookReaderPage> {
   }
 
   static String _sourceLabel(BookOutlineSource source) => switch (source) {
-        BookOutlineSource.user => '用户创建',
-        BookOutlineSource.manifest => '显式书单',
-        BookOutlineSource.summary => 'SUMMARY.md',
-        BookOutlineSource.sidebar => '_sidebar.md',
-        BookOutlineSource.inferred => '目录推断',
-      };
+    BookOutlineSource.user => '用户创建',
+    BookOutlineSource.manifest => '显式书单',
+    BookOutlineSource.summary => 'SUMMARY.md',
+    BookOutlineSource.sidebar => '_sidebar.md',
+    BookOutlineSource.inferred => '目录推断',
+  };
 }

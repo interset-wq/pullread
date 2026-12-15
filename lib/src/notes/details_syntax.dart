@@ -13,8 +13,10 @@ import 'package:markdown/markdown.dart' as m;
 /// - 嵌套 `<details>`（按开闭计数配对）
 class DetailsBlockSyntax extends m.BlockSyntax {
   static final _openTag = RegExp(r'<details\b([^>]*)>', caseSensitive: false);
-  static final _summaryLine =
-      RegExp(r'^\s*<summary>(.*?)</summary>\s*$', caseSensitive: false);
+  static final _summaryLine = RegExp(
+    r'^\s*<summary>(.*?)</summary>\s*$',
+    caseSensitive: false,
+  );
 
   @override
   RegExp get pattern => RegExp(r'^\s*<details\b', caseSensitive: false);
@@ -46,15 +48,18 @@ class DetailsBlockSyntax extends m.BlockSyntax {
 
       // 嵌套计数：开标签 +1，闭标签 -1；闭标签行剥掉后残余内容保留
       final opens = _openTag.allMatches(line).length;
-      final closes = RegExp(r'</details\s*>', caseSensitive: false)
-          .allMatches(line)
-          .length;
+      final closes = RegExp(
+        r'</details\s*>',
+        caseSensitive: false,
+      ).allMatches(line).length;
       depth += opens;
       if (closes > 0) {
         depth -= closes;
         if (depth <= 0) {
           line = line.replaceFirst(
-              RegExp(r'</details\s*>', caseSensitive: false), '');
+            RegExp(r'</details\s*>', caseSensitive: false),
+            '',
+          );
           if (line.trim().isNotEmpty) inner.add(line);
           closed = true;
           break;

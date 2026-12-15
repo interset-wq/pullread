@@ -9,10 +9,15 @@ void main() {
 
   test('nested chapters number hierarchically and reset deep counters', () {
     // 1 / 1.1 / 1.1.1 / 1.1.2 / 1.2 / 2 / 2.1
-    expect(
-      computeChapterNumbers([0, 1, 2, 2, 1, 0, 1]),
-      ['1', '1.1', '1.1.1', '1.1.2', '1.2', '2', '2.1'],
-    );
+    expect(computeChapterNumbers([0, 1, 2, 2, 1, 0, 1]), [
+      '1',
+      '1.1',
+      '1.1.1',
+      '1.1.2',
+      '1.2',
+      '2',
+      '2.1',
+    ]);
   });
 
   test('negative depth is clamped to top level', () {
@@ -20,10 +25,7 @@ void main() {
   });
 
   test('jumping deeper starts fresh sub-numbering', () {
-    expect(
-      computeChapterNumbers([0, 2, 2, 0]),
-      ['1', '1.0.1', '1.0.2', '2'],
-    );
+    expect(computeChapterNumbers([0, 2, 2, 0]), ['1', '1.0.1', '1.0.2', '2']);
   });
 
   test('chapters starting at directory depth 1 still begin at 1', () {

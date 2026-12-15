@@ -5,8 +5,9 @@ import 'package:pullread/src/ui/pull_progress.dart';
 
 /// 拉取进度对话框：显示标题与对象/体积，动作结束后自动关闭。
 void main() {
-  testWidgets('shows progress and closes when the action finishes',
-      (tester) async {
+  testWidgets('shows progress and closes when the action finishes', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -51,8 +52,9 @@ void main() {
     expect(find.text('正在拉取'), findsNothing, reason: '动作结束后对话框应关闭');
   });
 
-  testWidgets('shows an indeterminate bar before the first progress event',
-      (tester) async {
+  testWidgets('shows an indeterminate bar before the first progress event', (
+    tester,
+  ) async {
     late BuildContext captured;
     await tester.pumpWidget(
       MaterialApp(

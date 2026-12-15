@@ -7,11 +7,11 @@ import 'package:pullread/src/books/user_books.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 
 NoteFile _note(String relativePath) => NoteFile(
-      relativePath: relativePath,
-      absolutePath: relativePath,
-      modified: DateTime(2026),
-      sizeBytes: 1,
-    );
+  relativePath: relativePath,
+  absolutePath: relativePath,
+  modified: DateTime(2026),
+  sizeBytes: 1,
+);
 
 void main() {
   late Directory temp;
@@ -25,8 +25,10 @@ void main() {
   });
 
   void write(String relative, String content) {
-    final file = File('${temp.path}${Platform.pathSeparator}'
-        '${relative.replaceAll('/', Platform.pathSeparator)}');
+    final file = File(
+      '${temp.path}${Platform.pathSeparator}'
+      '${relative.replaceAll('/', Platform.pathSeparator)}',
+    );
     file.parent.createSync(recursive: true);
     file.writeAsStringSync(content);
   }
@@ -75,8 +77,7 @@ void main() {
 
   group('SUMMARY / sidebar', () {
     test('解析列表层级并过滤外链、锚点与重复章节', () {
-      final chapters = BookOutlineReader.parseOutlineMarkdown(
-        '''
+      final chapters = BookOutlineReader.parseOutlineMarkdown('''
 # 目录
 
 - [第一章](ch1.md)
@@ -85,9 +86,7 @@ void main() {
 - [第二章](ch2.md)
 - [锚点](#top)
 - [重复](ch1.md)
-''',
-        rootPath: 'book',
-      );
+''', rootPath: 'book');
 
       expect(chapters.map((c) => c.path), [
         'book/ch1.md',
@@ -110,14 +109,16 @@ void main() {
 
   group('读取优先级', () {
     test('manifest 优先于 SUMMARY', () {
-      write('.pullread-book.json',
-          '{"title":"显式","chapters":[{"title":"A","path":"a.md"}]}');
-      write('SUMMARY.md', '- [B](b.md)\n');
-      final outline = BookOutlineReader.read(
-        temp.path,
-        '',
-        [_note('a.md'), _note('b.md'), _note('.pullread-book.json')],
+      write(
+        '.pullread-book.json',
+        '{"title":"显式","chapters":[{"title":"A","path":"a.md"}]}',
       );
+      write('SUMMARY.md', '- [B](b.md)\n');
+      final outline = BookOutlineReader.read(temp.path, '', [
+        _note('a.md'),
+        _note('b.md'),
+        _note('.pullread-book.json'),
+      ]);
       expect(outline!.source, BookOutlineSource.manifest);
       expect(outline.title, '显式');
       expect(outline.chapters.single.path, 'a.md');
@@ -125,7 +126,9 @@ void main() {
 
     test('没有清单时回退 _sidebar.md', () {
       write('_sidebar.md', '# 侧栏\n\n* [起步](start.md)\n');
-      final outline = BookOutlineReader.read(temp.path, '', [_note('start.md')]);
+      final outline = BookOutlineReader.read(temp.path, '', [
+        _note('start.md'),
+      ]);
       expect(outline!.source, BookOutlineSource.sidebar);
       expect(outline.title, '侧栏');
       expect(outline.chapters.single.path, 'start.md');
@@ -144,11 +147,7 @@ void main() {
         ),
       ]);
 
-      final outline = BookOutlineReader.read(
-        temp.path,
-        '',
-        [_note('a.md')],
-      );
+      final outline = BookOutlineReader.read(temp.path, '', [_note('a.md')]);
       expect(outline!.source, BookOutlineSource.user);
       expect(outline.title, '我的书');
       expect(outline.chapters, hasLength(1));
@@ -162,17 +161,14 @@ void main() {
         UserBook(
           id: '1',
           title: '我的书',
-          chapters: const [
-            UserChapter(path: 'gone.md', title: '已删除'),
-          ],
+          chapters: const [UserChapter(path: 'gone.md', title: '已删除')],
         ),
       ]);
 
-      final outline = BookOutlineReader.read(
-        temp.path,
-        '',
-        [_note('a.md'), _note('SUMMARY.md')],
-      );
+      final outline = BookOutlineReader.read(temp.path, '', [
+        _note('a.md'),
+        _note('SUMMARY.md'),
+      ]);
       expect(outline!.source, BookOutlineSource.user);
       expect(outline.title, '我的书');
       expect(outline.chapters, isEmpty);
@@ -200,16 +196,20 @@ void main() {
   group('路径安全', () {
     test('拒绝越出仓库根', () {
       expect(
-        BookOutlineReader.normalizeChapterPath('../../secret.md',
-            basePath: 'book'),
+        BookOutlineReader.normalizeChapterPath(
+          '../../secret.md',
+          basePath: 'book',
+        ),
         isNull,
       );
     });
 
     test('允许引用同仓库其他目录', () {
       expect(
-        BookOutlineReader.normalizeChapterPath('../shared/a.md',
-            basePath: 'book'),
+        BookOutlineReader.normalizeChapterPath(
+          '../shared/a.md',
+          basePath: 'book',
+        ),
         'shared/a.md',
       );
     });
@@ -235,8 +235,10 @@ void main() {
     test('清单目录与仓库根都可切换，显式来源优先', () {
       write('SUMMARY.md', '- [A](a.md)\n');
       write('books/one/SUMMARY.md', '- [B](b.md)\n');
-      write('books/two/.pullread-book.json',
-          '{"title":"二","chapters":[{"path":"c.md"}]}');
+      write(
+        'books/two/.pullread-book.json',
+        '{"title":"二","chapters":[{"path":"c.md"}]}',
+      );
       final files = [
         _note('a.md'),
         _note('books/one/b.md'),

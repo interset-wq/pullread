@@ -28,14 +28,13 @@ void main() {
     String title = '章节',
     DateTime? at,
     int? heading,
-  }) =>
-      Bookmark(
-        relativePath: path,
-        fraction: fraction,
-        title: title,
-        headingIndex: heading,
-        createdAt: at ?? DateTime.now(),
-      );
+  }) => Bookmark(
+    relativePath: path,
+    fraction: fraction,
+    title: title,
+    headingIndex: heading,
+    createdAt: at ?? DateTime.now(),
+  );
 
   test('adds and lists newest first', () {
     final early = DateTime(2026, 10, 1, 9);
@@ -62,8 +61,12 @@ void main() {
     for (var i = 0; i < 105; i++) {
       RepoMeta.addBookmark(
         repo.path,
-        bookmark('a$i.md', 0.5, title: '第 $i 条',
-            at: DateTime(2026, 1, 1).add(Duration(minutes: i))),
+        bookmark(
+          'a$i.md',
+          0.5,
+          title: '第 $i 条',
+          at: DateTime(2026, 1, 1).add(Duration(minutes: i)),
+        ),
       );
     }
     final list = RepoMeta.readBookmarks(repo.path);

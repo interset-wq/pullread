@@ -1,10 +1,6 @@
 /// 电子书章节：路径相对仓库根，统一使用 `/`。
 class BookChapter {
-  const BookChapter({
-    required this.title,
-    required this.path,
-    this.depth = 0,
-  });
+  const BookChapter({required this.title, required this.path, this.depth = 0});
 
   final String title;
   final String path;

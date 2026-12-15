@@ -48,9 +48,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: buildRepoImage('ARCH.SVG', baseDir: repo.path),
-        ),
+        home: Scaffold(body: buildRepoImage('ARCH.SVG', baseDir: repo.path)),
       ),
     );
     await tester.pump();

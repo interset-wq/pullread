@@ -14,7 +14,8 @@ void main() {
 
   group('normalizeHtmlImages: block-level HTML', () {
     test('converts a simple HTML table to a Markdown table', () {
-      const src = '<table><tr><th>A</th><th>B</th></tr>'
+      const src =
+          '<table><tr><th>A</th><th>B</th></tr>'
           '<tr><td>1</td><td>2</td></tr></table>';
       final out = normalizeHtmlImages(src);
       expect(out, contains('| A | B |'));
@@ -24,7 +25,8 @@ void main() {
     });
 
     test('complex table falls back to stripped per-row text', () {
-      const src = '<table><tr><td rowspan="2">x</td><td>y</td></tr>'
+      const src =
+          '<table><tr><td rowspan="2">x</td><td>y</td></tr>'
           '<tr><td>z</td></tr></table>';
       final out = normalizeHtmlImages(src);
       expect(out.contains('<t'), isFalse, reason: out);
@@ -33,7 +35,8 @@ void main() {
     });
 
     test('converts ul and ol lists', () {
-      const src = '<ul><li>甲</li><li>乙</li></ul>\n'
+      const src =
+          '<ul><li>甲</li><li>乙</li></ul>\n'
           '<ol><li>第一</li><li>第二</li></ol>';
       final out = normalizeHtmlImages(src);
       expect(out, contains('- 甲'));
@@ -44,7 +47,8 @@ void main() {
     });
 
     test('nested lists keep hierarchy via indentation', () {
-      const src = '<ul><li>外层<ul><li>内层</li></ul></li>'
+      const src =
+          '<ul><li>外层<ul><li>内层</li></ul></li>'
           '<li>兄弟</li></ul>';
       final out = normalizeHtmlImages(src);
       expect(out, contains('- 外层'));
@@ -62,7 +66,8 @@ void main() {
     });
 
     test('HTML inside fenced code blocks is left untouched', () {
-      const src = '```\n<table><tr><td>x</td></tr></table>\n<ul><li>y</li></ul>\n```';
+      const src =
+          '```\n<table><tr><td>x</td></tr></table>\n<ul><li>y</li></ul>\n```';
       final out = normalizeHtmlImages(src);
       expect(out, contains('<table><tr><td>x</td></tr></table>'));
       expect(out, contains('<ul><li>y</li></ul>'));
@@ -139,7 +144,8 @@ void main() {
     });
 
     test('entities are decoded in lists, headings and quotes', () {
-      const src = '<ul><li>A &amp; B &gt; C</li></ul>\n'
+      const src =
+          '<ul><li>A &amp; B &gt; C</li></ul>\n'
           '<h2>标题 &quot;引用&quot;</h2>\n'
           '<blockquote>&lt;tag&gt; 与 &#39;单引号&#39;</blockquote>';
       final out = normalizeHtmlImages(src);
@@ -150,7 +156,8 @@ void main() {
     });
 
     test('pre becomes a fenced code block with language', () {
-      const src = '<pre><code class="language-dart">void main() {'
+      const src =
+          '<pre><code class="language-dart">void main() {'
           '\n  print(&quot;hi&quot;);\n}</code></pre>';
       final out = normalizeHtmlImages(src);
       expect(out, contains('```dart'));
@@ -167,7 +174,8 @@ void main() {
     });
 
     test('html inside pre is kept as code text, not converted', () {
-      const src = '<pre><code>&lt;div&gt;&lt;img src="x.png"&gt;&lt;/div&gt;</code></pre>';
+      const src =
+          '<pre><code>&lt;div&gt;&lt;img src="x.png"&gt;&lt;/div&gt;</code></pre>';
       final out = normalizeHtmlImages(src);
       expect(out, contains('<div><img src="x.png"></div>'));
       expect(out.contains('![](x.png)'), isFalse, reason: out);
@@ -181,7 +189,8 @@ void main() {
     });
 
     test('table with thead/tbody still converts', () {
-      const src = '<table><thead><tr><th>H1</th><th>H2</th></tr></thead>'
+      const src =
+          '<table><thead><tr><th>H1</th><th>H2</th></tr></thead>'
           '<tbody><tr><td>a</td><td>b</td></tr></tbody></table>';
       final out = normalizeHtmlImages(src);
       expect(out, contains('| H1 | H2 |'));
@@ -243,7 +252,8 @@ void main() {
     });
 
     test('dl/dt/dd becomes bold term with indented definition', () {
-      const src = '<dl><dt>术语</dt><dd>这是解释</dd>'
+      const src =
+          '<dl><dt>术语</dt><dd>这是解释</dd>'
           '<dt>第二项</dt><dd>第二个解释</dd></dl>';
       final out = normalizeHtmlImages(src);
       expect(out, contains('**术语**'));

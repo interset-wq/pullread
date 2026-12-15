@@ -60,11 +60,7 @@ class BookEditorPage extends StatefulWidget {
       }
       final depth = inside.split('/').length - 1;
       chapters.add(
-        UserChapter(
-          path: path,
-          title: chapterTitleForPath(path),
-          depth: depth,
-        ),
+        UserChapter(path: path, title: chapterTitleForPath(path), depth: depth),
       );
     }
     chapters.sort(
@@ -222,10 +218,10 @@ class _BookEditorPageState extends State<BookEditorPage> {
                     value: picked.contains(path),
                     onChanged: value
                         ? (checked) => setDialogState(() {
-                              checked == true
-                                  ? picked.add(path)
-                                  : picked.remove(path);
-                            })
+                            checked == true
+                                ? picked.add(path)
+                                : picked.remove(path);
+                          })
                         : null,
                     dense: true,
                     title: Text(
@@ -295,9 +291,8 @@ class _BookEditorPageState extends State<BookEditorPage> {
     books.removeWhere((book) => book.id == id);
     if (!UserBookStore.save(source.path, books)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('删除失败：书单文件无法写入')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('删除失败：书单文件无法写入')));
       return;
     }
     if (mounted) Navigator.pop(context);
@@ -323,9 +318,8 @@ class _BookEditorPageState extends State<BookEditorPage> {
     books.add(book);
     if (!UserBookStore.save(source.path, books)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('保存失败：书单文件无法写入')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('保存失败：书单文件无法写入')));
       return;
     }
     if (mounted) Navigator.pop(context, book);
@@ -430,10 +424,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
                     value: null,
                     child: Text('默认（docs/doc）'),
                   ),
-                  const DropdownMenuItem(
-                    value: '',
-                    child: Text('整个仓库'),
-                  ),
+                  const DropdownMenuItem(value: '', child: Text('整个仓库')),
                   for (final dir in _scanDirOptions())
                     DropdownMenuItem(value: dir, child: Text(dir)),
                 ],
@@ -443,10 +434,10 @@ class _BookEditorPageState extends State<BookEditorPage> {
                 onPressed: _loadingFiles || _files.isEmpty
                     ? null
                     : () => setState(() {
-                          _chapters
-                            ..clear()
-                            ..addAll(_scanDocDirs());
-                        }),
+                        _chapters
+                          ..clear()
+                          ..addAll(_scanDocDirs());
+                      }),
                 icon: const Icon(Icons.auto_stories_outlined),
                 label: const Text('按此范围扫描'),
               ),
@@ -466,8 +457,8 @@ class _BookEditorPageState extends State<BookEditorPage> {
             _loadingFiles
                 ? '正在读取文件列表…'
                 : _files.isEmpty
-                    ? '来源里没有 Markdown 文件'
-                    : '共 ${_chapters.length} 章，长按拖动调整顺序',
+                ? '来源里没有 Markdown 文件'
+                : '共 ${_chapters.length} 章，长按拖动调整顺序',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

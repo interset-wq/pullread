@@ -68,9 +68,8 @@ class _BookmarksPageState extends State<BookmarksPage> {
     );
     if (!file.existsSync()) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('文件已不存在，可点右侧删除这条书签')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('文件已不存在，可点右侧删除这条书签')));
       return;
     }
     final stat = file.statSync();
@@ -90,9 +89,11 @@ class _BookmarksPageState extends State<BookmarksPage> {
   void _delete(_BookmarkGroup group, Bookmark bookmark) {
     RepoMeta.removeBookmark(group.root.path, bookmark);
     setState(() {
-      group.items.removeWhere((b) =>
-          b.relativePath == bookmark.relativePath &&
-          b.createdAt == bookmark.createdAt);
+      group.items.removeWhere(
+        (b) =>
+            b.relativePath == bookmark.relativePath &&
+            b.createdAt == bookmark.createdAt,
+      );
       _groups = _groups.where((g) => g.items.isNotEmpty).toList();
     });
     ScaffoldMessenger.of(context).showSnackBar(
@@ -104,17 +105,15 @@ class _BookmarksPageState extends State<BookmarksPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_total > 0 ? '书签（$_total）' : '书签'),
-      ),
+      appBar: AppBar(title: Text(_total > 0 ? '书签（$_total）' : '书签')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _groups.isEmpty
-              ? _emptyState(theme)
-              : ListView.builder(
-                  itemCount: _rows.length,
-                  itemBuilder: (context, i) => _rows[i],
-                ),
+          ? _emptyState(theme)
+          : ListView.builder(
+              itemCount: _rows.length,
+              itemBuilder: (context, i) => _rows[i],
+            ),
     );
   }
 
@@ -163,11 +162,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
         size: 20,
         color: theme.colorScheme.primary,
       ),
-      title: Text(
-        bookmark.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: Text(bookmark.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         '$fileName · ${(bookmark.fraction * 100).round()}%',
         maxLines: 1,
@@ -183,28 +178,28 @@ class _BookmarksPageState extends State<BookmarksPage> {
   }
 
   Widget _emptyState(ThemeData theme) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.bookmark_border,
-                size: 48,
-                color: theme.colorScheme.outline,
-              ),
-              const SizedBox(height: 12),
-              Text('还没有书签', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 6),
-              Text(
-                '在阅读页菜单里点「在此处加书签」，就会出现在这里。',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.bookmark_border,
+            size: 48,
+            color: theme.colorScheme.outline,
           ),
-        ),
-      );
+          const SizedBox(height: 12),
+          Text('还没有书签', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            '在阅读页菜单里点「在此处加书签」，就会出现在这里。',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

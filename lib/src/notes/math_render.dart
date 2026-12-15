@@ -171,16 +171,12 @@ class MathNode extends SpanNode {
       // 行内公式保持随文流式排版
       final Widget child = display
           ? LayoutBuilder(
-              builder: (context, constraints) =>
-                  constraints.maxWidth.isFinite
-                      ? HScrollbar(bottomPadding: 2, child: math)
-                      : math,
+              builder: (context, constraints) => constraints.maxWidth.isFinite
+                  ? HScrollbar(bottomPadding: 2, child: math)
+                  : math,
             )
           : math;
-      return WidgetSpan(
-        alignment: PlaceholderAlignment.middle,
-        child: child,
-      );
+      return WidgetSpan(alignment: PlaceholderAlignment.middle, child: child);
     } on Object {
       // 解析失败时回退为等宽文本，避免整页崩溃
       return TextSpan(

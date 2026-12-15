@@ -52,7 +52,9 @@ void main() {
         binding.reportData ??= <String, dynamic>{};
         binding.reportData!['perf_$lineCount'] = row;
         // ignore: avoid_print
-        print('PERF|${row.entries.map((e) => '${e.key}=${e.value}').join('|')}');
+        print(
+          'PERF|${row.entries.map((e) => '${e.key}=${e.value}').join('|')}',
+        );
       },
     );
   }
@@ -139,13 +141,13 @@ Future<Map<String, Object>> _runCase(
 }
 
 Widget _app(NoteFile note, String repoRoot) => MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF4C8F56),
-      ),
-      home: MarkdownViewerPage(note: note, repoRoot: repoRoot),
-    );
+  debugShowCheckedModeBanner: false,
+  theme: ThemeData(
+    useMaterial3: true,
+    colorSchemeSeed: const Color(0xFF4C8F56),
+  ),
+  home: MarkdownViewerPage(note: note, repoRoot: repoRoot),
+);
 
 class _Stats {
   const _Stats(this.count, this.p50, this.p95, this.jankPct);
@@ -185,8 +187,10 @@ List<String> buildPerfDocumentLines(int targetLines) {
       ..add('');
     for (var p = 1; p <= 5 && lines.length < targetLines; p++) {
       lines
-        ..add('这是第 $section 节的第 $p 段正文，用来模拟真实笔记里的中文长段落，'
-            '包含行内代码 `flutter analyze` 与**加粗**、*斜体*。')
+        ..add(
+          '这是第 $section 节的第 $p 段正文，用来模拟真实笔记里的中文长段落，'
+          '包含行内代码 `flutter analyze` 与**加粗**、*斜体*。',
+        )
         ..add('')
         ..add('A mixed paragraph with English words and 中文，用来测中英混排的行高与断行。')
         ..add('');

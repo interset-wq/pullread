@@ -35,10 +35,7 @@ class IosFolderAccess {
     final raw = await _channel.invokeMapMethod<String, Object?>('pickFolder');
     final path = raw?['path'] as String?;
     if (path == null || path.isEmpty) return null;
-    return ScopedFolder(
-      path: path,
-      bookmark: raw?['bookmark'] as String?,
-    );
+    return ScopedFolder(path: path, bookmark: raw?['bookmark'] as String?);
   }
 
   /// 开始访问 [name] 对应的文件夹，返回解析后的路径。
@@ -50,16 +47,13 @@ class IosFolderAccess {
     String? bookmark,
   }) async {
     if (!_supported) return null;
-    final raw = await _channel.invokeMapMethod<String, Object?>(
-      'startAccess',
-      {'name': name, 'bookmark': bookmark},
-    );
+    final raw = await _channel.invokeMapMethod<String, Object?>('startAccess', {
+      'name': name,
+      'bookmark': bookmark,
+    });
     final path = raw?['path'] as String?;
     if (path == null || path.isEmpty) return null;
-    return ScopedFolder(
-      path: path,
-      bookmark: raw?['bookmark'] as String?,
-    );
+    return ScopedFolder(path: path, bookmark: raw?['bookmark'] as String?);
   }
 
   /// 结束访问（必须与 [startAccess] 成对调用）。

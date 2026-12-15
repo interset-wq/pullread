@@ -70,8 +70,11 @@ void main() {
 
     await prefs.addSearchHistory('q5');
     expect(prefs.searchHistory.first, 'q5');
-    expect(prefs.searchHistory.where((e) => e == 'q5').length, 1,
-        reason: '重复查询应去重并移到最前');
+    expect(
+      prefs.searchHistory.where((e) => e == 'q5').length,
+      1,
+      reason: '重复查询应去重并移到最前',
+    );
 
     await prefs.removeSearchHistory('q5');
     expect(prefs.searchHistory.contains('q5'), isFalse);

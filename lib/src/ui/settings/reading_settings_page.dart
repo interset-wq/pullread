@@ -129,7 +129,8 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
           ),
           SettingsSection(
             title: '渲染引擎',
-            help: '网页渲染使用内置的 markdown-it + KaTeX 前端，复杂 HTML、'
+            help:
+                '网页渲染使用内置的 markdown-it + KaTeX 前端，复杂 HTML、'
                 '表格与公式更接近浏览器效果；原生渲染是兼容回退。',
             children: [
               SettingsAnchor(
@@ -150,7 +151,8 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                           const Expanded(child: Text('正文渲染')),
                           SettingsHelpButton(
                             title: '渲染引擎',
-                            message: '网页渲染：离线 WebView 前端，兼容任意 HTML、'
+                            message:
+                                '网页渲染：离线 WebView 前端，兼容任意 HTML、'
                                 'KaTeX 公式与 GitHub 提示块；电子书章节与'
                                 '分屏仍走原生渲染。\n'
                                 '原生渲染：Flutter 组件绘制，支持 mermaid 图表'

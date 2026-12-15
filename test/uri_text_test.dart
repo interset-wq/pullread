@@ -31,9 +31,6 @@ void main() {
       rootPath: 'docs',
     );
     expect(chapters, hasLength(2));
-    expect(
-      chapters.first.path,
-      'docs/chapter1/第一章 初识智能体.md',
-    );
+    expect(chapters.first.path, 'docs/chapter1/第一章 初识智能体.md');
   });
 }

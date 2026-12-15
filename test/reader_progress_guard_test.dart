@@ -16,8 +16,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('restore animation does not overwrite saved progress',
-      (tester) async {
+  testWidgets('restore animation does not overwrite saved progress', (
+    tester,
+  ) async {
     final repo = Directory.systemTemp.createTempSync('reader-progress-guard');
     addTearDown(() {
       try {
@@ -26,8 +27,7 @@ void main() {
         // 忽略句柄占用
       }
     });
-    final paragraphs =
-        List.generate(120, (i) => '段落 $i：足够长的正文，撑出可滚动的长文。');
+    final paragraphs = List.generate(120, (i) => '段落 $i：足够长的正文，撑出可滚动的长文。');
     final file = File('${repo.path}${Platform.pathSeparator}long.md')
       ..writeAsStringSync('# 标题\n\n${paragraphs.join('\n\n')}\n');
     // 读到 90%，没有标题锚点（走纯比例恢复，用 animateTo）
@@ -42,7 +42,9 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.pumpWidget(
-        MaterialApp(home: MarkdownViewerPage(note: note, repoRoot: repo.path)),
+        MaterialApp(
+          home: MarkdownViewerPage(note: note, repoRoot: repo.path),
+        ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
@@ -51,8 +53,7 @@ void main() {
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 16));
       final (frame, _) = RepoMeta.readProgressInfo(repo.path, 'long.md');
-      expect(frame, closeTo(0.9, 0.001),
-          reason: '第 $i 帧把恢复动画的中途位置写成了阅读进度');
+      expect(frame, closeTo(0.9, 0.001), reason: '第 $i 帧把恢复动画的中途位置写成了阅读进度');
     }
     final (after, _) = RepoMeta.readProgressInfo(repo.path, 'long.md');
     expect(after, closeTo(0.9, 0.001));

@@ -48,23 +48,26 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   List<_SearchSource>? _sourcesCache;
 
   List<_SearchSource> get _sources => _sourcesCache ??= () {
-        final out = <_SearchSource>[];
-        for (final repo in widget.repos) {
-          out.add(_SearchSource(
-            name: repo.path.split(Platform.pathSeparator).last,
-            root: repo,
-          ));
-        }
-        for (final local in widget.locals) {
-          out.add(_SearchSource(
-            // 本地镜像总带「本地」前缀：与同名 Git 仓库区分。
-            name:
-                '本地 · ${local.path.split(Platform.pathSeparator).last}',
-            root: local,
-          ));
-        }
-        return out;
-      }();
+    final out = <_SearchSource>[];
+    for (final repo in widget.repos) {
+      out.add(
+        _SearchSource(
+          name: repo.path.split(Platform.pathSeparator).last,
+          root: repo,
+        ),
+      );
+    }
+    for (final local in widget.locals) {
+      out.add(
+        _SearchSource(
+          // 本地镜像总带「本地」前缀：与同名 Git 仓库区分。
+          name: '本地 · ${local.path.split(Platform.pathSeparator).last}',
+          root: local,
+        ),
+      );
+    }
+    return out;
+  }();
 
   @override
   void dispose() {
@@ -122,8 +125,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       }
       if (!mounted || seq != _seq) return;
       merged.addAll([
-        for (final hit in hits)
-          _GlobalHit(source: source, result: hit),
+        for (final hit in hits) _GlobalHit(source: source, result: hit),
       ]);
       // 逐来源更新：先搜完的来源先出结果，不必等全部结束
       setState(() => _hits = List.of(merged));
@@ -223,9 +225,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                 onSelected: (selected) {
                   setState(() {
                     final next = Set.of(_selectedRepos);
-                    selected
-                        ? next.add(source.name)
-                        : next.remove(source.name);
+                    selected ? next.add(source.name) : next.remove(source.name);
                     _selectedRepos = next;
                   });
                   // 改过滤条件立即重跑，否则要再改一次查询才生效
@@ -279,8 +279,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                     _controller.text = item;
                     _onChanged(item);
                   },
-                  onDeleted: () =>
-                      AppPrefs.instance?.removeSearchHistory(item),
+                  onDeleted: () => AppPrefs.instance?.removeSearchHistory(item),
                 ),
             ],
           ),
@@ -307,9 +306,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       );
     }
     final visible = _hits
-        .where((hit) =>
-            _selectedRepos.isEmpty ||
-            _selectedRepos.contains(hit.source.name))
+        .where(
+          (hit) =>
+              _selectedRepos.isEmpty ||
+              _selectedRepos.contains(hit.source.name),
+        )
         .toList();
     final items = <Widget>[];
     String? lastSource;
@@ -344,7 +345,10 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         ),
       );
     }
-    return ListView(padding: const EdgeInsets.only(bottom: 32), children: items);
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: items,
+    );
   }
 
   Widget _hitTile(ThemeData theme, _GlobalHit hit) {

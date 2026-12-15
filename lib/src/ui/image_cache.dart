@@ -213,7 +213,8 @@ class ImageDiskCache {
       total += f.size;
     }
     if (total <= maxBytes) return const [];
-    final sorted = [...files]..sort((a, b) => a.modifiedMs.compareTo(b.modifiedMs));
+    final sorted = [...files]
+      ..sort((a, b) => a.modifiedMs.compareTo(b.modifiedMs));
     final out = <String>[];
     for (final f in sorted) {
       if (total <= maxBytes) break;

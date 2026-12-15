@@ -47,10 +47,11 @@ class GitSyncService {
     _prepareTarget(targetPath, parentDir: parentDir.path);
     final url = repo.cloneUrl;
     final port = ReceivePort();
-    final isolate = await Isolate.spawn(
-      _cloneEntry,
-      <Object?>[url, targetPath, port.sendPort],
-    );
+    final isolate = await Isolate.spawn(_cloneEntry, <Object?>[
+      url,
+      targetPath,
+      port.sendPort,
+    ]);
     var ok = false;
     // true = 克隆 isolate 可能正停在 libgit2 原生代码里（传输进行中），
     // 不能用 immediate kill 打断，否则进程崩溃（app 直接退出）
@@ -83,9 +84,7 @@ class GitSyncService {
     } on TimeoutException {
       // 超时同样发生在原生克隆阻塞期间，走优雅终止
       inNative = true;
-      throw const SyncException(
-        '克隆超时（5 分钟）：网络过慢或仓库过大，请重试',
-      );
+      throw const SyncException('克隆超时（5 分钟）：网络过慢或仓库过大，请重试');
     } on SyncException {
       rethrow;
     } on Object catch (e) {
@@ -187,11 +186,7 @@ class GitSyncService {
         stats.receivedBytes,
       ]),
     );
-    final r = Repository.clone(
-      url: url,
-      localPath: path,
-      callbacks: callbacks,
-    );
+    final r = Repository.clone(url: url, localPath: path, callbacks: callbacks);
     r.free();
   }
 
@@ -326,9 +321,7 @@ class GitSyncService {
             type: GitBranch.remote,
           );
         } on Object {
-          throw SyncException(
-            '本地没有分支“$branch”的远端引用，请先同步一次再切换',
-          );
+          throw SyncException('本地没有分支“$branch”的远端引用，请先同步一次再切换');
         }
         final commit = Commit.lookup(repo: r, oid: remote.target);
         try {
@@ -343,10 +336,7 @@ class GitSyncService {
         Checkout.reference(
           repo: r,
           name: 'refs/heads/$branch',
-          strategy: const {
-            GitCheckout.force,
-            GitCheckout.recreateMissing,
-          },
+          strategy: const {GitCheckout.force, GitCheckout.recreateMissing},
         );
         r.setHead('refs/heads/$branch');
         // Checkout 只更新工作区，不清理「新分支里不存在」的旧文件；
@@ -403,7 +393,6 @@ class GitSyncService {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
   }
-
 
   /// 远端状态：fetch 之后统计本地落后多少个提交，**不移动本地分支**。
   ///
@@ -574,11 +563,7 @@ class GitSyncService {
       final localOid = head.target;
       head.free();
       final localRef = Reference.lookup(repo: r, name: 'refs/heads/$branch');
-      Reference.setTarget(
-        repo: r,
-        name: localRef.name,
-        target: remoteOid,
-      );
+      Reference.setTarget(repo: r, name: localRef.name, target: remoteOid);
       _checkoutHead(r);
       return PullOutcome(
         PullResult.fastForwarded,
@@ -649,10 +634,13 @@ class GitSyncService {
     if (!dir.existsSync()) return;
     if (Platform.isWindows) {
       final winPath = path.replaceAll('/', Platform.pathSeparator);
-      final res = await Process.run(
-        'cmd.exe',
-        ['/c', 'rmdir', '/s', '/q', winPath],
-      );
+      final res = await Process.run('cmd.exe', [
+        '/c',
+        'rmdir',
+        '/s',
+        '/q',
+        winPath,
+      ]);
       if (dir.existsSync()) {
         throw SyncException('删除失败: ${res.stderr}');
       }
@@ -677,8 +665,9 @@ class CloneProgress {
   final int receivedBytes;
 
   /// 0~1；totalObjects 未知（0）时返回 null，UI 显示不确定进度。
-  double? get fraction =>
-      totalObjects > 0 ? (receivedObjects / totalObjects).clamp(0.0, 1.0) : null;
+  double? get fraction => totalObjects > 0
+      ? (receivedObjects / totalObjects).clamp(0.0, 1.0)
+      : null;
 }
 
 /// 克隆取消令牌：UI 置位后，下一条进度消息到达时终止克隆并清理目录。

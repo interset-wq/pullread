@@ -44,9 +44,10 @@ String _preToFence(String html) {
     r'''<code\b[^>]*class=["'](?:language-|lang-)([\w+#-]+)''',
     caseSensitive: false,
   ).firstMatch(html)?.group(1);
-  final fenceMatch =
-      RegExp(r'<pre\b[^>]*>([\s\S]*?)(?:</pre\s*>|$)', caseSensitive: false)
-          .firstMatch(html);
+  final fenceMatch = RegExp(
+    r'<pre\b[^>]*>([\s\S]*?)(?:</pre\s*>|$)',
+    caseSensitive: false,
+  ).firstMatch(html);
   final inner = (fenceMatch?.group(1) ?? '')
       .replaceAll(RegExp(r'</?code\b[^>]*>', caseSensitive: false), '')
       .replaceAll(RegExp(r'<[^>]+>'), '');
@@ -69,9 +70,7 @@ String normalizeHtmlImages(String md) {
     out
       ..write(_normalizeHtmlImagesPlain(seg))
       ..write(
-        m.group(0)!.startsWith('<pre')
-            ? _preToFence(m.group(0)!)
-            : m.group(0)!,
+        m.group(0)!.startsWith('<pre') ? _preToFence(m.group(0)!) : m.group(0)!,
       );
     cursor = m.end;
   }
@@ -82,15 +81,12 @@ String normalizeHtmlImages(String md) {
 /// 常见 HTML 实体解码（含十进制/十六进制数字实体）；`&amp;` 最后替换，
 /// 避免二次解码。README 正文里 `&amp; &lt; &gt; &quot; &#39; &nbsp;` 最常见。
 String _decodeEntities(String s) {
-  var text = s.replaceAllMapped(
-    RegExp(r'&#x([0-9a-fA-F]+);|&#(\d+);'),
-    (m) {
-      final code = m.group(1) != null
-          ? int.parse(m.group(1)!, radix: 16)
-          : int.parse(m.group(2)!);
-      return String.fromCharCode(code);
-    },
-  );
+  var text = s.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);|&#(\d+);'), (m) {
+    final code = m.group(1) != null
+        ? int.parse(m.group(1)!, radix: 16)
+        : int.parse(m.group(2)!);
+    return String.fromCharCode(code);
+  });
   return text
       .replaceAll('&nbsp;', ' ')
       .replaceAll('&lt;', '<')
@@ -262,10 +258,7 @@ String _convertHtmlBlocks(String md) {
   var text = md;
 
   // HTML 注释直接丢弃（正文里没有阅读价值；代码保护段内不经过这里）
-  text = text.replaceAll(
-    RegExp(r'<!--[\s\S]*?-->', caseSensitive: false),
-    '',
-  );
+  text = text.replaceAll(RegExp(r'<!--[\s\S]*?-->', caseSensitive: false), '');
 
   // 表格：规整表格降级为 Markdown 表格；复杂表格剥壳保留行文本
   text = text.replaceAllMapped(
@@ -354,7 +347,10 @@ String _convertHtmlBlocks(String md) {
 
   // 引用块：内容逐行加 "> "
   text = text.replaceAllMapped(
-    RegExp(r'<blockquote\b[^>]*>([\s\S]*?)</blockquote\s*>', caseSensitive: false),
+    RegExp(
+      r'<blockquote\b[^>]*>([\s\S]*?)</blockquote\s*>',
+      caseSensitive: false,
+    ),
     (m) {
       final lines = m
           .group(1)!
@@ -397,14 +393,8 @@ String _stripInlineHtml(String s) =>
 
 /// 复杂表格（rowspan/colspan 等）的回退：剥掉标签，每行一行文本。
 String _htmlTableFallbackText(String html) => html
-    .replaceAllMapped(
-      RegExp(r'</tr\s*>', caseSensitive: false),
-      (m) => '\n',
-    )
-    .replaceAllMapped(
-      RegExp(r'</t[hd]\s*>', caseSensitive: false),
-      (m) => ' ',
-    )
+    .replaceAllMapped(RegExp(r'</tr\s*>', caseSensitive: false), (m) => '\n')
+    .replaceAllMapped(RegExp(r'</t[hd]\s*>', caseSensitive: false), (m) => ' ')
     .replaceAll(RegExp(r'<[^>]+>'), '')
     .split('\n')
     .map((l) => _decodeEntities(l.replaceAll(RegExp(r'\s+'), ' ').trim()))
@@ -425,13 +415,11 @@ String _htmlListToMarkdown(String tag, String body) {
   for (var i = 0; i < matches.length; i++) {
     // 条目以下一个 <li> 开标签为界（浏览器式自动闭合）；内容里的
     // 行内标签不是边界。仅当条目以 </li> 收尾时吃掉闭合标签。
-    final rawEnd =
-        i + 1 < matches.length ? matches[i + 1].start : body.length;
+    final rawEnd = i + 1 < matches.length ? matches[i + 1].start : body.length;
     items.add(
-      body.substring(matches[i].end, rawEnd).replaceFirst(
-            RegExp(r'</li\s*>\s*$', caseSensitive: false),
-            '',
-          ),
+      body
+          .substring(matches[i].end, rawEnd)
+          .replaceFirst(RegExp(r'</li\s*>\s*$', caseSensitive: false), ''),
     );
   }
   if (items.isEmpty) return '';
@@ -473,8 +461,9 @@ String _convertHtmlTags(String md) {
     RegExp(r'<h([1-6])\b[^>]*>([\s\S]*?)</h\1\s*>', caseSensitive: false),
     (m) {
       final level = int.parse(m.group(1)!);
-      final inner =
-          _decodeEntities(m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').trim());
+      final inner = _decodeEntities(
+        m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').trim(),
+      );
       return '\n\n${'#' * level} $inner\n\n';
     },
   );

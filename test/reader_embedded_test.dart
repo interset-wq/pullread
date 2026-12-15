@@ -11,9 +11,8 @@ void main() {
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('pullread-reader-embedded-');
-    File('${temp.path}${Platform.pathSeparator}note.md').writeAsStringSync(
-      '# 标题\n\n正文内容',
-    );
+    File('${temp.path}${Platform.pathSeparator}note.md')
+        .writeAsStringSync('# 标题\n\n正文内容');
     note = NoteScanner().scan(temp.path).single;
   });
 
@@ -36,11 +35,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ReaderPane(
-            note: note,
-            repoRoot: temp.path,
-            embedded: true,
-          ),
+          body: ReaderPane(note: note, repoRoot: temp.path, embedded: true),
         ),
       ),
     );

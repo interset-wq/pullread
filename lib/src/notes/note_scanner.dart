@@ -16,25 +16,101 @@ class NoteScanner {
 
   /// 支持语法高亮查看的代码/文本扩展名。
   static const codeExtensions = {
-    '.dart', '.py', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.kt',
-    '.kts', '.go', '.rs', '.c', '.h', '.cpp', '.cc', '.hpp', '.cs', '.rb',
-    '.php', '.swift', '.m', '.sh', '.bash', '.zsh', '.json', '.yaml', '.yml',
-    '.toml', '.xml', '.html', '.css', '.scss', '.sql', '.r', '.lua', '.pl',
-    '.txt', '.gradle', '.properties', '.cfg', '.ini', '.cmake',
-    '.csv', '.tsv', '.log', '.env', '.diff', '.patch',
+    '.dart',
+    '.py',
+    '.js',
+    '.mjs',
+    '.ts',
+    '.tsx',
+    '.jsx',
+    '.java',
+    '.kt',
+    '.kts',
+    '.go',
+    '.rs',
+    '.c',
+    '.h',
+    '.cpp',
+    '.cc',
+    '.hpp',
+    '.cs',
+    '.rb',
+    '.php',
+    '.swift',
+    '.m',
+    '.sh',
+    '.bash',
+    '.zsh',
+    '.json',
+    '.yaml',
+    '.yml',
+    '.toml',
+    '.xml',
+    '.html',
+    '.css',
+    '.scss',
+    '.sql',
+    '.r',
+    '.lua',
+    '.pl',
+    '.txt',
+    '.gradle',
+    '.properties',
+    '.cfg',
+    '.ini',
+    '.cmake',
+    '.csv',
+    '.tsv',
+    '.log',
+    '.env',
+    '.diff',
+    '.patch',
   };
 
   /// 可直接预览的图片扩展名。
   static const imageExtensions = {
-    '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+    '.bmp',
+    '.svg',
   };
 
   /// 明确的二进制类型：不作为文本兜底展示。
   static const binaryExtensions = {
-    '.exe', '.dll', '.so', '.dylib', '.bin', '.o', '.a', '.lib',
-    '.zip', '.gz', '.tar', '.rar', '.7z', '.jar', '.apk', '.ipa',
-    '.pdf', '.ttf', '.otf', '.woff', '.woff2', '.eot', '.ico',
-    '.mp3', '.mp4', '.avi', '.mov', '.wav', '.flac', '.psd', '.class',
+    '.exe',
+    '.dll',
+    '.so',
+    '.dylib',
+    '.bin',
+    '.o',
+    '.a',
+    '.lib',
+    '.zip',
+    '.gz',
+    '.tar',
+    '.rar',
+    '.7z',
+    '.jar',
+    '.apk',
+    '.ipa',
+    '.pdf',
+    '.ttf',
+    '.otf',
+    '.woff',
+    '.woff2',
+    '.eot',
+    '.ico',
+    '.mp3',
+    '.mp4',
+    '.avi',
+    '.mov',
+    '.wav',
+    '.flac',
+    '.psd',
+    '.class',
   };
 
   /// 未知类型的文本兜底大小上限：小文件按纯文本展示。
@@ -72,7 +148,8 @@ class NoteScanner {
             : '';
         // 图片/已知文本直接收录；未注册类型兜底为小体积纯文本
         // （csv 等），保证任何目录都不会"解析不出文件"。
-        final known = mdExtensions.contains(ext) ||
+        final known =
+            mdExtensions.contains(ext) ||
             codeExtensions.contains(ext) ||
             imageExtensions.contains(ext);
         if (!known) {
@@ -160,9 +237,8 @@ class FrontMatter {
           value
               .split(RegExp(r'[,，]'))
               .map(
-                (t) => t
-                    .trim()
-                    .replaceAll(RegExp('^["\\[\\]]|["\\[\\]]\$'), ''),
+                (t) =>
+                    t.trim().replaceAll(RegExp('^["\\[\\]]|["\\[\\]]\$'), ''),
               )
               .where((t) => t.isNotEmpty),
         );

@@ -176,9 +176,7 @@ class LocalFolderService {
       // 镜像清理失败无碍
     }
     await _saveFolders(
-      (await listFolders())
-          .where((x) => x.uri != folder.uri)
-          .toList(),
+      (await listFolders()).where((x) => x.uri != folder.uri).toList(),
     );
   }
 
@@ -197,7 +195,9 @@ class LocalFolderService {
   @visibleForTesting
   static Future<int> syncInto(LocalFolder folder, Directory target) async {
     if (Platform.isIOS) return _syncIos(folder, target);
-    return Platform.isAndroid ? _syncSaf(folder, target) : _syncFromPath(folder, target);
+    return Platform.isAndroid
+        ? _syncSaf(folder, target)
+        : _syncFromPath(folder, target);
   }
 
   /// iOS：先拿安全作用域授权，再按真实路径镜像。
@@ -265,9 +265,7 @@ class LocalFolderService {
     if (src.existsSync()) {
       await for (final e in src.list(recursive: true, followLinks: false)) {
         if (e is! File) continue;
-        final rel = _key(
-          e.path.substring(src.path.length + 1),
-        );
+        final rel = _key(e.path.substring(src.path.length + 1));
         if (!_isMirrorable(_ext(rel))) continue;
         final stat = e.statSync();
         if (stat.size > maxMirrorBytes) continue;
@@ -275,7 +273,11 @@ class LocalFolderService {
         if (pending.contains(rel)) continue;
         final mirrored = File(_abs(target, rel));
         if (mirrored.existsSync() &&
-            !manifest.needsCopy(rel, stat.size, stat.modified.millisecondsSinceEpoch)) {
+            !manifest.needsCopy(
+              rel,
+              stat.size,
+              stat.modified.millisecondsSinceEpoch,
+            )) {
           continue;
         }
         await _writeMirror(target, rel, await e.readAsBytes());
@@ -328,13 +330,12 @@ class LocalFolderService {
   /// 源文件被删后可能留下空目录，顺手清掉（不影响仍有内容的目录）。
   static void _pruneEmptyDirs(Directory root) {
     try {
-      final dirs = root
-          .listSync(recursive: true, followLinks: false)
-          .whereType<Directory>()
-          .toList()
-        ..sort(
-          (a, b) => _depth(b.path).compareTo(_depth(a.path)),
-        );
+      final dirs =
+          root
+              .listSync(recursive: true, followLinks: false)
+              .whereType<Directory>()
+              .toList()
+            ..sort((a, b) => _depth(b.path).compareTo(_depth(a.path)));
       for (final d in dirs) {
         try {
           if (d.listSync(followLinks: false).isEmpty) d.deleteSync();
@@ -347,8 +348,7 @@ class LocalFolderService {
     }
   }
 
-  static int _depth(String path) =>
-      path.split(Platform.pathSeparator).length;
+  static int _depth(String path) => path.split(Platform.pathSeparator).length;
 
   // ---- 待写回（编辑器保存失败） ---------------------------------------
 
@@ -537,7 +537,7 @@ class LocalFolderService {
       final parentPath = segments.isEmpty
           ? root
           : '$root${Platform.pathSeparator}'
-              '${segments.join(Platform.pathSeparator)}';
+                '${segments.join(Platform.pathSeparator)}';
       // 不替用户在源侧重建目录结构：父目录没了就报失败，留给人工处理
       final parent = Directory(parentPath);
       if (!parent.existsSync()) return false;

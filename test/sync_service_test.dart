@@ -30,9 +30,7 @@ void main() {
     print('cloned to $path');
     expect(Directory(path).existsSync(), isTrue);
 
-    final outcome = await sync.pull(
-      repoDir: Directory(path),
-    );
+    final outcome = await sync.pull(repoDir: Directory(path));
     print('pull result: ${outcome.result}');
     expect(
       outcome.result,
@@ -53,7 +51,8 @@ Future<String> _cloneWithRetry(
       return await sync.clone(repo: repo, parentDir: parent);
     } catch (error) {
       final text = error.toString();
-      final transient = text.contains('GIT_ERROR_NET') ||
+      final transient =
+          text.contains('GIT_ERROR_NET') ||
           text.contains('SSL') ||
           text.contains('Broken pipe') ||
           text.contains('timed out');

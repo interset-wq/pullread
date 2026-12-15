@@ -41,11 +41,7 @@ void main() {
     ]);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: UpdatesPage(
-          sources: [(name: 'notes', root: repoA)],
-        ),
-      ),
+      MaterialApp(home: UpdatesPage(sources: [(name: 'notes', root: repoA)])),
     );
     await tester.pump();
 
@@ -62,7 +58,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     // 打开阅读页后标记已清除
-    expect(RepoMeta.readRecentChanges(repoA.path).containsKey('note.md'), false);
+    expect(
+      RepoMeta.readRecentChanges(repoA.path).containsKey('note.md'),
+      false,
+    );
 
     // 返回收件箱：note.md 从列表消失，另一条还在
     Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
@@ -77,11 +76,7 @@ void main() {
     ]);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: UpdatesPage(
-          sources: [(name: 'notes', root: repoA)],
-        ),
-      ),
+      MaterialApp(home: UpdatesPage(sources: [(name: 'notes', root: repoA)])),
     );
     await tester.pump();
 

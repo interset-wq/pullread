@@ -85,9 +85,7 @@ class _TagPageState extends State<TagPage> {
   List<TaggedFile> get _filtered {
     final files = _files ?? const <TaggedFile>[];
     if (_selected.isEmpty) return files;
-    return files
-        .where((f) => _selected.every(f.tags.contains))
-        .toList();
+    return files.where((f) => _selected.every(f.tags.contains)).toList();
   }
 
   @override
@@ -100,7 +98,9 @@ class _TagPageState extends State<TagPage> {
           IconButton(
             tooltip: _useDirTags ? '目录名当标签：开' : '目录名当标签：关',
             icon: Icon(
-              _useDirTags ? Icons.folder_special_outlined : Icons.folder_off_outlined,
+              _useDirTags
+                  ? Icons.folder_special_outlined
+                  : Icons.folder_off_outlined,
             ),
             onPressed: _toggleDirTags,
           ),
@@ -118,7 +118,12 @@ class _TagPageState extends State<TagPage> {
   Widget _buildBody(ThemeData theme) {
     final error = _error;
     if (error != null) {
-      return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('标签读取失败：$error')));
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text('标签读取失败：$error'),
+        ),
+      );
     }
     final files = _files;
     if (files == null) {

@@ -8,9 +8,8 @@ void main() {
   late Directory root;
 
   setUp(() {
-    root = Directory(
-      'temp/tag-index-${DateTime.now().microsecondsSinceEpoch}',
-    )..createSync(recursive: true);
+    root = Directory('temp/tag-index-${DateTime.now().microsecondsSinceEpoch}')
+      ..createSync(recursive: true);
   });
 
   tearDown(() {
@@ -41,7 +40,9 @@ void main() {
   test('带 BOM 的文件也能解析 front-matter', () {
     final file = File('${root.path}${Platform.pathSeparator}bom.md');
     file.writeAsBytesSync([
-      0xEF, 0xBB, 0xBF,
+      0xEF,
+      0xBB,
+      0xBF,
       ...utf8.encode('---\ntags: [x]\n---\n正文'),
     ]);
     final files = TagIndex.scanSync(roots: [root]);
@@ -64,8 +65,10 @@ void main() {
         .writeAsStringSync('---\ntags: [t2]\n---');
 
     final files = TagIndex.scanSync(roots: [root, other]);
-    expect(files.map((f) => f.repoName).toSet(),
-        {root.path.split(Platform.pathSeparator).last, 'other'});
+    expect(files.map((f) => f.repoName).toSet(), {
+      root.path.split(Platform.pathSeparator).last,
+      'other',
+    });
     expect(files.map((f) => f.tags.single).toSet(), {'t1', 't2'});
   });
 }

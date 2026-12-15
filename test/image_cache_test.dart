@@ -33,43 +33,36 @@ void main() {
         CacheFileInfo(path: path, size: size, modifiedMs: modified);
 
     test('总量未超上限时不淘汰', () {
-      final plan = ImageDiskCache.planEvictions(
-        [file('a', 60, 1), file('b', 30, 2)],
-        maxBytes: 100,
-      );
+      final plan = ImageDiskCache.planEvictions([
+        file('a', 60, 1),
+        file('b', 30, 2),
+      ], maxBytes: 100);
       expect(plan, isEmpty);
     });
 
     test('超上限时从最旧的开始删，删到上限内即停', () {
-      final plan = ImageDiskCache.planEvictions(
-        [
-          file('old', 50, 1),
-          file('mid', 50, 2),
-          file('new', 50, 3),
-        ],
-        maxBytes: 120,
-      );
+      final plan = ImageDiskCache.planEvictions([
+        file('old', 50, 1),
+        file('mid', 50, 2),
+        file('new', 50, 3),
+      ], maxBytes: 120);
       // 150 > 120：删最旧 1 个后 100 ≤ 120
       expect(plan, ['old']);
     });
 
     test('单个大文件超上限时也删（避免永远占满）', () {
-      final plan = ImageDiskCache.planEvictions(
-        [file('huge', 500, 1)],
-        maxBytes: 100,
-      );
+      final plan = ImageDiskCache.planEvictions([
+        file('huge', 500, 1),
+      ], maxBytes: 100);
       expect(plan, ['huge']);
     });
 
     test('多个旧文件需要连续删除', () {
-      final plan = ImageDiskCache.planEvictions(
-        [
-          file('a', 100, 1),
-          file('b', 100, 2),
-          file('c', 100, 3),
-        ],
-        maxBytes: 100,
-      );
+      final plan = ImageDiskCache.planEvictions([
+        file('a', 100, 1),
+        file('b', 100, 2),
+        file('c', 100, 3),
+      ], maxBytes: 100);
       expect(plan, ['a', 'b']);
     });
   });

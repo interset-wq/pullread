@@ -138,9 +138,7 @@ class _StoragePageState extends State<StoragePage> {
         children: [
           Text(
             formatBytes(bytes),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontFeatures: const [],
-            ),
+            style: theme.textTheme.bodyMedium?.copyWith(fontFeatures: const []),
           ),
           if (action != null) ...[
             const SizedBox(width: 4),
@@ -157,15 +155,14 @@ class _StoragePageState extends State<StoragePage> {
     final ok = await _confirm(
       context,
       title: '清理图片缓存',
-      message: '删除所有缓存的网络图片（${formatBytes(_imgCacheBytes)}）？'
+      message:
+          '删除所有缓存的网络图片（${formatBytes(_imgCacheBytes)}）？'
           '之后查看含图文章时会重新下载。',
       confirmText: '清理',
     );
     if (!ok) return;
     final docs = await getApplicationDocumentsDirectory();
-    final dir = Directory(
-      '${docs.path}${Platform.pathSeparator}imgcache',
-    );
+    final dir = Directory('${docs.path}${Platform.pathSeparator}imgcache');
     try {
       if (dir.existsSync()) {
         for (final e in dir.listSync(followLinks: false)) {
@@ -198,9 +195,8 @@ class _StoragePageState extends State<StoragePage> {
     RepoMeta.clearRecents(_reposRoot);
     if (_localRoot.isNotEmpty) RepoMeta.clearRecents(_localRoot);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已清空')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('已清空')));
     await _load();
   }
 

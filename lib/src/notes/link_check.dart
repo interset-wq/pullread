@@ -61,9 +61,12 @@ class LinkChecker {
     bool useDefaults = true,
     List<String> customRules = const [],
   }) {
-    final notes = files ??
-        NoteScanner(useDefaults: useDefaults, customRules: customRules)
-            .scan(repoRoot);
+    final notes =
+        files ??
+        NoteScanner(
+          useDefaults: useDefaults,
+          customRules: customRules,
+        ).scan(repoRoot);
     final broken = <BrokenLink>[];
     for (final note in notes) {
       if (!_isMarkdown(note.extension)) continue;
@@ -78,7 +81,8 @@ class LinkChecker {
         text,
         sourceRelativePath: note.relativePath,
       )) {
-        final path = '$repoRoot${Platform.pathSeparator}'
+        final path =
+            '$repoRoot${Platform.pathSeparator}'
             '${link.target.replaceAll('/', Platform.pathSeparator)}';
         final exists = File(path).existsSync() || Directory(path).existsSync();
         if (exists) continue;
@@ -126,16 +130,11 @@ class LinkChecker {
     String markdown, {
     String sourceRelativePath = '',
   }) {
-    final text = markdown
-        .replaceAll(_fence, '')
-        .replaceAll(_inlineCode, '');
+    final text = markdown.replaceAll(_fence, '').replaceAll(_inlineCode, '');
     final found = <({int at, LocalLink link})>[];
     void take(RegExp re, bool isImage) {
       for (final m in re.allMatches(text)) {
-        final target = resolveTarget(
-          m.group(1)!,
-          fromFile: sourceRelativePath,
-        );
+        final target = resolveTarget(m.group(1)!, fromFile: sourceRelativePath);
         if (target == null) continue;
         found.add((
           at: m.start,

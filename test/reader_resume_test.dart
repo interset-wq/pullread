@@ -15,14 +15,14 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('reopen restores scroll position without a dialog',
-      (tester) async {
+  testWidgets('reopen restores scroll position without a dialog', (
+    tester,
+  ) async {
     final repo = Directory.systemTemp.createTempSync('reader-resume');
     addTearDown(() {
       if (repo.existsSync()) repo.deleteSync(recursive: true);
     });
-    final paragraphs =
-        List.generate(80, (i) => '段落 $i：足够长的正文，撑出可滚动的长文。');
+    final paragraphs = List.generate(80, (i) => '段落 $i：足够长的正文，撑出可滚动的长文。');
     final file = File('${repo.path}${Platform.pathSeparator}long.md')
       ..writeAsStringSync('# 标题\n\n${paragraphs.join('\n\n')}\n');
     // 上次读到一半（比例 + 标题索引 0）
@@ -37,7 +37,9 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.pumpWidget(
-        MaterialApp(home: MarkdownViewerPage(note: note, repoRoot: repo.path)),
+        MaterialApp(
+          home: MarkdownViewerPage(note: note, repoRoot: repo.path),
+        ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
@@ -53,7 +55,10 @@ void main() {
     // persist=true（永不超时），须显式 persist:false——此断言防回归
     await tester.pump(const Duration(seconds: 3, milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('已回到上次位置'), findsNothing,
-        reason: '「已回到上次位置」提示应在 3 秒后自动消失');
+    expect(
+      find.textContaining('已回到上次位置'),
+      findsNothing,
+      reason: '「已回到上次位置」提示应在 3 秒后自动消失',
+    );
   });
 }

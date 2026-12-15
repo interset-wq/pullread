@@ -168,7 +168,9 @@ List<TextMatch> findTextMatches(String text, String query) {
 /// 取第 [line] 行的原文（不含换行符；CRLF 会去掉 `\r`）。
 String _lineText(String content, List<int> starts, int line) {
   final lineStart = starts[line];
-  var lineEnd = line + 1 < starts.length ? starts[line + 1] - 1 : content.length;
+  var lineEnd = line + 1 < starts.length
+      ? starts[line + 1] - 1
+      : content.length;
   if (lineEnd > lineStart && content.codeUnitAt(lineEnd - 1) == 0x0D) {
     lineEnd--;
   }
@@ -210,12 +212,7 @@ SearchSnippet _snippetAt(
   final raw = _lineText(content, starts, line);
   final firstHit = hits.first;
 
-  List<SearchHighlight> inRange(
-    int from,
-    int to,
-    int shift,
-    int textLength,
-  ) {
+  List<SearchHighlight> inRange(int from, int to, int shift, int textLength) {
     final out = <SearchHighlight>[];
     for (final hit in hits) {
       if (hit.start < from || hit.start >= to) continue;

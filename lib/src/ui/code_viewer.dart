@@ -223,79 +223,89 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
         },
       },
       child: Scaffold(
-        backgroundColor: ReadingPaper.resolve(context, AppPrefs.instance)
-            .background,
+        backgroundColor: ReadingPaper.resolve(
+          context,
+          AppPrefs.instance,
+        ).background,
         appBar: AppBar(
-          backgroundColor:
-              ReadingPaper.resolve(context, AppPrefs.instance).appBar,
-          foregroundColor:
-              ReadingPaper.resolve(context, AppPrefs.instance).onAppBar,
+          backgroundColor: ReadingPaper.resolve(
+            context,
+            AppPrefs.instance,
+          ).appBar,
+          foregroundColor: ReadingPaper.resolve(
+            context,
+            AppPrefs.instance,
+          ).onAppBar,
           title: Text(widget.fileName, overflow: TextOverflow.ellipsis),
-        actions: [
-          // 平板横屏大纲侧栏常驻（规范 2.3），大纲钮只在窄屏出现
-          if (MediaQuery.sizeOf(context).width < 1000)
-            IconButton(
-              tooltip: '大纲',
-              icon: const Icon(Icons.toc_outlined),
-              onPressed: _symbols.isEmpty
-                  ? null
-                  : () => _controller.showOutline(context),
-            ),
-          IconButton(
-            tooltip: _controller.findOpen ? '关闭查找' : '查找',
-            icon: Icon(_controller.findOpen ? Icons.search_off : Icons.search),
-            onPressed: _controller.toggleFind,
-          ),
-          IconButton(
-            tooltip: _controller.wrap ? '关闭自动换行' : '自动换行',
-            icon: Icon(
-              Icons.wrap_text,
-              color: _controller.wrap ? theme.colorScheme.primary : null,
-            ),
-            onPressed: _controller.toggleWrap,
-          ),
-        ],
-      ),
-      body: FutureBuilder<String>(
-        future: _content,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(child: Text('无法读取文件: ${snapshot.error}'));
-          }
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final code = CodeView(
-            content: snapshot.data!,
-            language: _language,
-            outline: _symbols,
-            controller: _controller,
-            sizeLabel: _truncated ? '前 5 MB' : formatBytes(_totalBytes),
-          );
-          final page = Column(
-            children: [
-              _buildBreadcrumb(theme),
-              Expanded(child: code),
-            ],
-          );
-          if (!_truncated) return page;
-          return Column(
-            children: [
-              Container(
-                width: double.infinity,
-                color: theme.colorScheme.secondaryContainer,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Text(
-                  '文件过大（${formatBytes(_totalBytes)}），仅显示前 5 MB',
-                  style: theme.textTheme.bodySmall,
-                ),
+          actions: [
+            // 平板横屏大纲侧栏常驻（规范 2.3），大纲钮只在窄屏出现
+            if (MediaQuery.sizeOf(context).width < 1000)
+              IconButton(
+                tooltip: '大纲',
+                icon: const Icon(Icons.toc_outlined),
+                onPressed: _symbols.isEmpty
+                    ? null
+                    : () => _controller.showOutline(context),
               ),
-              Expanded(child: page),
-            ],
-          );
-        },
-      ),
+            IconButton(
+              tooltip: _controller.findOpen ? '关闭查找' : '查找',
+              icon: Icon(
+                _controller.findOpen ? Icons.search_off : Icons.search,
+              ),
+              onPressed: _controller.toggleFind,
+            ),
+            IconButton(
+              tooltip: _controller.wrap ? '关闭自动换行' : '自动换行',
+              icon: Icon(
+                Icons.wrap_text,
+                color: _controller.wrap ? theme.colorScheme.primary : null,
+              ),
+              onPressed: _controller.toggleWrap,
+            ),
+          ],
+        ),
+        body: FutureBuilder<String>(
+          future: _content,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: Text('无法读取文件: ${snapshot.error}'));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final code = CodeView(
+              content: snapshot.data!,
+              language: _language,
+              outline: _symbols,
+              controller: _controller,
+              sizeLabel: _truncated ? '前 5 MB' : formatBytes(_totalBytes),
+            );
+            final page = Column(
+              children: [
+                _buildBreadcrumb(theme),
+                Expanded(child: code),
+              ],
+            );
+            if (!_truncated) return page;
+            return Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  color: theme.colorScheme.secondaryContainer,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    '文件过大（${formatBytes(_totalBytes)}），仅显示前 5 MB',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                Expanded(child: page),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

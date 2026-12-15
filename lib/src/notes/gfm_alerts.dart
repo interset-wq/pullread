@@ -100,7 +100,10 @@ String? _fenceAt(String trimmed) =>
 
 /// 匹配 `> [!TYPE]` 形式的告警起始行，返回类型，否则返回 null。
 GfmAlertType? _matchAlertStart(String line) {
-  final m = RegExp(r'^>\s*\[!(\w+)\]\s*$', caseSensitive: false).firstMatch(line);
+  final m = RegExp(
+    r'^>\s*\[!(\w+)\]\s*$',
+    caseSensitive: false,
+  ).firstMatch(line);
   if (m == null) return null;
   final tag = m.group(1)!.toUpperCase();
   for (final t in GfmAlertType.values) {

@@ -29,8 +29,10 @@ void main() {
         ..writeln();
       for (var p = 1; p <= 6; p++) {
         buffer
-          ..writeln('第 $i 节的第 $p 段正文，用来把文档撑到上百个块，'
-              '验证懒渲染确实只构建视口附近的内容。')
+          ..writeln(
+            '第 $i 节的第 $p 段正文，用来把文档撑到上百个块，'
+            '验证懒渲染确实只构建视口附近的内容。',
+          )
           ..writeln();
       }
     }
@@ -45,7 +47,9 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.pumpWidget(
-        MaterialApp(home: MarkdownViewerPage(note: note, repoRoot: repo.path)),
+        MaterialApp(
+          home: MarkdownViewerPage(note: note, repoRoot: repo.path),
+        ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
@@ -59,14 +63,20 @@ void main() {
     // 跳到文末：懒列表的 maxScrollExtent 是估算值，需要补齐才能到达真正末尾
     await tester.tap(find.byTooltip('跳到文末'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
-    expect(find.textContaining('第 $sections 节'), findsWidgets,
-        reason: '跳到文末应把最后一节构建出来');
+    expect(
+      find.textContaining('第 $sections 节'),
+      findsWidgets,
+      reason: '跳到文末应把最后一节构建出来',
+    );
 
     // 目录跳转：目标标题在视口外、尚未构建，走 scroll_to_index 的估算滚动
     await tester.tap(find.byTooltip('回到顶部'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
-    expect(find.textContaining('第 6 节'), findsNothing,
-        reason: '第 6 节在视口外，此时应尚未构建');
+    expect(
+      find.textContaining('第 6 节'),
+      findsNothing,
+      reason: '第 6 节在视口外，此时应尚未构建',
+    );
     await tester.tap(find.byTooltip('目录'));
     await tester.pumpAndSettle();
     expect(find.text('第 1 节'), findsWidgets, reason: '目录面板应已打开');
@@ -79,7 +89,10 @@ void main() {
     );
     await tester.tap(find.text('第 6 节'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
-    expect(find.textContaining('第 6 节'), findsWidgets,
-        reason: '目录跳转应落到第 6 节（跳转前该章节尚未构建）');
+    expect(
+      find.textContaining('第 6 节'),
+      findsWidgets,
+      reason: '目录跳转应落到第 6 节（跳转前该章节尚未构建）',
+    );
   });
 }

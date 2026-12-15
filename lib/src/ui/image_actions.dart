@@ -24,8 +24,7 @@ Future<void> showImageActions(
   final clean = src.trim();
   final messenger = ScaffoldMessenger.maybeOf(context);
   final isIpynb = IpynbImageStore.isIpynbImage(clean);
-  final isNetwork =
-      clean.startsWith('http://') || clean.startsWith('https://');
+  final isNetwork = clean.startsWith('http://') || clean.startsWith('https://');
   final action = await showModalBottomSheet<ImageAction>(
     context: context,
     showDragHandle: true,
@@ -65,9 +64,7 @@ Future<void> showImageActions(
 
   final bytes = await loadRepoImageBytes(clean, baseDir: baseDir);
   if (bytes == null) {
-    messenger?.showSnackBar(
-      const SnackBar(content: Text('图片读取失败，请稍后重试')),
-    );
+    messenger?.showSnackBar(const SnackBar(content: Text('图片读取失败，请稍后重试')));
     return;
   }
 
@@ -83,9 +80,7 @@ Future<void> showImageActions(
       messenger?.showSnackBar(
         SnackBar(
           content: Text(
-            ext == '.svg'
-                ? 'SVG 转换失败，暂不能存入相册，请使用分享'
-                : '暂不支持保存这种图片格式，请使用分享',
+            ext == '.svg' ? 'SVG 转换失败，暂不能存入相册，请使用分享' : '暂不支持保存这种图片格式，请使用分享',
           ),
         ),
       );
@@ -116,11 +111,7 @@ Future<void> showImageActions(
   }
 
   try {
-    await shareImageBytes(
-      payload,
-      name: imageBaseName(clean),
-      extension: ext,
-    );
+    await shareImageBytes(payload, name: imageBaseName(clean), extension: ext);
   } on Object catch (e) {
     messenger?.showSnackBar(SnackBar(content: Text('分享失败：$e')));
   }
@@ -253,12 +244,11 @@ String imageBaseName(String src) {
   String name;
   if (IpynbImageStore.isIpynbImage(clean)) {
     name = 'notebook-image';
-  } else if (clean.startsWith('http://') ||
-      clean.startsWith('https://')) {
+  } else if (clean.startsWith('http://') || clean.startsWith('https://')) {
     final uri = Uri.tryParse(clean);
     final segments =
         uri?.pathSegments.where((s) => s.isNotEmpty).toList() ??
-            const <String>[];
+        const <String>[];
     name = segments.isEmpty ? 'image' : segments.last;
   } else {
     name = clean.split(RegExp(r'[/\\]')).last;
@@ -305,7 +295,10 @@ String imageExtensionFor(Uint8List bytes) {
 }
 
 bool _gallerySupports(String ext) =>
-    ext == '.png' || ext == '.jpg' || ext == '.gif' || ext == '.bmp' ||
+    ext == '.png' ||
+    ext == '.jpg' ||
+    ext == '.gif' ||
+    ext == '.bmp' ||
     ext == '.webp';
 
 String _safeSegment(String name) {

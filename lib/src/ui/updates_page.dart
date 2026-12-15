@@ -55,17 +55,15 @@ class _UpdatesPageState extends State<UpdatesPage> {
     });
   }
 
-  int get _total =>
-      _groups.fold(0, (sum, group) => sum + group.changes.length);
+  int get _total => _groups.fold(0, (sum, group) => sum + group.changes.length);
 
   void _markAllRead() {
     for (final group in _groups) {
       RepoMeta.clearRecentChanges(group.root.path);
     }
     setState(() => _groups = const []);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已全部标记为已读')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('已全部标记为已读')));
   }
 
   Future<void> _open(_UpdateGroup group, String relativePath) async {
@@ -77,9 +75,8 @@ class _UpdatesPageState extends State<UpdatesPage> {
       RepoMeta.clearRecentChange(group.root.path, relativePath);
       if (!mounted) return;
       setState(() => _drop(group, relativePath));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('文件已不存在，已清除该标记')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('文件已不存在，已清除该标记')));
       return;
     }
     final stat = file.statSync();
@@ -111,20 +108,17 @@ class _UpdatesPageState extends State<UpdatesPage> {
         title: const Text('更新收件箱'),
         actions: [
           if (_total > 0)
-            TextButton(
-              onPressed: _markAllRead,
-              child: const Text('全部已读'),
-            ),
+            TextButton(onPressed: _markAllRead, child: const Text('全部已读')),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _groups.isEmpty
-              ? _emptyState(theme)
-              : ListView.builder(
-                  itemCount: _rows.length,
-                  itemBuilder: (context, i) => _rows[i],
-                ),
+          ? _emptyState(theme)
+          : ListView.builder(
+              itemCount: _rows.length,
+              itemBuilder: (context, i) => _rows[i],
+            ),
     );
   }
 
@@ -142,28 +136,28 @@ class _UpdatesPageState extends State<UpdatesPage> {
   }
 
   Widget _groupHeader(_UpdateGroup group, ThemeData theme) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                group.name,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            group.name,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
             ),
-            Text(
-              '${group.changes.length}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-      );
+        Text(
+          '${group.changes.length}',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _noteRow(_UpdateGroup group, String relativePath, ThemeData theme) {
     final name = relativePath.split('/').last;
@@ -218,28 +212,28 @@ class _UpdatesPageState extends State<UpdatesPage> {
   }
 
   Widget _emptyState(ThemeData theme) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.mark_email_read_outlined,
-                size: 48,
-                color: theme.colorScheme.outline,
-              ),
-              const SizedBox(height: 12),
-              Text('没有未读的更新', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 6),
-              Text(
-                '在仓库里拉取更新后，新增和修改的笔记会出现在这里。',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.mark_email_read_outlined,
+            size: 48,
+            color: theme.colorScheme.outline,
           ),
-        ),
-      );
+          const SizedBox(height: 12),
+          Text('没有未读的更新', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            '在仓库里拉取更新后，新增和修改的笔记会出现在这里。',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

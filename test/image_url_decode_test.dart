@@ -22,20 +22,17 @@ void main() {
     test('相对路径中文图片解析为存在的文件', () {
       final base = Directory('temp/img-resolve-test');
       if (base.existsSync()) base.deleteSync(recursive: true);
-      final docs = Directory(
-          '${base.path}${Platform.pathSeparator}docs')
+      final docs = Directory('${base.path}${Platform.pathSeparator}docs')
         ..createSync(recursive: true);
-      final c6 =
-          Directory('${docs.path}${Platform.pathSeparator}C6')..createSync();
-      final figures =
-          Directory('${docs.path}${Platform.pathSeparator}figures')
-            ..createSync();
+      final c6 = Directory('${docs.path}${Platform.pathSeparator}C6')
+        ..createSync();
+      final figures = Directory('${docs.path}${Platform.pathSeparator}figures')
+        ..createSync();
       final img = File('${figures.path}${Platform.pathSeparator}介绍下joyrl演示.png')
         ..createSync();
 
       final resolved = resolveRepoFile(
-        decodeMarkdownUrl(
-            Uri.encodeFull('../figures/介绍下joyrl演示.png')),
+        decodeMarkdownUrl(Uri.encodeFull('../figures/介绍下joyrl演示.png')),
         c6.path,
       );
       expect(resolved.existsSync(), isTrue);

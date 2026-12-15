@@ -137,9 +137,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final folder = await LocalFolderService.addFolder();
       if (folder != null) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('已添加「${folder.name}」')),
-        );
+        messenger.showSnackBar(SnackBar(content: Text('已添加「${folder.name}」')));
       }
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('添加失败: $e')));
@@ -163,11 +161,7 @@ class _HomePageState extends State<HomePage> {
     final pending = LocalFolderService.pendingCount(dir.path);
     if (pending > 0) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            '$pending 个修改尚未写回原文件夹（设置 → 存储与数据 → 未写回的修改）',
-          ),
-        ),
+        SnackBar(content: Text('$pending 个修改尚未写回原文件夹（设置 → 存储与数据 → 未写回的修改）')),
       );
     }
     Navigator.push(
@@ -202,9 +196,7 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('移除本地文件夹'),
-        content: Text(
-          '将移除「${folder.name}」的访问授权与镜像，原文件夹不受影响。',
-        ),
+        content: Text('将移除「${folder.name}」的访问授权与镜像，原文件夹不受影响。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -318,8 +310,11 @@ class _HomePageState extends State<HomePage> {
       dirs = root
           .listSync(followLinks: false)
           .whereType<Directory>()
-          .where((d) => Directory('${d.path}${Platform.pathSeparator}.git')
-              .existsSync())
+          .where(
+            (d) =>
+                Directory('${d.path}${Platform.pathSeparator}.git')
+                    .existsSync(),
+          )
           .toList();
     } on Object {
       // 取不到文档目录（权限异常/测试环境）时不要永远转圈，按空列表展示
@@ -348,8 +343,11 @@ class _HomePageState extends State<HomePage> {
     final tokens = HomeTokens.of(context);
     final repos = _repos ?? const <Directory>[];
     final locals = _localFolders ?? const <LocalFolder>[];
-    final recentsAll =
-        collectHomeRecentEntries(repos, _localMirrors, limit: 50);
+    final recentsAll = collectHomeRecentEntries(
+      repos,
+      _localMirrors,
+      limit: 50,
+    );
     final resume = _continueEntry(recentsAll);
     final recents = homeRecentsForDisplay(
       all: recentsAll,
@@ -367,32 +365,29 @@ class _HomePageState extends State<HomePage> {
         appBar: _footerTab != 0 || isLandscape
             ? null
             : _buildAppBar(tokens, repos, locals),
-        floatingActionButton:
-            _footerTab == 0 && _tab == _HomeTab.repos
-                ? FloatingActionButton(
-                    backgroundColor: tokens.green,
-                    foregroundColor: tokens.paper,
-                    onPressed: _cloning ? null : _showCloneDialog,
-                    child: _cloning
-                        ? SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: tokens.paper,
-                            ),
-                          )
-                        : const Icon(Icons.add),
-                  )
-                : null,
+        floatingActionButton: _footerTab == 0 && _tab == _HomeTab.repos
+            ? FloatingActionButton(
+                backgroundColor: tokens.green,
+                foregroundColor: tokens.paper,
+                onPressed: _cloning ? null : _showCloneDialog,
+                child: _cloning
+                    ? SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: tokens.paper,
+                        ),
+                      )
+                    : const Icon(Icons.add),
+              )
+            : null,
         body: _footerTab == 2
             ? AppPrefs.instance != null
                   ? SettingsPage(prefs: AppPrefs.instance!)
                   : const SizedBox.shrink()
             : _footerTab == 1
-            ? BooksHomePage(
-                sources: [...repos, ..._localMirrors],
-              )
+            ? BooksHomePage(sources: [...repos, ..._localMirrors])
             : isLandscape
             ? _buildLandscape(
                 context,
@@ -431,8 +426,7 @@ class _HomePageState extends State<HomePage> {
               label: '设置',
             ),
           ],
-          onDestinationSelected: (index) =>
-              setState(() => _footerTab = index),
+          onDestinationSelected: (index) => setState(() => _footerTab = index),
         ),
       ),
     );
@@ -445,9 +439,8 @@ class _HomePageState extends State<HomePage> {
       limit: 50,
     );
     if (entries.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('还没有可多开的阅读记录')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('还没有可多开的阅读记录')));
       return;
     }
     await Navigator.push<void>(
@@ -464,8 +457,7 @@ class _HomePageState extends State<HomePage> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) =>
-            GlobalSearchPage(repos: repos, locals: _localMirrors),
+        builder: (_) => GlobalSearchPage(repos: repos, locals: _localMirrors),
       ),
     );
   }
@@ -735,8 +727,7 @@ class _HomePageState extends State<HomePage> {
   ) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final leftWidth =
-            (constraints.maxWidth * 0.36).clamp(340.0, 440.0);
+        final leftWidth = (constraints.maxWidth * 0.36).clamp(340.0, 440.0);
         final rightWidth = constraints.maxWidth - leftWidth - 1;
         return SafeArea(
           top: true,
@@ -755,12 +746,7 @@ class _HomePageState extends State<HomePage> {
               ),
               Container(width: 1, color: tokens.heroDivider),
               Expanded(
-                child: _buildRightPane(
-                  tokens,
-                  repos,
-                  locals,
-                  rightWidth - 56,
-                ),
+                child: _buildRightPane(tokens, repos, locals, rightWidth - 56),
               ),
             ],
           ),
@@ -783,18 +769,9 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.fromLTRB(24, 14, 16, 10),
           child: Row(
             children: [
-              Image.asset(
-                'assets/icon/app_logo.png',
-                width: 34,
-                height: 34,
-              ),
+              Image.asset('assets/icon/app_logo.png', width: 34, height: 34),
               const Spacer(),
-              ..._headerActions(
-                tokens,
-                repos,
-                locals,
-                includeOverflow: false,
-              ),
+              ..._headerActions(tokens, repos, locals, includeOverflow: false),
             ],
           ),
         ),
@@ -896,9 +873,7 @@ class _HomePageState extends State<HomePage> {
         return [
           HomeEmptyCard(
             title: '还没有仓库',
-            body: landscape
-                ? '右上角 + 添加一个仓库，开始离线阅读。'
-                : '点右下角 + 添加一个仓库，开始离线阅读。',
+            body: landscape ? '右上角 + 添加一个仓库，开始离线阅读。' : '点右下角 + 添加一个仓库，开始离线阅读。',
             icon: Icons.folder_special_outlined,
             actionLabel: '添加仓库',
             onAction: _showCloneDialog,
@@ -908,9 +883,7 @@ class _HomePageState extends State<HomePage> {
       final single = repos.length == 1;
       if (isTablet && single) {
         final repo = repos.first;
-        final children = <Widget>[
-          _repoCard(repo, large: true),
-        ];
+        final children = <Widget>[_repoCard(repo, large: true)];
         if (landscape) {
           final hot = _hotDirectories(repo);
           if (hot.isNotEmpty) {
@@ -950,9 +923,7 @@ class _HomePageState extends State<HomePage> {
           _twoColumn(
             width: contentWidth,
             gap: 10,
-            children: [
-              for (final repo in repos) _repoCard(repo, large: false),
-            ],
+            children: [for (final repo in repos) _repoCard(repo, large: false)],
           ),
         ];
       }
@@ -980,9 +951,7 @@ class _HomePageState extends State<HomePage> {
         _twoColumn(
           width: contentWidth,
           gap: 10,
-          children: [
-            for (final folder in locals) _localCard(folder),
-          ],
+          children: [for (final folder in locals) _localCard(folder)],
         ),
       );
       children.add(const SizedBox(height: 10));
@@ -1057,8 +1026,9 @@ class _HomePageState extends State<HomePage> {
     final mirror = _mirrorFor(folder.name);
     return HomeLocalCard(
       name: folder.name,
-      fileCount:
-          mirror == null ? null : NoteIndexCache.read(mirror.path)?.length,
+      fileCount: mirror == null
+          ? null
+          : NoteIndexCache.read(mirror.path)?.length,
       onTap: () => _openLocal(folder),
       onRefresh: () => _syncLocal(folder),
       onRemove: () => _confirmRemoveLocal(folder),
@@ -1105,8 +1075,7 @@ class _HomePageState extends State<HomePage> {
   List<_HotDirectory> _hotDirectories(Directory repo) {
     final files = NoteIndexCache.read(repo.path);
     if (files == null || files.isEmpty) return const [];
-    final counts =
-        <String, ({int count, String recent, DateTime modified})>{};
+    final counts = <String, ({int count, String recent, DateTime modified})>{};
     for (final file in files) {
       final parts = file.relativePath.split('/');
       if (parts.length < 2 || parts.first.isEmpty) continue;
@@ -1114,11 +1083,7 @@ class _HomePageState extends State<HomePage> {
       final base = parts.last;
       final prev = counts[dir];
       if (prev == null) {
-        counts[dir] = (
-          count: 1,
-          recent: base,
-          modified: file.modified,
-        );
+        counts[dir] = (count: 1, recent: base, modified: file.modified);
       } else if (file.modified.isAfter(prev.modified)) {
         counts[dir] = (
           count: prev.count + 1,
@@ -1174,6 +1139,7 @@ class _HomePageState extends State<HomePage> {
   void _openRecentEntry(HomeRecentEntry entry) {
     _openRecentFile(entry.source, entry.relativePath);
   }
+
   /// 打开最近阅读的文章（统一走 [openNoteFile]：清除更新标记、记录最近打开；
   /// 文件已删除时忽略）。
   Future<void> _openRecentFile(Directory repo, String relPath) async {
@@ -1285,8 +1251,8 @@ class _HomePageState extends State<HomePage> {
         final msg = failed > 0
             ? '更新完成：$updated 个有更新，$failed 个失败'
             : updated > 0
-                ? '已更新 $updated 个仓库'
-                : '所有仓库均已是最新';
+            ? '已更新 $updated 个仓库'
+            : '所有仓库均已是最新';
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(msg)));
       }
@@ -1357,8 +1323,8 @@ class _HomePageState extends State<HomePage> {
                 helperText: prefs == null
                     ? null
                     : '仅输仓库名时按 ${prefs.platform.displayName} / '
-                        '${prefs.defaultOwner.isEmpty ? '<默认用户名>' : prefs.defaultOwner} 拼接'
-                        '（可在设置中修改）',
+                          '${prefs.defaultOwner.isEmpty ? '<默认用户名>' : prefs.defaultOwner} 拼接'
+                          '（可在设置中修改）',
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -1385,8 +1351,10 @@ class _HomePageState extends State<HomePage> {
     if (url == null || url.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('无法解析地址：可输入完整 URL、用户名/仓库名，'
-              '或在设置中先填写默认用户名'),
+          content: Text(
+            '无法解析地址：可输入完整 URL、用户名/仓库名，'
+            '或在设置中先填写默认用户名',
+          ),
         ),
       );
       return;
@@ -1395,8 +1363,10 @@ class _HomePageState extends State<HomePage> {
     if (parsed == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('无法识别仓库地址：仓库名不能为空、不能以点开头，'
-              '也不能包含路径分隔符等非法字符'),
+          content: Text(
+            '无法识别仓库地址：仓库名不能为空、不能以点开头，'
+            '也不能包含路径分隔符等非法字符',
+          ),
         ),
       );
       return;
@@ -1440,9 +1410,9 @@ class _HomePageState extends State<HomePage> {
                     p == null
                         ? '连接中…'
                         : fraction == null
-                            ? formatBytes(p.receivedBytes)
-                            : '${p.receivedObjects} / ${p.totalObjects} 个对象 · '
-                                '${formatBytes(p.receivedBytes)}',
+                        ? formatBytes(p.receivedBytes)
+                        : '${p.receivedObjects} / ${p.totalObjects} 个对象 · '
+                              '${formatBytes(p.receivedBytes)}',
                     style: Theme.of(dialogContext).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -1502,15 +1472,13 @@ class _HomePageState extends State<HomePage> {
         // 孤儿 isolate 会在原生克隆自然返回后退出；在后台等它清理完
         // 半成品目录再刷新列表，不阻塞 UI（加号按钮由 finally 立即复位，
         // 重试克隆前 clone() 也会隐式等待清理完成）
-        unawaited(
-          () async {
-            final root = await _reposRoot;
-            await GitSyncService.waitForCleanup(
-              '${root.path}${Platform.pathSeparator}${info.name}',
-            );
-            if (mounted) await _loadRepos();
-          }(),
-        );
+        unawaited(() async {
+          final root = await _reposRoot;
+          await GitSyncService.waitForCleanup(
+            '${root.path}${Platform.pathSeparator}${info.name}',
+          );
+          if (mounted) await _loadRepos();
+        }());
       }
     } on Exception catch (e) {
       closeBusy();

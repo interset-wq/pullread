@@ -20,6 +20,7 @@ import 'open_note.dart';
 import 'reader/book_reader_page.dart';
 import 'pull_progress.dart';
 import 'search_snippet_text.dart';
+
 class RepoPage extends StatefulWidget {
   const RepoPage({required this.repoDir, this.subPath = '', super.key});
 
@@ -89,9 +90,7 @@ class _RepoPageState extends State<RepoPage> {
     final progress = _progress[note.relativePath];
     String? label;
     if (progress != null && progress > 0.005) {
-      label = progress >= 0.98
-          ? '已读完'
-          : '读到 ${(progress * 100).round()}%';
+      label = progress >= 0.98 ? '已读完' : '读到 ${(progress * 100).round()}%';
     }
     if (badge == null && label == null) return null;
     final children = <Widget>[];
@@ -129,9 +128,10 @@ class _RepoPageState extends State<RepoPage> {
   final Set<String> _expandedDirs = <String>{};
 
   Directory get _currentDir => Directory(
-      '${widget.repoDir.path}${Platform.pathSeparator}'
-      '${widget.subPath.replaceAll('/', Platform.pathSeparator)}'
-          .replaceAll(RegExp(r'[/\\]+$'), ''));
+    '${widget.repoDir.path}${Platform.pathSeparator}'
+            '${widget.subPath.replaceAll('/', Platform.pathSeparator)}'
+        .replaceAll(RegExp(r'[/\\]+$'), ''),
+  );
 
   @override
   void initState() {
@@ -212,8 +212,10 @@ class _RepoPageState extends State<RepoPage> {
       return;
     }
     setState(() => _contentSearching = true);
-    _searchDebounce =
-        Timer(const Duration(milliseconds: 350), _runContentSearch);
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 350),
+      _runContentSearch,
+    );
   }
 
   /// 切换「文件名 / 正文」搜索。
@@ -261,10 +263,7 @@ class _RepoPageState extends State<RepoPage> {
   Future<void> _checkUpdates() async {
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('正在检查远端…'),
-        duration: Duration(seconds: 1),
-      ),
+      const SnackBar(content: Text('正在检查远端…'), duration: Duration(seconds: 1)),
     );
     final RemoteStatus status;
     try {
@@ -368,9 +367,7 @@ class _RepoPageState extends State<RepoPage> {
     final prefix = widget.subPath.isEmpty ? '' : '${widget.subPath}/';
     return (_allNotes ?? const <NoteFile>[])
         .where((n) => n.relativePath.startsWith(prefix))
-        .where((n) => !n.relativePath
-            .substring(prefix.length)
-            .contains('/'))
+        .where((n) => !n.relativePath.substring(prefix.length).contains('/'))
         .where((n) => !_hiddenByUnreadFilter(n))
         .toList()
       ..sort(_compareNotes);
@@ -392,20 +389,24 @@ class _RepoPageState extends State<RepoPage> {
       if (!dir.existsSync()) return;
       final prefix = dirRel.isEmpty ? '' : '$dirRel/';
       // 子目录（应用 ignore 规则），自然排序
-      final dirs = dir
-          .listSync(followLinks: false)
-          .whereType<Directory>()
-          .map((d) => d.path.split(Platform.pathSeparator).last)
-          .where((name) => !_scanner.isIgnored(name))
-          .toList()
-        ..sort(compareNatural);
+      final dirs =
+          dir
+              .listSync(followLinks: false)
+              .whereType<Directory>()
+              .map((d) => d.path.split(Platform.pathSeparator).last)
+              .where((name) => !_scanner.isIgnored(name))
+              .toList()
+            ..sort(compareNatural);
       // 当前层的文件（来自全仓库扫描结果，按前缀取本层）
-      final files = allNotes
-          .where((n) => n.relativePath.startsWith(prefix))
-          .where((n) => !n.relativePath.substring(prefix.length).contains('/'))
-          .where((n) => !_hiddenByUnreadFilter(n))
-          .toList()
-        ..sort(_compareNotes);
+      final files =
+          allNotes
+              .where((n) => n.relativePath.startsWith(prefix))
+              .where(
+                (n) => !n.relativePath.substring(prefix.length).contains('/'),
+              )
+              .where((n) => !_hiddenByUnreadFilter(n))
+              .toList()
+            ..sort(_compareNotes);
 
       for (final name in dirs) {
         final rel = '$prefix$name';
@@ -442,14 +443,11 @@ class _RepoPageState extends State<RepoPage> {
     // 树模式（设置开关，默认关）：目录就地展开/折叠；经典模式（默认）：
     // 点目录进入下一页（类似文件资源管理器），目录保留独立路由，
     // 指向目录的本地链接可正常跳转
-    final treeMode =
-        !searching && (AppPrefs.instance?.treeMode ?? false);
+    final treeMode = !searching && (AppPrefs.instance?.treeMode ?? false);
     final notes = searching && !_contentMode ? _searchAll() : _localNotes();
     final dirs = treeMode ? const <String>[] : _subDirs();
     final entries = treeMode ? _treeEntries() : null;
-    final isEmpty = treeMode
-        ? entries!.isEmpty
-        : dirs.isEmpty && notes.isEmpty;
+    final isEmpty = treeMode ? entries!.isEmpty : dirs.isEmpty && notes.isEmpty;
 
     return DesktopShortcuts(
       bindings: {
@@ -466,375 +464,387 @@ class _RepoPageState extends State<RepoPage> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(title, style: theme.textTheme.titleLarge),
-        actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.push<void>(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => BookReaderPage(
-                    repoRoot: widget.repoDir.path,
-                    rootPath: widget.subPath,
-                    files: _allNotes,
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.menu_book_outlined),
-            tooltip: '电子书模式',
-          ),
-          IconButton(
-            onPressed: _pull,
-            icon: const Icon(Icons.sync),
-            tooltip: '同步',
-          ),
-          IconButton(
-            tooltip: _sortByModified ? '按名称排序' : '按修改时间排序',
-            icon: Icon(
-              _sortByModified ? Icons.sort_by_alpha : Icons.schedule,
-            ),
-            onPressed: () =>
-                setState(() => _sortByModified = !_sortByModified),
-          ),
-          PopupMenuButton<String>(
-            tooltip: '更多',
-            onSelected: (value) {
-              switch (value) {
-                case 'unread':
-                  setState(() => _unreadOnly = !_unreadOnly);
-                case 'home':
-                  Navigator.popUntil(
-                    context,
-                    (route) =>
-                        route.settings.name == 'repo-root' || route.isFirst,
-                  );
-                case 'updates':
-                  _checkUpdates();
-                case 'branch':
-                  _switchBranch();
-                case 'links':
-                  _checkLinks();
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'unread',
-                child: Row(
-                  children: [
-                    Icon(
-                      _unreadOnly
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank,
-                      size: 20,
+          actions: [
+            IconButton(
+              onPressed: () {
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => BookReaderPage(
+                      repoRoot: widget.repoDir.path,
+                      rootPath: widget.subPath,
+                      files: _allNotes,
                     ),
-                    const SizedBox(width: 12),
-                    Text(_unreadOnly ? '显示全部文件' : '仅看未读'),
-                  ],
-                ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.menu_book_outlined),
+              tooltip: '电子书模式',
+            ),
+            IconButton(
+              onPressed: _pull,
+              icon: const Icon(Icons.sync),
+              tooltip: '同步',
+            ),
+            IconButton(
+              tooltip: _sortByModified ? '按名称排序' : '按修改时间排序',
+              icon: Icon(
+                _sortByModified ? Icons.sort_by_alpha : Icons.schedule,
               ),
-              if (widget.subPath.isNotEmpty)
-                const PopupMenuItem(
-                  value: 'home',
+              onPressed: () =>
+                  setState(() => _sortByModified = !_sortByModified),
+            ),
+            PopupMenuButton<String>(
+              tooltip: '更多',
+              onSelected: (value) {
+                switch (value) {
+                  case 'unread':
+                    setState(() => _unreadOnly = !_unreadOnly);
+                  case 'home':
+                    Navigator.popUntil(
+                      context,
+                      (route) =>
+                          route.settings.name == 'repo-root' || route.isFirst,
+                    );
+                  case 'updates':
+                    _checkUpdates();
+                  case 'branch':
+                    _switchBranch();
+                  case 'links':
+                    _checkLinks();
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'unread',
                   child: Row(
                     children: [
-                      Icon(Icons.home_outlined, size: 20),
-                      SizedBox(width: 12),
-                      Text('回到根目录'),
-                    ],
-                  ),
-                ),
-              const PopupMenuDivider(),
-              if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
-                const PopupMenuItem(
-                  value: 'updates',
-                  child: Row(
-                    children: [
-                      Icon(Icons.system_update_alt, size: 20),
-                      SizedBox(width: 12),
-                      Text('检查远端更新'),
-                    ],
-                  ),
-                ),
-              if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
-                const PopupMenuItem(
-                  value: 'branch',
-                  child: Row(
-                    children: [
-                      Icon(Icons.alt_route, size: 20),
-                      SizedBox(width: 12),
-                      Text('切换分支'),
-                    ],
-                  ),
-                ),
-              const PopupMenuItem(
-                value: 'links',
-                child: Row(
-                  children: [
-                    Icon(Icons.link_off, size: 20),
-                    SizedBox(width: 12),
-                    Text('检查断链'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: SearchBar(
-                  controller: _searchController,
-                  focusNode: _searchFocus,
-                  hintText: _contentMode
-                      ? (searching ? '搜索正文…' : '搜索正文')
-                      : (searching ? '搜索中…' : '搜索文件'),
-                  leading: const Icon(Icons.search),
-                  elevation: const WidgetStatePropertyAll(0),
-                  constraints: const BoxConstraints(minHeight: 44),
-                  trailing: [
-                    IconButton(
-                      tooltip: _contentMode ? '搜索文件名' : '搜索正文',
-                      icon: Icon(
-                        _contentMode ? Icons.title : Icons.subject,
+                      Icon(
+                        _unreadOnly
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
                         size: 20,
                       ),
-                      onPressed: _toggleContentMode,
+                      const SizedBox(width: 12),
+                      Text(_unreadOnly ? '显示全部文件' : '仅看未读'),
+                    ],
+                  ),
+                ),
+                if (widget.subPath.isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'home',
+                    child: Row(
+                      children: [
+                        Icon(Icons.home_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('回到根目录'),
+                      ],
                     ),
-                    if (searching)
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: _clearSearch,
-                      ),
-                  ],
-                  onChanged: _onQueryChanged,
+                  ),
+                const PopupMenuDivider(),
+                if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
+                  const PopupMenuItem(
+                    value: 'updates',
+                    child: Row(
+                      children: [
+                        Icon(Icons.system_update_alt, size: 20),
+                        SizedBox(width: 12),
+                        Text('检查远端更新'),
+                      ],
+                    ),
+                  ),
+                if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
+                  const PopupMenuItem(
+                    value: 'branch',
+                    child: Row(
+                      children: [
+                        Icon(Icons.alt_route, size: 20),
+                        SizedBox(width: 12),
+                        Text('切换分支'),
+                      ],
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: 'links',
+                  child: Row(
+                    children: [
+                      Icon(Icons.link_off, size: 20),
+                      SizedBox(width: 12),
+                      Text('检查断链'),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-          if (_scanning || _linkChecking)
-            const LinearProgressIndicator(minHeight: 2),
-          Expanded(
-            child: contentSearch
-                ? _buildContentResults(theme)
-                : RefreshIndicator(
-              onRefresh: _pull,
-              child: isEmpty
-                  ? ListView(children: [
-                      const SizedBox(height: 120),
-                      // 首次扫描（无缓存）时显示进度，而不是误报「这里没有文件」
-                      Center(
-                        child: _allNotes == null
-                            ? const CircularProgressIndicator()
-                            : const Text('这里没有文件'),
+          ],
+        ),
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1040),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: SearchBar(
+                    controller: _searchController,
+                    focusNode: _searchFocus,
+                    hintText: _contentMode
+                        ? (searching ? '搜索正文…' : '搜索正文')
+                        : (searching ? '搜索中…' : '搜索文件'),
+                    leading: const Icon(Icons.search),
+                    elevation: const WidgetStatePropertyAll(0),
+                    constraints: const BoxConstraints(minHeight: 44),
+                    trailing: [
+                      IconButton(
+                        tooltip: _contentMode ? '搜索文件名' : '搜索正文',
+                        icon: Icon(
+                          _contentMode ? Icons.title : Icons.subject,
+                          size: 20,
+                        ),
+                        onPressed: _toggleContentMode,
                       ),
-                    ])
-                  : searching
-                      // 搜索模式：扁平结果列表，显示相对路径
-                      ? ListView(
-                          padding: const EdgeInsets.only(bottom: 32),
-                          children: [
-                            for (final note in notes)
-                              ListTile(
-                                dense: true,
-                                minVerticalPadding: 4,
-                                leading: Icon(
-                                  note.isMarkdown
-                                      ? Icons.description_outlined
-                                      : note.isImage
-                                          ? Icons.image_outlined
-                                          : Icons.code_outlined,
-                                  color: note.isMarkdown
-                                      ? theme.colorScheme.onSurfaceVariant
-                                      : note.isImage
-                                          ? theme.colorScheme.tertiary
-                                          : theme.colorScheme.secondary,
-                                  size: 22,
-                                ),
-                                title: Text(
-                                  '${note.fileName}${note.extension}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                                subtitle: Text(
-                                  note.relativePath,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                trailing: _fileTrailing(note, theme),
-                                onTap: () => _openFile(note),
-                              ),
-                          ],
-                        )
-                      // 树模式（设置开关开启时）：就地展开/折叠的目录树
-                      : treeMode
-                          ? ListView(
-                              padding: const EdgeInsets.only(bottom: 32),
-                              children: [
-                                for (final entry in entries!)
-                                  if (entry.isDir)
-                                    ListTile(
-                                      dense: true,
-                                      minVerticalPadding: 4,
-                                      contentPadding: EdgeInsets.only(
-                                        left: 16 + entry.depth * 20.0,
-                                        right: 16,
-                                      ),
-                                      leading: Icon(
-                                        _expandedDirs
-                                                .contains(entry.dirRel)
-                                            ? Icons.folder_open_outlined
-                                            : Icons.folder_outlined,
-                                        color: theme.colorScheme.primary,
-                                        size: 22,
-                                      ),
-                                      title: Text(
-                                        entry.name!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodyMedium,
-                                      ),
-                                      trailing: Icon(
-                                        _expandedDirs
-                                                .contains(entry.dirRel)
-                                            ? Icons.expand_less
-                                            : Icons.expand_more,
-                                        size: 18,
-                                        color: theme
-                                            .colorScheme.onSurfaceVariant,
-                                      ),
-                                      onTap: () => setState(() {
-                                        if (!_expandedDirs
-                                            .remove(entry.dirRel!)) {
-                                          _expandedDirs.add(entry.dirRel!);
-                                        }
-                                      }),
-                                    )
-                                  else if (entry.isEmptyPlaceholder)
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        left: 16 + entry.depth * 20.0 + 46,
-                                        top: 6,
-                                        bottom: 6,
-                                      ),
-                                      child: Text(
-                                        '空目录',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                          color: theme
-                                              .colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    )
-                                  else
-                                    ListTile(
-                                      dense: true,
-                                      minVerticalPadding: 4,
-                                      // 与同层目录行同缩进（不再额外 +22，
-                                      // 保证"目录与文件混排"时左侧对齐）
-                                      contentPadding: EdgeInsets.only(
-                                        left: 16 + entry.depth * 20.0,
-                                        right: 16,
-                                      ),
-                                      leading: Icon(
-                                        entry.note!.isMarkdown
-                                            ? Icons.description_outlined
-                                            : entry.note!.isImage
-                                                ? Icons.image_outlined
-                                                : Icons.code_outlined,
-                                        color: entry.note!.isMarkdown
-                                            ? theme.colorScheme
-                                                .onSurfaceVariant
-                                            : entry.note!.isImage
-                                                ? theme.colorScheme.tertiary
-                                                : theme
-                                                    .colorScheme.secondary,
-                                        size: 22,
-                                      ),
-                                      title: Text(
-                                        '${entry.note!.fileName}${entry.note!.extension}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodyMedium,
-                                      ),
-                                      trailing: _fileTrailing(entry.note!, theme),
-                                      onTap: () => _openFile(entry.note!),
+                      if (searching)
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: _clearSearch,
+                        ),
+                    ],
+                    onChanged: _onQueryChanged,
+                  ),
+                ),
+                if (_scanning || _linkChecking)
+                  const LinearProgressIndicator(minHeight: 2),
+                Expanded(
+                  child: contentSearch
+                      ? _buildContentResults(theme)
+                      : RefreshIndicator(
+                          onRefresh: _pull,
+                          child: isEmpty
+                              ? ListView(
+                                  children: [
+                                    const SizedBox(height: 120),
+                                    // 首次扫描（无缓存）时显示进度，而不是误报「这里没有文件」
+                                    Center(
+                                      child: _allNotes == null
+                                          ? const CircularProgressIndicator()
+                                          : const Text('这里没有文件'),
                                     ),
-                              ],
-                            )
-                          // 经典模式（默认）：点目录进入下一页，
-                          // 类似文件资源管理器；目录保留独立路由
-                          : ListView(
-                              padding: const EdgeInsets.only(bottom: 32),
-                              children: [
-                                for (final name in dirs)
-                                  ListTile(
-                                    dense: true,
-                                    minVerticalPadding: 4,
-                                    leading: Icon(
-                                      Icons.folder_outlined,
-                                      color: theme.colorScheme.primary,
-                                      size: 22,
-                                    ),
-                                    title: Text(
-                                      name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                    onTap: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => RepoPage(
-                                          repoDir: widget.repoDir,
-                                          subPath: widget.subPath.isEmpty
-                                              ? name
-                                              : '${widget.subPath}/$name',
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                for (final note in notes)
-                                  ListTile(
-                                    dense: true,
-                                    minVerticalPadding: 4,
-                                    leading: Icon(
-                                      note.isMarkdown
-                                          ? Icons.description_outlined
-                                          : note.isImage
+                                  ],
+                                )
+                              : searching
+                              // 搜索模式：扁平结果列表，显示相对路径
+                              ? ListView(
+                                  padding: const EdgeInsets.only(bottom: 32),
+                                  children: [
+                                    for (final note in notes)
+                                      ListTile(
+                                        dense: true,
+                                        minVerticalPadding: 4,
+                                        leading: Icon(
+                                          note.isMarkdown
+                                              ? Icons.description_outlined
+                                              : note.isImage
                                               ? Icons.image_outlined
                                               : Icons.code_outlined,
-                                      color: note.isMarkdown
-                                          ? theme
-                                              .colorScheme.onSurfaceVariant
-                                          : note.isImage
+                                          color: note.isMarkdown
+                                              ? theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant
+                                              : note.isImage
                                               ? theme.colorScheme.tertiary
                                               : theme.colorScheme.secondary,
-                                      size: 22,
-                                    ),
-                                    title: Text(
-                                      '${note.fileName}${note.extension}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                    trailing: _fileTrailing(note, theme),
-                                    onTap: () => _openFile(note),
-                                  ),
-                              ],
-                            ),
+                                          size: 22,
+                                        ),
+                                        title: Text(
+                                          '${note.fileName}${note.extension}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyMedium,
+                                        ),
+                                        subtitle: Text(
+                                          note.relativePath,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                        trailing: _fileTrailing(note, theme),
+                                        onTap: () => _openFile(note),
+                                      ),
+                                  ],
+                                )
+                              // 树模式（设置开关开启时）：就地展开/折叠的目录树
+                              : treeMode
+                              ? ListView(
+                                  padding: const EdgeInsets.only(bottom: 32),
+                                  children: [
+                                    for (final entry in entries!)
+                                      if (entry.isDir)
+                                        ListTile(
+                                          dense: true,
+                                          minVerticalPadding: 4,
+                                          contentPadding: EdgeInsets.only(
+                                            left: 16 + entry.depth * 20.0,
+                                            right: 16,
+                                          ),
+                                          leading: Icon(
+                                            _expandedDirs.contains(entry.dirRel)
+                                                ? Icons.folder_open_outlined
+                                                : Icons.folder_outlined,
+                                            color: theme.colorScheme.primary,
+                                            size: 22,
+                                          ),
+                                          title: Text(
+                                            entry.name!,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.bodyMedium,
+                                          ),
+                                          trailing: Icon(
+                                            _expandedDirs.contains(entry.dirRel)
+                                                ? Icons.expand_less
+                                                : Icons.expand_more,
+                                            size: 18,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                          onTap: () => setState(() {
+                                            if (!_expandedDirs.remove(
+                                              entry.dirRel!,
+                                            )) {
+                                              _expandedDirs.add(entry.dirRel!);
+                                            }
+                                          }),
+                                        )
+                                      else if (entry.isEmptyPlaceholder)
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                            left: 16 + entry.depth * 20.0 + 46,
+                                            top: 6,
+                                            bottom: 6,
+                                          ),
+                                          child: Text(
+                                            '空目录',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                          ),
+                                        )
+                                      else
+                                        ListTile(
+                                          dense: true,
+                                          minVerticalPadding: 4,
+                                          // 与同层目录行同缩进（不再额外 +22，
+                                          // 保证"目录与文件混排"时左侧对齐）
+                                          contentPadding: EdgeInsets.only(
+                                            left: 16 + entry.depth * 20.0,
+                                            right: 16,
+                                          ),
+                                          leading: Icon(
+                                            entry.note!.isMarkdown
+                                                ? Icons.description_outlined
+                                                : entry.note!.isImage
+                                                ? Icons.image_outlined
+                                                : Icons.code_outlined,
+                                            color: entry.note!.isMarkdown
+                                                ? theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant
+                                                : entry.note!.isImage
+                                                ? theme.colorScheme.tertiary
+                                                : theme.colorScheme.secondary,
+                                            size: 22,
+                                          ),
+                                          title: Text(
+                                            '${entry.note!.fileName}${entry.note!.extension}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.bodyMedium,
+                                          ),
+                                          trailing: _fileTrailing(
+                                            entry.note!,
+                                            theme,
+                                          ),
+                                          onTap: () => _openFile(entry.note!),
+                                        ),
+                                  ],
+                                )
+                              // 经典模式（默认）：点目录进入下一页，
+                              // 类似文件资源管理器；目录保留独立路由
+                              : ListView(
+                                  padding: const EdgeInsets.only(bottom: 32),
+                                  children: [
+                                    for (final name in dirs)
+                                      ListTile(
+                                        dense: true,
+                                        minVerticalPadding: 4,
+                                        leading: Icon(
+                                          Icons.folder_outlined,
+                                          color: theme.colorScheme.primary,
+                                          size: 22,
+                                        ),
+                                        title: Text(
+                                          name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyMedium,
+                                        ),
+                                        onTap: () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => RepoPage(
+                                              repoDir: widget.repoDir,
+                                              subPath: widget.subPath.isEmpty
+                                                  ? name
+                                                  : '${widget.subPath}/$name',
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    for (final note in notes)
+                                      ListTile(
+                                        dense: true,
+                                        minVerticalPadding: 4,
+                                        leading: Icon(
+                                          note.isMarkdown
+                                              ? Icons.description_outlined
+                                              : note.isImage
+                                              ? Icons.image_outlined
+                                              : Icons.code_outlined,
+                                          color: note.isMarkdown
+                                              ? theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant
+                                              : note.isImage
+                                              ? theme.colorScheme.tertiary
+                                              : theme.colorScheme.secondary,
+                                          size: 22,
+                                        ),
+                                        title: Text(
+                                          '${note.fileName}${note.extension}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyMedium,
+                                        ),
+                                        trailing: _fileTrailing(note, theme),
+                                        onTap: () => _openFile(note),
+                                      ),
+                                  ],
+                                ),
+                        ),
+                ),
+              ],
             ),
           ),
-        ],
-        ),
-        ),
         ),
       ),
     );
@@ -850,9 +860,7 @@ class _RepoPageState extends State<RepoPage> {
     }
     final results = _contentResults ?? const <FileSearchResult>[];
     if (results.isEmpty) {
-      return Center(
-        child: Text(_contentSearching ? '搜索中…' : '没有匹配的正文'),
-      );
+      return Center(child: Text(_contentSearching ? '搜索中…' : '没有匹配的正文'));
     }
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 32),
@@ -907,8 +915,9 @@ class _RepoPageState extends State<RepoPage> {
   /// 正文结果点击：优先复用已扫描的 NoteFile，冷启动时按路径现造一个。
   /// 从正文搜索进入时带上检索词，阅读页会自动定位到第一处命中。
   void _openByRelativePath(String relativePath) {
-    final findQuery =
-        _contentMode && _query.trim().length >= 2 ? _query.trim() : null;
+    final findQuery = _contentMode && _query.trim().length >= 2
+        ? _query.trim()
+        : null;
     for (final note in _allNotes ?? const <NoteFile>[]) {
       if (note.relativePath == relativePath) {
         _openFile(note, findQuery: findQuery);
@@ -935,9 +944,11 @@ class _RepoPageState extends State<RepoPage> {
   /// 全仓库扁平搜索（仅搜索模式使用）。
   List<NoteFile> _searchAll() {
     return (_allNotes ?? const <NoteFile>[])
-        .where((n) =>
-            n.fileName.toLowerCase().contains(_query) ||
-            n.relativePath.toLowerCase().contains(_query))
+        .where(
+          (n) =>
+              n.fileName.toLowerCase().contains(_query) ||
+              n.relativePath.toLowerCase().contains(_query),
+        )
         .toList();
   }
 
@@ -975,9 +986,7 @@ class _RepoPageState extends State<RepoPage> {
     }
     if (!mounted) return;
     if (info.branches.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('这个仓库暂时没有可切换的分支')),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('这个仓库暂时没有可切换的分支')));
       return;
     }
     final theme = Theme.of(context);
@@ -1059,14 +1068,11 @@ class _RepoPageState extends State<RepoPage> {
   Future<void> _pull() async {
     // 本地文件夹镜像：没有 git 远端，「同步」= 重新镜像授权文件夹的最新内容
     if (LocalFolderService.isLocalMirror(widget.repoDir.path)) {
-      final folder = await LocalFolderService.matchMirror(
-        widget.repoDir.path,
-      );
+      final folder = await LocalFolderService.matchMirror(widget.repoDir.path);
       if (folder == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('本地文件夹授权已移除')),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('本地文件夹授权已移除')));
         }
         return;
       }
@@ -1147,11 +1153,11 @@ class _RepoPageState extends State<RepoPage> {
         content: Text(
           behind > 0
               ? '远端重写了提交记录，本地无法直接更新（落后 $behind 个新提交）。'
-                  '重新克隆会删除本地仓库并重新下载全部内容；'
-                  '阅读进度与收藏会保留。'
+                    '重新克隆会删除本地仓库并重新下载全部内容；'
+                    '阅读进度与收藏会保留。'
               : '远端重写了提交记录，本地无法直接更新。'
-                  '重新克隆会删除本地仓库并重新下载全部内容；'
-                  '阅读进度与收藏会保留。',
+                    '重新克隆会删除本地仓库并重新下载全部内容；'
+                    '阅读进度与收藏会保留。',
         ),
         actions: [
           TextButton(
@@ -1173,17 +1179,15 @@ class _RepoPageState extends State<RepoPage> {
     final meta = RepoMeta.read(widget.repoDir.path);
     final url = meta?.url;
     if (url == null || url.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('缺少仓库来源信息，请删除该仓库后重新添加'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('缺少仓库来源信息，请删除该仓库后重新添加')));
       return;
     }
     final name = widget.repoDir.path.split(Platform.pathSeparator).last;
     var owner = '';
     try {
-      final segments = Uri.parse(url).path.split('/')..removeWhere((s) => s.isEmpty);
+      final segments = Uri.parse(url).path.split('/')
+        ..removeWhere((s) => s.isEmpty);
       if (segments.length >= 2) owner = segments[segments.length - 2];
     } on Object {
       // 解析失败时 owner 留空，仅影响展示
@@ -1293,8 +1297,7 @@ class _BrokenLinksSheet extends StatelessWidget {
                   TextButton(
                     onPressed: () async {
                       final text = broken
-                          .map((b) =>
-                              '${b.sourceRelativePath} -> ${b.target}')
+                          .map((b) => '${b.sourceRelativePath} -> ${b.target}')
                           .join('\n');
                       await Clipboard.setData(ClipboardData(text: text));
                       if (context.mounted) {

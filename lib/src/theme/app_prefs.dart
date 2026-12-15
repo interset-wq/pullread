@@ -3,8 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../platforms/git_platform.dart';
-import '../ui/code_font.dart'
-    show kCodeFontChoices, kCodeFontJetBrains;
+import '../ui/code_font.dart' show kCodeFontChoices, kCodeFontJetBrains;
 
 /// 应用级用户偏好：主题模式（跟随系统/浅/暗，持久化 + 应用内即时切换）、
 /// 阅读字号（持久化）与克隆偏好（默认平台 + 默认用户名，
@@ -150,8 +149,9 @@ class AppPrefs extends ChangeNotifier {
     _tocNumbering = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_tocNumberingKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -164,14 +164,14 @@ class AppPrefs extends ChangeNotifier {
   String? _paperLight;
   String get paperLight =>
       _paperLight != null && kPaperLightKeys.contains(_paperLight)
-          ? _paperLight!
-          : 'white';
+      ? _paperLight!
+      : 'white';
 
   String? _paperDark;
   String get paperDark =>
       _paperDark != null && kPaperDarkKeys.contains(_paperDark)
-          ? _paperDark!
-          : 'soft';
+      ? _paperDark!
+      : 'soft';
 
   Future<void> setPaperLight(String v) async {
     if (!kPaperLightKeys.contains(v) || v == paperLight) return;
@@ -192,8 +192,9 @@ class AppPrefs extends ChangeNotifier {
     _dirTags = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_dirTagsKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -209,8 +210,9 @@ class AppPrefs extends ChangeNotifier {
     _searchHistory = next;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setStringList(_searchHistoryKey, next);
     } on Object {
       // 保存失败不影响本次会话
@@ -223,8 +225,9 @@ class AppPrefs extends ChangeNotifier {
     _searchHistory = List.of(_searchHistory)..remove(query);
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setStringList(_searchHistoryKey, _searchHistory);
     } on Object {
       // 保存失败不影响本次会话
@@ -237,8 +240,9 @@ class AppPrefs extends ChangeNotifier {
     _searchHistory = const [];
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.remove(_searchHistoryKey);
     } on Object {
       // 保存失败不影响本次会话
@@ -296,8 +300,9 @@ class AppPrefs extends ChangeNotifier {
     var readerEngine = kReaderEngineWeb;
     var readingFontIndex = kDefaultReadingFontIndex;
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       mode = switch (sp.getString(_modeKey)) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
@@ -411,8 +416,9 @@ class AppPrefs extends ChangeNotifier {
     _keepScreenOn = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_keepScreenOnKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -424,8 +430,9 @@ class AppPrefs extends ChangeNotifier {
     _codeLineNumbers = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_codeLineNumbersKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -438,8 +445,9 @@ class AppPrefs extends ChangeNotifier {
     _codeFoldThreshold = value;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setInt(_codeFoldThresholdKey, value);
     } on Object {
       // 保存失败不影响本次会话
@@ -452,8 +460,9 @@ class AppPrefs extends ChangeNotifier {
     _lineHeight = value;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setDouble(_lineHeightKey, value);
     } on Object {
       // 保存失败不影响本次会话
@@ -466,8 +475,9 @@ class AppPrefs extends ChangeNotifier {
     _pageMargin = value;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setDouble(_pageMarginKey, value);
     } on Object {
       // 保存失败不影响本次会话
@@ -479,8 +489,9 @@ class AppPrefs extends ChangeNotifier {
     _codeFoldEnabled = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_codeFoldEnabledKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -493,8 +504,9 @@ class AppPrefs extends ChangeNotifier {
     _recentsLimit = clamped;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setInt(_recentsLimitKey, clamped);
     } on Object {
       // 保存失败不影响本次会话
@@ -506,8 +518,9 @@ class AppPrefs extends ChangeNotifier {
     _swipePaging = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_swipePagingKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -519,8 +532,9 @@ class AppPrefs extends ChangeNotifier {
     _wideTable = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_wideTableKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -532,8 +546,9 @@ class AppPrefs extends ChangeNotifier {
     _ignoreDefaults = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_ignoreDefaultsKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -544,8 +559,9 @@ class AppPrefs extends ChangeNotifier {
     _ignoreRules = List.unmodifiable(v);
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setStringList(_ignoreRulesKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -558,8 +574,9 @@ class AppPrefs extends ChangeNotifier {
     _ignoreDefaults = true;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.remove(_ignoreRulesKey);
       await sp.setBool(_ignoreDefaultsKey, true);
     } on Object {
@@ -572,8 +589,9 @@ class AppPrefs extends ChangeNotifier {
     _detailsExpanded = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_detailsExpandedKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -585,8 +603,9 @@ class AppPrefs extends ChangeNotifier {
     _silentPull = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_silentPullKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -598,8 +617,9 @@ class AppPrefs extends ChangeNotifier {
     _treeMode = v;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setBool(_treeModeKey, v);
     } on Object {
       // 保存失败不影响本次会话
@@ -623,8 +643,9 @@ class AppPrefs extends ChangeNotifier {
 
   Future<void> _save(String key, String value) async {
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setString(key, value);
     } on Object {
       // 保存失败不影响本次会话
@@ -645,8 +666,7 @@ class AppPrefs extends ChangeNotifier {
         : kDefaultReadingFontIndex;
   }
 
-  double get readingFontSize =>
-      kReadingFontSizes[readingFontIndex];
+  double get readingFontSize => kReadingFontSizes[readingFontIndex];
 
   Future<void> setReadingFontIndex(int index) async {
     if (index < 0 || index >= kReadingFontSizes.length) return;
@@ -654,8 +674,9 @@ class AppPrefs extends ChangeNotifier {
     _readingFontIndex = index;
     notifyListeners();
     try {
-      final sp =
-          await SharedPreferences.getInstance().timeout(const Duration(seconds: 3));
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await sp.setInt(_fontKey, index);
     } on Object {
       // 保存失败不影响本次会话
@@ -666,8 +687,8 @@ class AppPrefs extends ChangeNotifier {
   String? _readerEngine;
   String get readerEngine =>
       _readerEngine != null && kReaderEngineKeys.contains(_readerEngine)
-          ? _readerEngine!
-          : kReaderEngineWeb;
+      ? _readerEngine!
+      : kReaderEngineWeb;
 
   Future<void> setReaderEngine(String engine) async {
     if (!kReaderEngineKeys.contains(engine) || engine == readerEngine) return;

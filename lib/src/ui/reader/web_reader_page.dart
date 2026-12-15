@@ -100,9 +100,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
       LocalFolderService.isLocalMirror(widget.repoRoot);
 
   List<Bookmark> get _noteBookmarks => [
-        for (final b in RepoMeta.readBookmarks(widget.repoRoot))
-          if (b.relativePath == widget.note.relativePath) b,
-      ];
+    for (final b in RepoMeta.readBookmarks(widget.repoRoot))
+      if (b.relativePath == widget.note.relativePath) b,
+  ];
 
   @override
   void initState() {
@@ -291,7 +291,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
       if (!mounted) return;
       _findController.text = query;
       setState(() => _findOpen = true);
-      unawaited(_evaluate('window.reader && window.reader.find(${jsonEncode(query)})'));
+      unawaited(
+        _evaluate('window.reader && window.reader.find(${jsonEncode(query)})'),
+      );
     });
   }
 
@@ -694,35 +696,34 @@ class _WebReaderPageState extends State<WebReaderPage> {
       color: theme.colorScheme.onSurfaceVariant,
     );
     PopupMenuItem<String> header(String text) => PopupMenuItem<String>(
-          enabled: false,
-          height: 32,
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              letterSpacing: 1.5,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        );
+      enabled: false,
+      height: 32,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          letterSpacing: 1.5,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
     PopupMenuItem<String> tile(
       String value,
       IconData icon,
       String label, {
       String? detail,
-    }) =>
-        PopupMenuItem<String>(
-          value: value,
-          height: 40,
-          child: Row(
-            children: [
-              Icon(icon, size: 17),
-              const SizedBox(width: 12),
-              Expanded(child: Text(label)),
-              if (detail != null) Text(detail, style: detailStyle),
-            ],
-          ),
-        );
+    }) => PopupMenuItem<String>(
+      value: value,
+      height: 40,
+      child: Row(
+        children: [
+          Icon(icon, size: 17),
+          const SizedBox(width: 12),
+          Expanded(child: Text(label)),
+          if (detail != null) Text(detail, style: detailStyle),
+        ],
+      ),
+    );
     return [
       header('阅读'),
       tile('raw', Icons.code, '原文源码'),
@@ -1028,10 +1029,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     Navigator.pushReplacement<void, void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => MarkdownViewerPage(
-          note: note,
-          repoRoot: widget.repoRoot,
-        ),
+        builder: (_) =>
+            MarkdownViewerPage(note: note, repoRoot: widget.repoRoot),
       ),
     );
   }
@@ -1064,7 +1063,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
   void _showRestoredHint(double fraction) {
     if (_restoredHinted || !mounted) return;
     // 从查找/书签/锚点进来时落点是明确的，不提示「回到上次位置」。
-    final explicit = (widget.initialFindQuery ?? '').trim().isNotEmpty ||
+    final explicit =
+        (widget.initialFindQuery ?? '').trim().isNotEmpty ||
         widget.initialFraction != null ||
         (widget.initialAnchor ?? '').isNotEmpty;
     if (explicit || fraction <= 0.005) return;
@@ -1090,9 +1090,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       child: Container(
         decoration: BoxDecoration(
           color: scheme.surface,
-          border: Border(
-            top: BorderSide(color: scheme.outlineVariant),
-          ),
+          border: Border(top: BorderSide(color: scheme.outlineVariant)),
         ),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: ReaderPrevNextNav(

@@ -33,10 +33,7 @@ void main() {
         compareNaturalByName('a/chapter9.md', 'b/chapter10.md'),
         isNegative,
       );
-      expect(
-        compareNaturalByName('x/y.md', 'x/y.md'),
-        0,
-      );
+      expect(compareNaturalByName('x/y.md', 'x/y.md'), 0);
     });
   });
 }

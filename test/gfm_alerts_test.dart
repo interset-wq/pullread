@@ -4,9 +4,7 @@ import 'package:pullread/src/notes/gfm_alerts.dart';
 /// 告警块分割只看正文：围栏代码块里的 `> [!NOTE]` 是代码，不是告警。
 void main() {
   test('splits a real alert out of the body', () {
-    final segments = splitGfmAlerts(
-      '正文前\n\n> [!WARNING]\n> 注意备份\n\n正文后',
-    );
+    final segments = splitGfmAlerts('正文前\n\n> [!WARNING]\n> 注意备份\n\n正文后');
 
     expect(segments, hasLength(3));
     expect(segments[0], isA<TextSegment>());

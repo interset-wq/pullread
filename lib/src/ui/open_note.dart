@@ -14,12 +14,45 @@ import 'markdown_viewer.dart';
 /// 不进代码查看器（二进制按文本解码只会显示乱码）。
 const _unsupportedExtensions = {
   '.pdf',
-  '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
-  '.zip', '.rar', '.7z', '.tar', '.gz', '.bz2', '.xz',
-  '.exe', '.dll', '.apk', '.ipa', '.dmg', '.msi', '.so', '.dylib',
-  '.mp3', '.mp4', '.avi', '.mkv', '.mov', '.wav', '.flac', '.ogg',
-  '.ttf', '.otf', '.woff', '.woff2', '.eot',
-  '.psd', '.ai', '.sketch', '.ico', '.icns',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.zip',
+  '.rar',
+  '.7z',
+  '.tar',
+  '.gz',
+  '.bz2',
+  '.xz',
+  '.exe',
+  '.dll',
+  '.apk',
+  '.ipa',
+  '.dmg',
+  '.msi',
+  '.so',
+  '.dylib',
+  '.mp3',
+  '.mp4',
+  '.avi',
+  '.mkv',
+  '.mov',
+  '.wav',
+  '.flac',
+  '.ogg',
+  '.ttf',
+  '.otf',
+  '.woff',
+  '.woff2',
+  '.eot',
+  '.psd',
+  '.ai',
+  '.sketch',
+  '.ico',
+  '.icns',
 };
 
 Future<void> openNoteFile(
@@ -48,19 +81,14 @@ Future<void> openNoteFile(
     return Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => ImageGalleryPage(
-          sources: [note.absolutePath],
-          baseDir: repoRoot,
-        ),
+        builder: (_) =>
+            ImageGalleryPage(sources: [note.absolutePath], baseDir: repoRoot),
       ),
     );
   }
   if (_unsupportedExtensions.contains(note.extension.toLowerCase())) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('暂不支持预览 ${note.extension} 文件'),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('暂不支持预览 ${note.extension} 文件')));
     return Future.value();
   }
   return Navigator.push<void>(

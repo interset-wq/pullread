@@ -115,8 +115,11 @@ void main() {
       query: 'flutter state',
     );
     expect(results.length, 2);
-    expect(results.first.relativePath, 'flutter-state.md',
-        reason: '标题同时命中两个词时优先，即使正文命中次数更少');
+    expect(
+      results.first.relativePath,
+      'flutter-state.md',
+      reason: '标题同时命中两个词时优先，即使正文命中次数更少',
+    );
   });
 
   test('空查询直接返回空，不做 IO', () {
@@ -144,13 +147,19 @@ void main() {
       query: '正文里也有',
     );
     expect(bodyHits.map((r) => r.relativePath), ['note.md']);
-    expect(bodyHits.first.snippets.first.line, 0,
-        reason: '摘要行号按剥掉 front matter 后的正文计算，与阅读页一致');
+    expect(
+      bodyHits.first.snippets.first.line,
+      0,
+      reason: '摘要行号按剥掉 front matter 后的正文计算，与阅读页一致',
+    );
   });
 
   test('HTML 图片按阅读页的归一化结果参与检索', () {
-    write('post.md', '<img src="https://img.shields.io/badge/build-passing.svg">\n\n'
-        '正文内容');
+    write(
+      'post.md',
+      '<img src="https://img.shields.io/badge/build-passing.svg">\n\n'
+          '正文内容',
+    );
 
     final badgeHits = RepoSearchService.searchSync(
       repoRoot: root.path,

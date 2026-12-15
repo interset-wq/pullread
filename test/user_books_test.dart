@@ -19,13 +19,13 @@ void main() {
       '${tempDir.path}${Platform.pathSeparator}$name';
 
   UserBook sampleBook(String id) => UserBook(
-        id: id,
-        title: '示例书',
-        chapters: [
-          const UserChapter(path: 'docs/a.md', title: 'A'),
-          const UserChapter(path: 'docs/b.md', title: 'B'),
-        ],
-      );
+    id: id,
+    title: '示例书',
+    chapters: [
+      const UserChapter(path: 'docs/a.md', title: 'A'),
+      const UserChapter(path: 'docs/b.md', title: 'B'),
+    ],
+  );
 
   test('save then read round-trips books and chapter order', () {
     final root = sourceRoot('repo');
@@ -35,8 +35,10 @@ void main() {
     final books = UserBookStore.read(root);
     expect(books, hasLength(1));
     expect(books.first.title, '示例书');
-    expect(books.first.chapters.map((c) => c.path).toList(),
-        ['docs/a.md', 'docs/b.md']);
+    expect(books.first.chapters.map((c) => c.path).toList(), [
+      'docs/a.md',
+      'docs/b.md',
+    ]);
     expect(books.first.chapters.map((c) => c.title).toList(), ['A', 'B']);
   });
 
@@ -113,10 +115,14 @@ void main() {
 
   test('chapter depth survives the JSON round-trip', () {
     final root = sourceRoot('repo');
-    final book = UserBook(id: '1', title: '书', chapters: [
-      const UserChapter(path: 'docs/a.md', title: 'A', depth: 1),
-      const UserChapter(path: 'docs/b/c.md', title: 'C', depth: 2),
-    ]);
+    final book = UserBook(
+      id: '1',
+      title: '书',
+      chapters: [
+        const UserChapter(path: 'docs/a.md', title: 'A', depth: 1),
+        const UserChapter(path: 'docs/b/c.md', title: 'C', depth: 2),
+      ],
+    );
     UserBookStore.save(root, [book]);
 
     final chapters = UserBookStore.read(root).first.chapters;

@@ -42,9 +42,8 @@ class _SplitReaderPageState extends State<SplitReaderPage> {
     if (!mounted || entry == null) return;
     final resolved = _resolve(entry);
     if (resolved == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('文件已不存在')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('文件已不存在')));
       return;
     }
     setState(() => _session.setPane(index, resolved));
@@ -111,12 +110,9 @@ class _SplitReaderPageState extends State<SplitReaderPage> {
             IconButton(
               tooltip: _splitOverride ? '收起分屏' : '切换分屏',
               icon: Icon(
-                _splitOverride
-                    ? Icons.splitscreen_outlined
-                    : Icons.splitscreen,
+                _splitOverride ? Icons.splitscreen_outlined : Icons.splitscreen,
               ),
-              onPressed:
-                  () => setState(() => _splitOverride = !_splitOverride),
+              onPressed: () => setState(() => _splitOverride = !_splitOverride),
             ),
           IconButton(
             tooltip: '选择文档',
@@ -189,10 +185,7 @@ class _EmptyPane extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton.tonal(
-            onPressed: onPick,
-            child: const Text('选择文档'),
-          ),
+          FilledButton.tonal(onPressed: onPick, child: const Text('选择文档')),
         ],
       ),
     );
@@ -223,9 +216,10 @@ class _PanePickerDialogState extends State<_PanePickerDialog> {
   String? _expandedRoot;
   final Map<String, BookOutline?> _outlineCache = {};
 
-  List<String> get _sources => <String>{
-    for (final entry in widget.candidates) entry.source.path,
-  }.toList()..sort(compareNatural);
+  List<String> get _sources =>
+      <String>{for (final entry in widget.candidates) entry.source.path}
+          .toList()
+        ..sort(compareNatural);
 
   List<BookRoot> _rootsFor(String source) =>
       BookOutlineReader.readCachedRoots(source);
@@ -345,9 +339,7 @@ class _PanePickerDialogState extends State<_PanePickerDialog> {
                   itemBuilder: (context, i) {
                     final root = roots[i];
                     final expanded = _expandedRoot == root.path;
-                    final outline = expanded
-                        ? _outlineFor(source, root)
-                        : null;
+                    final outline = expanded ? _outlineFor(source, root) : null;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -375,8 +367,9 @@ class _PanePickerDialogState extends State<_PanePickerDialog> {
                         if (expanded && outline != null)
                           for (final chapter in outline.chapters)
                             ListTile(
-                              contentPadding:
-                                  EdgeInsets.only(left: 24 + chapter.depth * 20),
+                              contentPadding: EdgeInsets.only(
+                                left: 24 + chapter.depth * 20,
+                              ),
                               dense: true,
                               enabled: !widget.isOpenElsewhere(
                                 '$source|${chapter.path}',

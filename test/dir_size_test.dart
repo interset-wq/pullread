@@ -43,8 +43,11 @@ void main() {
       File('${root.path}${Platform.pathSeparator}.hidden')
           .writeAsBytesSync(List.filled(5, 1));
 
-      expect(await dirSizeInBackground(root.path), 355,
-          reason: '隐藏文件也应计入（与存储页口径一致）');
+      expect(
+        await dirSizeInBackground(root.path),
+        355,
+        reason: '隐藏文件也应计入（与存储页口径一致）',
+      );
     });
 
     test('missing path and empty path are zero', () async {

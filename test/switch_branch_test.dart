@@ -16,8 +16,7 @@ void main() {
 
   setUp(() async {
     temp = Directory.systemTemp.createTempSync('switch-branch');
-    work = Directory('${temp.path}${Platform.pathSeparator}work')
-      ..createSync();
+    work = Directory('${temp.path}${Platform.pathSeparator}work')..createSync();
     remotePath = '${temp.path}${Platform.pathSeparator}remote.git';
     await _git(['init', '-b', 'main'], work);
     await _git(['config', 'user.email', 't@example.com'], work);
@@ -38,10 +37,11 @@ void main() {
     await _git(['push', '--all', 'origin'], work);
     // bare 仓库的 HEAD 默认是 master，必须指向真正存在的 main，
     // 否则 libgit2 克隆会检出未出生的 master 分支。
-    await _git(
-      ['symbolic-ref', 'HEAD', 'refs/heads/main'],
-      Directory(remotePath),
-    );
+    await _git([
+      'symbolic-ref',
+      'HEAD',
+      'refs/heads/main',
+    ], Directory(remotePath));
   });
 
   tearDown(() {
@@ -54,9 +54,7 @@ void main() {
 
   test('lists remote branches and marks the current one', () async {
     final path = await _clone(temp, remotePath);
-    final info = await GitSyncService().listBranches(
-      repoDir: Directory(path),
-    );
+    final info = await GitSyncService().listBranches(repoDir: Directory(path));
     expect(info.current, 'main');
     expect(info.branches, containsAll(<String>['main', 'feature']));
     expect(info.branches, isNot(contains('HEAD')));
@@ -127,7 +125,6 @@ void main() {
     );
     expect(GitSyncService.readHeadBranch(path), 'main');
   });
-
 }
 
 Future<String> _clone(Directory temp, String remotePath) {

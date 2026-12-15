@@ -3,11 +3,7 @@ library;
 
 /// 一个目录条目。
 class TocEntry {
-  const TocEntry({
-    required this.level,
-    required this.text,
-    this.line = 0,
-  });
+  const TocEntry({required this.level, required this.text, this.line = 0});
 
   /// 标题层级 1-6。
   final int level;
@@ -64,9 +60,8 @@ List<TocEntry> extractToc(String markdown) {
         }
       }
     } else {
-      final m = RegExp(
-        '^${RegExp.escape(fenceChar)}{$fenceLen,}[ \t]*\$',
-      ).firstMatch(trimmed);
+      final m = RegExp('^${RegExp.escape(fenceChar)}{$fenceLen,}[ \t]*\$')
+          .firstMatch(trimmed);
       if (m != null) {
         fenceChar = '';
         fenceLen = 0;
@@ -78,11 +73,7 @@ List<TocEntry> extractToc(String markdown) {
     if (h != null) {
       final text = h.group(2)!.trim();
       if (text.isNotEmpty) {
-        entries.add(TocEntry(
-          level: h.group(1)!.length,
-          text: text,
-          line: i,
-        ));
+        entries.add(TocEntry(level: h.group(1)!.length, text: text, line: i));
       }
       pendingText = null;
       continue;
@@ -93,11 +84,13 @@ List<TocEntry> extractToc(String markdown) {
       final isSetext1 = _setext1.hasMatch(trimmed);
       final isSetext2 = _setext2.hasMatch(trimmed);
       if (isSetext1 || isSetext2) {
-        entries.add(TocEntry(
-          level: isSetext1 ? 1 : 2,
-          text: pendingText,
-          line: pendingLine,
-        ));
+        entries.add(
+          TocEntry(
+            level: isSetext1 ? 1 : 2,
+            text: pendingText,
+            line: pendingLine,
+          ),
+        );
         pendingText = null;
         continue;
       }

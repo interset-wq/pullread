@@ -19,11 +19,9 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     root = Directory.systemTemp.createTempSync('bookmarks-ui');
-    repo = Directory('${root.path}${Platform.pathSeparator}notes')..createSync();
-    final paragraphs = List.generate(
-      80,
-      (i) => '段落 $i：足够长的正文，撑出可滚动的长文。',
-    );
+    repo = Directory('${root.path}${Platform.pathSeparator}notes')
+      ..createSync();
+    final paragraphs = List.generate(80, (i) => '段落 $i：足够长的正文，撑出可滚动的长文。');
     final file = File('${repo.path}${Platform.pathSeparator}long.md')
       ..writeAsStringSync('# 第一章\n\n${paragraphs.join('\n\n')}\n');
     note = NoteFile(
@@ -42,10 +40,14 @@ void main() {
     }
   });
 
-  testWidgets('add a bookmark from the reader menu and delete it', (tester) async {
+  testWidgets('add a bookmark from the reader menu and delete it', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(
-        MaterialApp(home: MarkdownViewerPage(note: note, repoRoot: repo.path)),
+        MaterialApp(
+          home: MarkdownViewerPage(note: note, repoRoot: repo.path),
+        ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
@@ -74,8 +76,9 @@ void main() {
     expect(RepoMeta.readBookmarks(repo.path), isEmpty);
   });
 
-  testWidgets('opening with initialFraction jumps into the document',
-      (tester) async {
+  testWidgets('opening with initialFraction jumps into the document', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
@@ -94,8 +97,11 @@ void main() {
     final scrollable = tester.state<ScrollableState>(
       find.byType(Scrollable).first,
     );
-    expect(scrollable.position.pixels, greaterThan(0),
-        reason: '带 initialFraction 打开应跳到文档中部，而不是停在顶部');
+    expect(
+      scrollable.position.pixels,
+      greaterThan(0),
+      reason: '带 initialFraction 打开应跳到文档中部，而不是停在顶部',
+    );
   });
 
   testWidgets('bookmarks page lists groups and deletes a row', (tester) async {

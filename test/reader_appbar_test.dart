@@ -13,8 +13,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('reader shows app bar with back arrow, title and menu',
-      (tester) async {
+  testWidgets('reader shows app bar with back arrow, title and menu', (
+    tester,
+  ) async {
     final repo = Directory.systemTemp.createTempSync('reader-test-repo');
     final file = File('${repo.path}${Platform.pathSeparator}demo.md')
       ..writeAsStringSync('# Hello\n\nbody text\n\n## Sub\n\nmore\n');
@@ -36,10 +37,8 @@ void main() {
                 child: ElevatedButton(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => MarkdownViewerPage(
-                        note: note,
-                        repoRoot: repo.path,
-                      ),
+                      builder: (_) =>
+                          MarkdownViewerPage(note: note, repoRoot: repo.path),
                     ),
                   ),
                   child: const Text('open'),
@@ -60,10 +59,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     // 顶栏：返回箭头 + 标题 + 菜单
-    expect(find.byIcon(Icons.arrow_back), findsOneWidget,
-        reason: 'back arrow missing');
+    expect(
+      find.byIcon(Icons.arrow_back),
+      findsOneWidget,
+      reason: 'back arrow missing',
+    );
     expect(find.text('demo'), findsWidgets, reason: 'title missing');
-    expect(find.byIcon(Icons.more_vert), findsOneWidget,
-        reason: 'menu button missing');
+    expect(
+      find.byIcon(Icons.more_vert),
+      findsOneWidget,
+      reason: 'menu button missing',
+    );
   });
 }

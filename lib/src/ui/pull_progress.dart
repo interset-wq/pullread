@@ -23,7 +23,8 @@ Future<T> runWithPullProgress<T>(
   required String title,
   required Future<T> Function(
     void Function(String label, CloneProgress? progress) onProgress,
-  ) action,
+  )
+  action,
 }) async {
   final notifier = ValueNotifier<PullProgressState>(
     const PullProgressState('连接中…'),
@@ -59,7 +60,7 @@ Future<T> runWithPullProgress<T>(
                       fraction == null
                           ? formatBytes(p.receivedBytes)
                           : '${p.receivedObjects} / ${p.totalObjects} 个对象 · '
-                              '${formatBytes(p.receivedBytes)}',
+                                '${formatBytes(p.receivedBytes)}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -76,8 +77,7 @@ Future<T> runWithPullProgress<T>(
   await WidgetsBinding.instance.endOfFrame;
   try {
     return await action(
-      (label, progress) =>
-          notifier.value = PullProgressState(label, progress),
+      (label, progress) => notifier.value = PullProgressState(label, progress),
     );
   } finally {
     if (dialogOpen && dialogContext.mounted) {

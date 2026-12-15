@@ -158,11 +158,7 @@ List<_Matcher> _matchersFor(String language) {
       ];
     case 'go':
       return [
-        _Matcher(
-          RegExp(r'^\s*func\s+(?:\([^)]*\)\s*)?(\w+)'),
-          1,
-          _function,
-        ),
+        _Matcher(RegExp(r'^\s*func\s+(?:\([^)]*\)\s*)?(\w+)'), 1, _function),
         _Matcher(
           RegExp(r'^\s*type\s+(\w+)\s+(?:struct|interface)\b'),
           1,
@@ -188,9 +184,7 @@ List<_Matcher> _matchersFor(String language) {
           _class,
         ),
         _Matcher(
-          RegExp(
-            r'^\s*(?:pub(?:\([^)]*\))?\s+)?impl(?:<[^>]*>)?\s+(\w+)',
-          ),
+          RegExp(r'^\s*(?:pub(?:\([^)]*\))?\s+)?impl(?:<[^>]*>)?\s+(\w+)'),
           1,
           _class,
         ),
@@ -198,11 +192,7 @@ List<_Matcher> _matchersFor(String language) {
     case 'c':
     case 'cpp':
       return [
-        _Matcher(
-          RegExp(r'^\s*(?:class|struct)\s+(\w+)'),
-          1,
-          _class,
-        ),
+        _Matcher(RegExp(r'^\s*(?:class|struct)\s+(\w+)'), 1, _class),
         _Matcher(
           RegExp(
             r'^\s*(?:static\s+|inline\s+|extern\s+)*'
@@ -223,13 +213,9 @@ List<_Matcher> _matchersFor(String language) {
         _Matcher(RegExp(r'^\s*#{1,4}\s+(.+?)\s*$'), 1, _section),
       ];
     case 'yaml':
-      return [
-        _Matcher(RegExp(r'^([A-Za-z_][\w.-]*):'), 1, _section),
-      ];
+      return [_Matcher(RegExp(r'^([A-Za-z_][\w.-]*):'), 1, _section)];
     case 'ini':
-      return [
-        _Matcher(RegExp(r'^\s*\[([^\]]+)\]'), 1, _section),
-      ];
+      return [_Matcher(RegExp(r'^\s*\[([^\]]+)\]'), 1, _section)];
     default:
       return const [];
   }

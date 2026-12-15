@@ -6,11 +6,7 @@ import 'dart:io';
 /// [depth] 保留扫描时的目录层级（相对扫描根的目录层数），
 /// 同一子目录的章节在同一缩进层级，如 `chapter1/` 下的文件同组。
 class UserChapter {
-  const UserChapter({
-    required this.path,
-    required this.title,
-    this.depth = 0,
-  });
+  const UserChapter({required this.path, required this.title, this.depth = 0});
 
   final String path;
   final String title;
@@ -57,11 +53,11 @@ class UserBook {
   final List<UserChapter> chapters;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'root': rootPath,
-        'chapters': [for (final c in chapters) c.toJson()],
-      };
+    'id': id,
+    'title': title,
+    'root': rootPath,
+    'chapters': [for (final c in chapters) c.toJson()],
+  };
 
   static UserBook? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -101,9 +97,7 @@ class UserBookStore {
       if (raw is! Map) return const [];
       final books = raw['books'];
       if (books is! List) return const [];
-      return <UserBook>[
-        for (final book in books) ?UserBook.fromJson(book),
-      ];
+      return <UserBook>[for (final book in books) ?UserBook.fromJson(book)];
     } on Object {
       return const [];
     }

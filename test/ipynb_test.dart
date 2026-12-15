@@ -21,17 +21,23 @@ void main() {
   test('renders stream and execute_result text outputs', () {
     final md = IpynbConverter.toMarkdown(
       _notebook([
-        _cell('code', ['print("hi")'], outputs: [
-          {
-            'output_type': 'stream',
-            'name': 'stdout',
-            'text': ['hi\n'],
-          },
-          {
-            'output_type': 'execute_result',
-            'data': {'text/plain': ['42']},
-          },
-        ]),
+        _cell(
+          'code',
+          ['print("hi")'],
+          outputs: [
+            {
+              'output_type': 'stream',
+              'name': 'stdout',
+              'text': ['hi\n'],
+            },
+            {
+              'output_type': 'execute_result',
+              'data': {
+                'text/plain': ['42'],
+              },
+            },
+          ],
+        ),
       ]),
     );
     expect(md, contains('```\nhi\n```'));
@@ -43,12 +49,16 @@ void main() {
     final b64 = base64Encode(bytes);
     final md = IpynbConverter.toMarkdown(
       _notebook([
-        _cell('code', ['plt.plot()'], outputs: [
-          {
-            'output_type': 'display_data',
-            'data': {'image/png': b64},
-          },
-        ]),
+        _cell(
+          'code',
+          ['plt.plot()'],
+          outputs: [
+            {
+              'output_type': 'display_data',
+              'data': {'image/png': b64},
+            },
+          ],
+        ),
       ]),
     );
     expect(md, contains('pullread-ipynb://'));
@@ -63,15 +73,19 @@ void main() {
     final b64 = base64Encode(utf8.encode('chart'));
     final md = IpynbConverter.toMarkdown(
       _notebook([
-        _cell('code', ['plt.plot()'], outputs: [
-          {
-            'output_type': 'execute_result',
-            'data': {
-              'text/plain': ['<Figure size 640x480 with 1 Axes>'],
-              'image/png': b64,
+        _cell(
+          'code',
+          ['plt.plot()'],
+          outputs: [
+            {
+              'output_type': 'execute_result',
+              'data': {
+                'text/plain': ['<Figure size 640x480 with 1 Axes>'],
+                'image/png': b64,
+              },
             },
-          },
-        ]),
+          ],
+        ),
       ]),
     );
     expect(md, contains('pullread-ipynb://'));
@@ -82,12 +96,16 @@ void main() {
     final b64 = base64Encode(utf8.encode('chart'));
     final md = IpynbConverter.toMarkdown(
       _notebook([
-        _cell('code', ['plt.plot()'], outputs: [
-          {
-            'output_type': 'display_data',
-            'data': {'image/png': b64},
-          },
-        ]),
+        _cell(
+          'code',
+          ['plt.plot()'],
+          outputs: [
+            {
+              'output_type': 'display_data',
+              'data': {'image/png': b64},
+            },
+          ],
+        ),
       ]),
       includeImages: false,
     );
@@ -98,20 +116,24 @@ void main() {
   test('degrades a simple html table to markdown', () {
     final md = IpynbConverter.toMarkdown(
       _notebook([
-        _cell('code', ['df.head()'], outputs: [
-          {
-            'output_type': 'execute_result',
-            'data': {
-              'text/html': [
-                '<table border="1" class="dataframe">\n',
-                '<thead><tr><th>name</th><th>count</th></tr></thead>\n',
-                '<tbody><tr><td>a|b</td><td>3</td></tr></tbody>\n',
-                '</table>',
-              ],
-              'text/plain': ['  name count\n0  a|b 3'],
+        _cell(
+          'code',
+          ['df.head()'],
+          outputs: [
+            {
+              'output_type': 'execute_result',
+              'data': {
+                'text/html': [
+                  '<table border="1" class="dataframe">\n',
+                  '<thead><tr><th>name</th><th>count</th></tr></thead>\n',
+                  '<tbody><tr><td>a|b</td><td>3</td></tr></tbody>\n',
+                  '</table>',
+                ],
+                'text/plain': ['  name count\n0  a|b 3'],
+              },
             },
-          },
-        ]),
+          ],
+        ),
       ]),
     );
     expect(md, contains('| name | count |'));
@@ -123,17 +145,21 @@ void main() {
   test('falls back to text/plain for a complex table', () {
     final md = IpynbConverter.toMarkdown(
       _notebook([
-        _cell('code', ['df'], outputs: [
-          {
-            'output_type': 'execute_result',
-            'data': {
-              'text/html': [
-                '<table><tr><th colspan="2">merged</th></tr></table>',
-              ],
-              'text/plain': ['merged'],
+        _cell(
+          'code',
+          ['df'],
+          outputs: [
+            {
+              'output_type': 'execute_result',
+              'data': {
+                'text/html': [
+                  '<table><tr><th colspan="2">merged</th></tr></table>',
+                ],
+                'text/plain': ['merged'],
+              },
             },
-          },
-        ]),
+          ],
+        ),
       ]),
     );
     expect(md, contains('```\nmerged\n```'));
@@ -142,13 +168,17 @@ void main() {
   test('renders error output as a warning block', () {
     final md = IpynbConverter.toMarkdown(
       _notebook([
-        _cell('code', ['1/0'], outputs: [
-          {
-            'output_type': 'error',
-            'ename': 'ZeroDivisionError',
-            'evalue': 'division by zero',
-          },
-        ]),
+        _cell(
+          'code',
+          ['1/0'],
+          outputs: [
+            {
+              'output_type': 'error',
+              'ename': 'ZeroDivisionError',
+              'evalue': 'division by zero',
+            },
+          ],
+        ),
       ]),
     );
     expect(md, contains('> [!WARNING]'));
@@ -156,10 +186,14 @@ void main() {
   });
 
   test('rejects invalid notebooks', () {
-    expect(() => IpynbConverter.toMarkdown('not json'),
-        throwsA(isA<FormatException>()));
-    expect(() => IpynbConverter.toMarkdown('{"cells": 1}'),
-        throwsA(isA<FormatException>()));
+    expect(
+      () => IpynbConverter.toMarkdown('not json'),
+      throwsA(isA<FormatException>()),
+    );
+    expect(
+      () => IpynbConverter.toMarkdown('{"cells": 1}'),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('htmlTableToMarkdown handles empty and oversized tables', () {
@@ -169,20 +203,15 @@ void main() {
 }
 
 String _notebook(List<Map<String, dynamic>> cells) => jsonEncode({
-      'cells': cells,
-      'metadata': {
-        'language_info': {'name': 'python'},
-      },
-      'nbformat': 4,
-    });
+  'cells': cells,
+  'metadata': {
+    'language_info': {'name': 'python'},
+  },
+  'nbformat': 4,
+});
 
 Map<String, dynamic> _cell(
   String type,
   List<String> source, {
   List<Map<String, dynamic>>? outputs,
-}) =>
-    {
-      'cell_type': type,
-      'source': source,
-      'outputs': ?outputs,
-    };
+}) => {'cell_type': type, 'source': source, 'outputs': ?outputs};

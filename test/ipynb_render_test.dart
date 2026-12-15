@@ -77,7 +77,9 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.pumpWidget(
-        MaterialApp(home: MarkdownViewerPage(note: note, repoRoot: repo.path)),
+        MaterialApp(
+          home: MarkdownViewerPage(note: note, repoRoot: repo.path),
+        ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });

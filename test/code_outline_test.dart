@@ -47,8 +47,10 @@ export function create() {}
 const handler = async (event) => {};
 interface Props {}
 ''';
-    final names =
-        extractCodeOutline(code, 'javascript').map((s) => s.name).toList();
+    final names = extractCodeOutline(
+      code,
+      'javascript',
+    ).map((s) => s.name).toList();
     expect(names, containsAll(['Store', 'create', 'handler', 'Props']));
   });
 

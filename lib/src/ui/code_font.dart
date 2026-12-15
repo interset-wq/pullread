@@ -19,12 +19,12 @@ const List<String> kCodeFontFallback = ['Consolas', 'Menlo', 'monospace'];
 /// 关闭连字（calt/liga 置 0）：`->` `===` 等序列会被合成
 /// 箭头、横线字形，与源码字符不对应，阅读代码有歧义。
 TextStyle codeFontStyle(String family) => TextStyle(
-      fontFamily: family,
-      fontFamilyFallback: family == kCodeFontConsolas
-          ? ['JetBrains Mono', 'Menlo', 'monospace']
-          : kCodeFontFallback,
-      fontFeatures: const [FontFeature('calt', 0), FontFeature('liga', 0)],
-    );
+  fontFamily: family,
+  fontFamilyFallback: family == kCodeFontConsolas
+      ? ['JetBrains Mono', 'Menlo', 'monospace']
+      : kCodeFontFallback,
+  fontFeatures: const [FontFeature('calt', 0), FontFeature('liga', 0)],
+);
 
 /// 当前设置生效的代码字体样式。
 TextStyle currentCodeFontStyle() =>

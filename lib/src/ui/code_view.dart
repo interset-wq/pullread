@@ -196,8 +196,11 @@ class _CodeViewState extends State<CodeView> {
   void _scrollByPage(double direction) {
     if (!_verticalController.hasClients) return;
     final position = _verticalController.position;
-    final target = (position.pixels + direction * position.viewportDimension * 0.9)
-        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    final target =
+        (position.pixels + direction * position.viewportDimension * 0.9).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        );
     _verticalController.jumpTo(target);
   }
 
@@ -457,7 +460,9 @@ class _CodeViewState extends State<CodeView> {
   Widget _buildSelectionBar(ThemeData theme, int selStart, int selEnd) {
     final dark = theme.brightness == Brightness.dark;
     final cardColor = dark ? const Color(0xFF1D1F1B) : Colors.white;
-    final borderColor = dark ? const Color(0xFF34362F) : const Color(0xFFE5E2D8);
+    final borderColor = dark
+        ? const Color(0xFF34362F)
+        : const Color(0xFFE5E2D8);
     final iconColor = dark ? const Color(0xFFD5D2C6) : const Color(0xFF3A382F);
     return Center(
       child: Material(
@@ -554,13 +559,13 @@ class _CodeViewState extends State<CodeView> {
     final chipFg = dark ? const Color(0xFFD5D2C6) : const Color(0xFF3A382F);
     final pine = dark ? const Color(0xFF7BC7A5) : const Color(0xFF1F6F54);
     Widget chip(Widget child) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          decoration: BoxDecoration(
-            color: chipBg,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: child,
-        );
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: chipBg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: child,
+    );
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -637,9 +642,7 @@ class _CodeViewState extends State<CodeView> {
                 fontSize: _fontSize,
                 height: _lineHeightFactor,
                 // 规范 token：行号灰阶 #B8B5AA（深色成对 #5A584E）
-                color: dark
-                    ? const Color(0xFF5A584E)
-                    : const Color(0xFFB8B5AA),
+                color: dark ? const Color(0xFF5A584E) : const Color(0xFFB8B5AA),
               ),
             ),
         ],
@@ -648,9 +651,9 @@ class _CodeViewState extends State<CodeView> {
   }
 
   TextStyle get _codeTextStyle => currentCodeFontStyle().copyWith(
-        fontSize: _fontSize,
-        height: _lineHeightFactor,
-      );
+    fontSize: _fontSize,
+    height: _lineHeightFactor,
+  );
 
   /// 量一次真实行高：用与 [HighlightView] 完全相同的字体、字号与
   /// `TextScaler.noScaling`（HighlightView 内部的 RichText 默认不跟随
@@ -707,8 +710,7 @@ class _CodeViewState extends State<CodeView> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               // 平板横屏（规范 2.3）：符号大纲常驻侧栏 + 代码双栏
-              final wide =
-                  constraints.maxWidth >= 1000 && _outline.isNotEmpty;
+              final wide = constraints.maxWidth >= 1000 && _outline.isNotEmpty;
               final codeArea = Scrollbar(
                 controller: _verticalController,
                 thumbVisibility: true,
@@ -731,9 +733,7 @@ class _CodeViewState extends State<CodeView> {
                             height: (selEnd! - selStart + 1) * _lineHeight,
                             child: IgnorePointer(
                               child: DecoratedBox(
-                                key: const ValueKey(
-                                  'code-selection-highlight',
-                                ),
+                                key: const ValueKey('code-selection-highlight'),
                                 decoration: BoxDecoration(
                                   border: Border(
                                     left: BorderSide(

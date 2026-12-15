@@ -47,11 +47,11 @@ void main() {
 
   group('同目录上一篇/下一篇', () {
     NoteFile note(String rel) => NoteFile(
-          relativePath: rel,
-          absolutePath: '/repo/$rel',
-          modified: DateTime.fromMillisecondsSinceEpoch(0),
-          sizeBytes: 0,
-        );
+      relativePath: rel,
+      absolutePath: '/repo/$rel',
+      modified: DateTime.fromMillisecondsSinceEpoch(0),
+      sizeBytes: 0,
+    );
 
     test('只取同目录 Markdown，按文件名自然排序', () {
       final files = [
@@ -63,22 +63,17 @@ void main() {
         note('docs/1.mdx'),
       ];
       expect(
-        siblingsInDirectory(files, 'docs/10.md')
-            .map((n) => n.relativePath),
+        siblingsInDirectory(files, 'docs/10.md').map((n) => n.relativePath),
         ['docs/1.mdx', 'docs/2.md', 'docs/10.md'],
       );
     });
 
     test('仓库根只列根目录下的笔记', () {
-      final files = [
-        note('b.md'),
-        note('a.md'),
-        note('docs/c.md'),
-      ];
-      expect(
-        siblingsInDirectory(files, 'b.md').map((n) => n.relativePath),
-        ['a.md', 'b.md'],
-      );
+      final files = [note('b.md'), note('a.md'), note('docs/c.md')];
+      expect(siblingsInDirectory(files, 'b.md').map((n) => n.relativePath), [
+        'a.md',
+        'b.md',
+      ]);
     });
   });
 
@@ -87,18 +82,15 @@ void main() {
       'temp/note-index-scan-${DateTime.now().microsecondsSinceEpoch}',
     )..createSync(recursive: true);
     try {
-      File('${dir.path}${Platform.pathSeparator}a.md')
-          .writeAsStringSync('# a');
+      File('${dir.path}${Platform.pathSeparator}a.md').writeAsStringSync('# a');
       Directory('${dir.path}${Platform.pathSeparator}sub').createSync();
-      File('${dir.path}${Platform.pathSeparator}sub'
-              '${Platform.pathSeparator}b.md')
-          .writeAsStringSync('# b');
+      File(
+        '${dir.path}${Platform.pathSeparator}sub'
+        '${Platform.pathSeparator}b.md',
+      ).writeAsStringSync('# b');
 
       final files = await scanNotesInBackground(dir.path);
-      expect(
-        files.map((f) => f.relativePath).toSet(),
-        {'a.md', 'sub/b.md'},
-      );
+      expect(files.map((f) => f.relativePath).toSet(), {'a.md', 'sub/b.md'});
     } finally {
       if (dir.existsSync()) dir.deleteSync(recursive: true);
     }

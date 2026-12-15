@@ -63,7 +63,9 @@ class TagIndex {
       for (final file in files) {
         if (!_isMarkdownLike(file.extension)) continue;
         final tags = _readTags(file.absolutePath);
-        final dirs = includeDirTags ? _dirSegments(file.relativePath) : const <String>[];
+        final dirs = includeDirTags
+            ? _dirSegments(file.relativePath)
+            : const <String>[];
         final merged = {...tags, ...dirs}.toList()..sort();
         if (merged.isEmpty) continue;
         out.add(
@@ -81,11 +83,11 @@ class TagIndex {
 
   /// 相对路径的目录段（不含文件名），`/` 与 `\` 都按分隔符处理。
   static List<String> _dirSegments(String relativePath) {
-    final parts = relativePath
-        .replaceAll('\\', '/')
-        .split('/')
-      ..removeLast();
-    return [for (final p in parts) if (p.isNotEmpty) p];
+    final parts = relativePath.replaceAll('\\', '/').split('/')..removeLast();
+    return [
+      for (final p in parts)
+        if (p.isNotEmpty) p,
+    ];
   }
 
   static bool _isMarkdownLike(String ext) =>
@@ -101,7 +103,8 @@ class TagIndex {
       final bytes = raf.readSync(take);
       // 截断读取可能切在多字节字符中间：allowMalformed 保证不抛异常，
       // front-matter 的 `---`/键名都是 ASCII，能正常解析
-      final text = utf8.decode(bytes, allowMalformed: true)
+      final text = utf8
+          .decode(bytes, allowMalformed: true)
           .replaceFirst('\uFEFF', '');
       return FrontMatter.parse(text).tags;
     } on Object {

@@ -19,9 +19,9 @@ void main() {
   });
 
   File metaFile() => File(
-        '${parent.path}${Platform.pathSeparator}.meta'
-        '${Platform.pathSeparator}notes.json',
-      );
+    '${parent.path}${Platform.pathSeparator}.meta'
+    '${Platform.pathSeparator}notes.json',
+  );
 
   test('按书根分别保存与读取章节', () {
     RepoMeta.saveBookProgress(repoRoot, '', 'intro.md');
@@ -44,9 +44,6 @@ void main() {
         'bookProgress': {'legacy': 'legacy/ch1.md'},
       }),
     );
-    expect(
-      RepoMeta.readBookProgress(repoRoot, 'legacy'),
-      'legacy/ch1.md',
-    );
+    expect(RepoMeta.readBookProgress(repoRoot, 'legacy'), 'legacy/ch1.md');
   });
 }

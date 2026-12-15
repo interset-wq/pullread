@@ -93,18 +93,18 @@ class _HScrollTrack extends StatelessWidget {
         return LayoutBuilder(
           builder: (context, constraints) {
             final trackW = constraints.maxWidth - 8;
-            final pos =
-                controller.hasClients ? controller.position : null;
+            final pos = controller.hasClients ? controller.position : null;
             if (pos == null ||
                 !pos.hasContentDimensions ||
                 pos.maxScrollExtent <= 0) {
               return SizedBox(height: height);
             }
-            final thumbW = (pos.viewportDimension /
-                    (pos.maxScrollExtent + pos.viewportDimension) *
-                    trackW)
-                .clamp(40.0, trackW)
-                .toDouble();
+            final thumbW =
+                (pos.viewportDimension /
+                        (pos.maxScrollExtent + pos.viewportDimension) *
+                        trackW)
+                    .clamp(40.0, trackW)
+                    .toDouble();
             final frac = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
             return SizedBox(
               height: height,
@@ -113,7 +113,8 @@ class _HScrollTrack extends StatelessWidget {
                 onHorizontalDragUpdate: (d) {
                   final range = trackW - thumbW;
                   if (range <= 0) return;
-                  final next = pos.pixels + d.delta.dx / range * pos.maxScrollExtent;
+                  final next =
+                      pos.pixels + d.delta.dx / range * pos.maxScrollExtent;
                   controller.position.jumpTo(
                     next.clamp(0.0, pos.maxScrollExtent),
                   );

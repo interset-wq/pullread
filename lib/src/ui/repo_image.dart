@@ -163,11 +163,7 @@ Widget _fadeIn(
 /// star-history 等）普遍返回 SVG，Image.network 无法解码，需走 flutter_svg。
 /// 加载中显示全宽占位；失败显示可重试的错误块。
 class _NetworkImage extends StatefulWidget {
-  const _NetworkImage({
-    required this.url,
-    required this.fit,
-    this.maxWidth,
-  });
+  const _NetworkImage({required this.url, required this.fit, this.maxWidth});
 
   final String url;
   final BoxFit fit;
@@ -275,7 +271,7 @@ File resolveRepoFile(String src, String baseDir) {
   final joined = isAbsolute
       ? src
       : '$baseDir${Platform.pathSeparator}'
-          '${src.replaceAll('/', Platform.pathSeparator)}';
+            '${src.replaceAll('/', Platform.pathSeparator)}';
   return File(_normalize(joined));
 }
 
