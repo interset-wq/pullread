@@ -22,11 +22,11 @@ renderer stays as a fallback only.
 | `readerEngine == native` | `ReaderPane` |
 | `.ipynb` note (images live in `IpynbImageStore`) | `ReaderPane` |
 | ebook chapter (`book != null`) | `ReaderPane` |
-| `forceNative` (long-image export, split view panes) | `ReaderPane` |
+| `forceNative` (split view panes) | `ReaderPane` |
 | platform without a WebView (widget tests, desktop CI) | `ReaderPane` |
 
 Both directions are reachable from the UI: native overflow → 网页渲染, Web overflow →
-原生渲染（长图导出）. Switching engines keeps the position because both write the same
+原生渲染. Switching engines keeps the position because both write the same
 `RepoMeta` fraction/heading.
 
 The setting lives in 设置 → 阅读与显示 → 正文渲染 (`AppPrefs.readerEngine`), reset back
@@ -120,7 +120,7 @@ the values can be re-applied after `ready`.
 
 Menu: 导航 (从头读 / 所在目录), 原文源码 (`CodeViewerPage` on the raw
 Markdown), 字号, 加书签/书签列表, 复制全文 (Markdown / plain text), 编辑 (local
-mirrors only), 分享卡片 (`ShareCard`), 原生渲染（长图导出）, 重新加载, 返回. App
+mirrors only), 分享卡片 (`ShareCard`), 原生渲染, 重新加载, 返回. App
 bar: star toggle, TOC sheet, in-text find.
 
 A persistent footer bar switches to the previous/next note in the same directory.
@@ -140,8 +140,8 @@ with `initialFindQuery`/`initialFraction`.
   targeting, bookmarks, raw source, share card, wakelock (through
   `ReadingWakelock`), "read from start".
 - Owns the surfaces the Web engine does not cover yet: ebook chapters
-  (`BookReaderPage`), split view panes (`SplitReaderPage`, `forceNative`), long-image
-  export/share, and `.ipynb`.
+  (`BookReaderPage`), split view panes (`SplitReaderPage`, `forceNative`), mermaid
+  diagrams and `.ipynb`.
 - Rendering rules that still matter here: unknown HTML/JSX stays inert text,
   `protectTableMathPipes()` before `MarkdownGenerator.buildWidgets`, lazy block layout
   with `AutoScrollTag` + contiguous heading slots, line height measured by

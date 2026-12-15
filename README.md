@@ -25,7 +25,7 @@ PullRead 把任意公开 Git 笔记仓库克隆到设备，离线阅读 Markdown
 
 正文默认由**随包内置的 WebView 前端**渲染（markdown-it + DOMPurify + KaTeX +
 highlight.js，无 CDN）：任意 HTML、复杂表格、公式与代码都按浏览器效果呈现。原生
-Flutter 渲染器保留为回退，负责电子书章节、分屏与长图导出。
+Flutter 渲染器保留为回退，负责电子书章节与分屏。
 
 ## 🔁 核心工作流
 
@@ -67,7 +67,7 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
   怎么排就怎么显示；GFM 告警框、任务列表、脚注、折叠块、嵌套表格、`<picture>`、
   `<video>`、内联 SVG 都不需要一条条特判
 - **原生回退**：设置「阅读与显示 → 正文渲染 → 原生」即可切回；电子书章节、分屏、
-  长图导出与 `.ipynb` 仍走原生
+  mermaid 图表与 `.ipynb` 仍走原生
 - **公式**：KaTeX 行内 `$...$` 与块级 `$$...$$`，表格单元格里的 `|` 不切断公式，
   金额（`$100`）不误判
 - **代码高亮**：highlight.js，190+ 语言（含 Dart、Dockerfile、Nginx、PowerShell、
@@ -240,7 +240,6 @@ assets/reader/              # 离线 Web 前端（index.html / reader.js / vendo
 **2.0.0 收尾**（详见 [`PLAN.md`](PLAN.md)）：
 
 - [x] Web 阅读页补齐上一篇/下一篇与从头读（2026-12-15）
-- [ ] 长图导出方案（平台视图截取）或明确保留原生
 - [ ] mermaid 取舍（打包 mermaid.js 或固定为源码显示）
 - [ ] iOS / iPadOS 真机验收
 - [ ] bump `2.0.0` 并发布

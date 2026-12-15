@@ -145,18 +145,17 @@ void main() {
     expect(find.byTooltip('复制代码'), findsOneWidget);
   });
 
-  testWidgets('selection shows the floating light toolbar with 4 actions',
+  testWidgets('selection shows the floating light toolbar with 3 actions',
       (tester) async {
     await pumpPage(tester);
 
-    // 长按代码区进入选择态：底部浮出白卡工具条（复制/分享/导出长图/取消）
+    // 长按代码区进入选择态：底部浮出白卡工具条（复制/分享/取消）
     final codeCenter = tester.getCenter(find.byType(HighlightView));
     await tester.longPressAt(codeCenter);
     await tester.pump();
 
     expect(find.byTooltip('复制选中行'), findsOneWidget);
     expect(find.byTooltip('分享选中行'), findsOneWidget);
-    expect(find.byTooltip('导出长图'), findsOneWidget);
     expect(find.byTooltip('取消选区'), findsOneWidget);
 
     // 取消后工具条消失

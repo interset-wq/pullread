@@ -12,8 +12,8 @@ compatibility fallback. There is no backend, no account and no hosting.
 > targets are retired: raw HTML on arbitrary note repositories was the product's
 > weakest point, and a browser engine solves it. New rendering work goes into
 > `assets/reader/` + `WebReaderPage`. The native renderer is maintained only for the
-> surfaces the Web engine does not cover yet (ebook chapters, split view, long-image
-> export, `.ipynb`). Do not grow new native rendering features.
+> surfaces the Web engine does not cover yet (ebook chapters, split view, mermaid,
+> `.ipynb`). Do not grow new native rendering features.
 
 This file is the engineering contract for everyone (human or agent) changing the
 code. It is descriptive *and* prescriptive: rules marked **must** exist because
@@ -79,7 +79,7 @@ the same commit.
 | `lib/src/ui/reader/web_reader_page.dart` | Default reading surface (WebView, menus, TOC, find, bookmarks, share card) |
 | `lib/src/ui/reader/local_reader_server.dart` | Tokenized loopback HTTP server for the note + bundled frontend + repo media |
 | `lib/src/ui/reader/reader_controller.dart` | Renderer-independent load (front matter, ipynb, MDX strip) |
-| `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (ebook chapters, split view, long image) |
+| `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (ebook chapters, split view, mermaid) |
 | `lib/src/ui/reader/{share_card,reading_wakelock}.dart` | Renderer-independent share card and ref-counted wakelock |
 | `assets/reader/` | Offline Web frontend: `index.html`, `reader.js`, `reader.css`, vendored markdown-it/DOMPurify/KaTeX/highlight.js |
 | `lib/src/ui/` | Home, repo tree, search, tags, editor, code viewer, settings |
@@ -165,9 +165,8 @@ and rationale.
 
 - The share card is renderer-independent (`ShareCard` in `ui/reader/share_card.dart`).
   Both engines call it; do not re-implement card drawing in a page.
-- Bookmarks, TOC, in-text find, raw source, copy-full-text, font size and star must
-  behave the same in both engines. Previous/next note, "read from start" and
-  long-image export currently exist only in the native engine.
+- Bookmarks, TOC, in-text find, raw source, copy-full-text, font size, star,
+  previous/next note and "read from start" must behave the same in both engines.
 - `initialFindQuery` (from search results) takes precedence over
   `initialFraction` (from bookmarks/recents), and both skip auto-resume.
 - Recent reading/recents/progress are keyed by source root: git repos share

@@ -89,9 +89,10 @@
   `MarkdownViewerPage` with `pushReplacement`, so an adjacent `.ipynb` still falls
   back to native and the back stack stays flat. 从头读 and 所在目录 (a `RepoPage` for
   the note's directory) live in the Web menu's 导航 section.
-- **Still native-only**: long-image export. Everything else in the reading contract
-  — star, TOC, find, raw source, copy, bookmarks, font size, typography, share card,
-  sibling navigation and native fallback — is covered by the Web page.
+- **Renderer parity**: star, TOC, find, raw source, copy, bookmarks, font size,
+  typography, share card, sibling navigation and native fallback all work in both
+  engines. Ebook chapters, split view and mermaid diagrams still require the native
+  renderer.
 - **Write progress only for user scrolls**: the native reader restores with
   `animateTo`/`scrollToIndex`, which also fires the `ScrollController` listener, so
   it confirms the round of scrolling was user-initiated

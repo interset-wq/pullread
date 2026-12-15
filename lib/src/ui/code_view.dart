@@ -10,7 +10,6 @@ import '../search/text_search.dart';
 import 'code_font.dart';
 import 'copy_button.dart';
 import 'h_scrollbar.dart';
-import 'image_actions.dart';
 
 /// 代码/源码正文的共用视图：语法高亮、行号、横向滚动/自动换行、文内查找、
 /// 大纲跳转与按行选区复制。
@@ -100,9 +99,6 @@ class _CodeViewState extends State<CodeView> {
   // ---- 行选区复制：长按锚点行，点选扩展区间 ----
   int? _selAnchor;
   int? _selFocus;
-
-  /// 长图导出边界：包住可视代码区，导出「所见即所得」的长图。
-  final _codeBoundaryKey = GlobalKey();
 
   @override
   void initState() {
@@ -457,8 +453,7 @@ class _CodeViewState extends State<CodeView> {
   }
 
   /// 选择态工具条（规范 2.2）：底部浮出白卡——白底 + 1px 描边 + 投影，
-  /// 图标深色，禁止黑色浮层（用户确认）；四个动作：复制/分享/导出长图/取消。
-  /// 导出长图取当前视口（RepaintBoundary 截屏），经系统分享面板给出保存/发送。
+  /// 图标深色，禁止黑色浮层（用户确认）；三个动作：复制/分享/取消。
   Widget _buildSelectionBar(ThemeData theme, int selStart, int selEnd) {
     final dark = theme.brightness == Brightness.dark;
     final cardColor = dark ? const Color(0xFF1D1F1B) : Colors.white;
@@ -491,21 +486,6 @@ class _CodeViewState extends State<CodeView> {
                 onPressed: () async {
                   final text = _lines.sublist(selStart, selEnd + 1).join('\n');
                   await SharePlus.instance.share(ShareParams(text: text));
-                },
-              ),
-              IconButton(
-                tooltip: '导出长图',
-                icon: const Icon(Icons.image_outlined),
-                color: iconColor,
-                onPressed: () async {
-                  final bytes =
-                      await captureRepaintBoundaryPng(_codeBoundaryKey);
-                  if (!mounted || bytes == null) return;
-                  await shareImageBytes(
-                    bytes,
-                    name: 'code-L${selStart + 1}-L${selEnd + 1}',
-                    text: 'PullRead 代码长图 ${selStart + 1}–${selEnd + 1} 行',
-                  );
                 },
               ),
               IconButton(
@@ -734,75 +714,72 @@ class _CodeViewState extends State<CodeView> {
                 thumbVisibility: true,
                 thickness: 4,
                 radius: const Radius.circular(4),
-                child: RepaintBoundary(
-                  key: _codeBoundaryKey,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onLongPressStart: _onSelectionLongPress,
-                    onTapUp: _onSelectionTapUp,
-                    child: SingleChildScrollView(
-                      controller: _verticalController,
-                      child: Stack(
-                        children: [
-                          // 选区块画在代码下层（先画），浅绿底不遮挡文字
-                          if (selStart != null)
-                            Positioned(
-                              top: _topPadding + selStart * _lineHeight,
-                              left: 0,
-                              right: 0,
-                              height: (selEnd! - selStart + 1) * _lineHeight,
-                              child: IgnorePointer(
-                                child: DecoratedBox(
-                                  key: const ValueKey(
-                                    'code-selection-highlight',
-                                  ),
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      left: BorderSide(
-                                        color: dark
-                                            ? const Color(0xFF7BC7A5)
-                                            : const Color(0xFF1F6F54),
-                                        width: 3,
-                                      ),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onLongPressStart: _onSelectionLongPress,
+                  onTapUp: _onSelectionTapUp,
+                  child: SingleChildScrollView(
+                    controller: _verticalController,
+                    child: Stack(
+                      children: [
+                        // 选区块画在代码下层（先画），浅绿底不遮挡文字
+                        if (selStart != null)
+                          Positioned(
+                            top: _topPadding + selStart * _lineHeight,
+                            left: 0,
+                            right: 0,
+                            height: (selEnd! - selStart + 1) * _lineHeight,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                key: const ValueKey(
+                                  'code-selection-highlight',
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: dark
+                                          ? const Color(0xFF7BC7A5)
+                                          : const Color(0xFF1F6F54),
+                                      width: 3,
                                     ),
-                                    color: dark
-                                        ? const Color(0xFF22302A)
-                                        : const Color(0xFFE9F2ED),
                                   ),
+                                  color: dark
+                                      ? const Color(0xFF22302A)
+                                      : const Color(0xFFE9F2ED),
                                 ),
                               ),
                             ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (!_wrap) _buildLineNumbers(theme),
-                              Expanded(
-                                child: _wrap
-                                    ? _buildHighlight(
+                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!_wrap) _buildLineNumbers(theme),
+                            Expanded(
+                              child: _wrap
+                                  ? _buildHighlight(
+                                      theme,
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        _topPadding,
+                                        16,
+                                        _topPadding,
+                                      ),
+                                    )
+                                  : HScrollbar(
+                                      child: _buildHighlight(
                                         theme,
                                         padding: const EdgeInsets.fromLTRB(
-                                          12,
+                                          4,
                                           _topPadding,
                                           16,
                                           _topPadding,
                                         ),
-                                      )
-                                    : HScrollbar(
-                                        child: _buildHighlight(
-                                          theme,
-                                          padding: const EdgeInsets.fromLTRB(
-                                            4,
-                                            _topPadding,
-                                            16,
-                                            _topPadding,
-                                          ),
-                                        ),
                                       ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),

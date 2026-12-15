@@ -32,7 +32,7 @@ import 'share_card.dart';
 ///
 /// 默认渲染引擎（设置「阅读与显示 → 正文渲染」）。仓库文件通过
 /// [LocalReaderServer] 的随机 token + 回环地址读取，不申请额外的文件
-/// 访问权限；电子书章节、分屏与长图导出仍由原生 [ReaderPane] 承担。
+/// 访问权限；电子书章节、分屏与 mermaid 图表仍由原生 [ReaderPane] 承担。
 class WebReaderPage extends StatefulWidget {
   const WebReaderPage({
     required this.note,
@@ -748,7 +748,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       if (_isLocalMirrorMd) tile('edit', Icons.edit_outlined, '编辑'),
       tile('card', Icons.ios_share_outlined, '分享卡片'),
       header('渲染'),
-      tile('native', Icons.memory, '原生渲染', detail: '长图导出'),
+      tile('native', Icons.memory, '原生渲染', detail: '电子书 / 分屏'),
       tile('reload', Icons.refresh, '重新加载'),
       tile('close', Icons.arrow_back, '返回'),
     ];
@@ -979,7 +979,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
   }
 
-  /// 原生渲染：同一篇文档、同一阅读位置；长图导出等原生专有能力从这里进。
+  /// 原生渲染：同一篇文档、同一阅读位置；电子书章节、分屏等原生专有能力从这里进。
   void _openNativeReader() {
     Navigator.push<void>(
       context,
