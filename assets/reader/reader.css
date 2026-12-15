@@ -2,6 +2,7 @@
 :root {
   --reader-font-size: 16px;
   --reader-line-height: 1.8;
+  --reader-margin: 18px;
   --bg: #ffffff;
   --surface: #f6f8fa;
   --surface-2: #eef1f4;
@@ -48,7 +49,7 @@ html {
 
 body {
   margin: 0;
-  padding: 10px 18px calc(56px + env(safe-area-inset-bottom));
+  padding: 10px var(--reader-margin) calc(56px + env(safe-area-inset-bottom));
   max-width: 900px;
   margin-inline: auto;
   background: var(--bg);

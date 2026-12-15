@@ -76,11 +76,13 @@ class LocalReaderServer {
 
   String get origin => 'http://127.0.0.1:${_server.port}/t/$_token';
 
-  /// 打开阅读页的 URL：把主题、字号与上次进度一并带进前端，
+  /// 打开阅读页的 URL：把主题、字号、行距、页边距与上次进度一并带进前端，
   /// 避免页面先按默认样式闪一下再被 Flutter 纠正。
   Uri documentUri({
     required bool dark,
     required int fontSize,
+    required double lineHeight,
+    required double pageMargin,
     required double fraction,
     required int heading,
     String? anchor,
@@ -90,6 +92,8 @@ class LocalReaderServer {
         'path': _noteRelativePath,
         'theme': dark ? 'dark' : 'light',
         'font': '$fontSize',
+        'lh': lineHeight.toStringAsFixed(2),
+        'margin': pageMargin.round().toString(),
         'progress': fraction.clamp(0.0, 1.0).toStringAsFixed(4),
         'heading': '$heading',
         if (anchor != null && anchor.isNotEmpty) 'anchor': anchor,

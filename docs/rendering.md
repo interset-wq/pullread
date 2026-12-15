@@ -102,9 +102,19 @@ JS → Dart (JSON over `PullRead.postMessage`):
 - `findResult` — `{total, index}` for the find bar.
 - `error` — render failure with a retry button.
 
-Dart → JS: `window.reader.setTheme(dark)`, `setFontSize(px)`, `scrollToId(id)`,
-`scrollToFraction(f)`, `scrollByScreens(n)` (volume keys / buttons), `find(query)`,
-`findNext()`.
+Dart → JS: `window.reader.setTheme(dark)`, `setFontSize(px)`, `setLineHeight(ratio)`,
+`setPageMargin(px)`, `scrollToId(id)`, `scrollToFraction(f)`, `scrollByScreens(n)`
+(volume keys / buttons), `find(query)`, `findNext()`.
+
+### Opening the document
+
+`LocalReaderServer.documentUri()` carries `path`, `theme`, `font`, `lh`, `margin`,
+`progress`, `heading` and `anchor` as query parameters, so the first paint already uses
+the saved appearance and position instead of flashing defaults. `lh` is a line-height
+multiplier (1.4–2.2) and `margin` is horizontal padding in dp (8–32) — the same ranges
+`AppPrefs` clamps to. `reader.js` maps them onto `--reader-line-height` and
+`--reader-margin`, which `reader.css` consumes; `setLineHeight`/`setPageMargin` exist so
+the values can be re-applied after `ready`.
 
 ### Reading features in the Web page
 
@@ -137,9 +147,6 @@ shared by the Web page's 原文源码 action, so both engines show the same sour
 
 ## Known gaps (Web engine)
 
-- Reader typography settings are only partly wired: font size reaches the Web page
-  (`setFontSize`/URL `font`), while `lineHeight` and `pageMargin` still use
-  `reader.css` defaults.
 - Mermaid renders as labeled source; `mermaid.js` is not bundled (it is the last
   native-only rendering feature).
 - Long-image export and share card remain on the native renderer; the WebView is a

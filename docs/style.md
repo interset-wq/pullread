@@ -101,9 +101,9 @@ Web 阅读页通过 `window.reader.setTheme` 接收同一组纸色，正文颜�
 
 阅读页内部控件：
 
-- 正文行距、页边距、字号由 `AppPrefs` 下发；Web 页目前只同步字号（`setFontSize`
-  与 URL 的 `font` 参数），行距/页边距仍用 `reader.css` 默认值（见
-  `docs/rendering.md` 已知缺口）。
+- 正文行距、页边距、字号由 `AppPrefs` 下发；Web 页在打开 URL 里带 `font` / `lh` /
+  `margin`，映射到 `--reader-font-size` / `--reader-line-height` / `--reader-margin`
+  （见 `docs/rendering.md` 的 Opening the document）。
 - TOC 主钮 48×48 圆形白底 + `border` 描边 + green 图标；副钮 36×36。
 - 阅读进度条 2.5px：轨 `#EFEDE5`（暗色用 divider），进度 green。
 - 表格卡：`border` 描边、圆角 12，表头底 `greenTint`，行分隔 `divider`。

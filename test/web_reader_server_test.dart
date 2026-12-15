@@ -120,6 +120,37 @@ void main() {
     expect(directory.status, HttpStatus.forbidden);
   });
 
+  test('打开页 URL 携带排版参数', () async {
+    final uri = server.documentUri(
+      dark: true,
+      fontSize: 18,
+      lineHeight: 1.6,
+      pageMargin: 24,
+      fraction: 0.5,
+      heading: 2,
+      anchor: 'intro',
+    );
+    expect(uri.path, endsWith('/reader/index.html'));
+    final query = uri.queryParameters;
+    expect(query['path'], 'docs/note.md');
+    expect(query['theme'], 'dark');
+    expect(query['font'], '18');
+    expect(query['lh'], '1.60');
+    expect(query['margin'], '24');
+    expect(query['progress'], '0.5000');
+    expect(query['heading'], '2');
+    expect(query['anchor'], 'intro');
+  });
+
+  test('样式表用变量承接行距与页边距', () async {
+    final response = await _get(
+      Uri.parse('${server.origin}/reader/reader.css'),
+    );
+    expect(response.status, HttpStatus.ok);
+    expect(response.body, contains('--reader-line-height'));
+    expect(response.body, contains('padding: 10px var(--reader-margin)'));
+  });
+
   test('随机 token 不匹配时返回 404', () async {
     final origin = Uri.parse(server.origin);
     final response = await _get(

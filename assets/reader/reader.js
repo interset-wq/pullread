@@ -8,7 +8,8 @@
  *   -> {type:"findResult", total, index}
  *   -> {type:"error", message}
  * Flutter -> JS：
- *   window.reader.setTheme(bool) / setFontSize(px) / scrollToId(id)
+ *   window.reader.setTheme(bool) / setFontSize(px) / setLineHeight(倍数)
+ *   window.reader.setPageMargin(px) / scrollToId(id)
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
  */
 (function () {
@@ -18,6 +19,8 @@
   var notePath = params.get('path') || '';
   var initialTheme = params.get('theme') === 'dark';
   var initialFont = parseFloat(params.get('font')) || 16;
+  var initialLineHeight = parseFloat(params.get('lh')) || 0;
+  var initialMargin = parseFloat(params.get('margin')) || 0;
   var initialFraction = parseFloat(params.get('progress')) || 0;
   var initialHeading = parseInt(params.get('heading') || '-1', 10);
   var initialAnchor = params.get('anchor') || '';
@@ -87,8 +90,22 @@
     document.documentElement.style.setProperty('--reader-font-size', size + 'px');
   }
 
+  /* 行距倍数与页边距来自 AppPrefs，范围与设置页一致；WebView 的 CSS px
+   * 约等于 Flutter 的 dp，直接按 px 使用。 */
+  function applyLineHeight(value) {
+    var ratio = Math.max(1.4, Math.min(2.2, parseFloat(value) || 1.75));
+    document.documentElement.style.setProperty('--reader-line-height', ratio.toFixed(2));
+  }
+
+  function applyPageMargin(px) {
+    var margin = Math.max(8, Math.min(32, parseFloat(px) || 16));
+    document.documentElement.style.setProperty('--reader-margin', margin + 'px');
+  }
+
   applyTheme(initialTheme);
   applyFontSize(initialFont);
+  if (initialLineHeight > 0) applyLineHeight(initialLineHeight);
+  if (initialMargin > 0) applyPageMargin(initialMargin);
 
   var md = window.markdownit({
     html: true,
@@ -668,6 +685,8 @@
   window.reader = {
     setTheme: applyTheme,
     setFontSize: applyFontSize,
+    setLineHeight: applyLineHeight,
+    setPageMargin: applyPageMargin,
     scrollToId: scrollToId,
     scrollToFraction: scrollToFraction,
     scrollByScreens: scrollByScreens,

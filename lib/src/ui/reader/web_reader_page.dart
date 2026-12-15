@@ -154,6 +154,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
       final uri = server.documentUri(
         dark: theme.brightness == Brightness.dark,
         fontSize: (AppPrefs.instance?.readingFontSize ?? 16).round(),
+        lineHeight: AppPrefs.instance?.lineHeight ?? 1.75,
+        pageMargin: AppPrefs.instance?.pageMargin ?? 16,
         fraction: fraction,
         heading: heading,
         anchor: widget.initialAnchor,
@@ -351,9 +353,22 @@ class _WebReaderPageState extends State<WebReaderPage> {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     _lastDark = dark;
-    final size = (AppPrefs.instance?.readingFontSize ?? 16).round();
+    final prefs = AppPrefs.instance;
+    final size = (prefs?.readingFontSize ?? 16).round();
     unawaited(_evaluate('window.reader && window.reader.setTheme($dark)'));
     unawaited(_evaluate('window.reader && window.reader.setFontSize($size)'));
+    unawaited(
+      _evaluate(
+        'window.reader && window.reader.setLineHeight('
+        '${(prefs?.lineHeight ?? 1.75).toStringAsFixed(2)})',
+      ),
+    );
+    unawaited(
+      _evaluate(
+        'window.reader && window.reader.setPageMargin('
+        '${(prefs?.pageMargin ?? 16).round()})',
+      ),
+    );
   }
 
   Future<void> _evaluate(String script) async {
