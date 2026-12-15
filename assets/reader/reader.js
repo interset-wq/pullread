@@ -254,7 +254,7 @@
       pre.classList.add('mermaid-source');
       pre.setAttribute(
         'data-tip',
-        'Mermaid 图暂以源码显示（Web 渲染实验版尚未打包 mermaid.js）'
+        'Mermaid 图暂以源码显示（Web 渲染引擎尚未打包 mermaid.js）'
       );
     });
   }
@@ -507,6 +507,16 @@
     window.scrollTo({ top: f * max, behavior: 'auto' });
   }
 
+  /** 音量键翻页：按屏滚动，正数向下。 */
+  function scrollByScreens(screens) {
+    var n = parseFloat(screens);
+    if (!isFinite(n) || n === 0) return;
+    window.scrollBy({
+      top: n * window.innerHeight * 0.9,
+      behavior: 'smooth',
+    });
+  }
+
   /* ---------- 表格中的数学管道（对齐原生 issue #2） ---------- */
 
   // GFM 在解析行内公式前就按 | 切分表格单元格，$|x|$ 会把公式截断。
@@ -660,6 +670,7 @@
     setFontSize: applyFontSize,
     scrollToId: scrollToId,
     scrollToFraction: scrollToFraction,
+    scrollByScreens: scrollByScreens,
     find: find,
     findNext: findNext,
     clearFind: clearFind,

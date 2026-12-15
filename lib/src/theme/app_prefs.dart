@@ -47,6 +47,7 @@ class AppPrefs extends ChangeNotifier {
   static const _tocNumberingKey = 'tocNumbering';
   static const _paperLightKey = 'paperLight';
   static const _paperDarkKey = 'paperDark';
+  static const _readerEngineKey = 'readerEngine';
 
   /// 浅色纸色可选值（白纸 / sepia 暖色），深色纸色（柔和暗 / OLED 纯黑）。
   static const kPaperLightKeys = ['white', 'sepia'];
@@ -54,6 +55,12 @@ class AppPrefs extends ChangeNotifier {
 
   /// 应用图标可选值（与 AndroidManifest activity-alias 对应）。
   static const kAppIconKeys = ['book', 'page', 'arrow', 'converge', 'tray'];
+
+  /// 阅读正文渲染引擎：`web`（WebView + 离线前端，默认）或
+  /// `native`（markdown_widget 原生渲染，兼容回退）。
+  static const kReaderEngineWeb = 'web';
+  static const kReaderEngineNative = 'native';
+  static const kReaderEngineKeys = [kReaderEngineWeb, kReaderEngineNative];
 
   ThemeMode _mode;
   ThemeMode get mode => _mode;
@@ -286,6 +293,7 @@ class AppPrefs extends ChangeNotifier {
     var tocNumbering = false;
     var paperLight = 'white';
     var paperDark = 'soft';
+    var readerEngine = kReaderEngineWeb;
     var readingFontIndex = kDefaultReadingFontIndex;
     try {
       final sp =
@@ -331,6 +339,7 @@ class AppPrefs extends ChangeNotifier {
       paperDark = sp.getString(_paperDarkKey) ?? 'soft';
       paperLight = sp.getString(_paperLightKey) ?? 'white';
       paperDark = sp.getString(_paperDarkKey) ?? 'soft';
+      readerEngine = sp.getString(_readerEngineKey) ?? kReaderEngineWeb;
       readingFontIndex = sp.getInt(_fontKey) ?? kDefaultReadingFontIndex;
     } on Object {
       // 保持默认（跟随系统 + GitCode）
@@ -361,6 +370,9 @@ class AppPrefs extends ChangeNotifier {
     prefs._tocNumbering = tocNumbering;
     if (kPaperLightKeys.contains(paperLight)) prefs._paperLight = paperLight;
     if (kPaperDarkKeys.contains(paperDark)) prefs._paperDark = paperDark;
+    if (kReaderEngineKeys.contains(readerEngine)) {
+      prefs._readerEngine = readerEngine;
+    }
     prefs._readingFontIndex = readingFontIndex;
     return _instance = prefs;
   }
@@ -648,5 +660,19 @@ class AppPrefs extends ChangeNotifier {
     } on Object {
       // 保存失败不影响本次会话
     }
+  }
+
+  // 正文渲染引擎：默认 `web`（WebView）。热重载会保留旧实例，getter 兜底。
+  String? _readerEngine;
+  String get readerEngine =>
+      _readerEngine != null && kReaderEngineKeys.contains(_readerEngine)
+          ? _readerEngine!
+          : kReaderEngineWeb;
+
+  Future<void> setReaderEngine(String engine) async {
+    if (!kReaderEngineKeys.contains(engine) || engine == readerEngine) return;
+    _readerEngine = engine;
+    notifyListeners();
+    await _save(_readerEngineKey, engine);
   }
 }

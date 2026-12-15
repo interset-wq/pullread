@@ -1,14 +1,18 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../books/book.dart';
 import '../notes/note_scanner.dart';
+import '../theme/app_prefs.dart';
 import 'reader/reader_pane.dart';
+import 'reader/web_reader_page.dart';
 
 /// 笔记阅读页：Markdown 渲染 + 代码高亮 + 相对路径图片。
 /// 移动端优先：舒适边距、字号调节、顶栏菜单。
 ///
-/// 页面壳保留公开构造，实际阅读内核由 [ReaderPane] 承担，
-/// 电子书与多开阅读可直接复用内核。
+/// 页面壳同时是渲染引擎的路由点：默认走 [WebReaderPage]（离线 WebView
+/// 前端），设置里切到原生或当前场景不支持网页渲染时回退 [ReaderPane]。
 class MarkdownViewerPage extends StatelessWidget {
   const MarkdownViewerPage({
     required this.note,
@@ -16,6 +20,7 @@ class MarkdownViewerPage extends StatelessWidget {
     this.initialFindQuery,
     this.initialFraction,
     this.book,
+    this.forceNative = false,
     super.key,
   });
 
@@ -33,8 +38,32 @@ class MarkdownViewerPage extends StatelessWidget {
   /// 优先级低于 [initialFindQuery]。与续读恢复互斥。
   final double? initialFraction;
 
+  /// 强制原生渲染：网页渲染页里的「原生渲染」入口用它回退对比，
+  /// 不受设置项影响。
+  final bool forceNative;
+
+  /// 当前场景是否适合网页渲染：设置选中网页、非电子书章节、
+  /// 非 notebook（图片走内存 store），且平台有 WebView 实现。
+  bool get _useWebReader {
+    if (forceNative || book != null) return false;
+    if (!note.isMarkdown) return false;
+    if (note.absolutePath.toLowerCase().endsWith('.ipynb')) return false;
+    if (AppPrefs.instance?.readerEngine != AppPrefs.kReaderEngineWeb) {
+      return false;
+    }
+    return Platform.isAndroid || Platform.isIOS;
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_useWebReader) {
+      return WebReaderPage(
+        note: note,
+        repoRoot: repoRoot,
+        initialFindQuery: initialFindQuery,
+        initialFraction: initialFraction,
+      );
+    }
     return ReaderPane(
       note: note,
       repoRoot: repoRoot,

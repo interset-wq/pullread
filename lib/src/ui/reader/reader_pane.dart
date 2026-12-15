@@ -16,7 +16,6 @@ import 'package:markdown_widget/markdown_widget.dart';
 import 'package:mermaid_flutter/mermaid_flutter.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../utils/uri_text.dart';
 
@@ -48,6 +47,8 @@ import '../open_note.dart';
 import '../repo_image.dart';
 import '../tag_page.dart';
 import 'reader_controller.dart';
+import 'reading_wakelock.dart';
+import 'share_card.dart';
 import 'web_reader_page.dart';
 
 /// 笔记阅读页：Markdown 渲染 + 代码高亮 + 相对路径图片。
@@ -285,11 +286,9 @@ class ReaderPaneState extends State<ReaderPane> {
     _codeController.addListener(_onCodeControllerChanged);
     // 音量键翻页：全局 handler，页面销毁即注销，其他页面不受影响
     HardwareKeyboard.instance.addHandler(_handleVolumeKey);
-    // 屏幕常亮：仅阅读页生效，离开即恢复系统行为
+    // 屏幕常亮：引用计数，Web 渲染页与分屏共存时不会互相熄屏
     if (AppPrefs.instance?.keepScreenOn ?? false) {
-      WakelockPlus.enable().catchError((Object _) {
-        // 平台通道不可用（如测试环境）时忽略，不影响阅读
-      });
+      unawaited(ReadingWakelock.acquire());
     }
   }
 
@@ -300,7 +299,9 @@ class ReaderPaneState extends State<ReaderPane> {
 
   @override
   void dispose() {
-    WakelockPlus.disable().catchError((Object _) {});
+    if (AppPrefs.instance?.keepScreenOn ?? false) {
+      unawaited(ReadingWakelock.release());
+    }
     HardwareKeyboard.instance.removeHandler(_handleVolumeKey);
     _keyboardScrollTimer?.cancel();
     _scrollController.removeListener(_onScroll);
@@ -1103,8 +1104,8 @@ class ReaderPaneState extends State<ReaderPane> {
                     ],
                   ),
                 ),
-              // 实验入口：用离线 WebView 前端渲染同一篇正文，便于对照
-              // 复杂 HTML 的支持度；不改现有原生渲染路径。
+              // 切到网页渲染：默认引擎就是它，这里保留入口便于原生/网页对照，
+              // 位置与进度会在两套引擎之间同步。
               PopupMenuItem(
                 value: 'web',
                 height: 40,
@@ -1114,7 +1115,7 @@ class ReaderPaneState extends State<ReaderPane> {
                     const SizedBox(width: 12),
                     const Expanded(child: Text('网页渲染')),
                     Text(
-                      '实验',
+                      '默认',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -1629,7 +1630,7 @@ class ReaderPaneState extends State<ReaderPane> {
       widget.note.isMarkdown &&
       LocalFolderService.isLocalMirror(widget.repoRoot);
 
-  /// 打开实验性 Web 渲染页：保留当前原生页面在导航栈里，返回即可对照。
+  /// 打开 Web 渲染页：保留当前原生页面在导航栈里，返回即可对照。
   void _openWebReader() {
     Navigator.push<void>(
       context,
@@ -1799,144 +1800,25 @@ class ReaderPaneState extends State<ReaderPane> {
       if (raw == null || raw.isEmpty) {
         throw Exception('内容尚未加载完成');
       }
-      final png = await _renderShareCard(
+      final png = await ShareCard.render(
+        markdown: raw,
         title: _title ?? widget.note.fileName,
-        summary: firstParagraphOfMarkdown(raw),
-        source:
-            RepoMeta.read(widget.repoRoot)?.source ??
-            widget.repoRoot.split(Platform.pathSeparator).last,
-        date: _cardDate(DateTime.now()),
+        repoRoot: widget.repoRoot,
         scheme: theme.colorScheme,
         textTheme: theme.textTheme,
         dpr: dpr,
       );
-      await _savePngAndShare(
+      await ShareCard.saveAndShare(
         png,
         messenger,
         name: 'pullread-card-${DateTime.now().millisecondsSinceEpoch}',
+        text: _title,
       );
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('卡片生成失败：$e')));
     } finally {
       if (mounted) setState(() => _exportingImage = false);
     }
-  }
-
-  /// 卡片日期行：2026-10-27 形式，来源行用
-  static String _cardDate(DateTime t) =>
-      '${t.year}-${t.month.toString().padLeft(2, '0')}-'
-      '${t.day.toString().padLeft(2, '0')}';
-
-  /// 离屏绘制分享卡片。860×1075 逻辑像素（4:5），按 dpr 放大保证清晰度。
-  /// 纯 Canvas/TextPainter 同步布局，卡片尺寸小、开销可忽略。
-  static Future<Uint8List> _renderShareCard({
-    required String title,
-    required String summary,
-    required String source,
-    required String date,
-    required ColorScheme scheme,
-    required TextTheme textTheme,
-    required double dpr,
-  }) async {
-    const w = 860.0;
-    const h = 1075.0;
-    const pad = 72.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.scale(dpr);
-
-    // 配色跟随亮暗主题：表面底色 + onSurface 标题 + onSurfaceVariant 摘要，
-    // 品牌点缀用 primary（Colors.teal 种子色派生的松绿）
-    final fg = scheme.onSurface;
-    final sub = scheme.onSurfaceVariant;
-    final brand = scheme.primary;
-    canvas.drawRect(
-      Offset.zero & const Size(w, h),
-      ui.Paint()..color = scheme.surface,
-    );
-
-    // 只布局不绘制：由调用处决定落笔位置
-    TextPainter layout(
-      String text, {
-      required double fontSize,
-      required Color color,
-      FontWeight weight = FontWeight.w400,
-      double height = 1.4,
-      int maxLines = 1,
-    }) {
-      return TextPainter(
-        text: TextSpan(
-          text: text,
-          style: textTheme.bodyMedium!.copyWith(
-            fontSize: fontSize,
-            color: color,
-            fontWeight: weight,
-            height: height,
-          ),
-        ),
-        maxLines: maxLines,
-        ellipsis: '…',
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: w - pad * 2);
-    }
-
-    // 顶部品牌字
-    final brandTp = layout(
-      'PullRead 拉读',
-      fontSize: 28,
-      color: brand,
-      weight: FontWeight.w600,
-    );
-    brandTp.paint(canvas, Offset(pad, pad));
-
-    // 品牌条 + 标题
-    var y = pad + brandTp.height + 64;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(pad, y, 56, 10),
-        const Radius.circular(5),
-      ),
-      ui.Paint()..color = brand,
-    );
-    y += 38;
-    final titleTp = layout(
-      title,
-      fontSize: 56,
-      color: fg,
-      weight: FontWeight.w700,
-      height: 1.3,
-      maxLines: 4,
-    );
-    titleTp.paint(canvas, Offset(pad, y));
-    y += titleTp.height + 36;
-
-    // 首段摘要（可缺：纯代码/列表文档没有 <p> 段落）
-    if (summary.isNotEmpty) {
-      final summaryTp = layout(
-        summary,
-        fontSize: 32,
-        color: sub,
-        height: 1.6,
-        maxLines: 5,
-      );
-      summaryTp.paint(canvas, Offset(pad, y));
-    }
-
-    // 底部：细分隔线 + 来源行（锚定到底边）
-    final lineY = h - pad - 76;
-    canvas.drawRect(
-      Rect.fromLTWH(pad, lineY, w - pad * 2, 1),
-      ui.Paint()..color = scheme.outlineVariant,
-    );
-    final sourceTp = layout('$source · $date', fontSize: 26, color: sub);
-    sourceTp.paint(canvas, Offset(pad, lineY + 32));
-
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync((w * dpr).round(), (h * dpr).round());
-    picture.dispose();
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return bytes!.buffer.asUint8List();
   }
 
   /// 手势翻页（阅读操作手感）：正文区域左右快速滑动切换

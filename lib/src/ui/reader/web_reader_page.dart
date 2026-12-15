@@ -3,29 +3,39 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../git/repo_meta.dart';
+import '../../local/local_folder_service.dart';
 import '../../notes/note_scanner.dart';
 import '../../theme/app_prefs.dart';
+import '../../utils/markdown_plain_text.dart';
 import '../../utils/uri_text.dart';
+import '../code_viewer.dart';
+import '../markdown_editor.dart';
 import '../open_note.dart';
 import 'local_reader_server.dart';
 import 'reader_controller.dart';
+import 'reader_pane.dart';
+import 'reading_wakelock.dart';
+import 'share_card.dart';
 
-/// 实验性 Web 渲染阅读页：正文交给离线打包的 markdown-it + DOMPurify +
+/// Web 渲染阅读页：正文交给离线打包的 markdown-it + DOMPurify +
 /// highlight.js + KaTeX，Flutter 只保留标题栏、目录、查找与进度桥。
 ///
-/// 这是 PoC，不替换原生 [ReaderPane]：入口在原生阅读器菜单里，用户可随时
-/// 返回对照。仓库文件通过 [LocalReaderServer] 的随机 token + 回环地址读取，
-/// 不申请额外的文件访问权限。
+/// 默认渲染引擎（设置「阅读与显示 → 正文渲染」）。仓库文件通过
+/// [LocalReaderServer] 的随机 token + 回环地址读取，不申请额外的文件
+/// 访问权限；电子书章节、分屏与长图导出仍由原生 [ReaderPane] 承担。
 class WebReaderPage extends StatefulWidget {
   const WebReaderPage({
     required this.note,
     required this.repoRoot,
     this.initialAnchor,
+    this.initialFindQuery,
+    this.initialFraction,
     super.key,
   });
 
@@ -34,6 +44,12 @@ class WebReaderPage extends StatefulWidget {
 
   /// 从仓库内 `#anchor` 链接跳转进来时直接定位的标题 id。
   final String? initialAnchor;
+
+  /// 从正文搜索结果进入时携带的检索词：加载完成后自动打开查找条。
+  final String? initialFindQuery;
+
+  /// 从书签进入时携带的全篇滚动比例（0~1），优先于续读进度。
+  final double? initialFraction;
 
   @override
   State<WebReaderPage> createState() => _WebReaderPageState();
@@ -63,10 +79,30 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   bool? _lastDark;
 
+  /// 原始 Markdown（front-matter 之后的正文源码）：复制全文、分享卡片用。
+  String? _rawMarkdown;
+  bool _starred = false;
+  bool _exporting = false;
+
+  bool get _isLocalMirrorMd =>
+      widget.note.isMarkdown &&
+      LocalFolderService.isLocalMirror(widget.repoRoot);
+
+  List<Bookmark> get _noteBookmarks => [
+        for (final b in RepoMeta.readBookmarks(widget.repoRoot))
+          if (b.relativePath == widget.note.relativePath) b,
+      ];
+
   @override
   void initState() {
     super.initState();
     _title = widget.note.fileName;
+    _starred = RepoMeta.isStarred(widget.repoRoot, widget.note.relativePath);
+    // 音量键翻页：与原生阅读器同一套全局 handler，页面销毁即注销。
+    HardwareKeyboard.instance.addHandler(_handleVolumeKey);
+    if (AppPrefs.instance?.keepScreenOn ?? false) {
+      unawaited(ReadingWakelock.acquire());
+    }
     unawaited(_boot());
   }
 
@@ -91,10 +127,19 @@ class _WebReaderPageState extends State<WebReaderPage> {
     try {
       final markdown = await controller.load(normalizeHtml: false);
       if (!mounted) return;
-      final (fraction, heading) = RepoMeta.readProgressInfo(
+      _rawMarkdown = markdown;
+      final (savedFraction, savedHeading) = RepoMeta.readProgressInfo(
         widget.repoRoot,
         widget.note.relativePath,
       );
+      // 书签携带的比例优先于续读进度；有比例时不再按标题槽位恢复。
+      final fromBookmark = widget.initialFraction != null;
+      final fraction = fromBookmark
+          ? widget.initialFraction!.clamp(0.0, 1.0)
+          : savedFraction;
+      final heading = fromBookmark ? -1 : (savedHeading ?? -1);
+      _fraction = fraction;
+      _heading = heading;
       final server = await LocalReaderServer.start(
         repoRoot: widget.repoRoot,
         noteRelativePath: widget.note.relativePath,
@@ -110,7 +155,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         dark: theme.brightness == Brightness.dark,
         fontSize: (AppPrefs.instance?.readingFontSize ?? 16).round(),
         fraction: fraction,
-        heading: heading ?? -1,
+        heading: heading,
         anchor: widget.initialAnchor,
       );
       final web = WebViewController();
@@ -192,10 +237,42 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _findDebounce?.cancel();
     _findController.dispose();
     _findFocus.dispose();
+    HardwareKeyboard.instance.removeHandler(_handleVolumeKey);
+    if (AppPrefs.instance?.keepScreenOn ?? false) {
+      unawaited(ReadingWakelock.release());
+    }
     if (_manualScroll) _saveProgress(force: true);
     final server = _server;
     if (server != null) unawaited(server.close());
     super.dispose();
+  }
+
+  /// 音量键翻页：上下键滚动约一屏，返回 handled 阻止系统调音量。
+  bool _handleVolumeKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (_error != null) return false;
+    final key = event.logicalKey;
+    final up = key == LogicalKeyboardKey.audioVolumeUp;
+    final down = key == LogicalKeyboardKey.audioVolumeDown;
+    if (!up && !down) return false;
+    unawaited(
+      _evaluate(
+        'window.reader && window.reader.scrollByScreens(${down ? 1 : -1})',
+      ),
+    );
+    return true;
+  }
+
+  /// 从正文搜索进入时，等首屏渲染完成后再定位，避免恢复滚动把它冲掉。
+  void _applyInitialFindQuery() {
+    final query = widget.initialFindQuery?.trim();
+    if (query == null || query.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _findController.text = query;
+      setState(() => _findOpen = true);
+      unawaited(_evaluate('window.reader && window.reader.find(${jsonEncode(query)})'));
+    });
   }
 
   void _onJsMessage(JavaScriptMessage message) {
@@ -237,6 +314,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
           }
         });
         _sendAppearance();
+        _applyInitialFindQuery();
       case 'toc':
         // 当前版本 ready 已带目录；保留增量消息兼容后续扩展。
         break;
@@ -546,6 +624,334 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
   }
 
+  void _onMenu(String value) {
+    switch (value) {
+      case 'raw':
+        _openRawSource();
+      case 'font':
+        unawaited(_showFontSheet());
+      case 'bookmark':
+        _addBookmark();
+      case 'bookmarks':
+        unawaited(_showBookmarksSheet());
+      case 'copy':
+        unawaited(_copyWithChoice());
+      case 'card':
+        unawaited(_exportShareCard());
+      case 'edit':
+        unawaited(_openEditor());
+      case 'native':
+        _openNativeReader();
+      case 'reload':
+        _reload();
+      case 'close':
+        Navigator.pop(context);
+    }
+  }
+
+  List<PopupMenuEntry<String>> _menuItems(BuildContext context) {
+    final theme = Theme.of(context);
+    final detailStyle = TextStyle(
+      fontSize: 12.5,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    PopupMenuItem<String> header(String text) => PopupMenuItem<String>(
+          enabled: false,
+          height: 32,
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: 1.5,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        );
+    PopupMenuItem<String> tile(
+      String value,
+      IconData icon,
+      String label, {
+      String? detail,
+    }) =>
+        PopupMenuItem<String>(
+          value: value,
+          height: 40,
+          child: Row(
+            children: [
+              Icon(icon, size: 17),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label)),
+              if (detail != null) Text(detail, style: detailStyle),
+            ],
+          ),
+        );
+    return [
+      header('阅读'),
+      tile('raw', Icons.code, '原文源码'),
+      tile(
+        'font',
+        Icons.format_size,
+        '字号',
+        detail: '${AppPrefs.instance?.readingFontSize.round() ?? 16} dp',
+      ),
+      header('书签'),
+      tile('bookmark', Icons.bookmark_add_outlined, '在此处加书签'),
+      tile(
+        'bookmarks',
+        Icons.bookmark_outline,
+        '书签列表',
+        detail: '${_noteBookmarks.length}',
+      ),
+      header('导出与分享'),
+      tile('copy', Icons.copy_outlined, '复制全文', detail: 'MD / 纯文本'),
+      if (_isLocalMirrorMd) tile('edit', Icons.edit_outlined, '编辑'),
+      tile('card', Icons.ios_share_outlined, '分享卡片'),
+      header('渲染'),
+      tile('native', Icons.memory, '原生渲染', detail: '长图导出'),
+      tile('reload', Icons.refresh, '重新加载'),
+      tile('close', Icons.arrow_back, '返回'),
+    ];
+  }
+
+  void _toggleStar() {
+    final starred = RepoMeta.toggleStar(
+      widget.repoRoot,
+      widget.note.relativePath,
+    );
+    setState(() => _starred = starred);
+    _hint(starred ? '已收藏' : '已取消收藏');
+  }
+
+  Future<void> _showFontSheet() async {
+    final prefs = AppPrefs.instance;
+    if (prefs == null) return;
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < AppPrefs.kReadingFontSizes.length; i++)
+              ListTile(
+                title: Text(
+                  '${AppPrefs.kReadingFontSizes[i].toStringAsFixed(0)} dp',
+                ),
+                trailing: i == prefs.readingFontIndex
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () => Navigator.pop(sheet, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null) return;
+    await prefs.setReadingFontIndex(selected);
+    if (!mounted) return;
+    await _evaluate(
+      'window.reader && window.reader.setFontSize('
+      '${AppPrefs.kReadingFontSizes[selected].round()})',
+    );
+    setState(() {});
+  }
+
+  /// 原文源码：复用代码查看页（行号/查找/复制都已具备）。
+  void _openRawSource() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => CodeViewerPage(
+          path: widget.note.absolutePath,
+          fileName: widget.note.fileName + widget.note.extension,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _copyWithChoice() async {
+    final raw = _rawMarkdown;
+    if (raw == null || raw.isEmpty) {
+      _hint('内容尚未加载完成');
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('复制全文'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'md'),
+            child: const Text('Markdown 源码'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'text'),
+            child: const Text('纯文本'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    final text = choice == 'text' ? markdownToPlainText(raw) : raw;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    _hint(choice == 'text' ? '已复制全文（纯文本）' : '已复制全文（Markdown）');
+  }
+
+  void _addBookmark() {
+    final heading = _heading >= 0 && _heading < _toc.length ? _heading : null;
+    final bookmark = Bookmark(
+      relativePath: widget.note.relativePath,
+      fraction: _fraction.clamp(0.0, 1.0),
+      title: heading != null
+          ? _toc[heading].text
+          : (_title.isEmpty ? widget.note.fileName : _title),
+      headingIndex: heading,
+      createdAt: DateTime.now(),
+    );
+    RepoMeta.addBookmark(widget.repoRoot, bookmark);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('已加书签：${bookmark.title}'),
+          duration: const Duration(seconds: 2),
+          persist: false,
+          action: SnackBarAction(
+            label: '查看',
+            onPressed: () => unawaited(_showBookmarksSheet()),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _showBookmarksSheet() async {
+    final list = _noteBookmarks;
+    if (list.isEmpty) {
+      _hint('这篇还没有书签');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+              child: Text(
+                '书签 · ${list.length}',
+                style: Theme.of(sheet).textTheme.titleMedium,
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final bookmark in list)
+                    ListTile(
+                      title: Text(
+                        bookmark.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '读到 ${(bookmark.fraction * 100).round()}%',
+                      ),
+                      trailing: IconButton(
+                        tooltip: '删除书签',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () {
+                          RepoMeta.removeBookmark(widget.repoRoot, bookmark);
+                          Navigator.pop(sheet);
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheet);
+                        unawaited(
+                          _evaluate(
+                            'window.reader && window.reader.scrollToFraction('
+                            '${bookmark.fraction.toStringAsFixed(4)})',
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 编辑（仅本地镜像 md）：保存后重建服务与页面，让修改立即生效。
+  Future<void> _openEditor() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => MarkdownEditorPage(
+          filePath: widget.note.absolutePath,
+          mirrorRoot: widget.repoRoot,
+          displayTitle: _title.isEmpty ? widget.note.fileName : _title,
+          relativePath: widget.note.relativePath,
+        ),
+      ),
+    );
+    if (saved == true && mounted) await _retry();
+  }
+
+  Future<void> _exportShareCard() async {
+    if (_exporting) return;
+    final raw = _rawMarkdown;
+    if (raw == null || raw.isEmpty) {
+      _hint('内容尚未加载完成');
+      return;
+    }
+    setState(() => _exporting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final theme = Theme.of(context);
+    try {
+      final png = await ShareCard.render(
+        markdown: raw,
+        title: _title.isEmpty ? widget.note.fileName : _title,
+        repoRoot: widget.repoRoot,
+        scheme: theme.colorScheme,
+        textTheme: theme.textTheme,
+        dpr: dpr,
+      );
+      await ShareCard.saveAndShare(
+        png,
+        messenger,
+        name: 'pullread-card-${DateTime.now().millisecondsSinceEpoch}',
+        text: _title,
+      );
+    } on Object catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('卡片生成失败：$e')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  /// 原生渲染：同一篇文档、同一阅读位置；长图导出等原生专有能力从这里进。
+  void _openNativeReader() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ReaderPane(
+          note: widget.note,
+          repoRoot: widget.repoRoot,
+          initialFraction: _fraction > 0.001 ? _fraction : null,
+        ),
+      ),
+    );
+  }
+
   void _reload() {
     _readyTimer?.cancel();
     setState(() {
@@ -578,7 +984,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              '网页渲染 · 实验',
+              '网页渲染',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -586,6 +992,14 @@ class _WebReaderPageState extends State<WebReaderPage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: _starred ? '取消收藏' : '收藏',
+            icon: Icon(
+              _starred ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: _starred ? const Color(0xFFF5B301) : null,
+            ),
+            onPressed: _toggleStar,
+          ),
           IconButton(
             tooltip: '目录',
             onPressed: _toc.isEmpty ? null : _showToc,
@@ -598,36 +1012,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
           ),
           PopupMenuButton<String>(
             tooltip: '更多',
-            onSelected: (value) {
-              switch (value) {
-                case 'reload':
-                  _reload();
-                case 'close':
-                  Navigator.pop(context);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'reload',
-                child: Row(
-                  children: [
-                    Icon(Icons.refresh, size: 18),
-                    SizedBox(width: 12),
-                    Text('重新加载'),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'close',
-                child: Row(
-                  children: [
-                    Icon(Icons.arrow_back, size: 18),
-                    SizedBox(width: 12),
-                    Text('返回原生阅读'),
-                  ],
-                ),
-              ),
-            ],
+            onSelected: _onMenu,
+            itemBuilder: (context) => _menuItems(context),
           ),
         ],
         bottom: _findOpen

@@ -103,4 +103,26 @@ void main() {
     expect(prefs.lineHeight, 1.75);
     expect(prefs.recentsLimit, 5);
   });
+
+  test('reader engine defaults to web and persists both values', () async {
+    final prefs = await AppPrefs.load();
+    expect(prefs.readerEngine, AppPrefs.kReaderEngineWeb);
+
+    await prefs.setReaderEngine(AppPrefs.kReaderEngineNative);
+    expect(prefs.readerEngine, AppPrefs.kReaderEngineNative);
+
+    AppPrefs.resetForTest();
+    final reloaded = await AppPrefs.load();
+    expect(reloaded.readerEngine, AppPrefs.kReaderEngineNative);
+
+    // 非法值被忽略，不写坏设置
+    await reloaded.setReaderEngine('nope');
+    expect(reloaded.readerEngine, AppPrefs.kReaderEngineNative);
+  });
+
+  test('unknown persisted reader engine falls back to web', () async {
+    SharedPreferences.setMockInitialValues({'readerEngine': 'nope'});
+    final prefs = await AppPrefs.load();
+    expect(prefs.readerEngine, AppPrefs.kReaderEngineWeb);
+  });
 }

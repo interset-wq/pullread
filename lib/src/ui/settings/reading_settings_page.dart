@@ -50,6 +50,7 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     await _prefs.setCodeFoldEnabled(true);
     await _prefs.setCodeFoldThreshold(30);
     await _prefs.setRecentsLimit(5);
+    await _prefs.setReaderEngine(AppPrefs.kReaderEngineWeb);
     if (!mounted) return;
     setState(() {
       _lineHeight = 1.75;
@@ -123,6 +124,63 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 onChanged: (v) => setState(() => _pageMargin = v),
                 onChangeEnd: (v) => unawaited(_prefs.setPageMargin(v)),
                 help: '默认 16 dp。小屏可适当减小，宽屏可适当增大。',
+              ),
+            ],
+          ),
+          SettingsSection(
+            title: '渲染引擎',
+            help: '网页渲染使用内置的 markdown-it + KaTeX 前端，复杂 HTML、'
+                '表格与公式更接近浏览器效果；原生渲染是兼容回退。',
+            children: [
+              SettingsAnchor(
+                id: 'readerEngine',
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.web_outlined,
+                            size: 20,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(child: Text('正文渲染')),
+                          SettingsHelpButton(
+                            title: '渲染引擎',
+                            message: '网页渲染：离线 WebView 前端，兼容任意 HTML、'
+                                'KaTeX 公式与 GitHub 提示块；目前长图导出、'
+                                '电子书章节与分屏仍走原生渲染。\n'
+                                '原生渲染：Flutter 组件绘制，支持长图导出、'
+                                '分享卡片与全部阅读手势。',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: AppPrefs.kReaderEngineWeb,
+                              label: Text('网页'),
+                            ),
+                            ButtonSegment(
+                              value: AppPrefs.kReaderEngineNative,
+                              label: Text('原生'),
+                            ),
+                          ],
+                          selected: {_prefs.readerEngine},
+                          onSelectionChanged: (s) =>
+                              unawaited(_prefs.setReaderEngine(s.first)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

@@ -74,6 +74,14 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['边距', '留白', '宽度', '排版'],
   ),
   SettingsEntry(
+    title: '正文渲染引擎',
+    section: '渲染引擎',
+    target: SettingsTarget.reading,
+    anchor: 'readerEngine',
+    icon: Icons.web_outlined,
+    aliases: ['渲染', '网页渲染', 'webview', '原生渲染', '引擎', 'html'],
+  ),
+  SettingsEntry(
     title: '屏幕常亮',
     section: '阅读行为',
     target: SettingsTarget.reading,
