@@ -62,4 +62,18 @@ void main() {
     expect(find.text('第一章'), findsOneWidget);
     expect(find.text('1  第一章'), findsNothing);
   });
+
+  testWidgets('书根 README 在书单里作为首页且不占章节编号', (tester) async {
+    File('${temp.path}${Platform.pathSeparator}README.md')
+        .writeAsStringSync('# 总览\n');
+    File('${temp.path}${Platform.pathSeparator}SUMMARY.md').writeAsStringSync(
+      '# 测试书\n\n- [总览](README.md)\n- [第一章](a.md)\n- [第二章](b.md)\n',
+    );
+    RepoMeta.saveBookNumbering(temp.path, '', true);
+    await pumpPage(tester);
+
+    expect(find.text('首页'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
 }

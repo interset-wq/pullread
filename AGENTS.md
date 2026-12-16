@@ -12,8 +12,8 @@ compatibility fallback. There is no backend, no account and no hosting.
 > targets are retired: raw HTML on arbitrary note repositories was the product's
 > weakest point, and a browser engine solves it. New rendering work goes into
 > `assets/reader/` + `WebReaderPage`. The native renderer is maintained only for the
-> surfaces the Web engine does not cover yet (ebook chapters, split view, mermaid,
-> `.ipynb`). Do not grow new native rendering features.
+> surfaces the Web engine does not cover yet (split view, mermaid, `.ipynb`).
+> Do not grow new native rendering features.
 
 This file is the engineering contract for everyone (human or agent) changing the
 code. It is descriptive *and* prescriptive: rules marked **must** exist because
@@ -74,12 +74,14 @@ the same commit.
 | `lib/src/notes/` | Note index/scan, Markdown source, notebook conversion, TOC, tags, link check, code outline |
 | `lib/src/search/` | Filename/full-text search, snippets, search models |
 | `lib/src/local/` | SAF/iOS-bookmark authorization, incremental mirroring, pending write-backs |
-| `lib/src/books/` | Book outlines: `SUMMARY.md` / `_sidebar.md` / manifest parsing, user books |
+| `lib/src/books/` | Book outlines: `SUMMARY.md` / `_sidebar.md` / manifest parsing, user books, `BookSite` Pages model |
 | `lib/src/ui/markdown_viewer.dart` | **The only engine routing point** (`web` vs `native`) |
-| `lib/src/ui/reader/web_reader_page.dart` | Default reading surface (WebView, menus, TOC, find, bookmarks, share card) |
-| `lib/src/ui/reader/local_reader_server.dart` | Tokenized loopback HTTP server for the note + bundled frontend + repo media |
+| `lib/src/ui/reader/web_reader_page.dart` | Default reading surface (WebView, menus, TOC, find, bookmarks, share card) + Pages-mode book bridge |
+| `lib/src/ui/reader/book_pages_page.dart` | Pages-mode entry: wraps `BookSite` + `WebReaderPage(book)` |
+| `lib/src/ui/reader/book_reader_page.dart` | Flutter book library entry (book selection, root switch, chapter list, continue card) |
+| `lib/src/ui/reader/local_reader_server.dart` | Tokenized loopback HTTP server for notes + Pages site/page/search + bundled frontend + repo media |
 | `lib/src/ui/reader/reader_controller.dart` | Renderer-independent load (front matter, ipynb, MDX strip) |
-| `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (ebook chapters, split view, mermaid) |
+| `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (split view, mermaid, `.ipynb`) |
 | `lib/src/ui/reader/{share_card,reading_wakelock}.dart` | Renderer-independent share card and ref-counted wakelock |
 | `assets/reader/` | Offline Web frontend: `index.html`, `reader.js`, `reader.css`, vendored markdown-it/DOMPurify/KaTeX/highlight.js |
 | `lib/src/ui/` | Home, repo tree, search, tags, editor, code viewer, settings |
@@ -142,19 +144,33 @@ and rationale.
 
 - **Two engines, one routing point.** `MarkdownViewerPage` sends Markdown notes to
   `WebReaderPage` (default) or `ReaderPane` (native fallback). Routing falls back to
-  native when: `AppPrefs.readerEngine == native`, the note is `.ipynb`, an ebook
-  outline is present (`book != null`), `forceNative` is set, or the platform has no
-  WebView. Keep every such condition in `_useWebReader`; do not scatter
-  `Platform`/preference checks through pages.
+  native when: `AppPrefs.readerEngine == native`, the note is `.ipynb`, `forceNative`
+  is set, or the platform has no WebView. Keep every such condition in
+  `_useWebReader`; do not scatter `Platform`/preference checks through pages.
+  Ebooks do not route through `MarkdownViewerPage`: `BookReaderPage` (library) opens
+  `BookPagesPage` → `WebReaderPage(book)` on the WebView only; there is no native
+  ebook reading path.
 - The Web engine gets **raw** Markdown (`ReaderController.load(normalizeHtml: false)`),
   never the native-normalized HTML, and never a copy of the body on disk.
 - Frontend assets are vendored under `assets/reader/vendor/` and loaded from the
   loopback server with a same-origin CSP. **No CDN, no runtime download, no network
   fetch for rendering.**
-- Bridge contract: JS posts `ready/toc/scroll/link/findResult/error`; Dart calls
-  `window.reader.setTheme/setFontSize/scrollToId/scrollToFraction/scrollByScreens/
-  find/findNext`. Adding a bridge method means updating both sides and
-  `reader.js`'s exports.
+- Bridge contract: JS posts `ready/toc/scroll/link/findResult/error` (Pages mode
+  adds `mode:"book"` fields, `pageMarkdown` and book scroll `path/route/index`);
+  Dart calls `window.reader.setTheme/setFontSize/setLineHeight/setPageMargin/
+  scrollToId/scrollToFraction/scrollByScreens/find/findNext`, plus the Pages helpers
+  `openSidebar/toggleSidebar/openSearch/loadRoute/requestMarkdown/restoreProgress`.
+  Adding a bridge method means updating both sides and `reader.js`'s exports.
+- **Pages mode invariants.** `BookSite` owns routes (`#/` for the book-root
+  `README.md` / `readme.md` / `index.md` homepage, prepended as 首页 when absent from
+  the outline; extension-less routes for chapters; numbering skips the homepage).
+  `LocalReaderServer` serves `/api/site`, `/api/page` and `/api/search`; `/api/page`
+  only serves pages in the `BookSite`, validates the repo boundary and must not call
+  `ReaderController.load()` (no recents/progress side effects). Chapter navigation,
+  sidebar and whole-book search stay inside the WebView; the Flutter book library
+  keeps selection/root switching/chapter list. Per-chapter progress uses
+  `RepoMeta.saveProgressInfo`; `RepoMeta.saveBookProgress` tracks the current
+  chapter.
 - Native-only rules that still apply to the fallback: `protectTableMathPipes()`
   before every `MarkdownGenerator.buildWidgets`; lazy block layout with contiguous
   heading slots; line height measured with `TextPainter`.

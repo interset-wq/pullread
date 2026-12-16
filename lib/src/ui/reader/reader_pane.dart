@@ -18,7 +18,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../utils/uri_text.dart';
 
-import '../../books/book.dart';
 import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
 import '../../notes/code_outline.dart';
@@ -59,7 +58,6 @@ class ReaderPane extends StatefulWidget {
     required this.repoRoot,
     this.initialFindQuery,
     this.initialFraction,
-    this.book,
     this.embedded = false,
     this.leading,
     super.key,
@@ -74,9 +72,6 @@ class ReaderPane extends StatefulWidget {
 
   /// 嵌入形态下的前导按钮（关闭/返回），由宿主传入。
   final Widget? leading;
-
-  /// 电子书上下文：上一篇/下一篇按书单章节走，而不是同目录文件名。
-  final BookOutline? book;
 
   /// 从正文搜索结果进入时携带的检索词：加载完成后自动打开查找条并
   /// 定位到第一处命中（否则用户得自己再滚到命中位置）。
@@ -178,21 +173,9 @@ class ReaderPaneState extends State<ReaderPane> {
   final ValueNotifier<double> _progressNotifier = ValueNotifier(0);
 
   /// 同目录下的文章列表（供上一篇/下一篇切换），按文件名排序。
-  /// 书内阅读时改为书单章节顺序，标题取大纲标题。
   List<NoteFile> _siblings = const [];
   List<String> _siblingTitles = const [];
   int _siblingIndex = -1;
-
-  NoteFile _bookNote(BookChapter chapter) {
-    final sep = Platform.pathSeparator;
-    return NoteFile(
-      relativePath: chapter.path,
-      absolutePath:
-          '${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}',
-      modified: DateTime.fromMillisecondsSinceEpoch(0),
-      sizeBytes: 0,
-    );
-  }
 
   /// 计算同目录文章列表与当前位置（供 上一篇/下一篇）。
   ///
@@ -200,20 +183,6 @@ class ReaderPaneState extends State<ReaderPane> {
   /// 卡顿（与仓库页的后台扫描重复）。缓存缺失才后台扫描并回写缓存。
   Future<void> _loadSiblings() async {
     final rel = widget.note.relativePath.replaceAll('\\', '/');
-    final book = widget.book;
-    if (book != null) {
-      final titles = [for (final chapter in book.chapters) chapter.title];
-      final notes = [for (final chapter in book.chapters) _bookNote(chapter)];
-      if (!mounted) return;
-      setState(() {
-        _siblings = notes;
-        _siblingTitles = titles;
-        _siblingIndex = book.chapters.indexWhere(
-          (chapter) => chapter.path == rel,
-        );
-      });
-      return;
-    }
     var files = NoteIndexCache.read(widget.repoRoot);
     if (files == null) {
       try {
@@ -244,14 +213,6 @@ class ReaderPaneState extends State<ReaderPane> {
     // 过来的新页面会停在空状态，翻页按钮消失
     _loadSiblings();
     _content = _load();
-    final book = widget.book;
-    if (book != null) {
-      RepoMeta.saveBookProgress(
-        widget.repoRoot,
-        book.rootPath,
-        widget.note.relativePath,
-      );
-    }
     _starred = RepoMeta.isStarred(widget.repoRoot, widget.note.relativePath);
     _bookmarks = RepoMeta.readBookmarks(widget.repoRoot);
     _scrollController.addListener(_onScroll);
@@ -310,10 +271,7 @@ class ReaderPaneState extends State<ReaderPane> {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.book != null)
-            _buildBookTocSidebar(theme)
-          else
-            _buildTocSidebar(theme),
+          _buildTocSidebar(theme),
           const VerticalDivider(width: 1),
           Expanded(child: content),
         ],
@@ -477,220 +435,6 @@ class ReaderPaneState extends State<ReaderPane> {
                 ),
               ],
             ),
-    );
-  }
-
-  /// 书目录的层级编号（1、1.1、1.1.1…）；每书开关未开启时返回 null。
-  List<String>? get _bookNumbers {
-    final book = widget.book;
-    if (book == null) return null;
-    final on =
-        RepoMeta.readBookNumbering(widget.repoRoot, book.rootPath) ??
-        AppPrefs.instance?.tocNumbering ??
-        false;
-    if (!on) return null;
-    return computeChapterNumbers([
-      for (final chapter in book.chapters) chapter.depth,
-    ]);
-  }
-
-  Widget _buildBookTocSidebar(ThemeData theme) {
-    final book = widget.book!;
-    final scheme = theme.colorScheme;
-    final paper = ReadingPaper.resolve(context, AppPrefs.instance);
-    final current = _siblingIndex < 0 ? 0 : _siblingIndex;
-    // 一次算完：每行调用 getter 会重复读 .meta 并重建编号，长书非常卡。
-    final numbers = _bookNumbers;
-    return Container(
-      width: 280,
-      color: paper.background,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        book.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${current + 1} / ${book.chapters.length} 章',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.menu_book_outlined, size: 18, color: scheme.primary),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: scheme.outlineVariant),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: book.chapters.length,
-              itemBuilder: (context, index) => _bookChapterTile(
-                theme,
-                index,
-                number: numbers?[index],
-                onTap: () => _openSibling(_bookNote(book.chapters[index])),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showBookTocSheet() {
-    final book = widget.book;
-    if (book == null) return;
-    final theme = Theme.of(context);
-    final paper = ReadingPaper.resolve(context, AppPrefs.instance);
-    final numbers = _bookNumbers;
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      backgroundColor: paper.background,
-      builder: (sheetContext) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.75,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        book.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${book.chapters.length} 章',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: theme.colorScheme.outlineVariant),
-              Flexible(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: book.chapters.length,
-                  itemBuilder: (_, index) => _bookChapterTile(
-                    theme,
-                    index,
-                    number: numbers?[index],
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      _openSibling(_bookNote(book.chapters[index]));
-                    },
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bookChapterTile(
-    ThemeData theme,
-    int index, {
-    String? number,
-    required VoidCallback onTap,
-  }) {
-    final book = widget.book!;
-    final chapter = book.chapters[index];
-    final selected = index == _siblingIndex;
-    final scheme = theme.colorScheme;
-    final green = scheme.primary;
-    return Material(
-      color: selected ? green.withAlpha(18) : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: selected ? green : Colors.transparent,
-                width: 3,
-              ),
-            ),
-          ),
-          padding: EdgeInsets.only(
-            left: 12.0 + chapter.depth * 14,
-            right: 12,
-            top: 10,
-            bottom: 10,
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 30,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    number ?? '${index + 1}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: selected ? green : scheme.onSurfaceVariant,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  chapter.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    height: 1.35,
-                    color: selected ? green : scheme.onSurface,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ),
-              if (selected)
-                Icon(Icons.play_arrow_rounded, size: 17, color: green),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -917,13 +661,6 @@ class ReaderPaneState extends State<ReaderPane> {
                   ),
                 ),
                 actions: [
-                  // 窄屏书内阅读：书级目录走底部弹层；宽屏已常驻左栏。
-                  if (widget.book != null && !wideLayout)
-                    IconButton(
-                      tooltip: '书目录',
-                      icon: const Icon(Icons.library_books_outlined),
-                      onPressed: _showBookTocSheet,
-                    ),
                   // Raw 模式复用代码查看器的工具条：查找/大纲/换行都在源码坐标系里；
                   // 渲染视图仍用阅读页自己的正文查找（按章节定位）。
                   if (_showRaw) ...[
@@ -1376,12 +1113,6 @@ class ReaderPaneState extends State<ReaderPane> {
                       ),
                     ),
                   ),
-                  if (widget.book != null)
-                    IconButton(
-                      tooltip: '书目录',
-                      icon: const Icon(Icons.library_books_outlined),
-                      onPressed: _showBookTocSheet,
-                    ),
                   IconButton(
                     tooltip: _findOpen ? '关闭查找' : '查找',
                     icon: Icon(_findOpen ? Icons.search_off : Icons.search),
@@ -1457,8 +1188,6 @@ class ReaderPaneState extends State<ReaderPane> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (widget.book != null)
-                  tile('bookToc', Icons.library_books_outlined, '书目录'),
                 if (!_showRaw) tile('toc', Icons.article_outlined, '目录'),
                 tile(
                   'raw',
@@ -1489,8 +1218,6 @@ class ReaderPaneState extends State<ReaderPane> {
     );
     if (!mounted || action == null) return;
     switch (action) {
-      case 'bookToc':
-        _showBookTocSheet();
       case 'toc':
         _showTocSheet();
       case 'raw':
@@ -2260,12 +1987,11 @@ class ReaderPaneState extends State<ReaderPane> {
 
   /// 同目录内切换文章：替换当前路由，保持返回栈不变。
   void _openSibling(NoteFile note) {
-    // 书单章节可能因 pull 删文件或索引缓存过期而不存在，
+    // 相邻文章可能因 pull 删文件或索引缓存过期而不存在，
     // 打开前校验，缺失时提示并刷新，避免 FileReader 直接抛异常
     if (!File(note.absolutePath).existsSync()) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('章节文件不存在：${note.relativePath}')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('文件不存在：${note.relativePath}')));
       // 后台重扫刷新缓存，让书单/同目录列表剔除失效章节
       unawaited(() async {
         try {
@@ -2283,7 +2009,6 @@ class ReaderPaneState extends State<ReaderPane> {
         builder: (_) => ReaderPane(
           note: note,
           repoRoot: widget.repoRoot,
-          book: widget.book,
           embedded: widget.embedded,
           leading: widget.leading,
         ),

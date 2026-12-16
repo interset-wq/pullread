@@ -5,17 +5,19 @@ import 'package:flutter/material.dart';
 
 import '../../books/book.dart';
 import '../../books/book_outline.dart';
+import '../../books/book_site.dart';
 import '../../git/repo_meta.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../home_feed.dart';
-import '../markdown_viewer.dart';
 import '../../theme/app_prefs.dart';
+import 'book_pages_page.dart';
 
-/// 电子书入口：书级目录、书根切换与继续阅读。
+/// 电子书书库入口：书级目录、书根切换与继续阅读。
 ///
-/// 章节正文仍由 [MarkdownViewerPage] / ReaderPane 渲染，本页只负责
-/// 选书、选章与书级进度；章内位置由单篇进度恢复。
+/// 点开章节后整本书作为 Pages 多页站点在 WebView 中打开（见
+/// [BookPagesPage]），章节切换、书目录与全书搜索都在站内完成；本页
+/// 只负责选书、选章与书级进度。
 class BookReaderPage extends StatefulWidget {
   const BookReaderPage({
     required this.repoRoot,
@@ -161,13 +163,6 @@ class _BookReaderPageState extends State<BookReaderPage> {
     });
   }
 
-  NoteFile? _noteFor(String path) {
-    for (final note in _files ?? const <NoteFile>[]) {
-      if (note.relativePath.replaceAll('\\', '/') == path) return note;
-    }
-    return null;
-  }
-
   Set<String> _missingFor(BookOutline? outline) {
     if (outline == null) return const {};
     final sep = Platform.pathSeparator;
@@ -182,8 +177,11 @@ class _BookReaderPageState extends State<BookReaderPage> {
   Future<void> _openChapter(BookOutline outline, int index) async {
     if (index < 0 || index >= outline.chapters.length) return;
     final chapter = outline.chapters[index];
-    final note = _noteFor(chapter.path);
-    if (note == null || !File(note.absolutePath).existsSync()) {
+    final sep = Platform.pathSeparator;
+    final chapterFile = File(
+      '${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}',
+    );
+    if (!chapterFile.existsSync()) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('章节文件不存在：${chapter.path}')));
       // 缓存可能过期（pull 删文件等），后台重扫刷新书单来源
@@ -191,19 +189,29 @@ class _BookReaderPageState extends State<BookReaderPage> {
       return;
     }
     RepoMeta.saveBookProgress(widget.repoRoot, outline.rootPath, chapter.path);
+    final site = BookSite.fromOutline(
+      outline: outline,
+      homePath: _homePathFor(outline),
+      numbering: _numbering,
+      initialPath: chapter.path,
+    );
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => MarkdownViewerPage(
-          note: note,
-          repoRoot: widget.repoRoot,
-          book: outline,
-        ),
+        builder: (_) => BookPagesPage(repoRoot: widget.repoRoot, site: site),
       ),
     );
     if (mounted) {
       setState(() => _missingPaths = _missingFor(_outline));
     }
+  }
+
+  String? _homePathFor(BookOutline outline) {
+    final files = _files ?? const <NoteFile>[];
+    return BookSite.findHomePath(
+      outline.rootPath,
+      files.map((file) => file.relativePath),
+    );
   }
 
   int _continueIndex(BookOutline outline) {
@@ -314,11 +322,21 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final hasProgress =
         progressPath != null && outline.indexOfPath(progressPath) >= 0;
     final savedMissing = hasProgress && _missingPaths.contains(progressPath);
-    final numbers = _numbering
-        ? computeChapterNumbers([
-            for (final chapter in outline.chapters) chapter.depth,
-          ])
-        : const <String>[];
+    final homePath = _homePathFor(outline);
+    final numberByPath = <String, String>{};
+    if (_numbering) {
+      // 与 Pages 站点一致：首页占门面不出现在编号序列里。
+      final numbered = [
+        for (final chapter in outline.chapters)
+          if (chapter.path != homePath) chapter,
+      ];
+      final numbers = computeChapterNumbers([
+        for (final chapter in numbered) chapter.depth,
+      ]);
+      for (var i = 0; i < numbered.length && i < numbers.length; i++) {
+        numberByPath[numbered[i].path] = numbers[i];
+      }
+    }
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -446,7 +464,9 @@ class _BookReaderPageState extends State<BookReaderPage> {
                       outline,
                       i,
                       progressPath,
-                      numbers.isEmpty ? null : numbers[i],
+                      outline.chapters[i].path == homePath
+                          ? '首页'
+                          : numberByPath[outline.chapters[i].path],
                     ),
                     if (i != outline.chapters.length - 1)
                       Divider(height: 1, thickness: 1, color: tokens.divider),

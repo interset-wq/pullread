@@ -6,6 +6,11 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../../books/book_site.dart';
+import '../../notes/markdown_source.dart';
+import '../../notes/note_scanner.dart';
+import '../../utils/text_encoding.dart';
+
 /// Web 阅读器的本地只读 HTTP 服务。
 ///
 /// Android/iOS 的 WebView 不能可靠地直接通过 `file://` 读取仓库目录，
@@ -13,8 +18,10 @@ import 'package:path/path.dart' as p;
 /// 的只读服务：
 ///
 /// - `/t/<token>/reader/*`：离线打包的 `assets/reader/` 前端资源；
-/// - `/t/<token>/api/note`：当前笔记正文（由 Dart 侧解析 front-matter/
+/// - `/t/<token>/api/note`：单篇笔记正文（由 Dart 侧解析 front-matter/
 ///   notebook 后传入，前端只负责 Markdown/HTML 渲染）；
+/// - `/t/<token>/api/site`、`/api/page`、`/api/search`：Pages 模式的书站
+///   元数据、按需读取的章节正文与全书检索；
 /// - `/t/<token>/repo/*`：当前仓库内的图片/音视频，带路径边界与扩展名
 ///   白名单，防止通过链接读到仓库外的文件。
 ///
@@ -24,7 +31,8 @@ class LocalReaderServer {
     this._server,
     this._token,
     this._repoRoot,
-    this._document, {
+    this._document,
+    this._site, {
     required String noteRelativePath,
   }) : _noteRelativePath = noteRelativePath,
        _noteDir = p.url.dirname(noteRelativePath) == '.'
@@ -34,11 +42,13 @@ class LocalReaderServer {
   final HttpServer _server;
   final String _token;
   final String _repoRoot;
-  final _WebDocument _document;
+  final _WebDocument? _document;
+  final BookSite? _site;
   final String _noteRelativePath;
   final String _noteDir;
 
   final Map<String, Uint8List> _assetCache = {};
+  final Map<String, _CachedBookText> _bookTextCache = {};
 
   /// 允许通过 `/repo/` 读取的扩展名：只提供正文会用到的媒体，
   /// 不把仓库里的 HTML/JS 暴露成可执行页面。
@@ -101,12 +111,68 @@ class LocalReaderServer {
     );
   }
 
-  /// 启动服务。回环地址 + 端口 0 让系统分配空闲端口。
+  /// 打开 Pages 模式的 URL：路由、主题与排版参数一并带进前端。
+  ///
+  /// [route] 为书根相对的页面路由（首页为空字符串）；[fraction] /
+  /// [heading] 只用于首屏恢复，后续页面由 Flutter 在 `ready` 后按章节进度
+  /// 下发。
+  Uri bookUri({
+    required bool dark,
+    required int fontSize,
+    required double lineHeight,
+    required double pageMargin,
+    required String route,
+    double fraction = 0,
+    int heading = -1,
+    String? anchor,
+  }) {
+    return Uri.parse('$origin/reader/index.html').replace(
+      queryParameters: {
+        'site': '1',
+        'page': route,
+        'theme': dark ? 'dark' : 'light',
+        'font': '$fontSize',
+        'lh': lineHeight.toStringAsFixed(2),
+        'margin': pageMargin.round().toString(),
+        'progress': fraction.clamp(0.0, 1.0).toStringAsFixed(4),
+        'heading': '$heading',
+        if (anchor != null && anchor.isNotEmpty) 'anchor': anchor,
+      },
+    );
+  }
+
+  /// 启动单篇笔记服务。回环地址 + 端口 0 让系统分配空闲端口。
   static Future<LocalReaderServer> start({
     required String repoRoot,
     required String noteRelativePath,
     required String markdown,
     required String title,
+  }) async {
+    final instance = await _bind(
+      repoRoot: repoRoot,
+      document: _WebDocument(markdown: markdown, title: title),
+      noteRelativePath: noteRelativePath,
+    );
+    return instance;
+  }
+
+  /// 启动 Pages 模式的书站服务：正文按章节懒加载，不把整本书塞进内存。
+  static Future<LocalReaderServer> startBook({
+    required String repoRoot,
+    required BookSite site,
+  }) async {
+    return _bind(
+      repoRoot: repoRoot,
+      site: site,
+      noteRelativePath: site.initialPath,
+    );
+  }
+
+  static Future<LocalReaderServer> _bind({
+    required String repoRoot,
+    required String noteRelativePath,
+    _WebDocument? document,
+    BookSite? site,
   }) async {
     final token = _randomToken();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -120,7 +186,8 @@ class LocalReaderServer {
       server,
       token,
       root,
-      _WebDocument(markdown: markdown, title: title),
+      document,
+      site,
       noteRelativePath: noteRelativePath.replaceAll('\\', '/'),
     );
     server.listen(
@@ -162,10 +229,21 @@ class LocalReaderServer {
           await _serveAsset(request, segments.sublist(3));
           break;
         case 'api':
-          if (segments.length == 4 && segments[3] == 'note') {
-            await _serveNote(request);
-          } else {
+          if (segments.length != 4) {
             await _plain(request, HttpStatus.notFound, 'Not Found');
+            break;
+          }
+          switch (segments[3]) {
+            case 'note':
+              await _serveNote(request);
+            case 'site':
+              await _serveSite(request);
+            case 'page':
+              await _serveBookPage(request);
+            case 'search':
+              await _serveBookSearch(request);
+            default:
+              await _plain(request, HttpStatus.notFound, 'Not Found');
           }
           break;
         case 'repo':
@@ -185,17 +263,226 @@ class LocalReaderServer {
   }
 
   Future<void> _serveNote(HttpRequest request) async {
+    final document = _document;
+    if (document == null) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
     final noteDir = _noteDir;
     final encodedDir = _encodePath(noteDir);
     final repoBase = '$origin/repo/';
     final noteBase = encodedDir.isEmpty ? repoBase : '$repoBase$encodedDir/';
-    final payload = <String, Object>{
-      'markdown': _document.markdown,
-      'title': _document.title,
+    await _json(request, {
+      'markdown': document.markdown,
+      'title': document.title,
       'notePath': _noteRelativePath,
       'noteBaseUrl': noteBase,
       'repoBaseUrl': repoBase,
-    };
+    });
+  }
+
+  Future<void> _serveSite(HttpRequest request) async {
+    final site = _site;
+    if (site == null) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    final repoBase = '$origin/repo/';
+    final encodedRoot = _encodePath(site.rootPath);
+    final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
+    await _json(request, {
+      'mode': 'book',
+      'title': site.title,
+      'rootPath': site.rootPath,
+      'homePath': site.homePath,
+      'numbering': site.numbering,
+      'initialPath': site.initialPath,
+      'repoBaseUrl': repoBase,
+      'bookBaseUrl': bookBase,
+      'pages': [for (final page in site.pages) page.toJson()],
+    });
+  }
+
+  Future<void> _serveBookPage(HttpRequest request) async {
+    final site = _site;
+    if (site == null) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    final requested =
+        request.uri.queryParameters['path'] ??
+        request.uri.queryParameters['route'];
+    if (requested == null || requested.trim().isEmpty) {
+      await _plain(request, HttpStatus.badRequest, 'Missing page path');
+      return;
+    }
+    final page = site.pageForPath(requested) ?? site.pageForRoute(requested);
+    if (page == null) {
+      await _plain(request, HttpStatus.notFound, 'Page not found');
+      return;
+    }
+    final text = await _readBookText(page);
+    if (text == null) {
+      await _plain(request, HttpStatus.notFound, 'Page not found');
+      return;
+    }
+    final index = site.pages.indexOf(page);
+    final previous = index > 0 ? site.pages[index - 1] : null;
+    final next = index >= 0 && index < site.pages.length - 1
+        ? site.pages[index + 1]
+        : null;
+    final repoBase = '$origin/repo/';
+    final encodedDir = _encodePath(
+      p.url.dirname(page.path) == '.' ? '' : p.url.dirname(page.path),
+    );
+    final noteBase = encodedDir.isEmpty ? repoBase : '$repoBase$encodedDir/';
+    final encodedRoot = _encodePath(site.rootPath);
+    final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
+    await _json(request, {
+      'mode': 'book',
+      'markdown': text.markdown,
+      'title': text.title ?? page.title,
+      'chapterTitle': page.title,
+      'path': page.path,
+      'route': page.route,
+      'index': index,
+      'prev': previous?.toJson(),
+      'next': next?.toJson(),
+      'noteBaseUrl': noteBase,
+      'repoBaseUrl': repoBase,
+      'bookBaseUrl': bookBase,
+      'homePath': site.homePath,
+    });
+  }
+
+  Future<void> _serveBookSearch(HttpRequest request) async {
+    final site = _site;
+    if (site == null) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    final query = (request.uri.queryParameters['q'] ?? '').trim();
+    if (query.isEmpty) {
+      await _json(request, {
+        'query': '',
+        'results': const <Object>[],
+        'truncated': false,
+      });
+      return;
+    }
+    final needle = query.toLowerCase();
+    final results = <Map<String, Object?>>[];
+    for (final page in site.pages) {
+      final text = await _readBookText(page);
+      if (text == null) continue;
+      final markdown = text.markdown;
+      final lower = markdown.toLowerCase();
+      var count = 0;
+      var at = lower.indexOf(needle);
+      while (at >= 0 && count < 50) {
+        count += 1;
+        at = lower.indexOf(needle, at + needle.length);
+      }
+      final titleHit = page.title.toLowerCase().contains(needle);
+      if (count == 0 && !titleHit) continue;
+      results.add({
+        'path': page.path,
+        'route': page.route,
+        'title': page.title,
+        'count': count,
+        'snippet': count == 0 ? '' : _searchSnippet(markdown, needle),
+      });
+    }
+    results.sort((a, b) {
+      final byCount = (b['count'] as int).compareTo(a['count'] as int);
+      if (byCount != 0) return byCount;
+      final aPath = a['path'] as String;
+      final bPath = b['path'] as String;
+      final ai = site.pages.indexWhere((page) => page.path == aPath);
+      final bi = site.pages.indexWhere((page) => page.path == bPath);
+      return ai.compareTo(bi);
+    });
+    await _json(request, {
+      'query': query,
+      'results': results.take(50).toList(growable: false),
+      'truncated': results.length > 50,
+    });
+  }
+
+  Future<_CachedBookText?> _readBookText(BookPage page) async {
+    final file = await _safeRepoFile(page.path);
+    if (file == null) return null;
+    FileStat stat;
+    try {
+      stat = await file.stat();
+    } on Object {
+      return null;
+    }
+    if (stat.type != FileSystemEntityType.file) return null;
+    final cached = _bookTextCache[page.path];
+    if (cached != null &&
+        cached.modified == stat.modified &&
+        cached.size == stat.size) {
+      return cached;
+    }
+    try {
+      String raw = decodeTextBytes(await file.readAsBytes());
+      final frontMatter = FrontMatter.parse(raw);
+      var body = frontMatter.body;
+      if (page.path.toLowerCase().endsWith('.mdx')) {
+        body = stripMdxModuleSyntax(body);
+      }
+      final text = _CachedBookText(
+        modified: stat.modified,
+        size: stat.size,
+        title: frontMatter.title,
+        markdown: body,
+      );
+      _bookTextCache[page.path] = text;
+      return text;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// 仓库相对路径 → 仓库边界内的真实文件（防穿越与软链接逃逸）。
+  Future<File?> _safeRepoFile(String relative) async {
+    final candidate = p.normalize(p.join(_repoRoot, relative));
+    final rootPrefix = _repoRoot.endsWith(p.separator)
+        ? _repoRoot
+        : '$_repoRoot${p.separator}';
+    if (candidate != _repoRoot && !candidate.startsWith(rootPrefix)) {
+      return null;
+    }
+    final file = File(candidate);
+    if (!await file.exists()) return null;
+    String canonical;
+    try {
+      canonical = await file.resolveSymbolicLinks();
+    } on Object {
+      return null;
+    }
+    if (canonical != _repoRoot && !canonical.startsWith(rootPrefix)) {
+      return null;
+    }
+    return file;
+  }
+
+  static String _searchSnippet(String text, String lowerNeedle) {
+    final index = text.toLowerCase().indexOf(lowerNeedle);
+    if (index < 0) return '';
+    final start = max(0, index - 36);
+    final end = min(text.length, index + lowerNeedle.length + 64);
+    var snippet = text
+        .substring(start, end)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (start > 0) snippet = '…$snippet';
+    if (end < text.length) snippet = '$snippet…';
+    return snippet;
+  }
+
+  Future<void> _json(HttpRequest request, Map<String, Object?> payload) async {
     final bytes = utf8.encode(jsonEncode(payload));
     final response = request.response
       ..statusCode = HttpStatus.ok
@@ -323,4 +610,18 @@ class _WebDocument {
 
   final String markdown;
   final String title;
+}
+
+class _CachedBookText {
+  const _CachedBookText({
+    required this.modified,
+    required this.size,
+    required this.title,
+    required this.markdown,
+  });
+
+  final DateTime modified;
+  final int size;
+  final String? title;
+  final String markdown;
 }

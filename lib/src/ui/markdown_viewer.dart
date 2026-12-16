@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../books/book.dart';
 import '../notes/note_scanner.dart';
 import '../theme/app_prefs.dart';
 import 'reader/reader_pane.dart';
@@ -19,16 +18,12 @@ class MarkdownViewerPage extends StatelessWidget {
     required this.repoRoot,
     this.initialFindQuery,
     this.initialFraction,
-    this.book,
     this.forceNative = false,
     super.key,
   });
 
   final NoteFile note;
   final String repoRoot;
-
-  /// 电子书上下文：章节翻页与书级进度复用同一阅读内核。
-  final BookOutline? book;
 
   /// 从正文搜索结果进入时携带的检索词：加载完成后自动打开查找条并
   /// 定位到第一处命中（否则用户得自己再滚到命中位置）。
@@ -42,10 +37,10 @@ class MarkdownViewerPage extends StatelessWidget {
   /// 不受设置项影响。
   final bool forceNative;
 
-  /// 当前场景是否适合网页渲染：设置选中网页、非电子书章节、
-  /// 非 notebook（图片走内存 store），且平台有 WebView 实现。
+  /// 当前场景是否适合网页渲染：设置选中网页、非 notebook
+  /// （图片走内存 store），且平台有 WebView 实现。
   bool get _useWebReader {
-    if (forceNative || book != null) return false;
+    if (forceNative) return false;
     if (!note.isMarkdown) return false;
     if (note.absolutePath.toLowerCase().endsWith('.ipynb')) return false;
     if (AppPrefs.instance?.readerEngine != AppPrefs.kReaderEngineWeb) {
@@ -69,7 +64,6 @@ class MarkdownViewerPage extends StatelessWidget {
       repoRoot: repoRoot,
       initialFindQuery: initialFindQuery,
       initialFraction: initialFraction,
-      book: book,
     );
   }
 }

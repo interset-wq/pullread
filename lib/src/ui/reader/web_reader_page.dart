@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../books/book_site.dart';
 import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
 import '../../notes/note_index.dart';
@@ -32,11 +33,14 @@ import 'share_card.dart';
 ///
 /// 默认渲染引擎（设置「阅读与显示 → 正文渲染」）。仓库文件通过
 /// [LocalReaderServer] 的随机 token + 回环地址读取，不申请额外的文件
-/// 访问权限；电子书章节、分屏与 mermaid 图表仍由原生 [ReaderPane] 承担。
+/// 访问权限。传入 [book] 时进入 Pages 模式：整本书按章节懒加载，
+/// 书目录、全书搜索与上下章在 WebView 内完成；分屏与 mermaid 图表
+/// 仍由原生 [ReaderPane] 承担。
 class WebReaderPage extends StatefulWidget {
   const WebReaderPage({
     required this.note,
     required this.repoRoot,
+    this.book,
     this.initialAnchor,
     this.initialFindQuery,
     this.initialFraction,
@@ -45,6 +49,9 @@ class WebReaderPage extends StatefulWidget {
 
   final NoteFile note;
   final String repoRoot;
+
+  /// 电子书 Pages 模式站点；为空时渲染单篇 [note]。
+  final BookSite? book;
 
   /// 从仓库内 `#anchor` 链接跳转进来时直接定位的标题 id。
   final String? initialAnchor;
@@ -95,26 +102,45 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool _starred = false;
   bool _exporting = false;
 
+  /// 当前页（单篇或 Pages 模式的当前章节）。
+  String _activePath = '';
+  int _currentIndex = -1;
+  String _chapterTitle = '';
+  bool _bookInitialReady = false;
+
+  bool get _bookMode => widget.book != null;
+
+  String get _absolutePath => _bookMode
+      ? p.joinAll([widget.repoRoot, ..._activePath.split('/')])
+      : widget.note.absolutePath;
+
+  String get _activeFileName => p.basename(_activePath);
+
   bool get _isLocalMirrorMd =>
-      widget.note.isMarkdown &&
+      (_bookMode || widget.note.isMarkdown) &&
       LocalFolderService.isLocalMirror(widget.repoRoot);
 
   List<Bookmark> get _noteBookmarks => [
     for (final b in RepoMeta.readBookmarks(widget.repoRoot))
-      if (b.relativePath == widget.note.relativePath) b,
+      if (b.relativePath == _activePath) b,
   ];
 
   @override
   void initState() {
     super.initState();
-    _title = widget.note.fileName;
-    _starred = RepoMeta.isStarred(widget.repoRoot, widget.note.relativePath);
+    final initial = widget.book?.initialPage;
+    _activePath = initial?.path ?? widget.note.relativePath;
+    _currentIndex = initial == null ? -1 : widget.book!.pages.indexOf(initial);
+    _chapterTitle = initial?.title ?? '';
+    _title = initial?.title ?? widget.note.fileName;
+    _starred = RepoMeta.isStarred(widget.repoRoot, _activePath);
     // 音量键翻页：与原生阅读器同一套全局 handler，页面销毁即注销。
     HardwareKeyboard.instance.addHandler(_handleVolumeKey);
     if (AppPrefs.instance?.keepScreenOn ?? false) {
       unawaited(ReadingWakelock.acquire());
     }
     unawaited(_boot());
+    if (_bookMode) return;
     // 先同步读文件索引缓存（有缓存时翻页条首帧就在），缺失再后台扫描。
     final cached = NoteIndexCache.read(widget.repoRoot);
     if (cached != null) {
@@ -135,9 +161,16 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Future<void> _boot() async {
+    if (_bookMode) {
+      await _bootBook();
+      return;
+    }
     _readyTimer?.cancel();
     _closeOldServer();
     _server = null;
+    _activePath = widget.note.relativePath;
+    _chapterTitle = '';
+    _currentIndex = -1;
     final controller = ReaderController(
       note: widget.note,
       repoRoot: widget.repoRoot,
@@ -178,51 +211,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
         heading: heading,
         anchor: widget.initialAnchor,
       );
-      final web = WebViewController();
-      await web.setJavaScriptMode(JavaScriptMode.unrestricted);
-      await web.setBackgroundColor(theme.colorScheme.surface);
-      await web.addJavaScriptChannel('Reader', onMessageReceived: _onJsMessage);
-      await web.setNavigationDelegate(
-        NavigationDelegate(
-          onNavigationRequest: (request) {
-            // 不允许页面自行离开本地文档；正文里的链接统一走 JS 桥。
-            if (request.isMainFrame &&
-                _originPrefix.isNotEmpty &&
-                !request.url.startsWith(_originPrefix)) {
-              return NavigationDecision.prevent;
-            }
-            return NavigationDecision.navigate;
-          },
-          onWebResourceError: (error) {
-            if (error.isForMainFrame == true && mounted) {
-              final message = error.description;
-              setState(() {
-                _loading = false;
-                _error = '页面加载失败：$message';
-              });
-            }
-          },
-        ),
-      );
-      _server = server;
-      _originPrefix = '${server.origin}/';
-      _web = web;
       _title = controller.displayTitle;
-      _readyTimer = Timer(const Duration(seconds: 20), () {
-        if (mounted && _loading) {
-          setState(() {
-            _loading = false;
-            _error = '页面加载超时，请重试。';
-          });
-        }
-      });
-      if (mounted) {
-        setState(() {
-          _loading = true;
-          _error = null;
-        });
-      }
-      await web.loadRequest(uri);
+      await _attachWeb(server, uri);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
@@ -230,6 +220,104 @@ class _WebReaderPageState extends State<WebReaderPage> {
         _error = '无法打开 Web 阅读器：$e';
       });
     }
+  }
+
+  Future<void> _bootBook() async {
+    _readyTimer?.cancel();
+    _closeOldServer();
+    _server = null;
+    final site = widget.book!;
+    final page = site.pageForPath(_activePath) ?? site.initialPage;
+    _activePath = page.path;
+    _currentIndex = site.pages.indexOf(page);
+    _chapterTitle = page.title;
+    _title = page.title;
+    _bookInitialReady = false;
+    _manualScroll = false;
+    _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
+    _rawMarkdown = null;
+    final (savedFraction, savedHeading) = RepoMeta.readProgressInfo(
+      widget.repoRoot,
+      page.path,
+    );
+    _fraction = savedFraction;
+    _heading = savedHeading ?? -1;
+    try {
+      final server = await LocalReaderServer.startBook(
+        repoRoot: widget.repoRoot,
+        site: site,
+      );
+      if (!mounted) {
+        await server.close();
+        return;
+      }
+      final theme = Theme.of(context);
+      final uri = server.bookUri(
+        dark: theme.brightness == Brightness.dark,
+        fontSize: (AppPrefs.instance?.readingFontSize ?? 16).round(),
+        lineHeight: AppPrefs.instance?.lineHeight ?? 1.75,
+        pageMargin: AppPrefs.instance?.pageMargin ?? 16,
+        route: page.route,
+        fraction: _fraction,
+        heading: _heading,
+        anchor: widget.initialAnchor,
+      );
+      await _attachWeb(server, uri);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = '无法打开 Pages 阅读器：$e';
+      });
+    }
+  }
+
+  Future<void> _attachWeb(LocalReaderServer server, Uri uri) async {
+    final theme = Theme.of(context);
+    final web = WebViewController();
+    await web.setJavaScriptMode(JavaScriptMode.unrestricted);
+    await web.setBackgroundColor(theme.colorScheme.surface);
+    await web.addJavaScriptChannel('Reader', onMessageReceived: _onJsMessage);
+    _originPrefix = '${server.origin}/';
+    await web.setNavigationDelegate(
+      NavigationDelegate(
+        onNavigationRequest: (request) {
+          // 不允许页面自行离开本地文档；正文里的链接统一走 JS 桥。
+          if (request.isMainFrame &&
+              _originPrefix.isNotEmpty &&
+              !request.url.startsWith(_originPrefix)) {
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true && mounted) {
+            final message = error.description;
+            setState(() {
+              _loading = false;
+              _error = '页面加载失败：$message';
+            });
+          }
+        },
+      ),
+    );
+    _server = server;
+    _web = web;
+    _readyTimer = Timer(const Duration(seconds: 20), () {
+      if (mounted && _loading) {
+        setState(() {
+          _loading = false;
+          _error = '页面加载超时，请重试。';
+        });
+      }
+    });
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    await web.loadRequest(uri);
   }
 
   /// 旧服务由 [_boot] 重试时替换；单独抽成扩展点避免把 dispose 的异步
@@ -310,21 +398,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
     switch (data['type']) {
       case 'ready':
         _readyTimer?.cancel();
-        final rawToc = data['toc'];
-        final toc = <_WebTocEntry>[];
-        if (rawToc is List) {
-          for (final item in rawToc) {
-            if (item is! Map) continue;
-            final id = item['id'];
-            if (id is! String || id.isEmpty) continue;
-            toc.add(
-              _WebTocEntry(
-                level: (item['level'] as num?)?.toInt() ?? 1,
-                text: (item['text'] as String?)?.trim() ?? '',
-                id: id,
-              ),
-            );
-          }
+        final toc = _parseToc(data['toc']);
+        if (_bookMode && data['mode'] == 'book') {
+          _handleBookReady(data, toc);
+          break;
         }
         final title = data['title'];
         setState(() {
@@ -338,12 +415,23 @@ class _WebReaderPageState extends State<WebReaderPage> {
         _sendAppearance();
         _applyInitialFindQuery();
         _showRestoredHint(_fraction);
+      case 'pageMarkdown':
+        if (!_bookMode) break;
+        final path = data['path'];
+        final markdown = data['markdown'];
+        if (markdown is! String) break;
+        if (path is String && path.isNotEmpty && path != _activePath) break;
+        _rawMarkdown = markdown;
       case 'toc':
         // 当前版本 ready 已带目录；保留增量消息兼容后续扩展。
         break;
       case 'scroll':
         final fraction = (data['fraction'] as num?)?.toDouble();
         if (fraction == null) break;
+        if (_bookMode) {
+          final path = data['path'];
+          if (path is String && path.isNotEmpty && path != _activePath) break;
+        }
         _fraction = fraction.clamp(0.0, 1.0);
         _heading = (data['heading'] as num?)?.toInt() ?? -1;
         if (data['manual'] == true) {
@@ -367,6 +455,103 @@ class _WebReaderPageState extends State<WebReaderPage> {
               ? text.trim()
               : 'Web 渲染失败';
         });
+    }
+  }
+
+  List<_WebTocEntry> _parseToc(Object? rawToc) {
+    final toc = <_WebTocEntry>[];
+    if (rawToc is! List) return toc;
+    for (final item in rawToc) {
+      if (item is! Map) continue;
+      final id = item['id'];
+      if (id is! String || id.isEmpty) continue;
+      toc.add(
+        _WebTocEntry(
+          level: (item['level'] as num?)?.toInt() ?? 1,
+          text: (item['text'] as String?)?.trim() ?? '',
+          id: id,
+        ),
+      );
+    }
+    return toc;
+  }
+
+  /// Pages 模式章节切换后的状态同步：当前章节、收藏、书级进度与章节内
+  /// 保存位置的恢复。正文渲染本身完全在 WebView 内完成。
+  void _handleBookReady(Map<dynamic, dynamic> data, List<_WebTocEntry> toc) {
+    final site = widget.book!;
+    // 离开上一章前把节流窗口里的最后一点进度落盘。
+    if (_manualScroll && _activePath.isNotEmpty) {
+      _saveProgress(force: true);
+    }
+    final rawPath = data['path'];
+    final requested = rawPath is String && rawPath.isNotEmpty
+        ? rawPath
+        : _activePath;
+    final page = site.pageForPath(requested) ?? site.initialPage;
+    final changed = page.path != _activePath;
+    final rawChapterTitle = data['chapterTitle'];
+    final chapterTitle =
+        rawChapterTitle is String && rawChapterTitle.trim().isNotEmpty
+        ? rawChapterTitle.trim()
+        : page.title;
+    final rawTitle = data['title'];
+    final title = rawTitle is String && rawTitle.trim().isNotEmpty
+        ? rawTitle.trim()
+        : chapterTitle;
+    final rawIndex = data['index'];
+    final index = rawIndex is num ? rawIndex.toInt() : site.pages.indexOf(page);
+    setState(() {
+      _loading = false;
+      _error = null;
+      _toc = toc;
+      _activePath = page.path;
+      _currentIndex = index;
+      _chapterTitle = chapterTitle;
+      _title = title;
+      _starred = RepoMeta.isStarred(widget.repoRoot, page.path);
+      if (changed) {
+        _rawMarkdown = null;
+        _manualScroll = false;
+        _fraction = 0;
+        _heading = -1;
+        _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
+      }
+    });
+    try {
+      RepoMeta.saveBookProgress(widget.repoRoot, site.rootPath, page.path);
+    } on Object {
+      // 仓库被删除/切走时静默失败，不打断阅读。
+    }
+    _sendAppearance();
+    unawaited(_evaluate('window.reader && window.reader.requestMarkdown()'));
+    final query = _findController.text.trim();
+    final searching = _findOpen && query.isNotEmpty;
+    if (searching) {
+      unawaited(
+        _evaluate('window.reader && window.reader.find(${jsonEncode(query)})'),
+      );
+    }
+    if (!_bookInitialReady) {
+      // 首章 URL 已携带初始位置，由前端自己恢复。
+      _bookInitialReady = true;
+      _applyInitialFindQuery();
+      return;
+    }
+    // 显式锚点或正在查找时落点已确定，不再按章节旧进度跳回去。
+    final rawAnchor = data['anchor'];
+    if ((rawAnchor is String && rawAnchor.isNotEmpty) || searching) return;
+    final (fraction, heading) = RepoMeta.readProgressInfo(
+      widget.repoRoot,
+      page.path,
+    );
+    if (fraction > 0.001 || (heading ?? -1) >= 0) {
+      unawaited(
+        _evaluate(
+          'window.reader && window.reader.restoreProgress('
+          '${fraction.toStringAsFixed(4)}, ${heading ?? -1})',
+        ),
+      );
     }
   }
 
@@ -404,16 +589,21 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   void _saveProgress({bool force = false}) {
     if (!_manualScroll) return;
+    final path = _bookMode ? _activePath : widget.note.relativePath;
+    if (path.isEmpty) return;
     final now = DateTime.now();
     if (!force && now.difference(_lastSave).inMilliseconds < 1200) return;
     _lastSave = now;
     try {
       RepoMeta.saveProgressInfo(
         widget.repoRoot,
-        widget.note.relativePath,
+        path,
         _fraction,
         _heading >= 0 ? _heading : null,
       );
+      if (_bookMode) {
+        RepoMeta.saveBookProgress(widget.repoRoot, widget.book!.rootPath, path);
+      }
     } on Object {
       // 仓库被删除/切走时静默失败，不打断阅读。
     }
@@ -468,12 +658,26 @@ class _WebReaderPageState extends State<WebReaderPage> {
         ? null
         : decodeUriPathLenient(raw.substring(hash + 1));
     final ext = p.extension(file.path).toLowerCase();
-    if (ext == '.md' || ext == '.mdx' || ext == '.ipynb') {
+    if (ext == '.md' ||
+        ext == '.mdx' ||
+        ext == '.markdown' ||
+        ext == '.ipynb') {
       final stat = file.statSync();
+      final noteRel = p
+          .relative(file.path, from: widget.repoRoot)
+          .replaceAll('\\', '/');
+      if (_bookMode) {
+        final page = widget.book!.pageForPath(noteRel);
+        if (page != null) {
+          await _evaluate(
+            'window.reader && window.reader.loadRoute('
+            '${jsonEncode(page.route)}, ${jsonEncode(anchor ?? '')})',
+          );
+          return;
+        }
+      }
       final note = NoteFile(
-        relativePath: p
-            .relative(file.path, from: widget.repoRoot)
-            .replaceAll('\\', '/'),
+        relativePath: noteRel,
         absolutePath: file.path,
         modified: stat.modified,
         sizeBytes: stat.size,
@@ -530,7 +734,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     if (query >= 0) pathPart = pathPart.substring(0, query);
     if (pathPart.isEmpty) return null;
     final decoded = decodeUriPathLenient(pathPart);
-    final noteRel = widget.note.relativePath.replaceAll('\\', '/');
+    final noteRel = (_bookMode ? _activePath : widget.note.relativePath)
+        .replaceAll('\\', '/');
     final baseDir = decoded.startsWith('/') ? '' : p.url.dirname(noteRel);
     final rel = p.url.normalize(
       p.url.join(
@@ -662,6 +867,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   void _onMenu(String value) {
     switch (value) {
+      case 'bookToc':
+        unawaited(_evaluate('window.reader && window.reader.toggleSidebar()'));
+      case 'bookSearch':
+        unawaited(_evaluate('window.reader && window.reader.openSearch()'));
       case 'raw':
         _openRawSource();
       case 'font':
@@ -726,6 +935,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
     );
     return [
       header('阅读'),
+      if (_bookMode) ...[
+        tile('bookToc', Icons.library_books_outlined, '书目录'),
+        tile('bookSearch', Icons.manage_search, '全书搜索'),
+      ],
       tile('raw', Icons.code, '原文源码'),
       tile(
         'font',
@@ -749,17 +962,14 @@ class _WebReaderPageState extends State<WebReaderPage> {
       if (_isLocalMirrorMd) tile('edit', Icons.edit_outlined, '编辑'),
       tile('card', Icons.ios_share_outlined, '分享卡片'),
       header('渲染'),
-      tile('native', Icons.memory, '原生渲染', detail: '电子书 / 分屏'),
+      if (!_bookMode) tile('native', Icons.memory, '原生渲染', detail: '分屏 / 回退'),
       tile('reload', Icons.refresh, '重新加载'),
       tile('close', Icons.arrow_back, '返回'),
     ];
   }
 
   void _toggleStar() {
-    final starred = RepoMeta.toggleStar(
-      widget.repoRoot,
-      widget.note.relativePath,
-    );
+    final starred = RepoMeta.toggleStar(widget.repoRoot, _activePath);
     setState(() => _starred = starred);
     _hint(starred ? '已收藏' : '已取消收藏');
   }
@@ -804,8 +1014,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => CodeViewerPage(
-          path: widget.note.absolutePath,
-          fileName: widget.note.fileName + widget.note.extension,
+          path: _absolutePath,
+          fileName: p.basename(_absolutePath),
         ),
       ),
     );
@@ -843,11 +1053,11 @@ class _WebReaderPageState extends State<WebReaderPage> {
   void _addBookmark() {
     final heading = _heading >= 0 && _heading < _toc.length ? _heading : null;
     final bookmark = Bookmark(
-      relativePath: widget.note.relativePath,
+      relativePath: _activePath,
       fraction: _fraction.clamp(0.0, 1.0),
       title: heading != null
           ? _toc[heading].text
-          : (_title.isEmpty ? widget.note.fileName : _title),
+          : (_title.isEmpty ? _activeFileName : _title),
       headingIndex: heading,
       createdAt: DateTime.now(),
     );
@@ -937,10 +1147,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
       context,
       MaterialPageRoute<bool>(
         builder: (_) => MarkdownEditorPage(
-          filePath: widget.note.absolutePath,
+          filePath: _absolutePath,
           mirrorRoot: widget.repoRoot,
-          displayTitle: _title.isEmpty ? widget.note.fileName : _title,
-          relativePath: widget.note.relativePath,
+          displayTitle: _title.isEmpty ? _activeFileName : _title,
+          relativePath: _activePath,
         ),
       ),
     );
@@ -961,7 +1171,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     try {
       final png = await ShareCard.render(
         markdown: raw,
-        title: _title.isEmpty ? widget.note.fileName : _title,
+        title: _title.isEmpty ? _activeFileName : _title,
         repoRoot: widget.repoRoot,
         scheme: theme.colorScheme,
         textTheme: theme.textTheme,
@@ -1046,7 +1256,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   /// 打开笔记所在目录（原生阅读页的面包屑等价入口）。
   void _openRepoDir() {
-    final rel = widget.note.relativePath.replaceAll('\\', '/');
+    final rel = (_bookMode ? _activePath : widget.note.relativePath).replaceAll(
+      '\\',
+      '/',
+    );
     final slash = rel.lastIndexOf('/');
     Navigator.push<void>(
       context,
@@ -1061,7 +1274,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   /// 续读提示：与原生一致给「从头读」撤销入口，不弹模态框打断。
   void _showRestoredHint(double fraction) {
-    if (_restoredHinted || !mounted) return;
+    if (_bookMode || _restoredHinted || !mounted) return;
     // 从查找/书签/锚点进来时落点是明确的，不提示「回到上次位置」。
     final explicit =
         (widget.initialFindQuery ?? '').trim().isNotEmpty ||
@@ -1083,6 +1296,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Widget? _buildFooterNav() {
+    if (_bookMode) return null;
     if (_siblings.length < 2 || _siblingIndex < 0) return null;
     final scheme = Theme.of(context).colorScheme;
     return SafeArea(
@@ -1122,19 +1336,26 @@ class _WebReaderPageState extends State<WebReaderPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final book = widget.book;
+    final displayTitle = _bookMode
+        ? (_chapterTitle.isEmpty ? _activeFileName : _chapterTitle)
+        : (_title.isEmpty ? widget.note.fileName : _title);
+    final subtitle = _bookMode
+        ? '${book!.title} · '
+              '${(_currentIndex < 0 ? 0 : _currentIndex) + 1}/'
+              '${book.pages.length}'
+        : '网页渲染';
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(
-              _title.isEmpty ? widget.note.fileName : _title,
+              subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              '网页渲染',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1142,6 +1363,14 @@ class _WebReaderPageState extends State<WebReaderPage> {
           ],
         ),
         actions: [
+          if (_bookMode)
+            IconButton(
+              tooltip: '书目录',
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: () => unawaited(
+                _evaluate('window.reader && window.reader.toggleSidebar()'),
+              ),
+            ),
           IconButton(
             tooltip: _starred ? '取消收藏' : '收藏',
             icon: Icon(

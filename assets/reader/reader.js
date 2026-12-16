@@ -1,22 +1,30 @@
 /* PullRead Web 阅读器：markdown-it + DOMPurify + highlight.js + KaTeX。
  *
  * 与 Flutter 的桥协议（JavaScriptChannel "Reader"，JSON 字符串）：
- *   -> {type:"ready", title, toc:[{level,text,id}]}
+ *   -> {type:"ready", mode:"note"|"book", title, toc:[{level,text,id}]}
+ *      book 模式另带 path / route / index / chapterTitle / bookTitle / anchor
  *   -> {type:"toc", items:[...]}
- *   -> {type:"scroll", fraction, heading}
+ *   -> {type:"scroll", fraction, heading, manual}
+ *      book 模式另带 path / route / index
  *   -> {type:"link", href}
  *   -> {type:"findResult", total, index}
  *   -> {type:"error", message}
+ *   -> book 模式按需返回 {type:"pageMarkdown", path, title, markdown}
  * Flutter -> JS：
  *   window.reader.setTheme(bool) / setFontSize(px) / setLineHeight(倍数)
  *   window.reader.setPageMargin(px) / scrollToId(id)
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
+ *   book 模式：openSidebar() / closeSidebar() / toggleSidebar() / openSearch()
+ *   loadPath(path) / loadRoute(route, anchor) / nextPage() / prevPage()
+ *   requestMarkdown() / restoreProgress(fraction, heading)
  */
 (function () {
   'use strict';
 
   var params = new URLSearchParams(location.search);
+  var siteMode = params.get('site') === '1';
   var notePath = params.get('path') || '';
+  var initialRoute = params.get('page') || '';
   var initialTheme = params.get('theme') === 'dark';
   var initialFont = parseFloat(params.get('font')) || 16;
   var initialLineHeight = parseFloat(params.get('lh')) || 0;
@@ -37,6 +45,23 @@
   var scrollTicking = false;
   var userInteracted = false;
   var restoreTimer = null;
+
+  /* Pages 模式（整本书站点）状态 */
+  var site = null;
+  var bookPages = [];
+  var pageByPath = Object.create(null);
+  var pageByRoute = Object.create(null);
+  var currentDoc = null;
+  var pendingAnchor = '';
+  var siteLoadSeq = 0;
+  var siteLoading = false;
+  var navigatingHash = '';
+  var sidebarOpen = false;
+  var searchTimer = null;
+  var searchSeq = 0;
+  var swipeStartX = null;
+  var swipeStartY = null;
+  var firstBookPage = true;
 
   function post(payload) {
     try {
@@ -384,7 +409,18 @@
     }
     lastFraction = fraction;
     lastPostAt = now;
-    post({ type: 'scroll', fraction: fraction, heading: currentHeadingIndex(), manual: userInteracted });
+    var payload = {
+      type: 'scroll',
+      fraction: fraction,
+      heading: currentHeadingIndex(),
+      manual: userInteracted,
+    };
+    if (siteMode && currentDoc) {
+      payload.path = currentDoc.path || '';
+      payload.route = currentDoc.route || '';
+      payload.index = currentDoc.index;
+    }
+    post(payload);
   }
 
   function onScroll() {
@@ -507,11 +543,45 @@
       ? event.target.closest('a[href]')
       : null;
     if (!anchor) return;
+    if (anchor.closest && anchor.closest('#book-sidebar, #book-pager')) {
+      return;
+    }
     var href = anchor.getAttribute('href') || '';
     if (!href) return;
     if (href.charAt(0) === '#') {
       event.preventDefault();
-      scrollToId(href.slice(1));
+      if (siteMode && href.indexOf('#/') === 0) {
+        var parsed = parseBookHash(href);
+        if (parsed) navigateTo(parsed.route, parsed.anchor || '');
+      } else {
+        scrollToId(href.slice(1));
+      }
+      return;
+    }
+    if (siteMode) {
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) {
+        event.preventDefault();
+        post({ type: 'link', href: href });
+        return;
+      }
+      event.preventDefault();
+      var basePath = currentDoc ? currentDoc.path || '' : '';
+      var repoPath = resolveRepoPath(href, basePath);
+      var page = findLinkedPage(repoPath, href);
+      if (page) {
+        var hashIndex = href.indexOf('#');
+        var anchorId = hashIndex >= 0
+          ? decodeHash(href.slice(hashIndex + 1))
+          : '';
+        navigateTo(page.route || '', anchorId);
+        return;
+      }
+      var rawHashIndex = href.indexOf('#');
+      var hashPart = rawHashIndex >= 0 ? href.slice(rawHashIndex) : '';
+      post({
+        type: 'link',
+        href: '/' + repoPath + hashPart,
+      });
       return;
     }
     event.preventDefault();
@@ -566,11 +636,579 @@
     return lines.join('\n');
   }
 
+  /* ---------- Pages 模式：书站路由、侧栏、搜索、上下章 ---------- */
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function encodeRoute(route) {
+    if (!route) return '';
+    return String(route)
+      .split('/')
+      .map(function (segment) {
+        return encodeURIComponent(segment);
+      })
+      .join('/');
+  }
+
+  function routeHash(route, anchor) {
+    return '#/' + encodeRoute(route || '') +
+      (anchor ? '?id=' + encodeURIComponent(anchor) : '');
+  }
+
+  function parseBookHash(hash) {
+    if (!hash || hash.indexOf('#/') !== 0) return null;
+    var rest = hash.slice(2);
+    var queryIndex = rest.indexOf('?');
+    var routePart = queryIndex >= 0 ? rest.slice(0, queryIndex) : rest;
+    var query = new URLSearchParams(
+      queryIndex >= 0 ? rest.slice(queryIndex + 1) : ''
+    );
+    var route = routePart
+      .split('/')
+      .map(function (segment) {
+        try {
+          return decodeURIComponent(segment);
+        } catch (e) {
+          return segment;
+        }
+      })
+      .join('/');
+    while (route.charAt(0) === '/') route = route.slice(1);
+    while (route.length && route.charAt(route.length - 1) === '/') {
+      route = route.slice(0, -1);
+    }
+    return { route: route, anchor: query.get('id') || '' };
+  }
+
+  function findPageByRoute(route) {
+    var raw = route == null ? '' : String(route);
+    while (raw.charAt(0) === '/') raw = raw.slice(1);
+    while (raw.length && raw.charAt(raw.length - 1) === '/') {
+      raw = raw.slice(0, -1);
+    }
+    if (raw === '') {
+      if (pageByRoute['']) return pageByRoute[''];
+      return bookPages.length ? bookPages[0] : null;
+    }
+    if (pageByRoute[raw]) return pageByRoute[raw];
+    var withoutExt = raw.replace(/\.(?:md|markdown|mdx)$/i, '');
+    if (withoutExt !== raw && pageByRoute[withoutExt]) {
+      return pageByRoute[withoutExt];
+    }
+    var lower = withoutExt.toLowerCase();
+    if (lower === 'readme' || lower === 'index') {
+      if (pageByRoute['']) return pageByRoute[''];
+    }
+    for (var i = 0; i < bookPages.length; i++) {
+      var page = bookPages[i];
+      if (String(page.route || '').toLowerCase() === lower) return page;
+    }
+    return null;
+  }
+
+  function resolveRepoPath(href, basePath) {
+    var pathPart = String(href || '').split('#')[0].split('?')[0];
+    if (!pathPart) return '';
+    var decoded;
+    try {
+      decoded = decodeURIComponent(pathPart);
+    } catch (e) {
+      decoded = pathPart;
+    }
+    decoded = decoded.replace(/\\/g, '/');
+    var segments = [];
+    if (decoded.charAt(0) !== '/') {
+      var base = String(basePath || '');
+      var slash = base.lastIndexOf('/');
+      if (slash > 0) segments = base.slice(0, slash).split('/');
+    }
+    decoded.replace(/^\/+/, '').split('/').forEach(function (part) {
+      if (!part || part === '.') return;
+      if (part === '..') {
+        if (segments.length) segments.pop();
+        return;
+      }
+      segments.push(part);
+    });
+    return segments.join('/');
+  }
+
+  function findLinkedPage(repoPath, rawHref) {
+    if (!repoPath) return null;
+    var pathOnly = String(rawHref || '').split('#')[0].split('?')[0];
+    var hadTrailingSlash = /\/$/.test(pathOnly);
+    var keys = [repoPath];
+    if (!/\.(?:md|markdown|mdx)$/i.test(repoPath)) {
+      keys.push(repoPath + '.md', repoPath + '.markdown', repoPath + '.mdx');
+      if (hadTrailingSlash || !/\.[a-z0-9]+$/i.test(repoPath)) {
+        keys.push(
+          repoPath + '/README.md',
+          repoPath + '/index.md',
+          repoPath + '/readme.md'
+        );
+      }
+    }
+    for (var i = 0; i < keys.length; i++) {
+      if (pageByPath[keys[i]]) return pageByPath[keys[i]];
+    }
+    var lowered = Object.create(null);
+    keys.forEach(function (key) {
+      lowered[key.toLowerCase()] = true;
+    });
+    for (var j = 0; j < bookPages.length; j++) {
+      var page = bookPages[j];
+      if (lowered[String(page.path || '').toLowerCase()]) return page;
+    }
+    return null;
+  }
+
+  function buildBookSidebar() {
+    var sidebar = document.getElementById('book-sidebar');
+    if (!sidebar || !site) return;
+    sidebar.innerHTML = '';
+
+    var head = el('div', 'book-sidebar-head');
+    var titleBox = el('div', 'book-sidebar-title');
+    titleBox.appendChild(el('div', 'book-sidebar-name', site.title || ''));
+    titleBox.appendChild(
+      el('div', 'book-sidebar-meta', bookPages.length + ' 页')
+    );
+    head.appendChild(titleBox);
+    var close = el('button', 'book-sidebar-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', '关闭目录');
+    close.addEventListener('click', closeSidebar);
+    head.appendChild(close);
+    sidebar.appendChild(head);
+
+    var searchBox = el('div', 'book-search');
+    var input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = '搜索全书';
+    input.setAttribute('aria-label', '搜索全书');
+    input.autocomplete = 'off';
+    var status = el('div', 'book-search-status');
+    status.hidden = true;
+    var results = el('nav', 'book-search-results');
+    results.setAttribute('aria-label', '搜索结果');
+    results.hidden = true;
+    searchBox.appendChild(input);
+    searchBox.appendChild(status);
+    searchBox.appendChild(results);
+    sidebar.appendChild(searchBox);
+
+    var toc = el('nav', 'book-toc');
+    toc.setAttribute('aria-label', '书目录');
+    bookPages.forEach(function (page) {
+      var link = el('a', 'book-toc-item');
+      link.href = routeHash(page.route || '', '');
+      link.setAttribute('data-path', page.path || '');
+      if (page.isHome) link.classList.add('book-toc-home');
+      link.style.paddingLeft =
+        14 + Math.max(0, parseInt(page.depth, 10) || 0) * 14 + 'px';
+      if (page.number !== undefined && page.number !== null) {
+        link.appendChild(el('span', 'book-toc-num', String(page.number)));
+      } else if (!page.isHome) {
+        link.appendChild(el('span', 'book-toc-num book-toc-num-empty', ''));
+      }
+      link.appendChild(el('span', 'book-toc-text', page.title || page.path || ''));
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSidebar();
+        navigateTo(page.route || '', '');
+      });
+      toc.appendChild(link);
+    });
+    sidebar.appendChild(toc);
+
+    input.addEventListener('input', function () {
+      var query = input.value.trim();
+      if (searchTimer) clearTimeout(searchTimer);
+      if (!query) {
+        searchSeq += 1;
+        results.hidden = true;
+        results.innerHTML = '';
+        toc.hidden = false;
+        status.hidden = true;
+        return;
+      }
+      searchTimer = setTimeout(function () {
+        runBookSearch(query, results, status, toc);
+      }, 220);
+    });
+  }
+
+  function runBookSearch(query, results, status, toc) {
+    var seq = ++searchSeq;
+    toc.hidden = true;
+    results.hidden = false;
+    results.innerHTML = '';
+    status.hidden = false;
+    status.textContent = '搜索中…';
+    var url = new URL('../api/search', location.href);
+    url.searchParams.set('q', query);
+    fetch(url.toString(), { cache: 'no-store' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.json();
+      })
+      .then(function (data) {
+        if (seq !== searchSeq) return;
+        var items = Array.isArray(data.results) ? data.results : [];
+        status.textContent = items.length
+          ? '找到 ' + items.length + ' 个页面'
+          : '没有匹配的章节';
+        items.forEach(function (item) {
+          var link = el('a', 'book-search-hit');
+          link.href = routeHash(item.route || '', '');
+          link.setAttribute('data-path', item.path || '');
+          link.appendChild(
+            el('span', 'book-search-hit-title', item.title || item.path || '')
+          );
+          link.appendChild(
+            el(
+              'span',
+              'book-search-hit-meta',
+              item.count ? item.count + ' 处' : '标题匹配'
+            )
+          );
+          if (item.snippet) {
+            link.appendChild(
+              el('span', 'book-search-hit-snippet', item.snippet)
+            );
+          }
+          if (currentDoc && item.path === currentDoc.path) {
+            link.classList.add('active');
+          }
+          link.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeSidebar();
+            navigateTo(item.route || '', '');
+          });
+          results.appendChild(link);
+        });
+      })
+      .catch(function () {
+        if (seq !== searchSeq) return;
+        status.textContent = '搜索失败';
+      });
+  }
+
+  function openSidebar(focusSearch) {
+    var sidebar = document.getElementById('book-sidebar');
+    if (!sidebar) return;
+    sidebarOpen = true;
+    sidebar.classList.add('open');
+    sidebar.setAttribute('aria-hidden', 'false');
+    var backdrop = document.getElementById('book-backdrop');
+    if (backdrop) {
+      backdrop.hidden = false;
+      backdrop.classList.add('open');
+    }
+    document.body.classList.add('book-sidebar-open');
+    if (focusSearch) {
+      var input = sidebar.querySelector('input[type="search"]');
+      if (input) {
+        setTimeout(function () {
+          input.focus();
+        }, 180);
+      }
+    }
+  }
+
+  function closeSidebar() {
+    sidebarOpen = false;
+    var sidebar = document.getElementById('book-sidebar');
+    if (sidebar) {
+      sidebar.classList.remove('open');
+      sidebar.setAttribute('aria-hidden', 'true');
+    }
+    var backdrop = document.getElementById('book-backdrop');
+    if (backdrop) {
+      backdrop.classList.remove('open');
+      backdrop.hidden = true;
+    }
+    document.body.classList.remove('book-sidebar-open');
+  }
+
+  function renderBookPager(doc) {
+    var pager = document.getElementById('book-pager');
+    if (!pager) return;
+    pager.innerHTML = '';
+    if (!doc || (!doc.prev && !doc.next)) {
+      pager.hidden = true;
+      return;
+    }
+    pager.hidden = false;
+    function linkFor(entry, direction) {
+      if (!entry) return el('span', 'book-pager-spacer');
+      var link = el('a', 'book-pager-link book-pager-' + direction);
+      link.href = routeHash(entry.route || '', '');
+      link.appendChild(
+        el(
+          'span',
+          'book-pager-dir',
+          direction === 'prev' ? '上一章' : '下一章'
+        )
+      );
+      link.appendChild(
+        el('span', 'book-pager-title', entry.title || entry.path || '')
+      );
+      link.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        navigateTo(entry.route || '', '');
+      });
+      return link;
+    }
+    pager.appendChild(linkFor(doc.prev, 'prev'));
+    pager.appendChild(linkFor(doc.next, 'next'));
+  }
+
+  function updateBookUi() {
+    if (!siteMode) return;
+    document.body.classList.add('book-mode');
+    var path = currentDoc ? currentDoc.path || '' : '';
+    document
+      .querySelectorAll('.book-toc-item, .book-search-hit')
+      .forEach(function (link) {
+        link.classList.toggle(
+          'active',
+          link.getAttribute('data-path') === path
+        );
+      });
+    renderBookPager(currentDoc);
+  }
+
+  function scheduleAnchor(anchor) {
+    if (!anchor) return;
+    var restore = function () {
+      if (userInteracted) return;
+      scrollToId(anchor);
+    };
+    setTimeout(restore, 120);
+    setTimeout(restore, 600);
+    setTimeout(restore, 1200);
+  }
+
+  function scheduleBookInitialRestore() {
+    var restore = function () {
+      if (userInteracted) return;
+      if (initialHeading >= 0 && toc.length) {
+        var item = toc[Math.min(initialHeading, toc.length - 1)];
+        if (item && scrollToId(item.id)) return;
+      }
+      if (initialFraction > 0.001) scrollToFraction(initialFraction);
+    };
+    setTimeout(restore, 120);
+    setTimeout(restore, 600);
+    setTimeout(restore, 1200);
+  }
+
+  function loadPage(route, options) {
+    if (!siteMode || !site) return;
+    options = options || {};
+    var page = findPageByRoute(route);
+    if (!page) {
+      fail('章节不存在：' + (route || ''));
+      return;
+    }
+    var targetRoute = page.route || '';
+    if (options.replace) {
+      history.replaceState(
+        null,
+        '',
+        routeHash(targetRoute, options.anchor || '')
+      );
+    }
+    var seq = ++siteLoadSeq;
+    siteLoading = true;
+    pendingAnchor = options.anchor || '';
+    userInteracted = false;
+    lastFraction = -1;
+    if (loading) {
+      loading.hidden = false;
+      loading.textContent = siteMode ? '正在加载章节…' : '正在渲染…';
+    }
+    content.setAttribute('aria-busy', 'true');
+    var url = new URL('../api/page', location.href);
+    url.searchParams.set('path', page.path || '');
+    fetch(url.toString(), { cache: 'no-store' })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error('读取章节失败（HTTP ' + response.status + '）');
+        }
+        return response.json();
+      })
+      .then(function (doc) {
+        if (seq !== siteLoadSeq) return;
+        siteLoading = false;
+        renderDoc(doc);
+        reflowAfterMath();
+      })
+      .catch(function (e) {
+        if (seq !== siteLoadSeq) return;
+        siteLoading = false;
+        if (loading) loading.hidden = true;
+        fail(e && e.message ? e.message : e);
+      });
+  }
+
+  function navigateTo(route, anchor, replace) {
+    if (!siteMode) return;
+    var page = findPageByRoute(route);
+    var targetRoute = page ? page.route || '' : route || '';
+    anchor = anchor || '';
+    var hash = routeHash(targetRoute, anchor);
+    if (location.hash !== hash) {
+      if (replace) {
+        history.replaceState(null, '', hash);
+      } else {
+        navigatingHash = hash;
+        location.hash = hash;
+      }
+    }
+    loadPage(targetRoute, { anchor: anchor });
+  }
+
+  function initBookGestures() {
+    var backdrop = document.getElementById('book-backdrop');
+    if (backdrop) {
+      backdrop.addEventListener('click', closeSidebar);
+    }
+    var edge = document.getElementById('book-edge');
+    if (edge) {
+      edge.addEventListener('click', function () {
+        openSidebar(false);
+      });
+    }
+    document.addEventListener(
+      'touchstart',
+      function (event) {
+        if (!event.touches || event.touches.length !== 1) {
+          swipeStartX = null;
+          return;
+        }
+        swipeStartX = event.touches[0].clientX;
+        swipeStartY = event.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    document.addEventListener(
+      'touchend',
+      function (event) {
+        if (swipeStartX === null || !event.changedTouches || !event.changedTouches.length) {
+          return;
+        }
+        var touch = event.changedTouches[0];
+        var dx = touch.clientX - swipeStartX;
+        var dy = touch.clientY - swipeStartY;
+        var startX = swipeStartX;
+        swipeStartX = null;
+        if (Math.abs(dx) < 50 || Math.abs(dy) > 70) return;
+        if (!sidebarOpen && startX <= 32 && dx > 0) {
+          openSidebar(false);
+        } else if (sidebarOpen && dx < 0) {
+          closeSidebar();
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  function bootBook() {
+    var siteUrl = new URL('../api/site', location.href);
+    fetch(siteUrl.toString(), { cache: 'no-store' })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error('读取书单失败（HTTP ' + response.status + '）');
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        site = data || {};
+        bookPages = Array.isArray(site.pages) ? site.pages : [];
+        pageByPath = Object.create(null);
+        pageByRoute = Object.create(null);
+        bookPages.forEach(function (page) {
+          if (page.path !== undefined && page.path !== null) {
+            pageByPath[String(page.path)] = page;
+          }
+          if (page.route !== undefined && page.route !== null) {
+            pageByRoute[String(page.route)] = page;
+          }
+        });
+        document.body.classList.add('book-mode');
+        buildBookSidebar();
+        initBookGestures();
+        var parsed = parseBookHash(location.hash);
+        var startPage = null;
+        var anchor = '';
+        if (parsed) {
+          startPage = findPageByRoute(parsed.route);
+          anchor = parsed.anchor || '';
+        }
+        if (!anchor && initialAnchor) anchor = initialAnchor;
+        if (!startPage) startPage = findPageByRoute(initialRoute);
+        if (!startPage && site.initialPath) {
+          startPage = pageByPath[String(site.initialPath)] || null;
+        }
+        if (!startPage && parsed && parsed.route) {
+          fail('章节不存在：' + parsed.route);
+          return;
+        }
+        if (!startPage) startPage = bookPages.length ? bookPages[0] : null;
+        if (!startPage) {
+          fail('书单没有可读章节');
+          return;
+        }
+        var targetRoute = startPage.route || '';
+        if (!parsed || parsed.route !== targetRoute) {
+          history.replaceState(null, '', routeHash(targetRoute, anchor));
+        }
+        loadPage(targetRoute, { anchor: anchor });
+      })
+      .catch(function (e) {
+        fail(e && e.message ? e.message : e);
+      });
+  }
+
+  window.addEventListener('hashchange', function () {
+    if (!siteMode) return;
+    if (navigatingHash && location.hash === navigatingHash) {
+      navigatingHash = '';
+      return;
+    }
+    var parsed = parseBookHash(location.hash);
+    if (!parsed) return;
+    var page = findPageByRoute(parsed.route);
+    if (page && currentDoc && currentDoc.path === page.path) {
+      if (parsed.anchor) scrollToId(parsed.anchor);
+      else window.scrollTo(0, 0);
+      return;
+    }
+    loadPage(page ? page.route || '' : parsed.route, {
+      anchor: parsed.anchor || '',
+    });
+  });
+
   /* ---------- 渲染 ---------- */
 
   function renderDoc(doc) {
+    currentDoc = doc;
     noteBaseUrl = doc.noteBaseUrl || doc.baseUrl || '';
     repoBaseUrl = doc.repoBaseUrl || doc.baseUrl || '';
+    var hadFindHits = findHits.length > 0;
+    findHits = [];
+    findIndex = -1;
+    if (errorBox) errorBox.hidden = true;
 
     var rendered;
     try {
@@ -644,8 +1282,41 @@
     });
 
     if (loading) loading.hidden = true;
+    if (hadFindHits) post({ type: 'findResult', total: 0, index: 0 });
+
+    var ready = { type: 'ready', title: doc.title || '', toc: toc };
+    if (siteMode) {
+      ready.mode = 'book';
+      ready.path = doc.path || '';
+      ready.route = doc.route || '';
+      ready.index = doc.index;
+      ready.chapterTitle = doc.chapterTitle || '';
+      ready.bookTitle = site ? site.title || '' : '';
+      ready.total = bookPages.length;
+      ready.anchor = pendingAnchor || '';
+      document.title = (doc.title || doc.chapterTitle || '') +
+        (site && site.title ? ' · ' + site.title : ' · PullRead');
+      updateBookUi();
+      var anchor = pendingAnchor;
+      pendingAnchor = '';
+      var isFirstBookPage = firstBookPage;
+      firstBookPage = false;
+      if (anchor) {
+        scheduleAnchor(anchor);
+      } else if (isFirstBookPage &&
+          (initialHeading >= 0 || initialFraction > 0.001)) {
+        scheduleBookInitialRestore();
+      } else {
+        window.scrollTo(0, 0);
+      }
+      post(ready);
+      setTimeout(function () { sendScroll(true); }, 200);
+      return;
+    }
+
+    ready.mode = 'note';
     document.title = doc.title || 'PullRead';
-    post({ type: 'ready', title: doc.title || '', toc: toc });
+    post(ready);
     setTimeout(function () { sendScroll(true); }, 200);
     scheduleRestore();
   }
@@ -697,21 +1368,60 @@
       updateHeadingTops();
       sendScroll(true);
     },
+    openSidebar: function () { openSidebar(false); },
+    closeSidebar: closeSidebar,
+    toggleSidebar: function () { sidebarOpen ? closeSidebar() : openSidebar(false); },
+    openSearch: function () { openSidebar(true); },
+    loadPath: function (path) {
+      var page = findLinkedPage(String(path || ''), String(path || ''));
+      if (page) navigateTo(page.route || '', '');
+    },
+    loadRoute: function (route, anchor) {
+      navigateTo(route == null ? '' : String(route), anchor || '');
+    },
+    nextPage: function () {
+      if (currentDoc && currentDoc.next) navigateTo(currentDoc.next.route || '', '');
+    },
+    prevPage: function () {
+      if (currentDoc && currentDoc.prev) navigateTo(currentDoc.prev.route || '', '');
+    },
+    restoreProgress: function (fraction, heading) {
+      var h = parseInt(heading, 10);
+      if (!isNaN(h) && h >= 0 && toc.length) {
+        var item = toc[Math.min(h, toc.length - 1)];
+        if (item && scrollToId(item.id)) return;
+      }
+      var f = parseFloat(fraction);
+      if (isFinite(f) && f > 0.001) scrollToFraction(f);
+    },
+    requestMarkdown: function () {
+      if (!currentDoc) return;
+      post({
+        type: 'pageMarkdown',
+        markdown: currentDoc.markdown || '',
+        title: currentDoc.title || '',
+        path: currentDoc.path || '',
+      });
+    },
   };
 
-  var apiUrl = new URL('../api/note', location.href);
-  apiUrl.searchParams.set('path', notePath);
+  if (siteMode) {
+    bootBook();
+  } else {
+    var apiUrl = new URL('../api/note', location.href);
+    apiUrl.searchParams.set('path', notePath);
 
-  fetch(apiUrl.toString(), { cache: 'no-store' })
-    .then(function (response) {
-      if (!response.ok) throw new Error('读取笔记失败（HTTP ' + response.status + '）');
-      return response.json();
-    })
-    .then(function (doc) {
-      renderDoc(doc);
-      reflowAfterMath();
-    })
-    .catch(function (e) {
-      fail(e && e.message ? e.message : e);
-    });
+    fetch(apiUrl.toString(), { cache: 'no-store' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('读取笔记失败（HTTP ' + response.status + '）');
+        return response.json();
+      })
+      .then(function (doc) {
+        renderDoc(doc);
+        reflowAfterMath();
+      })
+      .catch(function (e) {
+        fail(e && e.message ? e.message : e);
+      });
+  }
 })();

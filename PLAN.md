@@ -19,11 +19,16 @@
 - 构建规则：一次只构建一个目标平台 + 一个 ABI（`--target-platform android-arm64`），
   禁止并行构建。
 
-## 2. 当前状态（2026-12-15）
+## 2. 当前状态（2026-12-16）
 
 - **正文渲染默认走 WebView 引擎**（`WebReaderPage` + `assets/reader/` 离线前端），
-  设置「阅读与显示 → 正文渲染」可切回原生。原生引擎保留为兼容回退，仍负责电子书
-  章节、分屏、mermaid 与 `.ipynb`。
+  设置「阅读与显示 → 正文渲染」可切回原生。原生引擎保留为兼容回退，负责分屏、
+  mermaid 与 `.ipynb`。
+- **电子书 Pages 模式**：`BookReaderPage` 保留为 Flutter 书库入口（选书/切书根/
+  章节目录/继续阅读），点开章节后整本书作为 Docsify 风格多页站点在 WebView 中打开
+  （`BookPagesPage` + `BookSite`）；书根 `README.md`/`readme.md`/`index.md` 为 `#/`
+  首页（不在书单时前置「首页」），`/api/site`、`/api/page`、`/api/search` 按章懒加载
+  与全书检索，侧栏目录/搜索/上下章均在站内完成。原生电子书分支已删除。
 - 设备上安装的是 `2.0.0-rc7`（versionCode 2041）的 arm64 debug 构建；网页渲染已
   通过 `note.md`、`heavy.md`（1200 行表格、嵌套列表、未知标签、300 行 JS 代码块）
   实测：TOC、文内查找、原文源码、收藏、书签、分享卡片、原生回退均正常。
@@ -40,19 +45,22 @@
 
 ## 3. 2.0.0 收尾清单
 
-按价值排序；第 1、2 项已完成，正文导航已与原生对齐。mermaid 仍由原生回退承担。
+按价值排序；第 1、2 项与电子书 Pages 模式已完成，正文导航已与原生对齐。mermaid
+仍由原生回退承担。
 
 1. ~~行距 / 页边距下发到 Web 前端~~：已完成（URL `lh` / `margin` →
    `--reader-line-height` / `--reader-margin`，2026-12-15）。
 2. ~~Web 阅读页补齐导航~~：已完成。底部常驻上一篇/下一篇（两套引擎共用
    `siblingsInDirectory()` 的排序），菜单「导航」提供从头读与所在目录；续读提示
    带「从头读」撤销入口（2026-12-15）。
-3. **mermaid**：评估打包 `mermaid.js`（体积 vs 离线可用性），或维持「源码 + 提示条」
+3. **电子书 Pages 模式真机验收**：书库进入、书根 README 首页、侧栏目录/全书搜索、
+   上下章、章内链接与进度落盘（当前无真机，待验收）。
+4. **mermaid**：评估打包 `mermaid.js`（体积 vs 离线可用性），或维持「源码 + 提示条」
    并在文档中固定为产品决定。
-4. **iOS / iPadOS 真机验收**：WebView 回环服务、本地文件夹安全书签、分享面板、
+5. **iOS / iPadOS 真机验收**：WebView 回环服务、本地文件夹安全书签、分享面板、
    平板分屏布局。
-5. **版本**：`pubspec.yaml` 直接 bump `2.0.0`，打完 tag 再跑一次真机回归。
-6. **音量键翻页**：部分设备音量键不进入 Flutter（系统音量面板接管），Web 页的
+6. **版本**：`pubspec.yaml` 直接 bump `2.0.0`，打完 tag 再跑一次真机回归。
+7. **音量键翻页**：部分设备音量键不进入 Flutter（系统音量面板接管），Web 页的
    `scrollByScreens` 已就绪，但因设备限制无法验收；在能测的设备上补验。
 
 ## 4. 真机验收清单
@@ -68,9 +76,11 @@
 - [ ] 设置 → 阅读与显示 → 正文渲染：切原生/网页后打开同一篇笔记，进度一致。
 - [x] Web 阅读页行距/页边距跟随设置（2026-12-15 实现，待真机复验）。
 - [x] Web 阅读页上一篇/下一篇、从头读、所在目录（2026-12-15 实现，待真机复验）。
+- [ ] 电子书 Pages 模式：书库进入、README 首页、书目录/全书搜索、上下章、章内链接、
+  每章/书级进度（2026-12-16 实现，无真机待验收）。
 - [ ] 本地文件夹：SAF 授权写权限、编辑保存回原文件夹、失败进待写回列表。
 - [ ] 图标切换（仅 release 包）：五个 alias 切换后桌面图标与启动背景正确。
-- [ ] 音量键翻页（设备依赖，见第 3 节第 6 项）。
+- [ ] 音量键翻页（设备依赖，见第 3 节第 7 项）。
 
 ### iOS / iPadOS
 
@@ -82,6 +92,7 @@
 | 任务 | 状态 | 涉及文件 |
 | --- | --- | --- |
 | Web 渲染引擎（默认） | 收尾 | `lib/src/ui/reader/web_reader_page.dart`、`local_reader_server.dart`、`reader_controller.dart`、`reading_wakelock.dart`、`share_card.dart`、`lib/src/ui/markdown_viewer.dart`（引擎路由）、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`assets/reader/`、`test/web_reader_server_test.dart` |
+| 电子书 Pages 模式 | 实现完成，待真机 | `lib/src/books/book_site.dart`、`lib/src/ui/reader/book_pages_page.dart`、`book_reader_page.dart`、`web_reader_page.dart`、`local_reader_server.dart`、`reader_pane.dart`、`assets/reader/`、`test/book_site_test.dart`、`test/book_reader_page_test.dart`、`test/web_reader_server_test.dart` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -99,7 +110,9 @@
 
 ## 7. 最近完成
 
-- 2026-12：Web 阅读页接上行距/页边距（CSS 变量 + URL 参数，rc5）；
+- 2026-12：电子书改为 WebView Pages 多页站点（`BookSite` + `/api/site`、`/api/page`、
+  `/api/search`，侧栏目录/搜索/上下章，书根 README 首页），删除原生电子书阅读分支
+  与旧测试；Web 阅读页接上行距/页边距（CSS 变量 + URL 参数，rc5）；
   WebView 渲染引擎成为默认阅读面；分享卡片与 wakelock 抽成渲染器无关
   模块；设置新增「正文渲染」；文档按新设计整体重写。
 - 2026-11：电子书模式（书单/书根/章间衔接/书级进度）、多开阅读（双栏 + 窄屏切换器）、

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:pullread/src/books/book.dart';
+import 'package:pullread/src/books/book_site.dart';
 import 'package:pullread/src/ui/reader/local_reader_server.dart';
 
 void main() {
@@ -149,6 +151,190 @@ void main() {
     expect(response.status, HttpStatus.ok);
     expect(response.body, contains('--reader-line-height'));
     expect(response.body, contains('padding: 10px var(--reader-margin)'));
+  });
+
+  group('Pages 模式书站', () {
+    late Directory bookRepo;
+
+    setUp(() async {
+      bookRepo = await Directory.systemTemp.createTemp('pullread-book-site-');
+      await File(p.join(bookRepo.path, 'README.md'))
+          .writeAsString('# 书首页\n\n欢迎阅读。');
+      await Directory(p.join(bookRepo.path, 'docs')).create();
+      await File(p.join(bookRepo.path, 'docs', 'ch1.md')).writeAsString(
+        '---\ntitle: 第一章标题\n---\n# 第一章\n\n'
+        '关键词正文 <div data-x="a > b">嵌套 HTML</div>',
+      );
+      await File(p.join(bookRepo.path, 'docs', 'ch2.mdx'))
+          .writeAsString("import X from './x'\n# 第二章\n\n另一段关键词");
+      await File(p.join(bookRepo.path, 'docs', 'ch1.png'))
+          .writeAsBytes([5, 6, 7]);
+    });
+
+    tearDown(() async {
+      await bookRepo.delete(recursive: true);
+    });
+
+    Future<(LocalReaderServer, BookSite)> startSite() async {
+      final site = BookSite.fromOutline(
+        outline: const BookOutline(
+          rootPath: '',
+          title: '测试书站',
+          source: BookOutlineSource.summary,
+          chapters: [
+            BookChapter(title: '第一章', path: 'docs/ch1.md'),
+            BookChapter(title: '第二章', path: 'docs/ch2.mdx'),
+          ],
+        ),
+        homePath: 'README.md',
+        numbering: true,
+        initialPath: 'docs/ch1.md',
+      );
+      final bookServer = await LocalReaderServer.startBook(
+        repoRoot: bookRepo.path,
+        site: site,
+      );
+      return (bookServer, site);
+    }
+
+    test('站点元数据、页面按需读取与相对媒体基准', () async {
+      final (bookServer, _) = await startSite();
+      try {
+        final siteRes = await _get(Uri.parse('${bookServer.origin}/api/site'));
+        expect(siteRes.status, HttpStatus.ok);
+        final siteJson = jsonDecode(siteRes.body) as Map<String, dynamic>;
+        expect(siteJson['mode'], 'book');
+        expect(siteJson['title'], '测试书站');
+        expect(siteJson['homePath'], 'README.md');
+        expect(siteJson['initialPath'], 'docs/ch1.md');
+        expect(siteJson['numbering'], isTrue);
+        expect(siteJson['bookBaseUrl'], '${bookServer.origin}/repo/');
+        final pages = siteJson['pages'] as List<dynamic>;
+        expect(pages, hasLength(3));
+        expect((pages.first as Map)['route'], '');
+        expect((pages.first as Map)['isHome'], isTrue);
+        expect((pages[1] as Map)['route'], 'docs/ch1');
+        expect((pages[1] as Map)['number'], '1');
+
+        final pageRes = await _get(
+          Uri.parse('${bookServer.origin}/api/page?path=docs/ch1.md'),
+        );
+        expect(pageRes.status, HttpStatus.ok);
+        final pageJson = jsonDecode(pageRes.body) as Map<String, dynamic>;
+        expect(pageJson['title'], '第一章标题');
+        expect(pageJson['chapterTitle'], '第一章');
+        expect(pageJson['path'], 'docs/ch1.md');
+        expect(pageJson['route'], 'docs/ch1');
+        expect(pageJson['index'], 1);
+        expect(pageJson['markdown'], contains('关键词正文'));
+        expect(pageJson['markdown'], contains('data-x="a > b"'));
+        expect(pageJson['markdown'], isNot(contains('title:')));
+        expect((pageJson['prev'] as Map)['route'], '');
+        expect((pageJson['next'] as Map)['route'], 'docs/ch2');
+        expect(pageJson['noteBaseUrl'], '${bookServer.origin}/repo/docs/');
+
+        final mdxRes = await _get(
+          Uri.parse('${bookServer.origin}/api/page?path=docs/ch2.mdx'),
+        );
+        expect(mdxRes.status, HttpStatus.ok);
+        final mdxJson = jsonDecode(mdxRes.body) as Map<String, dynamic>;
+        expect(mdxJson['markdown'], contains('第二章'));
+        expect(mdxJson['markdown'], isNot(contains('import X')));
+
+        final imgRes = await _get(
+          Uri.parse('${bookServer.origin}/repo/docs/ch1.png'),
+        );
+        expect(imgRes.status, HttpStatus.ok);
+        expect(imgRes.bytes, [5, 6, 7]);
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('拒绝书单外路径与缺失参数', () async {
+      final (bookServer, _) = await startSite();
+      try {
+        final traversal = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/page?path=${Uri.encodeComponent('../secret.md')}',
+          ),
+        );
+        expect(traversal.status, HttpStatus.notFound);
+        final missing = await _get(Uri.parse('${bookServer.origin}/api/page'));
+        expect(missing.status, HttpStatus.badRequest);
+        final note = await _get(Uri.parse('${bookServer.origin}/api/note'));
+        expect(note.status, HttpStatus.notFound);
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('全书检索覆盖标题与正文并给出行内摘要', () async {
+      final (bookServer, _) = await startSite();
+      try {
+        final res = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/search?q='
+            '${Uri.encodeComponent('关键词')}',
+          ),
+        );
+        expect(res.status, HttpStatus.ok);
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final results = json['results'] as List<dynamic>;
+        expect(results, hasLength(2));
+        expect((results.first as Map)['path'], 'docs/ch1.md');
+        expect((results.first as Map)['count'], 1);
+        expect((results.first as Map)['snippet'], contains('关键词'));
+
+        final titleRes = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/search?q='
+            '${Uri.encodeComponent('第二章')}',
+          ),
+        );
+        final titleJson = jsonDecode(titleRes.body) as Map<String, dynamic>;
+        final titleResults = titleJson['results'] as List<dynamic>;
+        expect(titleResults, isNotEmpty);
+        expect((titleResults.first as Map)['route'], 'docs/ch2');
+
+        final emptyRes = await _get(
+          Uri.parse('${bookServer.origin}/api/search?q='),
+        );
+        final emptyJson = jsonDecode(emptyRes.body) as Map<String, dynamic>;
+        expect(emptyJson['results'], isEmpty);
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('bookUri 携带站点、路由与排版参数', () async {
+      final (bookServer, _) = await startSite();
+      try {
+        final uri = bookServer.bookUri(
+          dark: true,
+          fontSize: 20,
+          lineHeight: 1.6,
+          pageMargin: 24,
+          route: 'docs/ch1',
+          fraction: 0.25,
+          heading: 3,
+          anchor: 'intro',
+        );
+        expect(uri.path, endsWith('/reader/index.html'));
+        final query = uri.queryParameters;
+        expect(query['site'], '1');
+        expect(query['page'], 'docs/ch1');
+        expect(query['theme'], 'dark');
+        expect(query['font'], '20');
+        expect(query['lh'], '1.60');
+        expect(query['margin'], '24');
+        expect(query['progress'], '0.2500');
+        expect(query['heading'], '3');
+        expect(query['anchor'], 'intro');
+      } finally {
+        await bookServer.close();
+      }
+    });
   });
 
   test('随机 token 不匹配时返回 404', () async {

@@ -24,7 +24,7 @@
 - Tokens (paper/card/divider/green tint/pin/red) are defined once in `HomeTokens`
   inside `home_feed.dart`, with paired light/dark values; see `docs/style.md`.
 
-## Ebook mode (`ui/books/`, `reader/book_reader_page.dart`, `books/`)
+## Ebook mode (`ui/books/`, `reader/book_reader_page.dart`, `reader/book_pages_page.dart`, `books/`)
 
 - **Entry**: home footer NavigationBar with 阅读/电子书 tabs. The ebook tab
   (`BooksHomePage`) lists user-created books across all repos and local mirrors;
@@ -45,16 +45,29 @@
 - **User-book storage**: `UserBookStore` writes `.meta/user_books/<来源名>.json`
   via a flushed temporary file + rename, and reads the temp file if the final
   rename was interrupted. Duplicate chapter paths are dropped on read.
-- **Reading**: book-level TOC sidebar (wide) / bottom sheet (narrow), chapter
-  prev/next, book progress ("which chapter last") in `.meta` `bookProgress`,
-  derived from per-file scroll progress. Discovered roots are cached in
-  `.meta` `bookRoots` for instant switcher display, recomputed from real files
-  on every open so stale entries never win. TOC numbering treats the shallowest
-  chapter as level 1 (a `docs/` scan starts at 1, not 1.1), and its on/off
-  preference is stored per book root.
-- **Engine**: ebook chapters always run on the native renderer (`book != null`
-  forces it); chapter switching and book progress therefore continue to work
-  unchanged while the Web engine becomes the default for single notes.
+- **Reading (Pages mode)**: this page remains the Flutter library entry (book
+  selection, book-root switching, chapter list, numbering toggle, continue-reading
+  card). Tapping a chapter or 继续阅读/开始阅读 builds a `BookSite` and opens
+  `BookPagesPage` — the whole book as a Docsify-style multi-page site in the
+  WebView. Book-root `README.md` / `readme.md` / `index.md` is the homepage at
+  `#/` (prepended as 首页 if the outline omits it) and is skipped by numbering;
+  other chapters get extension-less `#/<route>` routes. Inside the WebView, the
+  book sidebar (edge swipe / edge button / AppBar / menu 书目录) lists all pages
+  with numbering, its search field queries the whole book, and the bottom pager
+  moves between adjacent pages; chapter links switch routes in place. The menu
+  keeps whole-book search, active-chapter raw source/copy/share/edit, bookmarks
+  scoped to the active chapter and reload.
+- **Engine**: Pages mode always runs on the WebView (never the native fallback),
+  reusing the same markdown-it + DOMPurify + KaTeX + highlight.js pipeline and CSS as
+  single notes. Chapters are fetched lazily from `/api/page` without touching recents
+  or progress; `/api/site` and `/api/search` drive the TOC and book search.
+  Per-chapter progress is written with `RepoMeta.saveProgressInfo` (fraction +
+  heading) and the current chapter with `RepoMeta.saveBookProgress` for the
+  continue card. Discovered roots are cached in `.meta` `bookRoots` for instant
+  switcher display, recomputed from real files on every open so stale entries never
+  win. TOC numbering treats the shallowest chapter as level 1 (a `docs/` scan starts
+  at 1, not 1.1), skips the homepage, and its on/off preference is stored per book
+  root.
 - **Missing chapters**: outlines may reference files deleted by a later pull
   while the note index is stale; opening validates the file first, shows a
   snackbar and rescans in the background instead of crashing. "Continue" skips
@@ -67,10 +80,10 @@
 - **Shell**: `MarkdownViewerPage` is the thin public page. It chooses the engine
   (see `docs/rendering.md`) and each engine owns its own scaffold, app bar and
   menus: `WebReaderPage` for the WebView surface, `ReaderPane` for the native one.
-  Book mode passes `BookOutline` so previous/next follows outline chapters instead
-  of same-directory filenames. `ReaderPane(embedded: true)` drops the page
-  `Scaffold`/`AppBar` and renders a compact pane bar so split reading can host two
-  independent readers under one route.
+  Ebook books enter directly through `BookPagesPage` → `WebReaderPage(book)` (Pages
+  mode) rather than `MarkdownViewerPage`. `ReaderPane(embedded: true)` drops the
+  page `Scaffold`/`AppBar` and renders a compact pane bar so split reading can host
+  two independent readers under one route.
 - **Multi-open** (`reader/split_reader_page.dart`, `reader/reader_session.dart`):
   opened from the home AppBar, with candidates from cross-source recents. At
   ≥900 dp two columns render side by side; below that an `IndexedStack` plus a
@@ -84,15 +97,15 @@
   opened with an explicit find/bookmark/anchor target. The Web engine restores the
   same `RepoMeta` fraction/heading, so switching engines resumes at the same spot.
 - **Same-directory navigation**: both engines show a persistent previous/next bar
-  ordered by `siblingsInDirectory()` (`notes/note_index.dart`). The native page keeps
-  book chapters as its sibling list; the Web page opens the neighbour through
-  `MarkdownViewerPage` with `pushReplacement`, so an adjacent `.ipynb` still falls
-  back to native and the back stack stays flat. 从头读 and 所在目录 (a `RepoPage` for
+  ordered by `siblingsInDirectory()` (`notes/note_index.dart`). The Web page opens
+  the neighbour through `MarkdownViewerPage` with `pushReplacement`, so an adjacent
+  `.ipynb` still falls back to native and the back stack stays flat. Books use the
+  Pages pager/sidebar instead of directory siblings. 从头读 and 所在目录 (a `RepoPage` for
   the note's directory) live in the Web menu's 导航 section.
 - **Renderer parity**: star, TOC, find, raw source, copy, bookmarks, font size,
   typography, share card, sibling navigation and native fallback all work in both
-  engines. Ebook chapters, split view and mermaid diagrams still require the native
-  renderer.
+  engines. Split view and mermaid diagrams still require the native renderer; books
+  use Pages mode in the WebView.
 - **Write progress only for user scrolls**: the native reader restores with
   `animateTo`/`scrollToIndex`, which also fires the `ScrollController` listener, so
   it confirms the round of scrolling was user-initiated
@@ -120,7 +133,7 @@
   and copy the full text as Markdown or plain text.
 - **Share card**: renderer-independent `ShareCard` (`ui/reader/share_card.dart`)
   draws the card from note title, source and excerpt and opens the system share
-  sheet. Long-image export remains native-only.
+  sheet. Long-image export is intentionally not offered (removed in 2.0.0).
 - **Recent reading** (`RepoMeta.pushRecent` / `readRecentEntries`): recorded per
   source root, not per repo. Git repos share `<reposRoot>/.meta/recents.json`;
   local mirrors must pass `recentsRoot: <docs>/local` so they share

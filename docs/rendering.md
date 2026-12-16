@@ -21,13 +21,13 @@ renderer stays as a fallback only.
 | `AppPrefs.readerEngine == web` (default), Markdown note, Android/iOS | `WebReaderPage` |
 | `readerEngine == native` | `ReaderPane` |
 | `.ipynb` note (images live in `IpynbImageStore`) | `ReaderPane` |
-| ebook chapter (`book != null`) | `ReaderPane` |
 | `forceNative` (split view panes) | `ReaderPane` |
 | platform without a WebView (widget tests, desktop CI) | `ReaderPane` |
 
 Both directions are reachable from the UI: native overflow → 网页渲染, Web overflow →
 原生渲染. Switching engines keeps the position because both write the same
-`RepoMeta` fraction/heading.
+`RepoMeta` fraction/heading. Ebook books bypass this routing and always open in the
+WebView through `BookPagesPage` (Pages mode, see below).
 
 The setting lives in 设置 → 阅读与显示 → 正文渲染 (`AppPrefs.readerEngine`), reset back
 to `web` by the page's "restore".
@@ -38,9 +38,12 @@ to `web` by the page's "restore".
 
 Vendored, no CDN, no runtime download:
 
-- `index.html` — shell; loads everything from the local origin.
-- `reader.js` — render pipeline, link handling, TOC, find, scroll/theme bridge.
-- `reader.css` — typographic scale, tables, alerts, task lists, code, figure cards.
+- `index.html` — shell; loads everything from the local origin, plus the book
+  sidebar/pager containers.
+- `reader.js` — render pipeline, link handling, TOC, find, scroll/theme bridge, and
+  the Pages-mode site router/sidebar/search/pager.
+- `reader.css` — typographic scale, tables, alerts, task lists, code, figure cards,
+  book sidebar/search/pager.
 - `vendor/` — markdown-it 15, markdown-it-anchor, markdown-it-footnote,
   markdown-it-task-lists, DOMPurify 3, highlight.js 11 + GitHub light/dark themes +
   `hljs-languages.min.js` (Dart, Dockerfile, Nginx, PowerShell, Groovy, CMake,
@@ -60,6 +63,17 @@ random port with a random token:
 - `/t/<token>/api/note` — JSON `{markdown, title, noteBaseUrl, repoBaseUrl}`; the
   Markdown is produced by `ReaderController.load(normalizeHtml: false)`, i.e. front
   matter stripped, ipynb converted, MDX module syntax removed, **raw HTML kept**.
+- `/t/<token>/api/site` — Pages-mode book metadata: title, root/home/initial paths,
+  numbering flag and `pages[]` (`path`, `route`, `title`, `depth`, `number`,
+  `isHome`).
+- `/t/<token>/api/page?path=…` — lazily reads one chapter **outside**
+  `ReaderController.load()` (no recents/progress side effects): front matter
+  stripped, MDX module syntax removed, raw HTML kept, plus `title`, `chapterTitle`,
+  `prev`/`next` and the chapter-relative `noteBaseUrl`. Reads are cached by
+  mtime/size and verified against the repository boundary. Only pages in the
+  `BookSite` are served.
+- `/t/<token>/api/search?q=…` — searches every page's title and body, returns
+  `{path, route, title, count, snippet}` sorted by hit count then page order.
 - `/t/<token>/repo/*` — repository media only (image/audio/video extensions,
   canonical-path check, symlink escape denied). HTML/JS files in the repo are never
   served as pages.
@@ -94,17 +108,25 @@ CSP blocks inline script even if something slipped through.
 
 JS → Dart (JSON over `PullRead.postMessage`):
 
-- `ready` — document rendered, TOC available.
+- `ready` — document rendered, TOC available. Pages mode adds `mode: "book"` plus
+  `path`, `route`, `index`, `chapterTitle`, `bookTitle`, `total` and the pending
+  `anchor`.
 - `toc` — `[{id, text, level}]`.
 - `scroll` — `{fraction, heading, manual}`; `manual` is true only after a user gesture,
-  which is the only case Dart persists progress.
+  which is the only case Dart persists progress. Pages mode adds `path`, `route`,
+  `index` so late events from the previous chapter are ignored.
+- `pageMarkdown` — Pages mode reply to `requestMarkdown()` with the current
+  chapter's raw Markdown for copy/share-card.
 - `link` — internal/external link tap; external URLs open in the system browser.
 - `findResult` — `{total, index}` for the find bar.
 - `error` — render failure with a retry button.
 
 Dart → JS: `window.reader.setTheme(dark)`, `setFontSize(px)`, `setLineHeight(ratio)`,
 `setPageMargin(px)`, `scrollToId(id)`, `scrollToFraction(f)`, `scrollByScreens(n)`
-(volume keys / buttons), `find(query)`, `findNext()`.
+(volume keys / buttons), `find(query)`, `findNext()`. Pages mode also uses
+`openSidebar()`, `toggleSidebar()`, `openSearch()`, `loadPath(path)`,
+`loadRoute(route, anchor)`, `nextPage()`, `prevPage()`, `requestMarkdown()` and
+`restoreProgress(fraction, heading)`.
 
 ### Opening the document
 
@@ -115,6 +137,40 @@ multiplier (1.4–2.2) and `margin` is horizontal padding in dp (8–32) — the
 `AppPrefs` clamps to. `reader.js` maps them onto `--reader-line-height` and
 `--reader-margin`, which `reader.css` consumes; `setLineHeight`/`setPageMargin` exist so
 the values can be re-applied after `ready`.
+
+### Pages mode (ebooks)
+
+A book is opened as one multi-page site inside the same WebView:
+
+- `BookReaderPage` stays the Flutter library entry: choose a book, switch book
+  roots, toggle numbering and see the chapter list/continue-reading card. Tapping
+  continue or a chapter builds a `BookSite` and pushes `BookPagesPage`; from then
+  on chapter navigation, book TOC and whole-book search live inside the WebView.
+- `BookSite.fromOutline()` turns the `BookOutline` into site pages. The book-root
+  `README.md` / `readme.md` / `index.md` (in that order) is the homepage: if it is
+  not in the outline a leading `首页` page is added; the homepage route is `#/` and
+  it is excluded from TOC numbering. Other pages get extension-less routes relative
+  to the book root (collisions get `-2`, `-3`, …). Chapter numbering is optional
+  (`RepoMeta.readBookNumbering`, falling back to `AppPrefs.tocNumbering`).
+- `reader.js` fetches `/api/site` on boot and routes by `#/route?id=anchor`. Pages
+  are fetched lazily from `/api/page`, rendered through the exact same
+  markdown-it/DOMPurify/KaTeX/highlight.js pipeline as single notes, and reuse the
+  existing `reader.css` typography. Markdown links to another site page switch
+  routes without leaving the WebView (including `#anchor`), and the pager renders
+  previous/next from the page payload.
+- The book sidebar (left edge swipe, edge button, AppBar book button or menu
+  "书目录") lists all pages with numbering; its search field queries `/api/search`
+  and shows hit counts/snippets. Menu "全书搜索" opens the sidebar focused on search.
+- `WebReaderPage(book: site)` bridges progress: `RepoMeta.saveProgressInfo` keeps
+  per-chapter fraction + heading, `RepoMeta.saveBookProgress` tracks the current
+  chapter for the library's continue card. Flutter updates title/star/bookmark
+  scope to the active chapter on each `ready`, restores that chapter's saved
+  position unless an anchor/find target was requested, and requests raw Markdown
+  for copy/share card.
+- The Pages-mode menu keeps 书目录 / 全书搜索, 原文源码 (active chapter), 字号,
+  bookmarks (scoped to the active chapter), 复制全文, 编辑 (local mirrors),
+  分享卡片, 重新加载 and 返回; the native-engine switch is hidden because a book
+  is always WebView. Per-chapter TOC/find remain available in the AppBar.
 
 ### Reading features in the Web page
 
@@ -139,9 +195,9 @@ with `initialFindQuery`/`initialFraction`.
 - Same reading contract as above where it applies: TOC, find with heading-slot
   targeting, bookmarks, raw source, share card, wakelock (through
   `ReadingWakelock`), "read from start".
-- Owns the surfaces the Web engine does not cover yet: ebook chapters
-  (`BookReaderPage`), split view panes (`SplitReaderPage`, `forceNative`), mermaid
-  diagrams and `.ipynb`.
+- Owns the surfaces the Web engine does not cover yet: split view panes
+  (`SplitReaderPage`, `forceNative`), mermaid diagrams and `.ipynb`. Ebook chapters
+  are no longer routed here; books open in Pages mode.
 - Rendering rules that still matter here: unknown HTML/JSX stays inert text,
   `protectTableMathPipes()` before `MarkdownGenerator.buildWidgets`, lazy block layout
   with `AutoScrollTag` + contiguous heading slots, line height measured by
@@ -158,10 +214,10 @@ shared by the Web page's 原文源码 action, so both engines show the same sour
 
 - Mermaid renders as labeled source; `mermaid.js` is not bundled (it is the last
   native-only rendering feature).
-- Long-image export and share card remain on the native renderer; the WebView is a
-  platform view, so `RepaintBoundary` cannot capture it.
+- Long-image export is intentionally not offered (removed). Share cards render
+  off-screen from the raw Markdown via `ShareCard`, independent of the WebView.
 - `/repo/*` has no HTTP Range support, so seeking inside large audio/video is not
   available.
-- Ebook chapters and split view still use the native engine.
+- Split view still uses the native engine; books use Pages mode in the WebView.
 - Hardware volume keys never reach Flutter on some devices (the system volume panel
   handles them), so volume paging is best-effort and unverified on those devices.

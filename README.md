@@ -24,8 +24,9 @@ PullRead 把任意公开 Git 笔记仓库克隆到设备，离线阅读 Markdown
 生长，阅读体验不变。
 
 正文默认由**随包内置的 WebView 前端**渲染（markdown-it + DOMPurify + KaTeX +
-highlight.js，无 CDN）：任意 HTML、复杂表格、公式与代码都按浏览器效果呈现。原生
-Flutter 渲染器保留为回退，负责电子书章节与分屏。
+highlight.js，无 CDN）：任意 HTML、复杂表格、公式与代码都按浏览器效果呈现。电子书
+以 Docsify 风格的 Pages 多页站点在同一 WebView 中懒加载阅读，Flutter 书库负责选书、
+切书根与章节目录。原生 Flutter 渲染器保留为回退，负责分屏与 mermaid。
 
 ## 🔁 核心工作流
 
@@ -66,8 +67,11 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 - **网页渲染（默认）**：离线 WebView 前端渲染 Markdown / GFM / 原始 HTML，浏览器
   怎么排就怎么显示；GFM 告警框、任务列表、脚注、折叠块、嵌套表格、`<picture>`、
   `<video>`、内联 SVG 都不需要一条条特判
-- **原生回退**：设置「阅读与显示 → 正文渲染 → 原生」即可切回；电子书章节、分屏、
-  mermaid 图表与 `.ipynb` 仍走原生
+- **电子书 Pages 模式**：书根 `README.md`（回退 `readme.md` / `index.md`）作为
+  `#/` 首页；整本书在 WebView 内按章懒加载，侧栏书目录、全书搜索、上一章/下一章与
+  章间链接都在站内完成；每章进度与书级「上次读到」写入 `.meta`
+- **原生回退**：设置「阅读与显示 → 正文渲染 → 原生」即可切回；分屏、mermaid 图表
+  与 `.ipynb` 仍走原生
 - **公式**：KaTeX 行内 `$...$` 与块级 `$$...$$`，表格单元格里的 `|` 不切断公式，
   金额（`$100`）不误判
 - **代码高亮**：highlight.js，190+ 语言（含 Dart、Dockerfile、Nginx、PowerShell、
@@ -217,8 +221,8 @@ lib/
     ├── search/             # 仓库内与跨仓库正文检索
     ├── books/              # 书单大纲解析与用户书单
     ├── ui/
-    │   ├── reader/         # WebReaderPage（默认）、ReaderPane（回退）、
-    │   │                   # 回环服务、分享卡片、常亮计数、分屏
+    │   ├── reader/         # WebReaderPage（默认 + Pages 模式）、ReaderPane（回退）、
+    │   │                   # BookReaderPage 书库、回环服务、分享卡片、常亮计数、分屏
     │   ├── books/          # 电子书 tab 与书单编辑器
     │   └── …               # 首页、仓库页、编辑器、代码查看、设置
     ├── theme/              # 主题与 AppPrefs
@@ -240,6 +244,7 @@ assets/reader/              # 离线 Web 前端（index.html / reader.js / vendo
 **2.0.0 收尾**（详见 [`PLAN.md`](PLAN.md)）：
 
 - [x] Web 阅读页补齐上一篇/下一篇与从头读（2026-12-15）
+- [x] 电子书改为 WebView Pages 多页站点，原生电子书路径已删除（2026-12-16）
 - [ ] mermaid 取舍（打包 mermaid.js 或固定为源码显示）
 - [ ] iOS / iPadOS 真机验收
 - [ ] bump `2.0.0` 并发布
