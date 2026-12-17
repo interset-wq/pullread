@@ -102,6 +102,7 @@
 | 搜索分页 | 完成 | `lib/src/search/repo_search.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/global_search_page.dart`、`test/repo_search_test.dart`、`test/repo_search_ui_test.dart`、`test/global_search_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Front matter 增强 | 完成 | `lib/src/notes/note_scanner.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/front_matter_test.dart`、`test/web_reader_server_test.dart`、`test/tag_index_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Obsidian 兼容 | 完成 | `lib/src/notes/obsidian_syntax.dart`（新增）、`tag_index.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`settings_search.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`lib/src/ui/tag_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/obsidian_syntax_test.dart`（新增）、`test/tag_index_test.dart`、`test/app_prefs_test.dart`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
+| Notebook 输出 | 完成 | `lib/src/notes/ipynb.dart`、`test/ipynb_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -121,7 +122,10 @@
    转图片嵌入，行内 `#标签` 转可点击 `pullread-tag:` 标签片并打开标签页；两套
    引擎与 Pages 模式一致，围栏/行内代码与 `<pre>`、`\[[` 原样保留，Raw 源码不改写；
    开启后标签页额外聚合正文行内标签。
-4. **Notebook 输出**：清理 stdout/stderr 的 ANSI 转义；不支持输出显示占位。
+4. ~~**Notebook 输出**~~：已完成（2026-12-17）。stdout/stderr 清理 CSI/OSC 等 ANSI
+   控制序列（含错误输出里的转义）；`text/html` 非表格输出保留提示，其它不支持的
+   富输出 MIME 与未知输出类型显示占位，不再静默丢失；纯图片输出在正文检索转换时
+   仍跳过。
 5. **断链检查**：支持 reference-style 链接与页内锚点校验。
 6. **本地笔记工作流**：新建/重命名笔记（镜像 + SAF 源文件夹）；编辑器查找替换与
    语法高亮。
@@ -130,6 +134,8 @@
 
 ## 7. 最近完成
 
+- 2026-12-17：Notebook 输出清理：stdout/stderr 与 `text/plain`/错误摘要去除 ANSI
+  控制序列；不支持的富输出 MIME 与未知输出类型渲染为占位文本，补充单元测试与文档。
 - 2026-12-17：Obsidian 兼容（可选开关）：新增 `obsidian_syntax.dart` 处理
   `[[笔记]]` / `[[笔记|别名]]` / `[[笔记#标题]]`、`![[图片]]` 与行内 `#标签`，
   接入原生/Web 阅读器与 Pages 模式；标签页聚合行内标签；双引擎处理标签链接点击；

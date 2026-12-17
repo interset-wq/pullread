@@ -111,6 +111,94 @@ void main() {
     );
     expect(md, isNot(contains('pullread-ipynb://')));
     expect(md, isNot(contains(b64)));
+    expect(md, isNot(contains('暂不支持的输出')));
+  });
+
+  test('strips ANSI escapes from stdout and stderr', () {
+    final md = IpynbConverter.toMarkdown(
+      _notebook([
+        _cell(
+          'code',
+          ['print()'],
+          outputs: [
+            {
+              'output_type': 'stream',
+              'name': 'stdout',
+              'text': [
+                '\x1B[31mred\x1B[0m\n',
+                '\x1B]0;title\x07ok\n',
+                '\x1B]8;;https://example.com\x1B\\link\x1B]8;;\x1B\\\n',
+              ],
+            },
+            {
+              'output_type': 'stream',
+              'name': 'stderr',
+              'text': '\x1B[1;33mwarn\x1B[0m',
+            },
+            {
+              'output_type': 'execute_result',
+              'data': {
+                'text/plain': ['\x1B[32mgreen\x1B[0m'],
+              },
+            },
+          ],
+        ),
+      ]),
+    );
+    expect(md, contains('```\nred\nok\nlink\n```'));
+    expect(md, contains('```\nwarn\n```'));
+    expect(md, contains('```\ngreen\n```'));
+    expect(md, isNot(contains('\x1B')));
+    expect(md, isNot(contains('[31m')));
+  });
+
+  test('shows placeholders for unsupported rich outputs and types', () {
+    final md = IpynbConverter.toMarkdown(
+      _notebook([
+        _cell(
+          'code',
+          ['rich'],
+          outputs: [
+            {
+              'output_type': 'display_data',
+              'data': {
+                'application/json': {'a': 1},
+              },
+            },
+            {
+              'output_type': 'display_data',
+              'data': {'text/html': '<div>interactive</div>'},
+            },
+            {
+              'output_type': 'display_data',
+              'data': {
+                'application/json': {'b': 2},
+                'text/html': '<div>interactive</div>',
+              },
+            },
+            {
+              'output_type': 'display_data',
+              'data': {
+                'text/latex': r'$x^2$',
+                'text/plain': [r'$x^2$'],
+              },
+            },
+            {
+              'output_type': 'display_data',
+              'data': {'text/latex': r'$y$'},
+            },
+            {'output_type': 'mystery', 'data': {}},
+          ],
+        ),
+      ]),
+    );
+    expect(md, contains('*[暂不支持的输出：application/json]*'));
+    expect(md, contains('*[HTML 输出，暂不支持显示]*'));
+    expect(md, contains('*[暂不支持的输出：application/json、text/html]*'));
+    expect(md, contains('\$x^2\$'));
+    expect(md, isNot(contains('暂不支持的输出：text/latex、')));
+    expect(md, contains('*[暂不支持的输出：text/latex]*'));
+    expect(md, contains('*[暂不支持的输出类型：mystery]*'));
   });
 
   test('degrades a simple html table to markdown', () {

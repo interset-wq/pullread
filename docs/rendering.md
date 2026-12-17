@@ -235,6 +235,11 @@ with `initialFindQuery`/`initialFraction`.
 - Owns the surfaces the Web engine does not cover yet: split view panes
   (`SplitReaderPage`, `forceNative`) and `.ipynb`. Ebook chapters are no longer routed
   here; books open in Pages mode.
+- Notebook conversion (`lib/src/notes/ipynb.dart`): markdown/code/raw cells become
+  Markdown; stdout/stderr ANSI control sequences are stripped; images go to
+  `IpynbImageStore` as short `pullread-ipynb://` references; simple `text/html` tables
+  degrade to Markdown tables; unsupported rich outputs and unknown output types render
+  visible placeholders instead of disappearing.
 - Rendering rules that still matter here: unknown HTML/JSX stays inert text,
   `protectTableMathPipes()` before `MarkdownGenerator.buildWidgets`, lazy block layout
   with `AutoScrollTag` + contiguous heading slots, line height measured by

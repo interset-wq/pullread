@@ -82,7 +82,8 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 - **Obsidian 兼容（可选）**：设置「阅读与显示 → 阅读行为」开启后，`[[笔记]]` /
   `[[笔记|别名]]` / `[[笔记#标题]]` 双链、`![[图片]]` 嵌入与行内 `#标签` 在两套
   引擎和 Pages 模式中渲染，行内标签可点击进标签页；代码块与原文源码保持原样
-- **Jupyter Notebook**：`.ipynb` 转 Markdown 渲染，图片存于本地 side store
+- **Jupyter Notebook**：`.ipynb` 转 Markdown 渲染，清理 stdout/stderr 的 ANSI 转义，
+  不支持的富输出/输出类型显示占位；图片存于本地 side store
 
 ### 📡 克隆、分支与同步
 

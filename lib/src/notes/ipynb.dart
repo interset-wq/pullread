@@ -11,7 +11,9 @@ import 'ipynb_images.dart';
 ///   `pullread-ipynb://…` 短引用（复制全文/文内查找不会被 base64 污染）；
 ///   matplotlib 的 `<Figure ...>` 文本占位在有图时直接丢弃；
 /// - `text/html` 里的简单表格降级成 Markdown 表格（pandas `df.head()`）；
-///   解析不了就回退 text/plain，再不行给占位提示。
+///   解析不了就回退 text/plain，再不行给占位提示；
+/// - stdout/stderr 清理 ANSI 控制序列，其它不支持的富输出或输出类型显示占位，
+///   避免输出静默消失。
 class IpynbConverter {
   /// 转换为 Markdown 源文本；解析失败时抛 [FormatException]。
   ///
@@ -93,36 +95,70 @@ class IpynbConverter {
       final type = output['output_type'] as String?;
       switch (type) {
         case 'stream':
-          final text = _joinSource(output['text']);
+          final text = _stripAnsi(_joinSource(output['text']));
           if (text.isNotEmpty) blocks.add(_fence(text));
         case 'execute_result' || 'display_data':
           final data = output['data'];
           if (data is Map<String, dynamic>) {
-            final image = includeImages ? _imageMarkdown(data) : null;
-            if (image != null) {
-              blocks.add(image);
-              continue;
-            }
-            final table = _htmlTableMarkdown(data['text/html']);
-            if (table != null) {
-              blocks.add(table);
-              continue;
-            }
-            final plain = _joinSource(data['text/plain']);
-            if (plain.isNotEmpty) {
-              blocks.add(_fence(plain));
-            } else if (data.containsKey('text/html')) {
-              blocks.add('*[HTML 输出，暂不支持显示]*');
-            }
+            final block = _dataToMarkdown(data, includeImages: includeImages);
+            if (block != null) blocks.add(block);
           }
         case 'error':
           final ename = output['ename']?.toString() ?? 'Error';
-          final evalue = output['evalue']?.toString() ?? '';
+          final evalue = _stripAnsi(output['evalue']?.toString() ?? '');
           blocks.add('> [!WARNING]\n> **$ename**: $evalue');
+        default:
+          if (type != null && type.isNotEmpty) {
+            blocks.add('*[暂不支持的输出类型：$type]*');
+          }
       }
     }
     return blocks.join('\n\n');
   }
+
+  static String? _dataToMarkdown(
+    Map<String, dynamic> data, {
+    required bool includeImages,
+  }) {
+    if (data.isEmpty) return null;
+    if (includeImages) {
+      final image = _imageMarkdown(data);
+      if (image != null) return image;
+    }
+    final table = _htmlTableMarkdown(data['text/html']);
+    if (table != null) return table;
+    final plain = _stripAnsi(_joinSource(data['text/plain']));
+    if (plain.isNotEmpty) return _fence(plain);
+
+    // 没有可显示的图片/文本时给出占位，避免富输出静默消失。
+    final unsupported = <String>[];
+    for (final mime in data.keys) {
+      if (mime == 'text/plain') continue;
+      if (!includeImages && _isImageMime(mime)) continue;
+      final value = data[mime];
+      if (value == null ||
+          (value is String && value.isEmpty) ||
+          (value is List && value.isEmpty)) {
+        continue;
+      }
+      unsupported.add(mime);
+    }
+    if (unsupported.isEmpty) return null;
+    if (unsupported.length == 1 && unsupported.first == 'text/html') {
+      return '*[HTML 输出，暂不支持显示]*';
+    }
+    return '*[暂不支持的输出：${unsupported.join('、')}]*';
+  }
+
+  static bool _isImageMime(String mime) =>
+      _imageTypes.any((entry) => entry.$1 == mime);
+
+  /// 终端控制序列：CSI（颜色/光标/清行等）、OSC（标题/超链接等）与其它 ESC 序列。
+  static final RegExp _ansiEscape = RegExp(
+    '\u001B(?:\\[[0-?]*[ -/]*[@-~]|\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)|[ -/]*[0-~])',
+  );
+
+  static String _stripAnsi(String text) => text.replaceAll(_ansiEscape, '');
 
   /// 围栏代码块：文本自带的换行不重复追加，避免正文里多出空行。
   static String _fence(String text, [String lang = '']) {
