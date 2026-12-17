@@ -500,7 +500,7 @@ class _RepoPageState extends State<RepoPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(title, style: theme.textTheme.titleLarge),
+          title: Text(title),
           actions: [
             IconButton(
               onPressed: () {

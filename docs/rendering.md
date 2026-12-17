@@ -232,9 +232,8 @@ with `initialFindQuery`/`initialFraction`.
 - Same reading contract as above where it applies: TOC, find with heading-slot
   targeting, bookmarks, raw source, share card, wakelock (through
   `ReadingWakelock`), "read from start".
-- Owns the surfaces the Web engine does not cover yet: split view panes
-  (`SplitReaderPage`, `forceNative`) and `.ipynb`. Ebook chapters are no longer routed
-  here; books open in Pages mode.
+- Owns the surfaces the Web engine does not cover yet: `.ipynb` notebooks. Ebook
+  chapters are no longer routed here; books open in Pages mode.
 - Notebook conversion (`lib/src/notes/ipynb.dart`): markdown/code/raw cells become
   Markdown; stdout/stderr ANSI control sequences are stripped; images go to
   `IpynbImageStore` as short `pullread-ipynb://` references; simple `text/html` tables
