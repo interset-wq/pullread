@@ -223,9 +223,12 @@
   entries with `2.1.3`-style paths computed from heading levels; blank intermediate
   levels count as 1. The Web engine has its own TOC sheet fed by the bridge.
 - **Link checking** (`lib/src/notes/link_check.dart`): repo page "more → check broken
-  links" validates relative links/images in bulk, skipping external URLs, anchors and
-  code blocks, decoding percent-encoding and resolving `../`. Results are grouped by
-  source file and copyable. Strictly read-only.
+  links" validates relative links/images in bulk, including Markdown reference-style
+  links (`[text][id]`, collapsed/shortcut, images) and page anchors in Markdown
+  targets (ATX/setext headings, duplicate `-1` suffixes, explicit HTML `id`/`name`;
+  same-file `#anchor` links included). External URLs and code blocks are skipped,
+  percent-encoding is decoded and `../` resolved. Results are grouped by source file,
+  show missing anchors as `path#anchor`, and are copyable. Strictly read-only.
 - **Settings** (`lib/src/ui/settings/`): two-level Material 3 layout. The root has
   six navigation rows (reading, appearance, repositories, file display, storage/data,
   about) with current values; each subpage owns 2–4 card groups. 阅读与显示 contains

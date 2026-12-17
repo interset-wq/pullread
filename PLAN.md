@@ -103,6 +103,7 @@
 | Front matter 增强 | 完成 | `lib/src/notes/note_scanner.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/front_matter_test.dart`、`test/web_reader_server_test.dart`、`test/tag_index_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Obsidian 兼容 | 完成 | `lib/src/notes/obsidian_syntax.dart`（新增）、`tag_index.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`settings_search.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`lib/src/ui/tag_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/obsidian_syntax_test.dart`（新增）、`test/tag_index_test.dart`、`test/app_prefs_test.dart`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Notebook 输出 | 完成 | `lib/src/notes/ipynb.dart`、`test/ipynb_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
+| 断链检查增强 | 完成 | `lib/src/notes/link_check.dart`、`lib/src/ui/repo_page.dart`、`test/link_check_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -126,7 +127,11 @@
    控制序列（含错误输出里的转义）；`text/html` 非表格输出保留提示，其它不支持的
    富输出 MIME 与未知输出类型显示占位，不再静默丢失；纯图片输出在正文检索转换时
    仍跳过。
-5. **断链检查**：支持 reference-style 链接与页内锚点校验。
+5. ~~**断链检查**~~：已完成（2026-12-17）。支持完整/折叠/快捷 reference-style
+   链接与图片定义（大小写与空白归一、HTML 占位不影响正文偏移），保留并校验
+   `#锚点`：同文件与跨 Markdown 文件的 ATX/setext 标题（兼容原生与 Web slug、
+   重复标题 `-1` 后缀、显式 HTML `id`/`name`、百分号编码），缺失时以
+   `目标#锚点` 展示与复制；非 Markdown 目标的锚点不误报。
 6. **本地笔记工作流**：新建/重命名笔记（镜像 + SAF 源文件夹）；编辑器查找替换与
    语法高亮。
 7. **仓库能力说明**：clone 分支选择、submodule 未初始化提示、LFS 指针提示。
@@ -134,6 +139,9 @@
 
 ## 7. 最近完成
 
+- 2026-12-17：断链检查增强：支持 reference-style 链接/图片与页内锚点校验（同文件/
+  跨 Markdown 文件、重复标题后缀、HTML id/name、百分号编码），断链清单展示
+  `path#anchor`；补单元测试与文档。
 - 2026-12-17：Notebook 输出清理：stdout/stderr 与 `text/plain`/错误摘要去除 ANSI
   控制序列；不支持的富输出 MIME 与未知输出类型渲染为占位文本，补充单元测试与文档。
 - 2026-12-17：Obsidian 兼容（可选开关）：新增 `obsidian_syntax.dart` 处理

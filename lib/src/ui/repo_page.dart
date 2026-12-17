@@ -1371,7 +1371,10 @@ class _BrokenLinksSheet extends StatelessWidget {
                   TextButton(
                     onPressed: () async {
                       final text = broken
-                          .map((b) => '${b.sourceRelativePath} -> ${b.target}')
+                          .map(
+                            (b) =>
+                                '${b.sourceRelativePath} -> ${b.displayTarget}',
+                          )
                           .join('\n');
                       await Clipboard.setData(ClipboardData(text: text));
                       if (context.mounted) {
@@ -1395,7 +1398,7 @@ class _BrokenLinksSheet extends StatelessWidget {
             child: broken.isEmpty
                 ? Center(
                     child: Text(
-                      '所有相对链接与图片都能在仓库里找到',
+                      '所有相对链接、图片与页内锚点都能在仓库里找到',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -1416,7 +1419,7 @@ class _BrokenLinksSheet extends StatelessWidget {
                           color: theme.colorScheme.error,
                         ),
                         title: Text(
-                          item.target,
+                          item.displayTarget,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

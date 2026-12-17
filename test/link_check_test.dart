@@ -5,10 +5,10 @@ import 'package:pullread/src/notes/link_check.dart';
 
 void main() {
   group('extractLocalLinks', () {
-    test('识别图片与链接，跳过外部 URL / 锚点 / mailto', () {
+    test('识别图片与链接，保留页内锚点，跳过外部 URL / mailto', () {
       const md =
           '![ok](img/a.png)\n'
-          '[doc](../notes/b.md)\n'
+          '[doc](../notes/b.md#sec)\n'
           '[ext](https://example.com)\n'
           '[anchor](#top)\n'
           '[mail](mailto:a@b.c)\n';
@@ -16,9 +16,54 @@ void main() {
         md,
         sourceRelativePath: 'dir/readme.md',
       );
-      expect(links.map((l) => l.target), ['dir/img/a.png', 'notes/b.md']);
+      expect(links.map((l) => l.target), [
+        'dir/img/a.png',
+        'notes/b.md',
+        'dir/readme.md',
+      ]);
       expect(links.first.isImage, isTrue);
+      expect(links[1].anchor, 'sec');
       expect(links.last.isImage, isFalse);
+      expect(links.last.anchor, 'top');
+    });
+
+    test('支持 reference-style 链接与图片（含使用在前、定义在后）', () {
+      const md =
+          '[full][Ref One] and [collapsed][] and [shortcut]\n'
+          '![pic][img] and ![collapsed image][]\n'
+          '```md\n[ignored][ref one]\n```\n'
+          '[undefined][missing]\n'
+          '[ext][site]\n'
+          '\n'
+          '[ref one]: <dir/a b.md#sec> "title"\n'
+          '[collapsed]: c.md\n'
+          '[shortcut]: /root.md\n'
+          '[img]: img/a.png\n'
+          '[collapsed image]: img/b.png\n'
+          '[site]: https://example.com\n';
+      final links = LinkChecker.extractLocalLinks(
+        md,
+        sourceRelativePath: 'notes/readme.md',
+      );
+      expect(links.map((l) => l.target), [
+        'notes/dir/a b.md',
+        'notes/c.md',
+        'root.md',
+        'notes/img/a.png',
+        'notes/img/b.png',
+      ]);
+      expect(links[0].anchor, 'sec');
+      expect(links[3].isImage, isTrue);
+      expect(links[4].isImage, isTrue);
+    });
+
+    test('percent-encoded anchor is decoded', () {
+      final links = LinkChecker.extractLocalLinks(
+        '[x](b.md#%E6%A0%87%E9%A2%98)',
+        sourceRelativePath: 'a.md',
+      );
+      expect(links.single.target, 'b.md');
+      expect(links.single.anchor, '标题');
     });
 
     test('代码块与行内代码里的链接不算引用', () {
@@ -96,5 +141,50 @@ void main() {
     expect(broken.single.sourceRelativePath, 'a.md');
     expect(broken.single.target, 'img/missing.png');
     expect(broken.single.isImage, isTrue);
+  });
+
+  test('checkSync validates page anchors and reference-style links', () {
+    final root = Directory(
+      'temp/link-anchor-${DateTime.now().microsecondsSinceEpoch}',
+    )..createSync(recursive: true);
+    addTearDown(() {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+    });
+    File('${root.path}${Platform.pathSeparator}b.md')
+        .writeAsStringSync('# Hello World\n\n## 中文 标题\n\n## Same\n\n## Same\n');
+    File('${root.path}${Platform.pathSeparator}page.html')
+        .writeAsStringSync('<div id="custom"></div>');
+    File('${root.path}${Platform.pathSeparator}a.md').writeAsStringSync(
+      '[self ok](#标题)\n'
+      '[self custom](#custom)\n'
+      '[self bad](#missing)\n'
+      '[cross ok](b.md#hello-world)\n'
+      '[cross cjk](b.md#%E4%B8%AD%E6%96%87-%E6%A0%87%E9%A2%98)\n'
+      '[cross dup](b.md#same-1)\n'
+      '[cross bad](b.md#nope)\n'
+      '[ref bad][badref]\n'
+      '![ref img][pic]\n'
+      '[html anchor](page.html#missing-ok)\n'
+      '\n'
+      '# 标题\n'
+      '<a id="custom"></a>\n'
+      '[badref]: b.md#missing-anchor\n'
+      '[pic]: img/missing-ref.png\n',
+    );
+
+    final broken = LinkChecker.checkSync(repoRoot: root.path);
+    expect(
+      broken
+          .map((b) => '${b.sourceRelativePath} -> ${b.displayTarget}')
+          .toList(),
+      [
+        'a.md -> a.md#missing',
+        'a.md -> b.md#missing-anchor',
+        'a.md -> b.md#nope',
+        'a.md -> img/missing-ref.png',
+      ],
+    );
+    expect(broken.first.isImage, isFalse);
+    expect(broken.last.isImage, isTrue);
   });
 }

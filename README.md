@@ -109,7 +109,8 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
   也聚合正文行内 `#标签`；多标签 AND 跨仓库筛选，可开启目录名隐式标签
 - **Front matter 元信息**：正文顶部展示 `cover` 封面、`author` / `date` 署名日期、
   `description` 摘要与标签，两套渲染引擎与电子书 Pages 模式一致
-- **断链检查**：列出失效的相对链接/图片，可复制清单
+- **断链检查**：列出失效的相对链接/图片，支持 reference-style 引用与 Markdown
+  页内锚点校验（标题 slug、重复标题、显式 HTML id/name），可复制清单
 
 ### 🧭 阅读体验
 
