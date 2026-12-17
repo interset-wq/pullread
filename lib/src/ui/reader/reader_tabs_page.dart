@@ -117,26 +117,22 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
   }
 
   Widget _buildBody() {
-    final theme = Theme.of(context);
     final tabs = _controller.tabs;
     final active = _controller.activeIndex;
+    // 没有标签时直接进入 Edge 式标签总览：＋ 新建、🏠 回首页。
     if (tabs.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      return SafeArea(
+        child: Stack(
           children: [
-            Icon(
-              Icons.tab_outlined,
-              size: 48,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 12),
-            const Text('没有打开的标签'),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: widget.sources.isEmpty ? null : _addTab,
-              icon: const Icon(Icons.add),
-              label: const Text('新建标签'),
+            _TabOverviewGrid(onAction: _onOverviewAction),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton(
+                tooltip: '退出多开',
+                icon: const Icon(Icons.home_outlined),
+                onPressed: () => _controller.requestExit(),
+              ),
             ),
           ],
         ),
@@ -164,6 +160,14 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
         ),
       ],
     );
+  }
+
+  void _onOverviewAction(_OverviewAction action) {
+    if (action == _OverviewAction.add) {
+      _addTab();
+    } else if (action == _OverviewAction.exit) {
+      _controller.requestExit();
+    }
   }
 
   @override
@@ -253,7 +257,26 @@ class _TabOverviewPage extends StatelessWidget {
           ),
         ],
       ),
-      body: GridView.builder(
+      body: _TabOverviewGrid(
+        onAction: (action) => Navigator.pop(context, action),
+      ),
+    );
+  }
+}
+
+enum _OverviewAction { select, add, exit }
+
+/// 标签总览网格：所有已打开仓库标签的卡片 + 末尾「＋」新建卡片。
+/// 空态（没有标签）与总览页共用，动作通过 [onAction] 上报。
+class _TabOverviewGrid extends StatelessWidget {
+  const _TabOverviewGrid({required this.onAction});
+
+  final ValueChanged<_OverviewAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = ReaderTabController.instance;
+    return GridView.builder(
         padding: const EdgeInsets.all(12),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
@@ -265,7 +288,7 @@ class _TabOverviewPage extends StatelessWidget {
         itemBuilder: (context, i) {
           if (i == controller.tabs.length) {
             return _NewTabCard(
-              onTap: () => Navigator.pop(context, _OverviewAction.add),
+              onTap: () => onAction(_OverviewAction.add),
             );
           }
           final repoRoot = controller.tabs[i];
@@ -284,16 +307,13 @@ class _TabOverviewPage extends StatelessWidget {
           return _TabCard(
             name: displayName,
             selected: i == controller.activeIndex,
-            onTap: () => Navigator.pop(context, _OverviewAction.select),
+            onTap: () => onAction(_OverviewAction.select),
             onClose: () => controller.close(i),
           );
         },
-      ),
-    );
+      );
   }
 }
-
-enum _OverviewAction { select, add, exit }
 
 /// 总览页的单张标签卡片。
 class _TabCard extends StatelessWidget {

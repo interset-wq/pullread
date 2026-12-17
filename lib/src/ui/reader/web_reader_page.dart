@@ -902,6 +902,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
         unawaited(_evaluate('window.reader && window.reader.toggleSidebar()'));
       case 'bookSearch':
         unawaited(_evaluate('window.reader && window.reader.openSearch()'));
+      case 'find':
+        _toggleFind();
+      case 'star':
+        _toggleStar();
       case 'raw':
         _openRawSource();
       case 'font':
@@ -970,6 +974,12 @@ class _WebReaderPageState extends State<WebReaderPage> {
         tile('bookToc', Icons.library_books_outlined, '书目录'),
         tile('bookSearch', Icons.manage_search, '全书搜索'),
       ],
+      tile('find', Icons.search, '查找'),
+      tile(
+        'star',
+        _starred ? Icons.star_rounded : Icons.star_outline_rounded,
+        _starred ? '取消收藏' : '收藏',
+      ),
       tile('raw', Icons.code, '原文源码'),
       tile(
         'font',
@@ -1403,22 +1413,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
               ),
             ),
           IconButton(
-            tooltip: _starred ? '取消收藏' : '收藏',
-            icon: Icon(
-              _starred ? Icons.star_rounded : Icons.star_outline_rounded,
-              color: _starred ? const Color(0xFFF5B301) : null,
-            ),
-            onPressed: _toggleStar,
-          ),
-          IconButton(
             tooltip: '目录',
             onPressed: _toc.isEmpty ? null : _showToc,
             icon: const Icon(Icons.toc),
-          ),
-          IconButton(
-            tooltip: '查找',
-            onPressed: _toggleFind,
-            icon: const Icon(Icons.search),
           ),
           PopupMenuButton<String>(
             tooltip: '更多',

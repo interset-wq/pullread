@@ -42,9 +42,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // 打开查找条并输入
-    await tester.tap(find.byIcon(Icons.search));
+    // 打开查找条并输入：查找入口在「更多」菜单里（header 只保留目录）
+    await tester.tap(find.byTooltip('更多'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('查找').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('在本文中查找'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, '关键词');
