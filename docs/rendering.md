@@ -61,18 +61,20 @@ images need a stable origin. The app starts a **read-only loopback HTTP server**
 random port with a random token:
 
 - `/t/<token>/reader/*` — bundled frontend assets.
-- `/t/<token>/api/note` — JSON `{markdown, title, noteBaseUrl, repoBaseUrl}`; the
-  Markdown is produced by `ReaderController.load(normalizeHtml: false)`, i.e. front
-  matter stripped, ipynb converted, MDX module syntax removed, **raw HTML kept**.
+- `/t/<token>/api/note` — JSON `{markdown, title, meta, noteBaseUrl, repoBaseUrl}`;
+  the Markdown is produced by `ReaderController.load(normalizeHtml: false)`, i.e.
+  front matter stripped, ipynb converted, MDX module syntax removed, **raw HTML
+  kept**; `meta` carries the front-matter display fields (`tags`, `date`, `author`,
+  `description`, `cover`).
 - `/t/<token>/api/site` — Pages-mode book metadata: title, root/home/initial paths,
   numbering flag and `pages[]` (`path`, `route`, `title`, `depth`, `number`,
   `isHome`).
 - `/t/<token>/api/page?path=…` — lazily reads one chapter **outside**
   `ReaderController.load()` (no recents/progress side effects): front matter
-  stripped, MDX module syntax removed, raw HTML kept, plus `title`, `chapterTitle`,
-  `prev`/`next` and the chapter-relative `noteBaseUrl`. Reads are cached by
-  mtime/size and verified against the repository boundary. Only pages in the
-  `BookSite` are served.
+  stripped, MDX module syntax removed, raw HTML kept, plus `title`, `meta`,
+  `chapterTitle`, `prev`/`next` and the chapter-relative `noteBaseUrl`. Reads are
+  cached by mtime/size and verified against the repository boundary. Only pages in
+  the `BookSite` are served.
 - `/t/<token>/api/search?q=…` — searches every page's title and body, returns
   `{path, route, title, count, snippet}` sorted by hit count then page order.
 - `/t/<token>/repo/*` — repository media only (image/audio/video extensions,
@@ -91,6 +93,9 @@ server is closed when the page is disposed.
 3. Fenced code is highlighted by highlight.js with the fence language; unknown
    languages fall back to plain `<pre>`, and `mermaid` fences start as labeled source
    blocks that are replaced by rendered diagrams (see Mermaid below).
+   Front-matter `meta` (cover / author / date / description / tags) is inserted as a
+   `.doc-meta` header built with `textContent` before the rendered body; relative
+   cover paths resolve like body images and the header is excluded from in-text find.
 4. GFM alerts (`> [!NOTE]` …) are converted into colored callout cards after render.
 5. KaTeX auto-render covers inline `$…$` and block `$$…$$`; currency like `$100` is not
    misdetected.

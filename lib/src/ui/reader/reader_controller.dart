@@ -23,6 +23,18 @@ class ReaderController {
   String? title;
   List<String> tags = const [];
 
+  /// 最近一次加载解析出的 front-matter（notebook 为空）。
+  FrontMatter? frontMatter;
+
+  /// 阅读页展示用元数据（tags / date / author / description / cover）。
+  Map<String, Object?> get metadata =>
+      frontMatter?.toMetadataJson() ?? const <String, Object?>{};
+
+  String? get date => frontMatter?.date;
+  String? get author => frontMatter?.author;
+  String? get description => frontMatter?.description;
+  String? get cover => frontMatter?.cover;
+
   /// 渲染用正文（front-matter/ipynb 转换之后），与 [toc] 行号同一坐标系。
   String? bodySource;
   List<TocEntry> toc = const [];
@@ -74,9 +86,13 @@ class ReaderController {
     final isMdx = note.absolutePath.toLowerCase().endsWith('.mdx');
     var body = raw;
     if (rawIsNotebook) {
+      frontMatter = null;
+      title = null;
+      tags = const [];
       body = IpynbConverter.toMarkdown(raw);
     } else {
       final fm = FrontMatter.parse(raw);
+      frontMatter = fm;
       title = fm.title;
       tags = fm.tags;
       body = fm.body;

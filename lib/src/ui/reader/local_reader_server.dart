@@ -147,10 +147,11 @@ class LocalReaderServer {
     required String noteRelativePath,
     required String markdown,
     required String title,
+    Map<String, Object?> meta = const {},
   }) async {
     final instance = await _bind(
       repoRoot: repoRoot,
-      document: _WebDocument(markdown: markdown, title: title),
+      document: _WebDocument(markdown: markdown, title: title, meta: meta),
       noteRelativePath: noteRelativePath,
     );
     return instance;
@@ -275,6 +276,7 @@ class LocalReaderServer {
     await _json(request, {
       'markdown': document.markdown,
       'title': document.title,
+      'meta': document.meta,
       'notePath': _noteRelativePath,
       'noteBaseUrl': noteBase,
       'repoBaseUrl': repoBase,
@@ -342,6 +344,7 @@ class LocalReaderServer {
       'mode': 'book',
       'markdown': text.markdown,
       'title': text.title ?? page.title,
+      'meta': text.meta,
       'chapterTitle': page.title,
       'path': page.path,
       'route': page.route,
@@ -436,6 +439,7 @@ class LocalReaderServer {
         modified: stat.modified,
         size: stat.size,
         title: frontMatter.title,
+        meta: frontMatter.toMetadataJson(),
         markdown: body,
       );
       _bookTextCache[page.path] = text;
@@ -606,10 +610,15 @@ class LocalReaderServer {
 }
 
 class _WebDocument {
-  const _WebDocument({required this.markdown, required this.title});
+  const _WebDocument({
+    required this.markdown,
+    required this.title,
+    this.meta = const {},
+  });
 
   final String markdown;
   final String title;
+  final Map<String, Object?> meta;
 }
 
 class _CachedBookText {
@@ -617,11 +626,13 @@ class _CachedBookText {
     required this.modified,
     required this.size,
     required this.title,
+    required this.meta,
     required this.markdown,
   });
 
   final DateTime modified;
   final int size;
   final String? title;
+  final Map<String, Object?> meta;
   final String markdown;
 }

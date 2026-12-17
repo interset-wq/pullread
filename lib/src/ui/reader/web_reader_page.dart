@@ -196,6 +196,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         noteRelativePath: widget.note.relativePath,
         markdown: markdown,
         title: controller.displayTitle,
+        meta: controller.metadata,
       );
       if (!mounted) {
         await server.close();

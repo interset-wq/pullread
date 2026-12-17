@@ -37,6 +37,16 @@ void main() {
     expect(files.first.repoName, root.path.split(Platform.pathSeparator).last);
   });
 
+  test('支持 YAML 块状 tags 列表', () {
+    write('block.md', '---\ntitle: 块状标签\ntags:\n  - flutter\n  - 阅读\n---\n正文');
+    write('crlf.md', '---\r\ntags:\r\n  - windows\r\n  - 笔记\r\n---\r\n正文');
+
+    final files = TagIndex.scanSync(roots: [root]);
+    final byPath = {for (final f in files) f.relativePath: f};
+    expect(byPath['block.md']!.tags, ['flutter', '阅读']);
+    expect(byPath['crlf.md']!.tags, ['windows', '笔记']);
+  });
+
   test('带 BOM 的文件也能解析 front-matter', () {
     final file = File('${root.path}${Platform.pathSeparator}bom.md');
     file.writeAsBytesSync([

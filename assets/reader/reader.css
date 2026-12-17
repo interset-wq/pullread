@@ -76,6 +76,52 @@ body {
   margin-bottom: 0 !important;
 }
 
+/* front-matter 元信息头（封面 / 作者·日期 / 描述 / 标签） */
+.doc-meta {
+  margin: 0 0 1.35em;
+  padding-bottom: 1em;
+  border-bottom: 1px solid var(--border);
+}
+
+.doc-meta-cover {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  margin: 0 0 0.85em;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.doc-meta-byline {
+  color: var(--muted);
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+
+.doc-meta-description {
+  margin: 0.45em 0 0;
+  color: var(--muted);
+  font-size: 0.94em;
+  line-height: 1.6;
+}
+
+.doc-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0.65em;
+}
+
+.doc-meta-tag {
+  padding: 0.1em 0.55em;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.78em;
+  line-height: 1.6;
+}
+
 h1, h2, h3, h4, h5, h6 {
   margin: 1.6em 0 0.6em;
   font-weight: 650;

@@ -199,6 +199,14 @@
   (reads only the first 8 KB of each file, scans in an isolate). Selecting multiple
   tags requires ALL of them (AND) across sources. **Implicit directory tags** are a
   toggle (default on, top-right of the tag page).
+- **Front matter** (`lib/src/notes/note_scanner.dart` → `FrontMatter`): strips the
+  `---` header (also `...` close, CRLF, UTF-8 BOM; a closing `---` at EOF yields an
+  empty body) and parses a YAML subset: scalar fields (`title`, `date`, `author`,
+  `description`, `cover`, plus folded block scalars) and `tags` / `tag` in inline
+  `[a, b]`, comma/quoted, or YAML block-list form. Both engines and Pages mode render
+  `date` / `author` / `description` / `cover` (and tags on Web) as a metadata header
+  above the body; it is part of the reading chrome, not body text, so repo search and
+  in-text find do not match front-matter fields.
 - **TOC filter & numbering**: the TOC sheet/sidebar has a keyword filter
   (display-only, jumps use original indices). Optional hierarchical chapter
   numbering (`AppPrefs.tocNumbering`, default off, settings → 阅读行为) prefixes

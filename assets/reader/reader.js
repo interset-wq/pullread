@@ -626,6 +626,10 @@
             tag === 'TEXTAREA' || tag === 'OPTION' || tag === 'CODE') {
           return NodeFilter.FILTER_REJECT;
         }
+        // front-matter 元信息不属于正文，文内查找不命中（与仓库搜索一致）。
+        if (parent.closest && parent.closest('.doc-meta')) {
+          return NodeFilter.FILTER_REJECT;
+        }
         return NodeFilter.FILTER_ACCEPT;
       },
     });
@@ -1371,6 +1375,63 @@
 
   /* ---------- 渲染 ---------- */
 
+  // front-matter 元信息头：封面 / 作者·日期 / 描述 / 标签（全部用
+  // textContent 构建，不把字段当 HTML 解析）。没有字段时返回 null。
+  function buildDocMeta(meta) {
+    if (!meta || typeof meta !== 'object') return null;
+    var cover = typeof meta.cover === 'string' ? meta.cover.trim() : '';
+    var date = typeof meta.date === 'string' ? meta.date.trim() : '';
+    var author = typeof meta.author === 'string' ? meta.author.trim() : '';
+    var description = typeof meta.description === 'string'
+      ? meta.description.trim()
+      : '';
+    var tags = Array.isArray(meta.tags)
+      ? meta.tags
+          .map(function (t) {
+            return String(t == null ? '' : t).trim();
+          })
+          .filter(function (t) {
+            return !!t;
+          })
+      : [];
+    if (!cover && !date && !author && !description && !tags.length) return null;
+
+    var box = document.createElement('header');
+    box.className = 'doc-meta';
+    if (cover) {
+      var img = document.createElement('img');
+      img.className = 'doc-meta-cover';
+      img.src = resolveResource(cover);
+      img.alt = '封面';
+      box.appendChild(img);
+    }
+    var byline = [author, date].filter(Boolean).join(' · ');
+    if (byline) {
+      var line = document.createElement('div');
+      line.className = 'doc-meta-byline';
+      line.textContent = byline;
+      box.appendChild(line);
+    }
+    if (description) {
+      var desc = document.createElement('p');
+      desc.className = 'doc-meta-description';
+      desc.textContent = description;
+      box.appendChild(desc);
+    }
+    if (tags.length) {
+      var tagBox = document.createElement('div');
+      tagBox.className = 'doc-meta-tags';
+      tags.forEach(function (tag) {
+        var chip = document.createElement('span');
+        chip.className = 'doc-meta-tag';
+        chip.textContent = '#' + tag;
+        tagBox.appendChild(chip);
+      });
+      box.appendChild(tagBox);
+    }
+    return box;
+  }
+
   function renderDoc(doc) {
     var renderSeq = ++docRenderSeq;
     renderSettled = false;
@@ -1405,6 +1466,8 @@
     content.innerHTML = clean.split(MATH_PIPE_PLACEHOLDER).join('|');
     content.setAttribute('aria-busy', 'false');
 
+    var metaBox = buildDocMeta(doc.meta);
+    if (metaBox) content.insertBefore(metaBox, content.firstChild);
     rewriteMediaUrls(content);
     wrapTables(content);
     markMermaidBlocks(content);

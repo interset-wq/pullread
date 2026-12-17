@@ -205,49 +205,175 @@ class NoteFile {
   bool get isImage => NoteScanner.imageExtensions.contains(extension);
 }
 
-/// 从 Markdown 文本头部解析 front-matter（--- 包裹的 key: value）。
+/// 从 Markdown 文本头部解析 front-matter（`---` 包裹的 YAML 子集）。
+///
+/// 标量字段（`title` / `date` / `author` / `description` / `cover` 等）存进
+/// [fields]；`tags` / `tag` 支持行内 `[a, b]`、逗号列表与 YAML 块状列表：
+///
+/// ```yaml
+/// tags:
+///   - flutter
+///   - 笔记
+/// ```
 class FrontMatter {
-  const FrontMatter({this.title, this.tags = const [], required this.body});
+  const FrontMatter({
+    this.tags = const [],
+    this.fields = const {},
+    required this.body,
+  });
 
-  final String? title;
+  /// 显式标签（`tags` / `tag` 字段）。
   final List<String> tags;
+
+  /// 所有顶层标量字段，键为小写；值已去掉首尾空白与成对引号。
+  final Map<String, String> fields;
+
+  /// front-matter 之后的正文（行尾统一为 `\n`）。
   final String body;
 
+  String? _field(String key) {
+    final value = fields[key];
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  String? get title => _field('title');
+  String? get date => _field('date');
+  String? get author => _field('author');
+  String? get description => _field('description');
+  String? get cover => _field('cover');
+
+  /// 阅读页展示用元数据；没有值的字段不出现。
+  Map<String, Object?> toMetadataJson() {
+    final out = <String, Object?>{};
+    if (tags.isNotEmpty) out['tags'] = List<String>.unmodifiable(tags);
+    for (final key in const ['date', 'author', 'description', 'cover']) {
+      final value = _field(key);
+      if (value != null) out[key] = value;
+    }
+    return out;
+  }
+
   static FrontMatter parse(String source) {
-    if (!source.startsWith('---')) {
-      return FrontMatter(title: null, tags: const [], body: source);
+    var text = source;
+    if (text.startsWith('\uFEFF')) text = text.substring(1);
+    // 统一换行后按行解析：CRLF 文件也能正确找到闭合分隔线，且文件以
+    // 闭合 `---` 结尾（没有末尾换行）时正文应为空串而不是整段源码。
+    text = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final lines = text.split('\n');
+    if (lines.isEmpty || lines.first.trim() != '---') {
+      return FrontMatter(body: text);
     }
-    final end = source.indexOf('\n---', 3);
-    if (end == -1) {
-      return FrontMatter(title: null, tags: const [], body: source);
+    var close = -1;
+    for (var i = 1; i < lines.length; i++) {
+      final trimmed = lines[i].trim();
+      if (trimmed == '---' || trimmed == '...') {
+        close = i;
+        break;
+      }
     }
-    final header = source.substring(3, end).trim();
-    String? title;
+    if (close == -1) return FrontMatter(body: text);
+
+    final fields = <String, String>{};
     final tags = <String>[];
-    for (final line in header.split('\n')) {
-      final idx = line.indexOf(':');
-      if (idx == -1) continue;
-      final key = line.substring(0, idx).trim().toLowerCase();
-      final value = line.substring(idx + 1).trim();
-      if (value.isEmpty) continue;
-      if (key == 'title') {
-        title = value.replaceAll(RegExp(r'^["\x27]|["\x27]$'), '');
-      } else if (key == 'tags' || key == 'tag') {
-        tags.addAll(
-          value
-              .split(RegExp(r'[,，]'))
-              .map(
-                (t) =>
-                    t.trim().replaceAll(RegExp('^["\\[\\]]|["\\[\\]]\$'), ''),
-              )
-              .where((t) => t.isNotEmpty),
-        );
+    String? listKey;
+    for (var i = 1; i < close; i++) {
+      final rawLine = lines[i];
+      final stripped = rawLine.trim();
+      if (stripped.isEmpty || stripped.startsWith('#')) continue;
+      // 块状列表项：`  - value` 归属于上一个值为空的键。
+      final listMatch = RegExp(r'^\s*-\s*(.*)$').firstMatch(rawLine);
+      if (listMatch != null && listKey != null) {
+        final item = _unquote(listMatch.group(1) ?? '');
+        if (item.isNotEmpty && (listKey == 'tags' || listKey == 'tag')) {
+          tags.add(item);
+        }
+        continue;
+      }
+      // 缩进续行：块标量（`description: >`）或折行的长描述拼接到上一字段。
+      if (rawLine.startsWith(' ') || rawLine.startsWith('\t')) {
+        if (listKey == null || listKey == 'tags' || listKey == 'tag') {
+          continue;
+        }
+        final prev = fields[listKey];
+        fields[listKey] = prev == null || prev.isEmpty
+            ? stripped
+            : '$prev $stripped';
+        continue;
+      }
+      final idx = rawLine.indexOf(':');
+      if (idx <= 0) continue;
+      final key = rawLine.substring(0, idx).trim().toLowerCase();
+      var rawValue = rawLine.substring(idx + 1).trim();
+      listKey = null;
+      // YAML 块标量标记：后续缩进行作为该字段的内容。
+      if (rawValue == '>' ||
+          rawValue == '|' ||
+          rawValue == '>-' ||
+          rawValue == '|-') {
+        listKey = key;
+        rawValue = '';
+      }
+      if (rawValue.isEmpty) {
+        listKey = key;
+        continue;
+      }
+      if (key == 'tags' || key == 'tag') {
+        tags.addAll(_parseInlineTags(rawValue));
+      } else {
+        final value = _unquote(rawValue);
+        if (value.isNotEmpty) fields[key] = value;
       }
     }
     return FrontMatter(
-      title: title,
-      tags: tags,
-      body: source.substring(source.indexOf('\n', end + 1) + 1),
+      tags: List<String>.unmodifiable(tags),
+      fields: Map<String, String>.unmodifiable(fields),
+      body: lines.sublist(close + 1).join('\n'),
     );
+  }
+
+  static List<String> _parseInlineTags(String raw) {
+    var value = raw.trim();
+    if (value.startsWith('[') && value.endsWith(']')) {
+      value = value.substring(1, value.length - 1);
+    }
+    final out = <String>[];
+    final buffer = StringBuffer();
+    String? quote;
+    void flush() {
+      final item = _unquote(buffer.toString());
+      if (item.isNotEmpty) out.add(item);
+      buffer.clear();
+    }
+
+    for (var i = 0; i < value.length; i++) {
+      final ch = value[i];
+      if (quote != null) {
+        if (ch == quote) {
+          quote = null;
+        } else {
+          buffer.write(ch);
+        }
+      } else if (ch == '"' || ch == "'") {
+        quote = ch;
+      } else if (ch == ',' || ch == '，') {
+        flush();
+      } else {
+        buffer.write(ch);
+      }
+    }
+    flush();
+    return out;
+  }
+
+  static String _unquote(String raw) {
+    var value = raw.trim();
+    if (value.length >= 2) {
+      final first = value[0];
+      final last = value[value.length - 1];
+      if ((first == '"' && last == '"') || (first == "'" && last == "'")) {
+        value = value.substring(1, value.length - 1).trim();
+      }
+    }
+    return value;
   }
 }

@@ -94,6 +94,10 @@ class ReaderPaneState extends State<ReaderPane> {
 
   String? get _title => _controller.title;
   List<String> get _tags => _controller.tags;
+  String? get _metaDate => _controller.date;
+  String? get _metaAuthor => _controller.author;
+  String? get _metaDescription => _controller.description;
+  String? get _metaCover => _controller.cover;
   List<TocEntry> get _toc => _controller.toc;
 
   /// 单页目录编号覆盖：null = 跟随全局 `AppPrefs.tocNumbering`。
@@ -1533,6 +1537,89 @@ class ReaderPaneState extends State<ReaderPane> {
     );
   }
 
+  /// front-matter 元信息（封面 / 作者 / 日期 / 描述）；都没有时不占位。
+  List<Widget> _buildMetaHeader(ThemeData theme) {
+    final cover = _metaCover?.trim() ?? '';
+    final date = _metaDate;
+    final author = _metaAuthor;
+    final description = _metaDescription;
+    if (cover.isEmpty && date == null && author == null && description == null) {
+      return const [];
+    }
+    final byline = [?author, ?date].join(' · ');
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final rawWidth =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round();
+    final decodeWidth = rawWidth < 320
+        ? 320
+        : (rawWidth > 2048 ? 2048 : rawWidth);
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (cover.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    key: const ValueKey('doc-meta-cover'),
+                    width: double.infinity,
+                    height: 180,
+                    child: buildRepoImage(
+                      _resolveCoverPath(cover),
+                      baseDir: _noteDir,
+                      fit: BoxFit.cover,
+                      backdrop: true,
+                      maxWidth: decodeWidth,
+                    ),
+                  ),
+                ),
+              ),
+            if (byline.isNotEmpty)
+              Row(
+                children: [
+                  Icon(
+                    Icons.person_outline,
+                    size: 14,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(byline, style: muted)),
+                ],
+              ),
+            if (description != null) ...[
+              if (byline.isNotEmpty) const SizedBox(height: 6),
+              Text(
+                description,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.55,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  /// 封面相对路径基于笔记目录；以 `/` 开头表示仓库根（与 Web 端一致）。
+  String _resolveCoverPath(String cover) {
+    if (!cover.startsWith('/') || cover.startsWith('//')) return cover;
+    final rel = cover.replaceFirst(RegExp(r'^/+'), '');
+    return '${widget.repoRoot}${Platform.pathSeparator}'
+        '${rel.replaceAll('/', Platform.pathSeparator)}';
+  }
+
   /// 文末导航：回到上级目录 / 回到仓库首页，替代纯留白。
   /// 上级目录跳到父目录页，仓库首页跳到仓库根；共用 _openRepoDir。
   Widget _buildEndNav(ThemeData theme) {
@@ -1867,6 +1954,7 @@ class ReaderPaneState extends State<ReaderPane> {
         ],
       ),
       const SizedBox(height: 4),
+      ..._buildMetaHeader(theme),
     ];
     var anchorIndex = 0;
     for (final segment in splitGfmAlerts(protectTableMathPipes(content))) {

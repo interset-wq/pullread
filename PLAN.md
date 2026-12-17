@@ -47,7 +47,7 @@
 ## 3. 2.0.0 收尾清单
 
 按价值排序；第 1、2、4 项与电子书 Pages 模式已完成，正文导航与 Mermaid 已与原生
-对齐；队列中的搜索分页也已完成。
+对齐；队列中的搜索分页与 front matter 增强也已完成。
 
 1. ~~行距 / 页边距下发到 Web 前端~~：已完成（URL `lh` / `margin` →
    `--reader-line-height` / `--reader-margin`，2026-12-15）。
@@ -100,6 +100,7 @@
 | 电子书 Pages 模式 | 实现完成，待真机 | `lib/src/books/book_site.dart`、`lib/src/ui/reader/book_pages_page.dart`、`book_reader_page.dart`、`web_reader_page.dart`、`local_reader_server.dart`、`reader_pane.dart`、`assets/reader/`、`test/book_site_test.dart`、`test/book_reader_page_test.dart`、`test/web_reader_server_test.dart` |
 | Mermaid（Web 引擎） | 实现完成，待真机 | `assets/reader/reader.js`、`assets/reader/reader.css`、`assets/reader/vendor/mermaid.min.js`、`LICENSES/mermaid-MIT.txt`、`lib/main.dart`、`THIRD_PARTY_NOTICES.md`、`test/web_reader_server_test.dart` |
 | 搜索分页 | 完成 | `lib/src/search/repo_search.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/global_search_page.dart`、`test/repo_search_test.dart`、`test/repo_search_ui_test.dart`、`test/global_search_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
+| Front matter 增强 | 完成 | `lib/src/notes/note_scanner.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/front_matter_test.dart`、`test/web_reader_server_test.dart`、`test/tag_index_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -108,8 +109,11 @@
    `totalHitFiles` / `offset` / `hasMore`，默认每页 60 个命中文件；仓库页正文搜索
    显示总数与「加载更多」，跨仓库搜索按来源分别分页追加；查询/模式/来源过滤变化
    时作废在途首页与分页请求。
-2. **Front matter 增强**：支持 YAML 块状 `tags`；展示 `date` / `author` /
-   `description` / `cover` 等常见字段。
+2. ~~**Front matter 增强**~~：已完成（2026-12-17）。`FrontMatter` 支持 YAML 块状
+   `tags`（含行内引号/中文逗号、CRLF、BOM、EOF 闭合），解析 `title` / `date` /
+   `author` / `description` / `cover` 等标量字段；两套引擎与 Pages 模式的
+   `/api/note`、`/api/page` 均携带 `meta` 并在正文顶部展示封面/署名/摘要/标签，
+   元信息不参与文内查找与正文检索。
 3. **Obsidian 兼容**：可选支持 `[[note]]`、`![[image]]` 与 inline `#tag`。
 4. **Notebook 输出**：清理 stdout/stderr 的 ANSI 转义；不支持输出显示占位。
 5. **断链检查**：支持 reference-style 链接与页内锚点校验。
@@ -120,6 +124,9 @@
 
 ## 7. 最近完成
 
+- 2026-12-17：Front matter 增强：解析 YAML 块状 `tags` 与
+  `date`/`author`/`description`/`cover` 字段，修复 CRLF 与 EOF 闭合时正文切片；
+  Web（单篇 + Pages 模式）与原生阅读页展示元信息头，元信息不参与查找与正文检索。
 - 2026-12-17：搜索分页：仓库内正文搜索与跨仓库搜索按 60 个命中文件分页并显示总数，
   支持「加载更多」；查询/模式/过滤变化作废旧请求；补充单测与 Widget 测试。
 - 2026-12-17：Web 引擎接入 Mermaid（随包 `mermaid@11.12.0` 懒加载、DOMPurify 清洗

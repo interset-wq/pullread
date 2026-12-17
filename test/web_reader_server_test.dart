@@ -29,6 +29,13 @@ void main() {
       noteRelativePath: 'docs/note.md',
       markdown: '# 标题\n\n<div data-x="a > b">正文</div>',
       title: '演示笔记',
+      meta: const {
+        'tags': ['flutter', '笔记'],
+        'date': '2026-12-17',
+        'author': '张三',
+        'description': '演示摘要',
+        'cover': 'docs/a.png',
+      },
     );
   });
 
@@ -84,6 +91,13 @@ void main() {
     final json = jsonDecode(response.body) as Map<String, dynamic>;
     expect(json['markdown'], contains('data-x="a > b"'));
     expect(json['title'], '演示笔记');
+    expect(json['meta'], {
+      'tags': ['flutter', '笔记'],
+      'date': '2026-12-17',
+      'author': '张三',
+      'description': '演示摘要',
+      'cover': 'docs/a.png',
+    });
     expect(json['noteBaseUrl'], '${server.origin}/repo/docs/');
     expect(json['repoBaseUrl'], '${server.origin}/repo/');
   });
@@ -170,7 +184,9 @@ void main() {
           .writeAsString('# 书首页\n\n欢迎阅读。');
       await Directory(p.join(bookRepo.path, 'docs')).create();
       await File(p.join(bookRepo.path, 'docs', 'ch1.md')).writeAsString(
-        '---\ntitle: 第一章标题\n---\n# 第一章\n\n'
+        '---\ntitle: 第一章标题\ndate: 2026-12-17\nauthor: 作者\n'
+        'description: 章节摘要\ncover: ch1.png\ntags:\n  - 章节\n  - 测试\n'
+        '---\n# 第一章\n\n'
         '关键词正文 <div data-x="a > b">嵌套 HTML</div>',
       );
       await File(p.join(bookRepo.path, 'docs', 'ch2.mdx'))
@@ -237,6 +253,13 @@ void main() {
         expect(pageJson['markdown'], contains('关键词正文'));
         expect(pageJson['markdown'], contains('data-x="a > b"'));
         expect(pageJson['markdown'], isNot(contains('title:')));
+        expect(pageJson['meta'], {
+          'tags': ['章节', '测试'],
+          'date': '2026-12-17',
+          'author': '作者',
+          'description': '章节摘要',
+          'cover': 'ch1.png',
+        });
         expect((pageJson['prev'] as Map)['route'], '');
         expect((pageJson['next'] as Map)['route'], 'docs/ch2');
         expect(pageJson['noteBaseUrl'], '${bookServer.origin}/repo/docs/');
