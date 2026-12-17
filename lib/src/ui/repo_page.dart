@@ -115,7 +115,9 @@ class _RepoPageState extends State<RepoPage> {
   final _searchFocus = FocusNode();
   Timer? _searchDebounce;
   List<FileSearchResult>? _contentResults;
+  int _contentTotal = 0;
   bool _contentSearching = false;
+  bool _contentLoadingMore = false;
   int _contentSeq = 0;
 
   /// 断链检查进行中（只读检查，不修改仓库）。
@@ -191,19 +193,25 @@ class _RepoPageState extends State<RepoPage> {
   void _clearSearch() {
     _searchDebounce?.cancel();
     _searchController.clear();
+    _contentSeq++;
     setState(() {
       _query = '';
       _contentResults = null;
+      _contentTotal = 0;
       _contentSearching = false;
+      _contentLoadingMore = false;
     });
   }
 
   /// 搜索框输入：文件名模式同步过滤；正文模式防抖后跑后台检索。
   void _onQueryChanged(String value) {
     final q = value.toLowerCase();
+    _contentSeq++; // 作废仍在途的旧查询/加载更多
     setState(() {
       _query = q;
       _contentResults = null;
+      _contentTotal = 0;
+      _contentLoadingMore = false;
     });
     _searchDebounce?.cancel();
     if (!_contentMode) return;
@@ -221,10 +229,13 @@ class _RepoPageState extends State<RepoPage> {
   /// 切换「文件名 / 正文」搜索。
   void _toggleContentMode() {
     _searchDebounce?.cancel();
+    _contentSeq++;
     setState(() {
       _contentMode = !_contentMode;
       _contentResults = null;
+      _contentTotal = 0;
       _contentSearching = false;
+      _contentLoadingMore = false;
     });
     if (_contentMode && _query.trim().length >= 2) {
       setState(() => _contentSearching = true);
@@ -232,29 +243,55 @@ class _RepoPageState extends State<RepoPage> {
     }
   }
 
-  Future<void> _runContentSearch() async {
+  /// [append] 为 true 时按当前已显示数量请求下一页并追加；首屏/重搜重置列表。
+  Future<void> _runContentSearch({bool append = false}) async {
     final q = _query.trim();
     if (q.length < 2) return;
+    if (append &&
+        (_contentLoadingMore ||
+            _contentResults == null ||
+            _contentResults!.length >= _contentTotal)) {
+      return;
+    }
     final seq = ++_contentSeq;
-    setState(() => _contentSearching = true);
+    final offset = append ? _contentResults!.length : 0;
+    setState(() {
+      if (append) {
+        _contentLoadingMore = true;
+      } else {
+        _contentSearching = true;
+      }
+    });
     try {
-      final results = await RepoSearchService.search(
+      final page = await RepoSearchService.searchPage(
         repoRoot: widget.repoDir.path,
         query: q,
         files: _allNotes,
         useDefaults: _scanner.useDefaults,
         customRules: _scanner.customRules,
+        offset: offset,
       );
       if (!mounted || seq != _contentSeq) return;
       setState(() {
-        _contentResults = results;
-        _contentSearching = false;
+        _contentTotal = page.totalHitFiles;
+        if (append) {
+          _contentResults = [...?_contentResults, ...page.results];
+          _contentLoadingMore = false;
+        } else {
+          _contentResults = page.results;
+          _contentSearching = false;
+        }
       });
     } on Object {
       if (!mounted || seq != _contentSeq) return;
       setState(() {
-        _contentSearching = false;
-        _contentResults = const [];
+        if (append) {
+          _contentLoadingMore = false;
+        } else {
+          _contentSearching = false;
+          _contentResults = const [];
+          _contentTotal = 0;
+        }
       });
     }
   }
@@ -859,15 +896,50 @@ class _RepoPageState extends State<RepoPage> {
       return const Center(child: CircularProgressIndicator());
     }
     final results = _contentResults ?? const <FileSearchResult>[];
+    final total = _contentTotal > results.length
+        ? _contentTotal
+        : results.length;
     if (results.isEmpty) {
       return Center(child: Text(_contentSearching ? '搜索中…' : '没有匹配的正文'));
     }
+    final hasMore = results.length < total;
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 32),
-      itemCount: results.length,
+      itemCount: 1 + results.length + (hasMore ? 1 : 0),
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, i) {
-        final result = results[i];
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Text(
+              hasMore
+                  ? '共 $total 个命中文件，已显示 ${results.length} 个'
+                  : '共 $total 个命中文件',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          );
+        }
+        if (i > results.length) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Center(
+              child: _contentLoadingMore
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: () => _runContentSearch(append: true),
+                      icon: const Icon(Icons.expand_more),
+                      label: Text('加载更多（已显示 ${results.length} / $total）'),
+                    ),
+            ),
+          );
+        }
+        final result = results[i - 1];
         final name = result.relativePath.split('/').last;
         return ListTile(
           title: Row(
@@ -1053,6 +1125,8 @@ class _RepoPageState extends State<RepoPage> {
       _allNotes = const [];
       _recentChanges = const {};
       _contentResults = null;
+      _contentTotal = 0;
+      _contentLoadingMore = false;
       _expandedDirs.clear();
     });
     await _refresh();

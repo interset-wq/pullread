@@ -65,6 +65,34 @@ void main() {
     expect(find.byType(ListTile), findsOneWidget);
   });
 
+  testWidgets('loads more hits per source beyond the first page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 20000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (var i = 0; i < 65; i++) {
+      File('${repoA.path}${Platform.pathSeparator}extra-$i.md')
+          .writeAsStringSync('flutter extra $i');
+    }
+
+    await pumpPage(tester);
+    await tester.enterText(find.byType(TextField), 'flutter');
+    await settleSearch(tester, 450);
+
+    // repoA 共 66 个命中（含 setUp 的 note.md），首页 60 个 + repoB 1 个
+    expect(find.byType(ListTile), findsNWidgets(61));
+    expect(find.textContaining('已显示 60 / 66'), findsOneWidget);
+
+    await tester.tap(find.textContaining('加载更多'));
+    await tester.pump();
+    await settleSearch(tester, 50);
+
+    expect(find.byType(ListTile), findsNWidgets(67));
+    expect(find.textContaining('加载更多'), findsNothing);
+  });
+
   testWidgets('searches local mirrors and labels them apart from repos', (
     tester,
   ) async {

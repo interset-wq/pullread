@@ -179,7 +179,15 @@
   **all terms** (AND), and produce per-term highlight ranges with
   `SearchSnippet.highlights`. Markdown is searched after stripping front matter and
   normalizing HTML images, i.e. the same body the reader renders. Sort order: path
-  matches all terms → match count → path.
+  matches all terms → match count → path (stable tie-break so pages never overlap
+  or skip).
+- **Pagination**: `RepoSearchService.searchPageSync/searchPage` returns a
+  `RepoSearchPage` (`results`, `totalHitFiles`, `offset`, `hasMore`), 60 hit files
+  per page by default. The repo content search shows the total and a 加载更多 button
+  when more files match; global search tracks totals per source and appends the next
+  page at the end of that source's group. Changing the query, mode or source filter
+  bumps the sequence counter so in-flight first pages and load-more requests are
+  discarded.
 - **Deliberately no inverted index**: for Chinese 2-grams the postings are the same
   order of magnitude as the text, often larger after serialization, while note repos
   hold only a few MB. Page cache + `indexOf` is fast and has no index staleness.

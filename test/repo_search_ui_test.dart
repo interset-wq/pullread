@@ -57,6 +57,58 @@ void main() {
     expect(find.text('beta.md'), findsWidgets);
   });
 
+  testWidgets('content search pages beyond 60 hits with load more', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 20000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = Directory.systemTemp.createTempSync('repo-search-paging');
+    addTearDown(() {
+      if (repo.existsSync()) repo.deleteSync(recursive: true);
+    });
+    for (var i = 0; i < 65; i++) {
+      final name = 'page-${i.toString().padLeft(2, '0')}.md';
+      File('${repo.path}${Platform.pathSeparator}$name')
+          .writeAsStringSync('# $name\n\nneedle content');
+    }
+
+    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField).first, 'needle');
+    await tester.pump();
+    await tester.tap(find.byTooltip('搜索正文'));
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.textContaining('共 65 个命中文件'), findsOneWidget);
+    expect(find.textContaining('已显示 60 / 65'), findsOneWidget);
+    expect(find.byType(ListTile), findsNWidgets(60));
+
+    await tester.tap(find.textContaining('加载更多'));
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text('共 65 个命中文件'), findsOneWidget);
+    expect(find.textContaining('加载更多'), findsNothing);
+    expect(find.byType(ListTile), findsNWidgets(65));
+  });
+
   testWidgets('Ctrl+F focuses search and Esc clears it', (tester) async {
     final repo = Directory.systemTemp.createTempSync('repo-search-shortcut');
     addTearDown(() {

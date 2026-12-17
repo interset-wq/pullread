@@ -41,6 +41,12 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   int _seq = 0;
   List<_GlobalHit> _hits = const [];
 
+  /// 每个来源的命中文件总数（用于分页加载更多）；key 为来源名。
+  Map<String, int> _sourceTotals = const {};
+
+  /// 正在加载下一页的来源名集合。
+  final Set<String> _loadingMoreSources = {};
+
   /// 选中的来源名集合；空 = 全部来源。
   Set<String> _selectedRepos = {};
 
@@ -78,10 +84,13 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
 
   void _onChanged(String value) {
     _debounce?.cancel();
+    _seq++; // 作废旧查询/加载更多的在途结果
     final q = value.trim();
     setState(() {
       _query = q;
       _hits = const [];
+      _sourceTotals = const {};
+      _loadingMoreSources.clear();
     });
     if (q.isEmpty) {
       setState(() => _searching = false);
@@ -95,7 +104,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   void _scheduleRun([int delayMs = 200]) {
     if (_query.isEmpty) return;
     _debounce?.cancel();
-    setState(() => _searching = true);
+    _seq++; // 作废旧查询/加载更多的在途结果
+    setState(() {
+      _searching = true;
+      _loadingMoreSources.clear();
+    });
     _debounce = Timer(Duration(milliseconds: delayMs), () => _run(_query));
   }
 
@@ -107,30 +120,92 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
 
   Future<void> _run(String query) async {
     final seq = ++_seq;
+    final titleOnly = _titleOnly;
     // 搜索历史不在这里写：防抖后即写会把 flut 这类半截输入记成历史，
     // 改为真正打开结果时写入（_openHit）
     final merged = <_GlobalHit>[];
+    if (mounted) {
+      setState(() {
+        _sourceTotals = const {};
+        _loadingMoreSources.clear();
+      });
+    }
     for (final source in _sources) {
       if (!_inScope(source)) continue;
       if (!mounted || seq != _seq) return;
-      List<FileSearchResult> hits;
+      RepoSearchPage page;
       try {
-        hits = await RepoSearchService.search(
+        page = await RepoSearchService.searchPage(
           repoRoot: source.root.path,
           query: query,
-          titleOnly: _titleOnly,
+          titleOnly: titleOnly,
         );
       } on Object {
-        hits = const [];
+        page = const RepoSearchPage(results: [], totalHitFiles: 0, offset: 0);
       }
       if (!mounted || seq != _seq) return;
       merged.addAll([
-        for (final hit in hits) _GlobalHit(source: source, result: hit),
+        for (final hit in page.results) _GlobalHit(source: source, result: hit),
       ]);
       // 逐来源更新：先搜完的来源先出结果，不必等全部结束
-      setState(() => _hits = List.of(merged));
+      setState(() {
+        _hits = List.of(merged);
+        _sourceTotals = {..._sourceTotals, source.name: page.totalHitFiles};
+      });
     }
     if (mounted && seq == _seq) setState(() => _searching = false);
+  }
+
+  /// 为某个来源加载下一页（每页 [RepoSearchService.maxHitFiles] 个），
+  /// 结果追加在该来源分组的末尾。
+  Future<void> _loadMore(_SearchSource source) async {
+    final query = _query;
+    final total = _sourceTotals[source.name];
+    if (query.isEmpty || total == null || _searching) return;
+    if (_loadingMoreSources.contains(source.name)) return;
+    final shown = _hits.where((hit) => hit.source.name == source.name).length;
+    if (shown >= total) return;
+    final seq = _seq;
+    final titleOnly = _titleOnly;
+    setState(() => _loadingMoreSources.add(source.name));
+    RepoSearchPage page;
+    try {
+      page = await RepoSearchService.searchPage(
+        repoRoot: source.root.path,
+        query: query,
+        titleOnly: titleOnly,
+        offset: shown,
+      );
+    } on Object {
+      if (mounted && seq == _seq) {
+        setState(() => _loadingMoreSources.remove(source.name));
+      }
+      return;
+    }
+    if (!mounted || seq != _seq || query != _query || titleOnly != _titleOnly) {
+      // 新查询/模式切换已重置列表与加载状态，旧结果直接丢弃
+      return;
+    }
+    setState(() {
+      _loadingMoreSources.remove(source.name);
+      _sourceTotals = {
+        ..._sourceTotals,
+        source.name: page.results.isEmpty ? shown : page.totalHitFiles,
+      };
+      var insertAt = _hits.length;
+      for (var i = _hits.length - 1; i >= 0; i--) {
+        if (_hits[i].source.name == source.name) {
+          insertAt = i + 1;
+          break;
+        }
+      }
+      _hits = [
+        ..._hits.sublist(0, insertAt),
+        for (final result in page.results)
+          _GlobalHit(source: source, result: result),
+        ..._hits.sublist(insertAt),
+      ];
+    });
   }
 
   @override
@@ -181,6 +256,8 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                     setState(() {
                       _titleOnly = selection.first;
                       _hits = const [];
+                      _sourceTotals = const {};
+                      _loadingMoreSources.clear();
                     });
                     _scheduleRun();
                   },
@@ -312,16 +389,23 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
               _selectedRepos.contains(hit.source.name),
         )
         .toList();
+    final shownBySource = <String, int>{};
+    for (final hit in visible) {
+      shownBySource[hit.source.name] =
+          (shownBySource[hit.source.name] ?? 0) + 1;
+    }
     final items = <Widget>[];
     String? lastSource;
-    for (final hit in visible) {
-      if (hit.source.name != lastSource) {
-        lastSource = hit.source.name;
+    for (var i = 0; i < visible.length; i++) {
+      final hit = visible[i];
+      final sourceName = hit.source.name;
+      if (sourceName != lastSource) {
+        lastSource = sourceName;
         items.add(
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
-              hit.source.name,
+              sourceName,
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.primary,
               ),
@@ -330,6 +414,32 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         );
       }
       items.add(_hitTile(theme, hit));
+      final lastInGroup =
+          i == visible.length - 1 || visible[i + 1].source.name != sourceName;
+      if (!lastInGroup) continue;
+      final total = _sourceTotals[sourceName];
+      final shown = shownBySource[sourceName] ?? 0;
+      if (total == null || shown >= total) continue;
+      final loadingMore = _loadingMoreSources.contains(sourceName);
+      items.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: loadingMore
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : TextButton.icon(
+                    onPressed: _searching ? null : () => _loadMore(hit.source),
+                    icon: const Icon(Icons.expand_more, size: 18),
+                    label: Text('加载更多（已显示 $shown / $total）'),
+                  ),
+          ),
+        ),
+      );
     }
     if (_searching) {
       items.add(

@@ -47,7 +47,7 @@
 ## 3. 2.0.0 收尾清单
 
 按价值排序；第 1、2、4 项与电子书 Pages 模式已完成，正文导航与 Mermaid 已与原生
-对齐。
+对齐；队列中的搜索分页也已完成。
 
 1. ~~行距 / 页边距下发到 Web 前端~~：已完成（URL `lh` / `margin` →
    `--reader-line-height` / `--reader-margin`，2026-12-15）。
@@ -99,11 +99,15 @@
 | Web 渲染引擎（默认） | 收尾 | `lib/src/ui/reader/web_reader_page.dart`、`local_reader_server.dart`、`reader_controller.dart`、`reading_wakelock.dart`、`share_card.dart`、`lib/src/ui/markdown_viewer.dart`（引擎路由）、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`assets/reader/`、`test/web_reader_server_test.dart` |
 | 电子书 Pages 模式 | 实现完成，待真机 | `lib/src/books/book_site.dart`、`lib/src/ui/reader/book_pages_page.dart`、`book_reader_page.dart`、`web_reader_page.dart`、`local_reader_server.dart`、`reader_pane.dart`、`assets/reader/`、`test/book_site_test.dart`、`test/book_reader_page_test.dart`、`test/web_reader_server_test.dart` |
 | Mermaid（Web 引擎） | 实现完成，待真机 | `assets/reader/reader.js`、`assets/reader/reader.css`、`assets/reader/vendor/mermaid.min.js`、`LICENSES/mermaid-MIT.txt`、`lib/main.dart`、`THIRD_PARTY_NOTICES.md`、`test/web_reader_server_test.dart` |
+| 搜索分页 | 完成 | `lib/src/search/repo_search.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/global_search_page.dart`、`test/repo_search_test.dart`、`test/repo_search_ui_test.dart`、`test/global_search_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
 
-1. **搜索分页**：内容搜索最多返回 60 个命中文件且无分页；增加分页或按需加载。
+1. ~~**搜索分页**~~：已完成（2026-12-17）。`RepoSearchPage` 返回 `results` /
+   `totalHitFiles` / `offset` / `hasMore`，默认每页 60 个命中文件；仓库页正文搜索
+   显示总数与「加载更多」，跨仓库搜索按来源分别分页追加；查询/模式/来源过滤变化
+   时作废在途首页与分页请求。
 2. **Front matter 增强**：支持 YAML 块状 `tags`；展示 `date` / `author` /
    `description` / `cover` 等常见字段。
 3. **Obsidian 兼容**：可选支持 `[[note]]`、`![[image]]` 与 inline `#tag`。
@@ -116,6 +120,8 @@
 
 ## 7. 最近完成
 
+- 2026-12-17：搜索分页：仓库内正文搜索与跨仓库搜索按 60 个命中文件分页并显示总数，
+  支持「加载更多」；查询/模式/过滤变化作废旧请求；补充单测与 Widget 测试。
 - 2026-12-17：Web 引擎接入 Mermaid（随包 `mermaid@11.12.0` 懒加载、DOMPurify 清洗
   SVG、失败保留源码、主题切换重绘）；Pages 模式加固（搜索竞态作废、「从第一章」
   跳过书根首页、渲染未落定前不上报滚动）。

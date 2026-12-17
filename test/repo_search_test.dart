@@ -172,4 +172,74 @@ void main() {
       hasLength(1),
     );
   });
+
+  test('分页返回总数与稳定切片，跨页不重不漏', () {
+    for (var i = 0; i < 130; i++) {
+      write('f${i.toString().padLeft(3, '0')}.md', 'needle $i');
+    }
+    final first = RepoSearchService.searchPageSync(
+      repoRoot: root.path,
+      query: 'needle',
+    );
+    expect(first.totalHitFiles, 130);
+    expect(first.results, hasLength(60));
+    expect(first.offset, 0);
+    expect(first.hasMore, isTrue);
+    expect(first.results.first.relativePath, 'f000.md');
+    expect(first.results.last.relativePath, 'f059.md');
+
+    final second = RepoSearchService.searchPageSync(
+      repoRoot: root.path,
+      query: 'needle',
+      offset: 60,
+    );
+    expect(second.totalHitFiles, 130);
+    expect(second.results, hasLength(60));
+    expect(second.hasMore, isTrue);
+    expect(second.results.first.relativePath, 'f060.md');
+    expect(second.results.last.relativePath, 'f119.md');
+
+    final third = RepoSearchService.searchPageSync(
+      repoRoot: root.path,
+      query: 'needle',
+      offset: 120,
+    );
+    expect(third.totalHitFiles, 130);
+    expect(third.results.map((r) => r.relativePath), [
+      for (var i = 120; i < 130; i++) 'f${i.toString().padLeft(3, '0')}.md',
+    ]);
+    expect(third.hasMore, isFalse);
+
+    final beyond = RepoSearchService.searchPageSync(
+      repoRoot: root.path,
+      query: 'needle',
+      offset: 500,
+    );
+    expect(beyond.results, isEmpty);
+    expect(beyond.totalHitFiles, 130);
+    expect(beyond.hasMore, isFalse);
+  });
+
+  test('仅标题模式同样分页', () {
+    for (var i = 0; i < 65; i++) {
+      write('note-${i.toString().padLeft(2, '0')}.md', 'body');
+    }
+    final first = RepoSearchService.searchPageSync(
+      repoRoot: root.path,
+      query: 'note',
+      titleOnly: true,
+    );
+    expect(first.totalHitFiles, 65);
+    expect(first.results, hasLength(60));
+    expect(first.hasMore, isTrue);
+    final second = RepoSearchService.searchPageSync(
+      repoRoot: root.path,
+      query: 'note',
+      titleOnly: true,
+      offset: 60,
+    );
+    expect(second.results, hasLength(5));
+    expect(second.hasMore, isFalse);
+    expect(second.results.last.relativePath, 'note-64.md');
+  });
 }
