@@ -19,11 +19,12 @@
 - 构建规则：一次只构建一个目标平台 + 一个 ABI（`--target-platform android-arm64`），
   禁止并行构建。
 
-## 2. 当前状态（2026-12-16）
+## 2. 当前状态（2026-12-17）
 
 - **正文渲染默认走 WebView 引擎**（`WebReaderPage` + `assets/reader/` 离线前端），
-  设置「阅读与显示 → 正文渲染」可切回原生。原生引擎保留为兼容回退，负责分屏、
-  mermaid 与 `.ipynb`。
+  设置「阅读与显示 → 正文渲染」可切回原生。原生引擎保留为兼容回退，负责分屏与
+  `.ipynb`；Mermaid 两套引擎都能渲染（Web 引擎懒加载随包的 `mermaid@11.12.0`，
+  加载/语法失败保留源码提示）。
 - **电子书 Pages 模式**：`BookReaderPage` 保留为 Flutter 书库入口（选书/切书根/
   章节目录/继续阅读），点开章节后整本书作为 Docsify 风格多页站点在 WebView 中打开
   （`BookPagesPage` + `BookSite`）；书根 `README.md`/`readme.md`/`index.md` 为 `#/`
@@ -45,8 +46,8 @@
 
 ## 3. 2.0.0 收尾清单
 
-按价值排序；第 1、2 项与电子书 Pages 模式已完成，正文导航已与原生对齐。mermaid
-仍由原生回退承担。
+按价值排序；第 1、2、4 项与电子书 Pages 模式已完成，正文导航与 Mermaid 已与原生
+对齐。
 
 1. ~~行距 / 页边距下发到 Web 前端~~：已完成（URL `lh` / `margin` →
    `--reader-line-height` / `--reader-margin`，2026-12-15）。
@@ -55,8 +56,10 @@
    带「从头读」撤销入口（2026-12-15）。
 3. **电子书 Pages 模式真机验收**：书库进入、书根 README 首页、侧栏目录/全书搜索、
    上下章、章内链接与进度落盘（当前无真机，待验收）。
-4. **mermaid**：评估打包 `mermaid.js`（体积 vs 离线可用性），或维持「源码 + 提示条」
-   并在文档中固定为产品决定。
+4. ~~mermaid~~：已完成（2026-12-17）。打包 `mermaid@11.12.0`（`assets/reader/vendor/
+   mermaid.min.js`，2.7 MB min / 约 790 KB gzip），仅在文档含 mermaid 围栏时按需
+   加载；SVG 经 DOMPurify 清洗（strict 配置），失败/未加载回退源码与提示条；主题
+   切换重绘；许可证注册进 `main.dart` 与 `THIRD_PARTY_NOTICES.md`。
 5. **iOS / iPadOS 真机验收**：WebView 回环服务、本地文件夹安全书签、分享面板、
    平板分屏布局。
 6. **版本**：`pubspec.yaml` 直接 bump `2.0.0`，打完 tag 再跑一次真机回归。
@@ -78,6 +81,8 @@
 - [x] Web 阅读页上一篇/下一篇、从头读、所在目录（2026-12-15 实现，待真机复验）。
 - [ ] 电子书 Pages 模式：书库进入、README 首页、书目录/全书搜索、上下章、章内链接、
   每章/书级进度（2026-12-16 实现，无真机待验收）。
+- [ ] Mermaid（Web 引擎）：围栏图表在浅/深色主题下渲染、非法语法回退源码、主题
+  切换重绘（2026-12-17 实现，无头 Chrome 验证通过，无真机待验收）。
 - [ ] 本地文件夹：SAF 授权写权限、编辑保存回原文件夹、失败进待写回列表。
 - [ ] 图标切换（仅 release 包）：五个 alias 切换后桌面图标与启动背景正确。
 - [ ] 音量键翻页（设备依赖，见第 3 节第 7 项）。
@@ -93,6 +98,7 @@
 | --- | --- | --- |
 | Web 渲染引擎（默认） | 收尾 | `lib/src/ui/reader/web_reader_page.dart`、`local_reader_server.dart`、`reader_controller.dart`、`reading_wakelock.dart`、`share_card.dart`、`lib/src/ui/markdown_viewer.dart`（引擎路由）、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`assets/reader/`、`test/web_reader_server_test.dart` |
 | 电子书 Pages 模式 | 实现完成，待真机 | `lib/src/books/book_site.dart`、`lib/src/ui/reader/book_pages_page.dart`、`book_reader_page.dart`、`web_reader_page.dart`、`local_reader_server.dart`、`reader_pane.dart`、`assets/reader/`、`test/book_site_test.dart`、`test/book_reader_page_test.dart`、`test/web_reader_server_test.dart` |
+| Mermaid（Web 引擎） | 实现完成，待真机 | `assets/reader/reader.js`、`assets/reader/reader.css`、`assets/reader/vendor/mermaid.min.js`、`LICENSES/mermaid-MIT.txt`、`lib/main.dart`、`THIRD_PARTY_NOTICES.md`、`test/web_reader_server_test.dart` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -110,6 +116,9 @@
 
 ## 7. 最近完成
 
+- 2026-12-17：Web 引擎接入 Mermaid（随包 `mermaid@11.12.0` 懒加载、DOMPurify 清洗
+  SVG、失败保留源码、主题切换重绘）；Pages 模式加固（搜索竞态作废、「从第一章」
+  跳过书根首页、渲染未落定前不上报滚动）。
 - 2026-12：电子书改为 WebView Pages 多页站点（`BookSite` + `/api/site`、`/api/page`、
   `/api/search`，侧栏目录/搜索/上下章，书根 README 首页），删除原生电子书阅读分支
   与旧测试；Web 阅读页接上行距/页边距（CSS 变量 + URL 参数，rc5）；

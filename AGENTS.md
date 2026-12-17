@@ -3,8 +3,8 @@
 **PullRead** is a mobile-first, offline reader for note repositories. It clones a
 public Git repository (or mirrors an authorized local folder) onto the device and
 renders it with an **offline WebView frontend bundled in `assets/reader/`**:
-Markdown, GFM, raw HTML, Jupyter notebooks, math, highlighted code and mermaid-as-
-source, plus article TOC, the original directory tree, tags, bookmarks, reading
+Markdown, GFM, raw HTML, Jupyter notebooks, math, highlighted code and mermaid
+diagrams, plus article TOC, the original directory tree, tags, bookmarks, reading
 progress and full-text search. A native Flutter renderer (`ReaderPane`) remains as a
 compatibility fallback. There is no backend, no account and no hosting.
 
@@ -12,7 +12,7 @@ compatibility fallback. There is no backend, no account and no hosting.
 > targets are retired: raw HTML on arbitrary note repositories was the product's
 > weakest point, and a browser engine solves it. New rendering work goes into
 > `assets/reader/` + `WebReaderPage`. The native renderer is maintained only for the
-> surfaces the Web engine does not cover yet (split view, mermaid, `.ipynb`).
+> surfaces the Web engine does not cover yet (split view, `.ipynb`).
 > Do not grow new native rendering features.
 
 This file is the engineering contract for everyone (human or agent) changing the
@@ -81,9 +81,9 @@ the same commit.
 | `lib/src/ui/reader/book_reader_page.dart` | Flutter book library entry (book selection, root switch, chapter list, continue card) |
 | `lib/src/ui/reader/local_reader_server.dart` | Tokenized loopback HTTP server for notes + Pages site/page/search + bundled frontend + repo media |
 | `lib/src/ui/reader/reader_controller.dart` | Renderer-independent load (front matter, ipynb, MDX strip) |
-| `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (split view, mermaid, `.ipynb`) |
+| `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (split view, `.ipynb`) |
 | `lib/src/ui/reader/{share_card,reading_wakelock}.dart` | Renderer-independent share card and ref-counted wakelock |
-| `assets/reader/` | Offline Web frontend: `index.html`, `reader.js`, `reader.css`, vendored markdown-it/DOMPurify/KaTeX/highlight.js |
+| `assets/reader/` | Offline Web frontend: `index.html`, `reader.js`, `reader.css`, vendored markdown-it/DOMPurify/KaTeX/highlight.js/mermaid |
 | `lib/src/ui/` | Home, repo tree, search, tags, editor, code viewer, settings |
 | `lib/src/theme/` | `AppPrefs`, app theme, reading paper |
 | `docs/` | Rendering, reading, git, local folders, platform, UI style |
@@ -154,7 +154,14 @@ and rationale.
   never the native-normalized HTML, and never a copy of the body on disk.
 - Frontend assets are vendored under `assets/reader/vendor/` and loaded from the
   loopback server with a same-origin CSP. **No CDN, no runtime download, no network
-  fetch for rendering.**
+  fetch for rendering.** `vendor/mermaid.min.js` (`mermaid@11.12.0`, ~2.7 MB minified
+  / ~790 KB gzip) is loaded lazily with a same-origin `<script>` only when a document
+  has `mermaid` fences; its license is registered in `lib/main.dart` and listed in
+  `THIRD_PARTY_NOTICES.md`. Mermaid config keeps `securityLevel: 'strict'` and
+  `suppressErrorRendering: true`; rendered SVG passes through DOMPurify (with
+  `style`/`foreignObject` allowed) before insertion. The original source block stays
+  visible until rendering succeeds and on load/parse failure; `ready` waits for
+  Mermaid to settle, and theme changes rerender diagrams.
 - Bridge contract: JS posts `ready/toc/scroll/link/findResult/error` (Pages mode
   adds `mode:"book"` fields, `pageMarkdown` and book scroll `path/route/index`);
   Dart calls `window.reader.setTheme/setFontSize/setLineHeight/setPageMargin/

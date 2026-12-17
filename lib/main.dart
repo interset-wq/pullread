@@ -74,6 +74,11 @@ void _registerBundledLicenses() {
       'highlight.js',
     ], await rootBundle.loadString('LICENSES/highlight.js-BSD-3-Clause.txt'));
   });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'mermaid',
+    ], await rootBundle.loadString('LICENSES/mermaid-MIT.txt'));
+  });
 }
 
 /// 启动初始化：Android 与 iOS 都必须先初始化 libgit2、再配置 CA 证书路径，

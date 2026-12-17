@@ -788,3 +788,26 @@ body.book-sidebar-open {
   font-size: 13.5px;
   font-weight: 600;
 }
+
+/* Mermaid 图表：成功后隐藏源码块，失败/加载中仍显示带提示条的源码。 */
+pre.mermaid-source.mermaid-rendered {
+  display: none;
+}
+
+.mermaid-diagram {
+  margin: 1.15em 0;
+  padding: 12px;
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  -webkit-overflow-scrolling: touch;
+  text-align: center;
+}
+
+.mermaid-diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}

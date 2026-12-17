@@ -58,9 +58,10 @@
   keeps whole-book search, active-chapter raw source/copy/share/edit, bookmarks
   scoped to the active chapter and reload.
 - **Engine**: Pages mode always runs on the WebView (never the native fallback),
-  reusing the same markdown-it + DOMPurify + KaTeX + highlight.js pipeline and CSS as
-  single notes. Chapters are fetched lazily from `/api/page` without touching recents
-  or progress; `/api/site` and `/api/search` drive the TOC and book search.
+  reusing the same markdown-it + DOMPurify + KaTeX + highlight.js pipeline (and lazy
+  Mermaid rendering) and CSS as single notes. Chapters are fetched lazily from
+  `/api/page` without touching recents or progress; `/api/site` and `/api/search`
+  drive the TOC and book search.
   Per-chapter progress is written with `RepoMeta.saveProgressInfo` (fraction +
   heading) and the current chapter with `RepoMeta.saveBookProgress` for the
   continue card. Discovered roots are cached in `.meta` `bookRoots` for instant
@@ -104,8 +105,9 @@
   the note's directory) live in the Web menu's 导航 section.
 - **Renderer parity**: star, TOC, find, raw source, copy, bookmarks, font size,
   typography, share card, sibling navigation and native fallback all work in both
-  engines. Split view and mermaid diagrams still require the native renderer; books
-  use Pages mode in the WebView.
+  engines. Mermaid renders in both engines (Web loads the bundled `mermaid.js` lazily
+  and falls back to a labeled source block on failure); split view still requires the
+  native renderer, and books use Pages mode in the WebView.
 - **Write progress only for user scrolls**: the native reader restores with
   `animateTo`/`scrollToIndex`, which also fires the `ScrollController` listener, so
   it confirms the round of scrolling was user-initiated

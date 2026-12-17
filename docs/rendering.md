@@ -48,7 +48,8 @@ Vendored, no CDN, no runtime download:
   markdown-it-task-lists, DOMPurify 3, highlight.js 11 + GitHub light/dark themes +
   `hljs-languages.min.js` (Dart, Dockerfile, Nginx, PowerShell, Groovy, CMake,
   protobuf, HTTP, Elixir, Erlang, Scala, Haskell, Julia — omitted by the default CDN
-  build), KaTeX 0.19 + local fonts, `katex-auto-render`.
+  build), KaTeX 0.19 + local fonts, `katex-auto-render`, and
+  `mermaid.min.js` (`mermaid@11.12.0`, lazy-loaded only for mermaid fences).
 
 The server sends
 `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' http: https:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`.
@@ -88,7 +89,8 @@ server is closed when the page is disposed.
 2. markdown-it renders with `html: true`, linkify off, typographer off; plugins add
    permalink-free heading ids (GitHub-style slug), footnotes and task lists.
 3. Fenced code is highlighted by highlight.js with the fence language; unknown
-   languages fall back to plain `<pre>`, and `mermaid` fences stay as labeled source.
+   languages fall back to plain `<pre>`, and `mermaid` fences start as labeled source
+   blocks that are replaced by rendered diagrams (see Mermaid below).
 4. GFM alerts (`> [!NOTE]` …) are converted into colored callout cards after render.
 5. KaTeX auto-render covers inline `$…$` and block `$$…$$`; currency like `$100` is not
    misdetected.
@@ -96,13 +98,34 @@ server is closed when the page is disposed.
    to the repo root (`xlink:href` included). `<picture>` without `<img>` gets a fallback
    image; `<iframe>` becomes a link card.
 
+### Mermaid
+
+- `assets/reader/vendor/mermaid.min.js` (`mermaid@11.12.0`, MIT) is bundled and loaded
+  lazily with a same-origin `<script>` only when the rendered document actually has
+  `mermaid` fences; documents without Mermaid never pay for the 2.7 MB bundle. The
+  loopback CSP (`script-src 'self'`) already permits it; no network fetch is involved.
+- Each `mermaid` fence keeps its source block visible while loading and after a load or
+  parse failure (with a tip explaining the state). Valid diagrams are rendered
+  sequentially with `mermaid.render`, then a `.mermaid-diagram` wrapper replaces the
+  source block.
+- Mermaid runs with `securityLevel: 'strict'`, `suppressErrorRendering: true` and a
+  `default`/`dark` theme matching the reader theme. The generated SVG is sanitized
+  through DOMPurify before insertion: `style` and `foreignObject` are allowed (Mermaid
+  `htmlLabels` need them) while `script/link/meta/base/form/object/embed/iframe` and
+  `srcdoc`/`formaction` are still stripped. Theme changes rerender existing diagrams.
+- `ready` waits until Mermaid rendering settles (or all blocks fall back to source), so
+  heading positions and progress restore run against the final layout. A document with
+  no Mermaid fences settles on a microtask.
+
 ### Sanitization
 
 DOMPurify runs on the rendered HTML with `SAFE_FOR_TEMPLATES`-style defaults plus a
 profile that keeps `style` attributes (README alignment/colors) but removes
 `script/style/link/meta/base`, `form`, `iframe`, event handlers and `javascript:`
-URLs. SVG markup is allowed for inline icons. Markdown-it never evaluates JSX, and the
-CSP blocks inline script even if something slipped through.
+URLs. SVG markup is allowed for inline icons; Mermaid's SVG gets a separate DOMPurify
+pass that additionally permits `style` and `foreignObject` (see Mermaid). Markdown-it
+never evaluates JSX, and the CSP blocks inline script even if something slipped
+through.
 
 ### Bridge contract
 
@@ -196,12 +219,12 @@ with `initialFindQuery`/`initialFraction`.
   targeting, bookmarks, raw source, share card, wakelock (through
   `ReadingWakelock`), "read from start".
 - Owns the surfaces the Web engine does not cover yet: split view panes
-  (`SplitReaderPage`, `forceNative`), mermaid diagrams and `.ipynb`. Ebook chapters
-  are no longer routed here; books open in Pages mode.
+  (`SplitReaderPage`, `forceNative`) and `.ipynb`. Ebook chapters are no longer routed
+  here; books open in Pages mode.
 - Rendering rules that still matter here: unknown HTML/JSX stays inert text,
   `protectTableMathPipes()` before `MarkdownGenerator.buildWidgets`, lazy block layout
   with `AutoScrollTag` + contiguous heading slots, line height measured by
-  `TextPainter`, mermaid via `mermaid_flutter`, SVG via `SvgPicture`.
+  `TextPainter`, mermaid via `mermaid_flutter` (fallback only), SVG via `SvgPicture`.
 
 ## Code viewer
 
@@ -212,8 +235,8 @@ shared by the Web page's 原文源码 action, so both engines show the same sour
 
 ## Known gaps (Web engine)
 
-- Mermaid renders as labeled source; `mermaid.js` is not bundled (it is the last
-  native-only rendering feature).
+- Mermaid is rendered client-side lazily; on very old/low-memory WebViews, or if
+  `vendor/mermaid.min.js` fails to load, blocks stay as readable source with a tip.
 - Long-image export is intentionally not offered (removed). Share cards render
   off-screen from the raw Markdown via `ShareCard`, independent of the WebView.
 - `/repo/*` has no HTTP Range support, so seeking inside large audio/video is not

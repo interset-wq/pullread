@@ -54,6 +54,7 @@ PullRead 本体以 [MIT](../LICENSE) 发布。本文件列出随应用一起分�
 | DOMPurify | 3.5.1 | Apache-2.0 | 仓库 HTML 清洗 |
 | KaTeX | 0.19.1 | MIT | Web 阅读器数学公式与本地字体 |
 | highlight.js | 11.12.0 | BSD-3-Clause | Web 阅读器代码高亮与 GitHub 主题 |
+| mermaid | 11.12.0 | MIT | Web 阅读器 Mermaid 图表（按需加载 `assets/reader/vendor/mermaid.min.js`；全文见 [`LICENSES/mermaid-MIT.txt`](../LICENSES/mermaid-MIT.txt)） |
 
 ### 关于 libgit2 的 GPL 例外
 
@@ -216,8 +217,8 @@ libgit2 采用 GPL-2.0 + linking exception：把**未修改的** libgit2 链接�
 
 - Flutter 构建时会自动把每个 pub 包的 `LICENSE` 收集进 `NOTICES` 资源；
 - `lib/main.dart` 额外注册 libgit2、JetBrains Mono，以及 `assets/reader/`
-  离线打包的 markdown-it / DOMPurify / KaTeX / highlight.js 等前端库许可证，
-  保证原生组件、字体和 Web 阅读器依赖在应用内也能查到全文。
+  离线打包的 markdown-it / DOMPurify / KaTeX / highlight.js / mermaid 等前端库
+  许可证，保证原生组件、字体和 Web 阅读器依赖在应用内也能查到全文。
 
 ## 5. 维护
 

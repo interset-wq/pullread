@@ -214,6 +214,15 @@ class _BookReaderPageState extends State<BookReaderPage> {
     );
   }
 
+  /// 「从第一章」跳过书根首页（README），从第一个正文章节开始。
+  int _firstChapterIndex(BookOutline outline) {
+    final homePath = _homePathFor(outline);
+    for (var i = 0; i < outline.chapters.length; i++) {
+      if (outline.chapters[i].path != homePath) return i;
+    }
+    return 0;
+  }
+
   int _continueIndex(BookOutline outline) {
     final saved = RepoMeta.readBookProgress(widget.repoRoot, outline.rootPath);
     final index = saved == null ? -1 : outline.indexOfPath(saved);
@@ -425,7 +434,8 @@ class _BookReaderPageState extends State<BookReaderPage> {
                       ),
                       const SizedBox(width: 10),
                       OutlinedButton(
-                        onPressed: () => _openChapter(outline, 0),
+                        onPressed: () =>
+                            _openChapter(outline, _firstChapterIndex(outline)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: tokens.secondary,
                           side: BorderSide(color: tokens.border),

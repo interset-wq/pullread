@@ -26,7 +26,7 @@ PullRead 把任意公开 Git 笔记仓库克隆到设备，离线阅读 Markdown
 正文默认由**随包内置的 WebView 前端**渲染（markdown-it + DOMPurify + KaTeX +
 highlight.js，无 CDN）：任意 HTML、复杂表格、公式与代码都按浏览器效果呈现。电子书
 以 Docsify 风格的 Pages 多页站点在同一 WebView 中懒加载阅读，Flutter 书库负责选书、
-切书根与章节目录。原生 Flutter 渲染器保留为回退，负责分屏与 mermaid。
+切书根与章节目录。原生 Flutter 渲染器保留为回退，负责分屏与 `.ipynb`。
 
 ## 🔁 核心工作流
 
@@ -70,15 +70,15 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 - **电子书 Pages 模式**：书根 `README.md`（回退 `readme.md` / `index.md`）作为
   `#/` 首页；整本书在 WebView 内按章懒加载，侧栏书目录、全书搜索、上一章/下一章与
   章间链接都在站内完成；每章进度与书级「上次读到」写入 `.meta`
-- **原生回退**：设置「阅读与显示 → 正文渲染 → 原生」即可切回；分屏、mermaid 图表
-  与 `.ipynb` 仍走原生
+- **原生回退**：设置「阅读与显示 → 正文渲染 → 原生」即可切回；分屏与 `.ipynb`
+  仍走原生
 - **公式**：KaTeX 行内 `$...$` 与块级 `$$...$$`，表格单元格里的 `|` 不切断公式，
   金额（`$100`）不误判
 - **代码高亮**：highlight.js，190+ 语言（含 Dart、Dockerfile、Nginx、PowerShell、
   Groovy、CMake、protobuf、Elixir、Scala、Haskell、Julia 等常见 CDN 版本缺失的语言），
   一键复制
-- **Mermaid**：原生引擎完整渲染；网页引擎当前以带标记的源码块显示（`mermaid.js`
-  未打包，见路线图）
+- **Mermaid**：随包内置 `mermaid@11.12.0`，遇到围栏按需懒加载并渲染（深/浅色主题
+  自动切换、切换主题重绘）；加载或语法失败时保留源码并给出提示，不依赖 CDN
 - **Jupyter Notebook**：`.ipynb` 转 Markdown 渲染，图片存于本地 side store
 
 ### 📡 克隆、分支与同步
@@ -245,7 +245,7 @@ assets/reader/              # 离线 Web 前端（index.html / reader.js / vendo
 
 - [x] Web 阅读页补齐上一篇/下一篇与从头读（2026-12-15）
 - [x] 电子书改为 WebView Pages 多页站点，原生电子书路径已删除（2026-12-16）
-- [ ] mermaid 取舍（打包 mermaid.js 或固定为源码显示）
+- [x] 网页引擎打包 mermaid.js 并按需渲染（2026-12-17）
 - [ ] iOS / iPadOS 真机验收
 - [ ] bump `2.0.0` 并发布
 

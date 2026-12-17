@@ -63,6 +63,13 @@
   var swipeStartY = null;
   var firstBookPage = true;
 
+  /* Mermaid：按需加载 vendor/mermaid.min.js，渲染失败或未加载时保留源码。 */
+  var docRenderSeq = 0;
+  var renderSettled = false;
+  var mermaidSeq = 0;
+  var mermaidLoad = null;
+  var mermaidReadyTheme = null;
+
   function post(payload) {
     try {
       if (window.Reader && typeof window.Reader.postMessage === 'function') {
@@ -102,12 +109,16 @@
   }
 
   function applyTheme(dark) {
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    var next = dark ? 'dark' : 'light';
+    var changed =
+      document.documentElement.getAttribute('data-theme') !== next;
+    document.documentElement.setAttribute('data-theme', next);
+    document.documentElement.style.colorScheme = next;
     var light = document.getElementById('hljs-light');
     var darkCss = document.getElementById('hljs-dark');
     if (light) light.disabled = dark;
     if (darkCss) darkCss.disabled = !dark;
+    if (changed) rerenderMermaid();
   }
 
   function applyFontSize(px) {
@@ -140,7 +151,7 @@
     highlight: function (str, lang) {
       var language = (lang || '').trim().split(/\s+/)[0];
       if (language === 'mermaid') {
-        // 未打包 mermaid.js：保留源码并加标记，由后处理显示提示条。
+        // 保留原始围栏源码；渲染成功前/失败后都显示源码，成功后由后处理替换。
         return '<pre class="hljs"><code class="hljs language-mermaid">' +
           escapeHtml(str) + '</code></pre>';
       }
@@ -294,10 +305,167 @@
     root.querySelectorAll('pre > code.language-mermaid').forEach(function (code) {
       var pre = code.parentElement;
       pre.classList.add('mermaid-source');
-      pre.setAttribute(
-        'data-tip',
-        'Mermaid 图暂以源码显示（Web 渲染引擎尚未打包 mermaid.js）'
-      );
+      pre.setAttribute('data-tip', '正在渲染 Mermaid 图表…');
+    });
+  }
+
+  function ensureMermaid() {
+    if (window.mermaid && typeof window.mermaid.render === 'function') {
+      return Promise.resolve(window.mermaid);
+    }
+    if (mermaidLoad) return mermaidLoad;
+    mermaidLoad = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = new URL('vendor/mermaid.min.js', location.href).href;
+      script.async = true;
+      script.onload = function () {
+        if (window.mermaid && typeof window.mermaid.render === 'function') {
+          resolve(window.mermaid);
+        } else {
+          mermaidLoad = null;
+          reject(new Error('mermaid.js 未导出 render'));
+        }
+      };
+      script.onerror = function () {
+        mermaidLoad = null;
+        reject(new Error('无法加载 mermaid.js'));
+      };
+      document.head.appendChild(script);
+    });
+    return mermaidLoad;
+  }
+
+  function configureMermaid(mermaid) {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (mermaidReadyTheme === dark) return;
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      suppressErrorRendering: true,
+      theme: dark ? 'dark' : 'default',
+    });
+    mermaidReadyTheme = dark;
+  }
+
+  /* Mermaid 输出是 SVG + foreignObject（htmlLabels），需要 style 才能保留配色；
+   * 这里仍经过 DOMPurify，并禁止脚本、表单与嵌入内容。 */
+  function mermaidSvgConfig() {
+    return {
+      USE_PROFILES: { html: true, svg: true, svgFilters: true },
+      ADD_TAGS: ['style', 'foreignObject'],
+      ADD_ATTR: [
+        'dominant-baseline',
+        'text-anchor',
+        'xmlns',
+        'xmlns:xlink',
+        'xlink:href',
+      ],
+      FORBID_TAGS: [
+        'script',
+        'link',
+        'meta',
+        'base',
+        'form',
+        'object',
+        'embed',
+        'iframe',
+        'input',
+        'textarea',
+        'button',
+      ],
+      FORBID_ATTR: ['srcdoc', 'formaction'],
+      ALLOW_DATA_ATTR: false,
+    };
+  }
+
+  function cleanupMermaidTemp(id) {
+    ['d' + id, id].forEach(function (nodeId) {
+      var node = document.getElementById(nodeId);
+      if (node && !content.contains(node)) node.remove();
+    });
+  }
+
+  function renderMermaidBlocks() {
+    var preBlocks = content.querySelectorAll('pre.mermaid-source');
+    if (!preBlocks.length) return Promise.resolve();
+    content.querySelectorAll('.mermaid-diagram').forEach(function (node) {
+      node.remove();
+    });
+    preBlocks.forEach(function (pre) {
+      pre.classList.remove('mermaid-rendered');
+      pre.setAttribute('data-tip', '正在渲染 Mermaid 图表…');
+    });
+    var seq = ++mermaidSeq;
+    return ensureMermaid()
+      .then(function (mermaid) {
+        if (seq !== mermaidSeq) return;
+        configureMermaid(mermaid);
+        var chain = Promise.resolve();
+        Array.prototype.forEach.call(preBlocks, function (pre, index) {
+          chain = chain.then(function () {
+            if (seq !== mermaidSeq || !pre.isConnected) return;
+            var code = pre.querySelector('code.language-mermaid');
+            if (!code) return;
+            var source = code.textContent || '';
+            var id = 'pullread-mermaid-' + seq + '-' + index;
+            return Promise.resolve()
+              .then(function () {
+                return mermaid.render(id, source);
+              })
+              .then(function (result) {
+                cleanupMermaidTemp(id);
+                if (seq !== mermaidSeq || !pre.isConnected) return;
+                var svg = result && result.svg ? String(result.svg) : '';
+                if (!svg) throw new Error('empty mermaid svg');
+                var clean = window.DOMPurify.sanitize(
+                  svg,
+                  mermaidSvgConfig()
+                );
+                var box = document.createElement('div');
+                box.className = 'mermaid-diagram';
+                box.setAttribute('role', 'img');
+                box.setAttribute('aria-label', 'Mermaid 图表');
+                box.innerHTML = clean;
+                pre.parentNode.insertBefore(box, pre);
+                pre.classList.add('mermaid-rendered');
+                pre.setAttribute('data-tip', '');
+                if (result && typeof result.bindFunctions === 'function') {
+                  try {
+                    result.bindFunctions(box);
+                  } catch (e) {
+                    /* 交互绑定失败不影响静态图表 */
+                  }
+                }
+                updateHeadingTops();
+              })
+              .catch(function () {
+                cleanupMermaidTemp(id);
+                if (seq !== mermaidSeq || !pre.isConnected) return;
+                pre.classList.remove('mermaid-rendered');
+                pre.setAttribute(
+                  'data-tip',
+                  'Mermaid 图表渲染失败，已显示源码'
+                );
+              });
+          });
+        });
+        return chain;
+      })
+      .catch(function () {
+        if (seq !== mermaidSeq) return;
+        content.querySelectorAll('pre.mermaid-source').forEach(function (pre) {
+          pre.classList.remove('mermaid-rendered');
+          pre.setAttribute('data-tip', 'Mermaid 图表加载失败，已显示源码');
+        });
+      });
+  }
+
+  function rerenderMermaid() {
+    if (!window.mermaid || !content.querySelector('pre.mermaid-source')) {
+      return;
+    }
+    renderMermaidBlocks().then(function () {
+      updateHeadingTops();
     });
   }
 
@@ -400,6 +568,7 @@
   /* ---------- 滚动进度 ---------- */
 
   function sendScroll(force) {
+    if (!renderSettled) return;
     var doc = document.documentElement;
     var max = Math.max(0, doc.scrollHeight - window.innerHeight);
     var fraction = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
@@ -830,8 +999,9 @@
     input.addEventListener('input', function () {
       var query = input.value.trim();
       if (searchTimer) clearTimeout(searchTimer);
+      // 输入一变就让仍在飞行中的旧请求失效，避免短暂显示过期结果。
+      searchSeq += 1;
       if (!query) {
-        searchSeq += 1;
         results.hidden = true;
         results.innerHTML = '';
         toc.hidden = false;
@@ -1202,6 +1372,8 @@
   /* ---------- 渲染 ---------- */
 
   function renderDoc(doc) {
+    var renderSeq = ++docRenderSeq;
+    renderSettled = false;
     currentDoc = doc;
     noteBaseUrl = doc.noteBaseUrl || doc.baseUrl || '';
     repoBaseUrl = doc.repoBaseUrl || doc.baseUrl || '';
@@ -1281,6 +1453,17 @@
       });
     });
 
+    // Mermaid 会异步改变文档高度；等图表/失败回退落定后再发 ready 与恢复进度，
+    // 避免恢复位置被后来的布局变化冲偏。没有 mermaid 时只是一个微任务。
+    renderMermaidBlocks().then(function () {
+      if (renderSeq !== docRenderSeq) return;
+      reflowAfterMath();
+      renderSettled = true;
+      finishRender(doc, hadFindHits);
+    });
+  }
+
+  function finishRender(doc, hadFindHits) {
     if (loading) loading.hidden = true;
     if (hadFindHits) post({ type: 'findResult', total: 0, index: 0 });
 

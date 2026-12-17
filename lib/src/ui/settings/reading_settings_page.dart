@@ -153,10 +153,10 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                             title: '渲染引擎',
                             message:
                                 '网页渲染：离线 WebView 前端，兼容任意 HTML、'
-                                'KaTeX 公式与 GitHub 提示块；电子书章节与'
-                                '分屏仍走原生渲染。\n'
-                                '原生渲染：Flutter 组件绘制，支持 mermaid 图表'
-                                '与全部阅读手势。',
+                                'KaTeX 公式、Mermaid 图表与 GitHub 提示块；'
+                                '电子书以 Pages 多页站点在 WebView 中打开。\n'
+                                '原生渲染：Flutter 组件绘制，作为兼容回退负责'
+                                '分屏、.ipynb 与全部阅读手势。',
                           ),
                         ],
                       ),

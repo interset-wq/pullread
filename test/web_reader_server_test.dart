@@ -66,6 +66,14 @@ void main() {
     );
     expect(font.status, HttpStatus.ok);
     expect(font.bytes, isNotEmpty);
+
+    // Mermaid 按需从同源加载，必须打进包且以 JS 类型返回（CSP script-src 'self'）。
+    final mermaid = await _get(
+      Uri.parse('${server.origin}/reader/vendor/mermaid.min.js'),
+    );
+    expect(mermaid.status, HttpStatus.ok);
+    expect(mermaid.headers['content-type'], contains('javascript'));
+    expect(mermaid.body, contains('mermaid'));
   });
 
   test('返回当前笔记正文与相对路径基准地址', () async {
