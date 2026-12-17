@@ -6,6 +6,7 @@ import '../../notes/code_outline.dart';
 import '../../notes/ipynb.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
+import '../../notes/obsidian_syntax.dart';
 import '../../notes/toc.dart';
 import '../../theme/app_prefs.dart';
 import '../../utils/text_encoding.dart';
@@ -99,6 +100,9 @@ class ReaderController {
       // .mdx 的顶层 import/export 与 MDX 注释不参与阅读排版，
       // 但原始源码视图（[rawSource]）仍保留完整内容。
       if (isMdx) body = stripMdxModuleSyntax(body);
+      if (AppPrefs.instance?.obsidianCompat ?? false) {
+        body = transformObsidianSyntax(body);
+      }
     }
     if (normalizeHtml) body = normalizeHtmlImages(body);
     bodySource = body;

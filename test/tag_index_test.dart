@@ -67,6 +67,30 @@ void main() {
     expect(files.single.tags, ['长文']);
   });
 
+  test('includeInlineTags 聚合正文行内标签并跳过代码', () {
+    write(
+      'inline.md',
+      '---\n'
+          'tags: [显式]\n'
+          '---\n'
+          '正文 #行内 和 #flutter/笔记\n'
+          '```\n'
+          '#代码块标签\n'
+          '```\n'
+          '`#行内代码`\n',
+    );
+
+    final without = TagIndex.scanSync(roots: [root]);
+    expect(without.single.tags, ['显式']);
+
+    final withInline = TagIndex.scanSync(
+      roots: [root],
+      includeInlineTags: true,
+    );
+    expect(withInline.single.tags, hasLength(3));
+    expect(withInline.single.tags.toSet(), {'显式', '行内', 'flutter/笔记'});
+  });
+
   test('多个仓库一起聚合，repoName 各自独立', () {
     final other = Directory('${root.path}${Platform.pathSeparator}other')
       ..createSync();

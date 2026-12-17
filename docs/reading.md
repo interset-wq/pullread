@@ -199,6 +199,16 @@
   (reads only the first 8 KB of each file, scans in an isolate). Selecting multiple
   tags requires ALL of them (AND) across sources. **Implicit directory tags** are a
   toggle (default on, top-right of the tag page).
+- **Obsidian compatibility** (`lib/src/notes/obsidian_syntax.dart`): optional switch
+  in 设置 → 阅读与显示 → 阅读行为 (default off). When on, the reader transforms
+  `[[note]]` / `[[note|alias]]` / `[[note#heading]]` into repo-relative Markdown links
+  (`.md` appended when no extension; `/` prefix anchors at repo root), `![[image.png]]`
+  into Markdown image embeds, and inline `#tag` into clickable `pullread-tag:` links
+  that open the tag page with that tag preselected. Code fences, inline code, `<pre>`
+  blocks and escaped `\[[` are left untouched, and the raw/editor source is never
+  rewritten. With the switch on, the tag page also scans body text (up to 512 KB per
+  file) for inline tags; the tag page's empty-state hint no longer assumes front matter
+  only.
 - **Front matter** (`lib/src/notes/note_scanner.dart` → `FrontMatter`): strips the
   `---` header (also `...` close, CRLF, UTF-8 BOM; a closing `---` at EOF yields an
   empty body) and parses a YAML subset: scalar fields (`title`, `date`, `author`,
@@ -219,10 +229,12 @@
 - **Settings** (`lib/src/ui/settings/`): two-level Material 3 layout. The root has
   six navigation rows (reading, appearance, repositories, file display, storage/data,
   about) with current values; each subpage owns 2–4 card groups. 阅读与显示 contains
-  line height, page margin, font size, 正文渲染 (网页/原生) and keep-screen-on.
+  line height, page margin, font size, 正文渲染 (网页/原生), keep-screen-on, TOC
+  numbering and 折叠块默认展开 / Obsidian 兼容 toggles.
   Sliders keep a local draft and persist only on `onChangeEnd`; the fold threshold is
   disabled while long code folding is off; every subpage has "restore this page".
-  Settings search (`settings_search.dart`) indexes every row including 正文渲染.
+  Settings search (`settings_search.dart`) indexes every row including 正文渲染 and
+  Obsidian 兼容.
 - **Reading paper** (`lib/src/theme/reading_paper.dart`): the reading surfaces
   (Web reader, native reader, code viewer, editor) resolve their background from
   `AppPrefs.paperLight` (`white`/`sepia`) and `paperDark` (`soft`/`black` for OLED).

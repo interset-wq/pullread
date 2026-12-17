@@ -101,6 +101,7 @@
 | Mermaid（Web 引擎） | 实现完成，待真机 | `assets/reader/reader.js`、`assets/reader/reader.css`、`assets/reader/vendor/mermaid.min.js`、`LICENSES/mermaid-MIT.txt`、`lib/main.dart`、`THIRD_PARTY_NOTICES.md`、`test/web_reader_server_test.dart` |
 | 搜索分页 | 完成 | `lib/src/search/repo_search.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/global_search_page.dart`、`test/repo_search_test.dart`、`test/repo_search_ui_test.dart`、`test/global_search_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Front matter 增强 | 完成 | `lib/src/notes/note_scanner.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/front_matter_test.dart`、`test/web_reader_server_test.dart`、`test/tag_index_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
+| Obsidian 兼容 | 完成 | `lib/src/notes/obsidian_syntax.dart`（新增）、`tag_index.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`settings_search.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`lib/src/ui/tag_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/obsidian_syntax_test.dart`（新增）、`test/tag_index_test.dart`、`test/app_prefs_test.dart`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -114,7 +115,12 @@
    `author` / `description` / `cover` 等标量字段；两套引擎与 Pages 模式的
    `/api/note`、`/api/page` 均携带 `meta` 并在正文顶部展示封面/署名/摘要/标签，
    元信息不参与文内查找与正文检索。
-3. **Obsidian 兼容**：可选支持 `[[note]]`、`![[image]]` 与 inline `#tag`。
+3. ~~**Obsidian 兼容**~~：已完成（2026-12-17）。设置「阅读与显示 → 阅读行为」
+   新增可选的「Obsidian 兼容」开关（默认关）：`[[笔记]]` / `[[笔记|别名]]` /
+   `[[笔记#标题]]` 转标准链接（缺扩展名补 `.md`，`/` 相对仓库根），`![[图片]]`
+   转图片嵌入，行内 `#标签` 转可点击 `pullread-tag:` 标签片并打开标签页；两套
+   引擎与 Pages 模式一致，围栏/行内代码与 `<pre>`、`\[[` 原样保留，Raw 源码不改写；
+   开启后标签页额外聚合正文行内标签。
 4. **Notebook 输出**：清理 stdout/stderr 的 ANSI 转义；不支持输出显示占位。
 5. **断链检查**：支持 reference-style 链接与页内锚点校验。
 6. **本地笔记工作流**：新建/重命名笔记（镜像 + SAF 源文件夹）；编辑器查找替换与
@@ -124,6 +130,11 @@
 
 ## 7. 最近完成
 
+- 2026-12-17：Obsidian 兼容（可选开关）：新增 `obsidian_syntax.dart` 处理
+  `[[笔记]]` / `[[笔记|别名]]` / `[[笔记#标题]]`、`![[图片]]` 与行内 `#标签`，
+  接入原生/Web 阅读器与 Pages 模式；标签页聚合行内标签；双引擎处理标签链接点击；
+  Web 端放开 DOMPurify 的 `pullread-tag:` URI 白名单并添加标签片样式；补单测、偏好
+  与服务器测试及文档。
 - 2026-12-17：Front matter 增强：解析 YAML 块状 `tags` 与
   `date`/`author`/`description`/`cover` 字段，修复 CRLF 与 EOF 闭合时正文切片；
   Web（单篇 + Pages 模式）与原生阅读页展示元信息头，元信息不参与查找与正文检索。

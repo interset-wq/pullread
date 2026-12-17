@@ -3,8 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
@@ -2217,6 +2215,11 @@ class ReaderPaneState extends State<ReaderPane> {
   Future<void> _onLinkTap(String href) async {
     final url = href.trim();
     if (url.isEmpty) return;
+    if (url.startsWith('pullread-tag:')) {
+      final tag = decodeUriPathLenient(url.substring('pullread-tag:'.length));
+      if (tag.isNotEmpty) unawaited(_openTagPage([tag]));
+      return;
+    }
     final scheme = url.indexOf('://');
     final isExternal = url.startsWith('http://') || url.startsWith('https://');
     final isSystemScheme =
@@ -2306,7 +2309,9 @@ class ReaderPaneState extends State<ReaderPane> {
   }
 
   /// 打开标签页并预选本文的标签（与首页标签页同一聚合口径：仓库 + 本地镜像）。
-  Future<void> _openTagFilter() async {
+  Future<void> _openTagFilter() => _openTagPage(_tags);
+
+  Future<void> _openTagPage(List<String> tags) async {
     final roots = <Directory>[Directory(widget.repoRoot)];
     try {
       for (final folder in await LocalFolderService.listFolders()) {
@@ -2320,7 +2325,7 @@ class ReaderPaneState extends State<ReaderPane> {
       Navigator.push(
         context,
         MaterialPageRoute<void>(
-          builder: (_) => TagPage(roots: roots, initialTags: _tags),
+          builder: (_) => TagPage(roots: roots, initialTags: tags),
         ),
       ),
     );

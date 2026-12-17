@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'note_scanner.dart';
+import 'obsidian_syntax.dart';
 
 /// 一篇带 front-matter 标签的笔记（跨仓库聚合用）。
 class TaggedFile {
@@ -22,16 +23,20 @@ class TaggedFile {
 /// 标签聚合：扫描仓库（含本地文件夹镜像）里 md 的 front-matter `tags`，
 /// 供标签页按标签筛选、跨仓库浏览。
 ///
-/// 只读文件头（最多 [maxHeaderBytes] 字节）：标签都在 front-matter 里，
-/// 不必把整篇正文读进内存，几万文件也能快速聚合。
+/// 默认只读文件头（最多 [maxHeaderBytes] 字节）：标签都在 front-matter 里，
+/// 不必把整篇正文读进内存，几万文件也能快速聚合。开启 Obsidian 兼容时
+/// [includeInlineTags] 为 true，额外读取正文（最多 [maxInlineBytes] 字节）
+/// 提取行内 `#标签`。
 class TagIndex {
   static const maxHeaderBytes = 8 * 1024;
+  static const maxInlineBytes = 512 * 1024;
 
   static Future<List<TaggedFile>> scan(
     List<Directory> roots, {
     bool useDefaults = true,
     List<String> customRules = const [],
     bool includeDirTags = false,
+    bool includeInlineTags = false,
   }) {
     return Isolate.run(
       () => scanSync(
@@ -39,6 +44,7 @@ class TagIndex {
         useDefaults: useDefaults,
         customRules: customRules,
         includeDirTags: includeDirTags,
+        includeInlineTags: includeInlineTags,
       ),
     );
   }
@@ -52,6 +58,7 @@ class TagIndex {
     bool useDefaults = true,
     List<String> customRules = const [],
     bool includeDirTags = false,
+    bool includeInlineTags = false,
   }) {
     final out = <TaggedFile>[];
     for (final root in roots) {
@@ -62,7 +69,10 @@ class TagIndex {
       final repoName = root.path.split(Platform.pathSeparator).last;
       for (final file in files) {
         if (!_isMarkdownLike(file.extension)) continue;
-        final tags = _readTags(file.absolutePath);
+        final tags = _readTags(
+          file.absolutePath,
+          includeInlineTags: includeInlineTags,
+        );
         final dirs = includeDirTags
             ? _dirSegments(file.relativePath)
             : const <String>[];
@@ -94,7 +104,8 @@ class TagIndex {
       ext == '.md' || ext == '.markdown' || ext == '.mdx';
 
   /// 读文件头并解析 front-matter 标签；任何失败都视为无标签。
-  static List<String> _readTags(String path) {
+  static List<String> _readTags(String path, {bool includeInlineTags = false}) {
+    if (includeInlineTags) return _readAllTags(path);
     RandomAccessFile? raf;
     try {
       raf = File(path).openSync();
@@ -115,6 +126,26 @@ class TagIndex {
       } on Object {
         // 忽略
       }
+    }
+  }
+
+  /// 读 front-matter 与正文行内 `#标签`（最多 [maxInlineBytes] 字节）。
+  static List<String> _readAllTags(String path) {
+    try {
+      final bytes = File(path).readAsBytesSync();
+      final take = bytes.length > maxInlineBytes
+          ? bytes.sublist(0, maxInlineBytes)
+          : bytes;
+      final text = utf8
+          .decode(take, allowMalformed: true)
+          .replaceFirst('\uFEFF', '');
+      final fm = FrontMatter.parse(text);
+      return {
+        ...fm.tags,
+        ...extractInlineTags(fm.body),
+      }.toList(growable: false);
+    } on Object {
+      return const [];
     }
   }
 }

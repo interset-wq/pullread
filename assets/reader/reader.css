@@ -150,6 +150,16 @@ a:active {
   text-decoration: underline;
 }
 
+/* Obsidian 兼容：行内 #标签渲染成可点击标签片。 */
+a[href^="pullread-tag:"] {
+  display: inline;
+  padding: 0.05em 0.42em;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.92em;
+  text-decoration: none;
+}
+
 strong { font-weight: 650; }
 
 hr {

@@ -45,6 +45,7 @@ class _TagPageState extends State<TagPage> {
         useDefaults: prefs?.ignoreDefaults ?? true,
         customRules: prefs?.ignoreRules ?? const [],
         includeDirTags: _useDirTags,
+        includeInlineTags: prefs?.obsidianCompat ?? false,
       );
       if (!mounted) return;
       setState(() => _files = files);
@@ -135,9 +136,7 @@ class _TagPageState extends State<TagPage> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            _useDirTags
-                ? '没有可用的标签'
-                : '笔记的 front-matter 里没有 tags；\n右上角可开启「目录名当标签」',
+            _useDirTags ? '没有可用的标签' : '笔记里没有标签；\n右上角可开启「目录名当标签」',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

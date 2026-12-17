@@ -128,4 +128,19 @@ void main() {
     final prefs = await AppPrefs.load();
     expect(prefs.readerEngine, AppPrefs.kReaderEngineWeb);
   });
+
+  test('obsidian compat defaults off and persists', () async {
+    final prefs = await AppPrefs.load();
+    expect(prefs.obsidianCompat, isFalse);
+
+    await prefs.setObsidianCompat(true);
+    expect(prefs.obsidianCompat, isTrue);
+
+    AppPrefs.resetForTest();
+    final reloaded = await AppPrefs.load();
+    expect(reloaded.obsidianCompat, isTrue);
+
+    await reloaded.setObsidianCompat(false);
+    expect(reloaded.obsidianCompat, isFalse);
+  });
 }

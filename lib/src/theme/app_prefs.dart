@@ -47,6 +47,7 @@ class AppPrefs extends ChangeNotifier {
   static const _paperLightKey = 'paperLight';
   static const _paperDarkKey = 'paperDark';
   static const _readerEngineKey = 'readerEngine';
+  static const _obsidianCompatKey = 'obsidianCompat';
 
   /// 浅色纸色可选值（白纸 / sepia 暖色），深色纸色（柔和暗 / OLED 纯黑）。
   static const kPaperLightKeys = ['white', 'sepia'];
@@ -298,6 +299,7 @@ class AppPrefs extends ChangeNotifier {
     var paperLight = 'white';
     var paperDark = 'soft';
     var readerEngine = kReaderEngineWeb;
+    var obsidianCompat = false;
     var readingFontIndex = kDefaultReadingFontIndex;
     try {
       final sp = await SharedPreferences.getInstance().timeout(
@@ -345,6 +347,7 @@ class AppPrefs extends ChangeNotifier {
       paperLight = sp.getString(_paperLightKey) ?? 'white';
       paperDark = sp.getString(_paperDarkKey) ?? 'soft';
       readerEngine = sp.getString(_readerEngineKey) ?? kReaderEngineWeb;
+      obsidianCompat = sp.getBool(_obsidianCompatKey) ?? false;
       readingFontIndex = sp.getInt(_fontKey) ?? kDefaultReadingFontIndex;
     } on Object {
       // 保持默认（跟随系统 + GitCode）
@@ -378,6 +381,7 @@ class AppPrefs extends ChangeNotifier {
     if (kReaderEngineKeys.contains(readerEngine)) {
       prefs._readerEngine = readerEngine;
     }
+    prefs._obsidianCompat = obsidianCompat;
     prefs._readingFontIndex = readingFontIndex;
     return _instance = prefs;
   }
@@ -695,5 +699,24 @@ class AppPrefs extends ChangeNotifier {
     _readerEngine = engine;
     notifyListeners();
     await _save(_readerEngineKey, engine);
+  }
+
+  // Obsidian 兼容（可选）：[[笔记]] 双链、![[图片]] 嵌入、行内 #标签，
+  // 以及标签页聚合行内标签。默认关闭，避免改变普通 Markdown 的显示。
+  bool? _obsidianCompat;
+  bool get obsidianCompat => _obsidianCompat ?? false;
+
+  Future<void> setObsidianCompat(bool v) async {
+    if (v == obsidianCompat) return;
+    _obsidianCompat = v;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setBool(_obsidianCompatKey, v);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
   }
 }

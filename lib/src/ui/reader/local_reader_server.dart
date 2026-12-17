@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../../books/book_site.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
+import '../../notes/obsidian_syntax.dart';
 import '../../utils/text_encoding.dart';
 
 /// Web 阅读器的本地只读 HTTP 服务。
@@ -32,7 +33,8 @@ class LocalReaderServer {
     this._token,
     this._repoRoot,
     this._document,
-    this._site, {
+    this._site,
+    this._obsidianCompat, {
     required String noteRelativePath,
   }) : _noteRelativePath = noteRelativePath,
        _noteDir = p.url.dirname(noteRelativePath) == '.'
@@ -44,6 +46,7 @@ class LocalReaderServer {
   final String _repoRoot;
   final _WebDocument? _document;
   final BookSite? _site;
+  final bool _obsidianCompat;
   final String _noteRelativePath;
   final String _noteDir;
 
@@ -161,11 +164,13 @@ class LocalReaderServer {
   static Future<LocalReaderServer> startBook({
     required String repoRoot,
     required BookSite site,
+    bool obsidianCompat = false,
   }) async {
     return _bind(
       repoRoot: repoRoot,
       site: site,
       noteRelativePath: site.initialPath,
+      obsidianCompat: obsidianCompat,
     );
   }
 
@@ -174,6 +179,7 @@ class LocalReaderServer {
     required String noteRelativePath,
     _WebDocument? document,
     BookSite? site,
+    bool obsidianCompat = false,
   }) async {
     final token = _randomToken();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -189,6 +195,7 @@ class LocalReaderServer {
       root,
       document,
       site,
+      obsidianCompat,
       noteRelativePath: noteRelativePath.replaceAll('\\', '/'),
     );
     server.listen(
@@ -434,6 +441,9 @@ class LocalReaderServer {
       var body = frontMatter.body;
       if (page.path.toLowerCase().endsWith('.mdx')) {
         body = stripMdxModuleSyntax(body);
+      }
+      if (_obsidianCompat) {
+        body = transformObsidianSyntax(body);
       }
       final text = _CachedBookText(
         modified: stat.modified,

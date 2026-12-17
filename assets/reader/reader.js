@@ -1458,6 +1458,8 @@
     var clean = window.DOMPurify.sanitize(template.innerHTML, {
       USE_PROFILES: { html: true, svg: true, svgFilters: true },
       ADD_ATTR: ['align', 'srcset', 'sizes', 'controls', 'poster', 'playsinline', 'open', 'target'],
+      // 默认 URI 白名单外加 Obsidian 兼容用的 pullread-tag: 站内链接。
+      ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|pullread-tag):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
       FORBID_TAGS: ['style', 'script', 'link', 'meta', 'base', 'form', 'object', 'embed', 'iframe'],
       FORBID_ATTR: ['srcdoc', 'formaction'],
       ALLOW_DATA_ATTR: false,

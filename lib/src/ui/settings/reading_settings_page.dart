@@ -51,6 +51,7 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     await _prefs.setCodeFoldThreshold(30);
     await _prefs.setRecentsLimit(5);
     await _prefs.setReaderEngine(AppPrefs.kReaderEngineWeb);
+    await _prefs.setObsidianCompat(false);
     if (!mounted) return;
     setState(() {
       _lineHeight = 1.75;
@@ -230,6 +231,19 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 subtitle: 'Markdown 折叠块未指定时默认展开',
                 value: _prefs.detailsExpanded,
                 onChanged: (v) => unawaited(_prefs.setDetailsExpanded(v)),
+              ),
+              SettingsSwitchTile(
+                anchor: 'obsidianCompat',
+                icon: Icons.link_outlined,
+                title: 'Obsidian 兼容',
+                subtitle: '支持 [[笔记]] 双链、![[图片]] 嵌入与行内 #标签',
+                value: _prefs.obsidianCompat,
+                onChanged: (v) => unawaited(_prefs.setObsidianCompat(v)),
+                help:
+                    '开启后，渲染时把 [[笔记]] / [[笔记|别名]] / [[笔记#标题]] '
+                    '转成站内链接，把 ![[图片.png]] 转成图片嵌入，行内 #标签 '
+                    '显示为可点击标签；标签页也会聚合正文里的行内 #标签。'
+                    '代码块、行内代码与原文源码不受影响。',
               ),
             ],
           ),

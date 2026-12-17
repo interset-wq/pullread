@@ -114,6 +114,14 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['折叠', '展开', 'details', '摘要'],
   ),
   SettingsEntry(
+    title: 'Obsidian 兼容',
+    section: '阅读行为',
+    target: SettingsTarget.reading,
+    anchor: 'obsidianCompat',
+    icon: Icons.link_outlined,
+    aliases: ['obsidian', '双链', 'wikilink', '嵌入', '行内标签', 'inline tag'],
+  ),
+  SettingsEntry(
     title: '代码字体',
     section: '代码块',
     target: SettingsTarget.reading,

@@ -21,6 +21,7 @@ import '../markdown_editor.dart';
 import '../markdown_viewer.dart';
 import '../open_note.dart';
 import '../repo_page.dart';
+import '../tag_page.dart';
 import 'local_reader_server.dart';
 import 'reader_controller.dart';
 import 'reader_nav.dart';
@@ -247,6 +248,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       final server = await LocalReaderServer.startBook(
         repoRoot: widget.repoRoot,
         site: site,
+        obsidianCompat: AppPrefs.instance?.obsidianCompat ?? false,
       );
       if (!mounted) {
         await server.close();
@@ -633,6 +635,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
       await _launchExternal(uri!);
       return;
     }
+    if (scheme == 'pullread-tag') {
+      final tag = decodeUriPathLenient(
+        raw.substring('pullread-tag:'.length),
+      );
+      if (tag.isNotEmpty) unawaited(_openTag(tag));
+      return;
+    }
     if (scheme.isNotEmpty || raw.startsWith('data:')) return;
 
     final target = _resolveRepoPath(raw);
@@ -707,6 +716,27 @@ class _WebReaderPageState extends State<WebReaderPage> {
     );
     if (!mounted) return;
     await openNoteFile(context, repoRoot: widget.repoRoot, note: note);
+  }
+
+  /// 打开标签页并预选指定标签（与首页标签页同一聚合口径：仓库 + 本地镜像）。
+  Future<void> _openTag(String tag) async {
+    final roots = <Directory>[Directory(widget.repoRoot)];
+    try {
+      for (final folder in await LocalFolderService.listFolders()) {
+        roots.add(await LocalFolderService.mirrorDir(folder.name));
+      }
+    } on Object {
+      // 镜像目录解析失败时只按当前仓库过滤
+    }
+    if (!mounted) return;
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => TagPage(roots: roots, initialTags: [tag]),
+        ),
+      ),
+    );
   }
 
   Future<void> _launchExternal(Uri uri) async {

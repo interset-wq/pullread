@@ -199,7 +199,9 @@ void main() {
       await bookRepo.delete(recursive: true);
     });
 
-    Future<(LocalReaderServer, BookSite)> startSite() async {
+    Future<(LocalReaderServer, BookSite)> startSite({
+      bool obsidianCompat = false,
+    }) async {
       final site = BookSite.fromOutline(
         outline: const BookOutline(
           rootPath: '',
@@ -217,6 +219,7 @@ void main() {
       final bookServer = await LocalReaderServer.startBook(
         repoRoot: bookRepo.path,
         site: site,
+        obsidianCompat: obsidianCompat,
       );
       return (bookServer, site);
     }
@@ -333,6 +336,25 @@ void main() {
         );
         final emptyJson = jsonDecode(emptyRes.body) as Map<String, dynamic>;
         expect(emptyJson['results'], isEmpty);
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('Obsidian 兼容开启时章节正文转换双链、嵌入与行内标签', () async {
+      await File(p.join(bookRepo.path, 'docs', 'ch1.md'))
+          .writeAsString('# 第一章\n\n[[第二章|别名]] ![[ch1.png]] #章节');
+      final (bookServer, _) = await startSite(obsidianCompat: true);
+      try {
+        final pageRes = await _get(
+          Uri.parse('${bookServer.origin}/api/page?path=docs/ch1.md'),
+        );
+        expect(pageRes.status, HttpStatus.ok);
+        final pageJson = jsonDecode(pageRes.body) as Map<String, dynamic>;
+        final markdown = pageJson['markdown'] as String;
+        expect(markdown, contains('[别名](%E7%AC%AC%E4%BA%8C%E7%AB%A0.md)'));
+        expect(markdown, contains('![ch1.png](ch1.png)'));
+        expect(markdown, contains('[#章节](pullread-tag:%E7%AB%A0%E8%8A%82)'));
       } finally {
         await bookServer.close();
       }

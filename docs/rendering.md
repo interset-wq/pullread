@@ -96,10 +96,18 @@ server is closed when the page is disposed.
    Front-matter `meta` (cover / author / date / description / tags) is inserted as a
    `.doc-meta` header built with `textContent` before the rendered body; relative
    cover paths resolve like body images and the header is excluded from in-text find.
-4. GFM alerts (`> [!NOTE]` …) are converted into colored callout cards after render.
-5. KaTeX auto-render covers inline `$…$` and block `$$…$$`; currency like `$100` is not
+4. Obsidian compatibility (`AppPrefs.obsidianCompat`, default off) is applied on the
+   Dart side before the Markdown reaches either engine: `[[note|alias]]` /
+   `[[note#heading]]` become standard relative links (with `.md` appended when
+   missing), `![[image.png]]` becomes a Markdown image, and inline `#tag` becomes a
+   `pullread-tag:<encoded>` link that opens the tag page. Fenced code, inline code,
+   `<pre>` blocks and `\[[` are preserved; raw source and editor content are untouched.
+   In the Web engine `pullread-tag:` is explicitly allowed by DOMPurify's URI regexp
+   and styled as a tag chip; both engines route clicks through their link bridge.
+5. GFM alerts (`> [!NOTE]` …) are converted into colored callout cards after render.
+6. KaTeX auto-render covers inline `$…$` and block `$$…$$`; currency like `$100` is not
    misdetected.
-6. Relative image/link targets are rewritten against the note directory, falling back
+7. Relative image/link targets are rewritten against the note directory, falling back
    to the repo root (`xlink:href` included). `<picture>` without `<img>` gets a fallback
    image; `<iframe>` becomes a link card.
 
@@ -127,7 +135,8 @@ server is closed when the page is disposed.
 DOMPurify runs on the rendered HTML with `SAFE_FOR_TEMPLATES`-style defaults plus a
 profile that keeps `style` attributes (README alignment/colors) but removes
 `script/style/link/meta/base`, `form`, `iframe`, event handlers and `javascript:`
-URLs. SVG markup is allowed for inline icons; Mermaid's SVG gets a separate DOMPurify
+URLs. The allowed URI regexp is DOMPurify's default plus `pullread-tag:` for inline
+Obsidian tags. SVG markup is allowed for inline icons; Mermaid's SVG gets a separate DOMPurify
 pass that additionally permits `style` and `foreignObject` (see Mermaid). Markdown-it
 never evaluates JSX, and the CSP blocks inline script even if something slipped
 through.
@@ -230,6 +239,8 @@ with `initialFindQuery`/`initialFraction`.
   `protectTableMathPipes()` before `MarkdownGenerator.buildWidgets`, lazy block layout
   with `AutoScrollTag` + contiguous heading slots, line height measured by
   `TextPainter`, mermaid via `mermaid_flutter` (fallback only), SVG via `SvgPicture`.
+  Obsidian compatibility is applied by `ReaderController` (the same transform as the
+  Web server's Pages reader), and `pullread-tag:` links open `TagPage` preselected.
 
 ## Code viewer
 
