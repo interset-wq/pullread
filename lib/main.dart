@@ -193,7 +193,7 @@ class _ReaderAppState extends State<ReaderApp> {
             ),
             themeMode: prefs.mode,
             builder: (context, child) => TapFeedbackRegion(
-              enabled: prefs.hapticFeedback,
+              enabled: prefs.tapFeedback,
               child: child ?? const SizedBox.shrink(),
             ),
             home: const HomePage(),

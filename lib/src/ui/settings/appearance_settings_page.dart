@@ -89,7 +89,7 @@ class AppearanceSettingsPage extends StatelessWidget {
   Future<void> _reset() async {
     await prefs.setMode(ThemeMode.system);
     await prefs.setAppIcon('book');
-    await prefs.setHapticFeedback(true);
+    await prefs.setTapFeedback(true);
   }
 
   @override
@@ -134,17 +134,18 @@ class AppearanceSettingsPage extends StatelessWidget {
             ),
           SettingsSection(
             title: '交互',
-            help: '开启后轻点按钮、列表项等界面元素会触发轻微振动；系统关闭触感反馈时可能无效果。',
+            help: '开启后轻点按钮、列表项等界面元素会触发明显振动并播放短提示音；'
+                '不依赖系统「触感反馈 / 点击音效」开关，静音模式或音量为 0 时声音可能不可用。',
             children: [
               SettingsSwitchTile(
-                anchor: 'hapticFeedback',
+                anchor: 'tapFeedback',
                 icon: Icons.vibration_outlined,
-                title: '点击振动反馈',
-                subtitle: '轻点按钮时轻微振动',
-                value: prefs.hapticFeedback,
+                title: '点击反馈',
+                subtitle: '轻点按钮时振动并播放提示音',
+                value: prefs.tapFeedback,
                 onChanged: (v) {
-                  unawaited(prefs.setHapticFeedback(v));
-                  if (v) TapFeedbackRegion.fire();
+                  unawaited(prefs.setTapFeedback(v));
+                  if (v) TapFeedback.fire();
                 },
               ),
             ],

@@ -126,6 +126,8 @@ flutter:
     - assets/icon/app_logo_arrow.png
     - assets/icon/app_logo_converge.png
     - assets/icon/app_logo_tray.png
+    # 点击反馈提示音（原生 SoundPool / AVAudioPlayer 播放）
+    - assets/sounds/
     # 实验性 Web 渲染阅读器：离线打包的 markdown-it/DOMPurify/KaTeX/
     # highlight.js 与阅读页 CSS/JS（不联网即可渲染）
     - assets/reader/

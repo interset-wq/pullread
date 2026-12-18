@@ -24,7 +24,7 @@ void main() {
     expect(prefs.treeMode, isFalse);
     expect(prefs.dirTags, isTrue);
     expect(prefs.searchHistory, isEmpty);
-    expect(prefs.hapticFeedback, isTrue);
+    expect(prefs.tapFeedback, isTrue);
   });
 
   test('clamps persisted values into safe ranges', () async {
@@ -124,19 +124,30 @@ void main() {
     expect(prefs.readerEngine, AppPrefs.kReaderEngineWeb);
   });
 
-  test('tap haptic feedback defaults on and persists', () async {
+  test('tap feedback defaults on, persists and migrates old key', () async {
     final prefs = await AppPrefs.load();
-    expect(prefs.hapticFeedback, isTrue);
+    expect(prefs.tapFeedback, isTrue);
 
-    await prefs.setHapticFeedback(false);
-    expect(prefs.hapticFeedback, isFalse);
+    await prefs.setTapFeedback(false);
+    expect(prefs.tapFeedback, isFalse);
 
     AppPrefs.resetForTest();
     final reloaded = await AppPrefs.load();
-    expect(reloaded.hapticFeedback, isFalse);
+    expect(reloaded.tapFeedback, isFalse);
 
-    await reloaded.setHapticFeedback(true);
-    expect(reloaded.hapticFeedback, isTrue);
+    await reloaded.setTapFeedback(true);
+    expect(reloaded.tapFeedback, isTrue);
+
+    // 旧版本写入的 hapticFeedback 键仍然生效，新键优先
+    SharedPreferences.setMockInitialValues({
+      'hapticFeedback': false,
+      'tapFeedback': true,
+    });
+    AppPrefs.resetForTest();
+    expect((await AppPrefs.load()).tapFeedback, isTrue);
+    SharedPreferences.setMockInitialValues({'hapticFeedback': false});
+    AppPrefs.resetForTest();
+    expect((await AppPrefs.load()).tapFeedback, isFalse);
   });
 
   test('obsidian compat defaults off and persists', () async {

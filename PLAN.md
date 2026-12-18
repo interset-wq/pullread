@@ -117,6 +117,7 @@
 | 首页溢出菜单去设置与页标题 | 完成 | `lib/src/ui/home_page.dart`、`lib/src/ui/books/books_home_page.dart`、`lib/src/ui/reader/reader_tabs_page.dart`、`test/widget_test.dart`、`PLAN.md` |
 | Web 代码块语言标签 | 完成 | `assets/reader/reader.js`、`assets/reader/reader.css`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
 | 点击振动反馈（可开关） | 完成 | `lib/src/ui/tap_feedback.dart`（新增）、`lib/main.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/appearance_settings_page.dart`、`lib/src/ui/settings/settings_page.dart`、`lib/src/ui/settings/settings_search.dart`、`test/tap_feedback_test.dart`（新增）、`test/app_prefs_test.dart`、`test/settings_page_test.dart`、`docs/style.md`、`README.md`、`PLAN.md` |
+| 点击反馈：明显振动与提示音 | 完成 | `assets/sounds/feedback_tap.wav`（新增）、`android/app/src/main/res/raw/feedback_tap.wav`（新增）、`android/app/src/main/AndroidManifest.xml`、`android/app/src/main/kotlin/com/intersetwq/pullread/MainActivity.kt`、`ios/Runner/AppDelegate.swift`、`pubspec.yaml`、`lib/src/ui/tap_feedback.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/appearance_settings_page.dart`、`lib/src/ui/settings/settings_search.dart`、`test/tap_feedback_test.dart`、`test/app_prefs_test.dart`、`test/settings_page_test.dart`、`docs/style.md`、`README.md`、`PLAN.md` |
 
 ## 6. 队列（按价值排序）
 
@@ -165,6 +166,12 @@
 
 ## 7. 最近完成
 
+- 2026-12-18：点击反馈升级为原生振动 + 提示音：新增 `app_feedback`
+  通道，Android 用 Vibrator 直接短振（32ms）并用 SoundPool 播放随包
+  提示音，iOS 用 UIImpactFeedbackGenerator + AVAudioPlayer；不再依赖
+  系统触感/点击音效开关，通道不可用时退回 Flutter 系统触感与点击音。
+  设置项改为「点击反馈」，偏好键迁移为 `tapFeedback`（兼容旧
+  `hapticFeedback`），补测试与文档。
 - 2026-12-18：点击振动反馈：应用根部全局监听单指轻点，触发
   `HapticFeedback.lightImpact()`（位移超过 `kTouchSlop`、按住超过 500ms、
   多指手势不触发）；偏好 `hapticFeedback` 默认开启并持久化，设置

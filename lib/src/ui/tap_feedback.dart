@@ -1,10 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// 全局点击触感反馈：在应用根部监听单指轻点，位移超过触摸阈值（滚动/
+/// 点击反馈触发：优先走原生 `app_feedback` 通道（Android SoundPool
+/// 提示音 + Vibrator 短振；iOS AVAudioPlayer 提示音 + UIImpactFeedbackGenerator），
+/// 不依赖系统「触感反馈 / 点击音效」开关；通道不可用时退回 Flutter 系统触感
+/// 与点击音。
+class TapFeedback {
+  const TapFeedback._();
+
+  static const MethodChannel channel = MethodChannel('app_feedback');
+
+  /// 触发一次点击反馈（振动 + 提示音，均不阻塞 UI）。
+  static void fire() {
+    unawaited(_fire());
+  }
+
+  static Future<void> _fire() async {
+    try {
+      await channel.invokeMethod<void>('tap');
+    } on Object {
+      unawaited(HapticFeedback.mediumImpact());
+      unawaited(SystemSound.play(SystemSoundType.click));
+    }
+  }
+}
+
+/// 全局点击反馈：在应用根部监听单指轻点，位移超过触摸阈值（滚动/
 /// 拖动）、按住过久（长按/选择）或出现多指时都不触发。是否启用由
-/// 偏好设置里的点击振动开关控制。
+/// 偏好设置里的点击反馈开关控制。
 class TapFeedbackRegion extends StatefulWidget {
   const TapFeedbackRegion({
     required this.enabled,
@@ -16,12 +42,8 @@ class TapFeedbackRegion extends StatefulWidget {
   final bool enabled;
   final Widget child;
 
-  /// 触发时的动作，默认写入系统轻触振动；测试可注入计数回调。
+  /// 触发时的动作，默认走 [TapFeedback.fire]；测试可注入计数回调。
   final VoidCallback? onTap;
-
-  static void fire() {
-    HapticFeedback.lightImpact();
-  }
 
   @override
   State<TapFeedbackRegion> createState() => _TapFeedbackRegionState();
@@ -72,7 +94,7 @@ class _TapFeedbackRegionState extends State<TapFeedbackRegion> {
     if (cancelled || start == null || downAt == null) return;
     if ((event.position - start).distance > kTouchSlop) return;
     if (event.timeStamp - downAt > _maxTapDuration) return;
-    (widget.onTap ?? TapFeedbackRegion.fire)();
+    (widget.onTap ?? TapFeedback.fire)();
   }
 
   void _handleCancel(PointerCancelEvent event) {

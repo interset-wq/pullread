@@ -54,17 +54,40 @@ void main() {
     expect(taps, 0, reason: '多指手势不应触发点击反馈');
   });
 
-  testWidgets('默认反馈通过 HapticFeedback.lightImpact 通道发出', (tester) async {
+  testWidgets('默认反馈优先走原生 app_feedback 通道', (tester) async {
     final calls = <MethodCall>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    messenger.setMockMethodCallHandler(TapFeedback.channel, (call) async {
       calls.add(call);
       return null;
     });
     addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      () => messenger.setMockMethodCallHandler(TapFeedback.channel, null),
     );
+
+    await tester.pumpWidget(host(enabled: true));
+    await tester.tapAt(const Offset(100, 100));
+    await tester.pump();
+
+    expect(calls.map((c) => c.method), ['tap']);
+  });
+
+  testWidgets('原生通道不可用时退回系统触感与点击音', (tester) async {
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(TapFeedback.channel, (call) async {
+      throw MissingPluginException('no native handler');
+    });
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(TapFeedback.channel, null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
 
     await tester.pumpWidget(host(enabled: true));
     await tester.tapAt(const Offset(100, 100));
@@ -74,6 +97,12 @@ void main() {
         .where((c) => c.method == 'HapticFeedback.vibrate')
         .toList();
     expect(haptics, hasLength(1));
-    expect(haptics.single.arguments, 'HapticFeedbackType.lightImpact');
+    expect(haptics.single.arguments, 'HapticFeedbackType.mediumImpact');
+    expect(
+      calls
+          .where((c) => c.method == 'SystemSound.play')
+          .map((c) => c.arguments),
+      ['SystemSoundType.click'],
+    );
   });
 }

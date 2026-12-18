@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 点击反馈：直接调用 Vibrator 触发短振（不依赖系统触感开关） -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- 导出长图存相册（gal）：API <= 29 需要旧版存储权限 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
                  android:maxSdkVersion="29" />
