@@ -141,7 +141,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
-              body: ReaderPane(note: note, repoRoot: temp.path, embedded: true),
+              body: ReaderPane(note: note, repoRoot: temp.path),
             ),
           ),
         );
