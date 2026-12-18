@@ -9,12 +9,16 @@ import '../../books/user_books.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 
-/// 创建 / 编辑用户电子书：章节顺序由用户确定，保存在 `.meta`，不写回仓库。
+/// 创建 / 编辑用户电子书：编辑器就是目录树本身。
 ///
-/// 章节来源两种：
-/// - 手动添加：从来源的全部 Markdown 文件里多选；
-/// - 自动扫描：一键收集 `docs/`、`doc/` 等文档目录下的 Markdown（自然排序），
-///   之后仍由用户拖动调整顺序、增删章节。
+/// 操作逻辑（所见即所得）：
+/// - 打开即生成目录：现有大纲（sidebar / SUMMARY / docsify）优先导入，
+///   没有则按自然顺序生成整仓库初稿；
+/// - 每行一个章节：点标题行内改名，⋮ 菜单上移/下移/升级/降级/删除，
+///   拖拽同样可排序；
+/// - 右下角 +：从全部 Markdown 文件挑选，插入到选中章节之后；
+/// - 改动即保存：没有保存按钮，每次操作直接写回 `.meta` 并同步
+///   sidebar 文件，退出即完成。
 class BookEditorPage extends StatefulWidget {
   const BookEditorPage({
     required this.sources,
@@ -110,16 +114,14 @@ class _BookEditorPageState extends State<BookEditorPage> {
   List<NoteFile> _files = const [];
   bool _loadingFiles = false;
 
+  /// 当前选中的章节下标：新添加的章节插入到它之后；未选中则追加末尾。
+  int? _selectedIndex;
+
   Directory? _firstSource() =>
       widget.sources.isEmpty ? null : widget.sources.first;
 
   static String _sourceName(Directory source) =>
       source.path.split(RegExp(r'[\\/]')).last;
-
-  bool get _canSave =>
-      _source != null &&
-      _titleController.text.trim().isNotEmpty &&
-      _chapters.isNotEmpty;
 
   @override
   void initState() {
@@ -159,10 +161,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
       _files = files;
       _loadingFiles = false;
     });
-    // 新建书单且未添加章节时的自动填充，优先级从高到低：
-    // 1. 导入现有大纲（SUMMARY / _sidebar / docsify 路由侧边栏 / 目录推断，
-    //    即 docsify 仓库「直接生成」的路径），章节顺序与层级原样保留；
-    // 2. 自动扫描 docs/doc；笔记类仓库（md 不在文档目录）自动回退整仓库。
+    // 新建书单且未添加章节时的自动生成，优先级从高到低：
+    // 1. 导入现有大纲（SUMMARY / _sidebar / docsify 路由侧边栏）；
+    // 2. 整仓库自然排序生成初稿。两者都不需要用户选范围。
     if (widget.book == null && _chapters.isEmpty) {
       final outline = BookOutlineReader.read(source.path, '', files);
       if (outline != null && outline.source != BookOutlineSource.user) {
@@ -179,80 +180,181 @@ class _BookEditorPageState extends State<BookEditorPage> {
         if (!_titleTouched) {
           setState(() => _titleController.text = outline.title);
         }
+        _persist();
         return;
       }
-      var scanned = _scanDocDirs();
-      if (scanned.isEmpty && _hasAnyMarkdown) {
-        _scanDir = '';
-        scanned = _scanDocDirs();
-      }
-      if (scanned.isNotEmpty && mounted && _source == source) {
-        setState(() => _chapters.addAll(scanned));
+      final draft = BookEditorPage.scanChapters(_files, '');
+      if (draft.isNotEmpty && mounted && _source == source) {
+        setState(() => _chapters.addAll(draft));
+        _persist();
       }
     }
   }
 
-  bool get _hasAnyMarkdown =>
-      _files.any((file) => BookEditorPage.isMarkdown(file.relativePath));
-
-  /// 扫描范围：null = 默认 docs/doc；'' = 整个仓库；其他 = 一级目录前缀。
-  String? _scanDir;
-
-  List<UserChapter> _scanDocDirs() =>
-      BookEditorPage.scanChapters(_files, _scanDir);
-
-  /// 可选的扫描范围：一级目录（含 Markdown 文件的），去掉 docs/doc
-  /// 单列（它们属于默认范围）。
-  List<String> _scanDirOptions() {
-    final dirs = <String>{};
-    for (final file in _files) {
-      final path = file.relativePath.replaceAll('\\', '/');
-      final slash = path.indexOf('/');
-      if (slash <= 0) continue;
-      final top = path.substring(0, slash);
-      final lower = top.toLowerCase();
-      if (lower == 'docs' || lower == 'doc') continue;
-      dirs.add(top);
+  /// 改动即保存：每次章节/书名操作后自动写回 `.meta` 并同步 sidebar
+  /// 文件；失败仅提示，不阻塞继续编辑。
+  Future<void> _persist() async {
+    final source = _source;
+    if (source == null) return;
+    if (_titleController.text.trim().isEmpty) return;
+    final books = [...UserBookStore.read(source.path)];
+    final seen = <String>{};
+    final chapters = [
+      for (final chapter in _chapters)
+        if (seen.add(chapter.path)) chapter,
+    ];
+    final book = UserBook(
+      id: _editId ??= DateTime.now().microsecondsSinceEpoch.toString(),
+      title: _titleController.text.trim(),
+      // 编辑时保留原书根；新建默认仓库根，避免保存后书单被移到别的根。
+      rootPath: widget.book?.rootPath ?? '',
+      chapters: chapters,
+    );
+    books.removeWhere((b) => b.id == book.id);
+    books.add(book);
+    if (!UserBookStore.save(source.path, books)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('保存失败：书单文件无法写入')));
+      }
     }
-    return dirs.toList()..sort(compareNatural);
   }
 
-  Future<void> _addChaptersManually() async {
+  void _moveChapter(int index, int delta) {
+    final target = index + delta;
+    if (target < 0 || target >= _chapters.length) return;
+    setState(() {
+      final chapter = _chapters.removeAt(index);
+      _chapters.insert(target, chapter);
+      _selectedIndex = target;
+    });
+    _persist();
+  }
+
+  /// 升级/降级 = 调整缩进层级（sidebar 里的层级），最小 0。
+  void _changeDepth(int index, int delta) {
+    setState(() {
+      final chapter = _chapters[index];
+      _chapters[index] = UserChapter(
+        path: chapter.path,
+        title: chapter.title,
+        depth: (chapter.depth + delta).clamp(0, 8),
+      );
+      _selectedIndex = index;
+    });
+    _persist();
+  }
+
+  void _removeChapter(int index) {
+    setState(() => _chapters.removeAt(index));
+    _persist();
+  }
+
+  void _renameChapter(int index) {
+    final chapter = _chapters[index];
+    final controller = TextEditingController(text: chapter.title);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('重命名章节'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          onSubmitted: (_) => Navigator.pop(dialogContext),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    ).then((_) {
+      final title = controller.text.trim();
+      if (title.isEmpty || title == chapter.title) return;
+      if (!mounted) return;
+      setState(() {
+        _chapters[index] = UserChapter(
+          path: chapter.path,
+          title: title,
+          depth: chapter.depth,
+        );
+      });
+      _persist();
+    });
+  }
+
+  /// 添加章节：从全部 Markdown 文件里挑（带搜索、已入书标记），
+  /// 插入到选中章节之后；未选中则追加末尾。
+  Future<void> _addChapters() async {
     if (_files.isEmpty) return;
-    final existing = _chapters.map((c) => c.path).toSet();
-    final selected = await showDialog<Set<String>>(
+    final inBook = _chapters.map((c) => c.path).toSet();
+    final candidates = [
+      for (final file in _files)
+        if (BookEditorPage.isMarkdown(file.relativePath))
+          file.relativePath.replaceAll('\\', '/'),
+    ];
+    if (candidates.isEmpty) return;
+    final picked = await showDialog<List<String>>(
       context: context,
       builder: (dialogContext) {
-        final picked = <String>{};
+        final selected = <String>[];
+        var query = '';
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: const Text('添加章节'),
             content: SizedBox(
               width: 480,
               height: 420,
-              child: ListView.builder(
-                itemCount: _files.length,
-                itemBuilder: (context, i) {
-                  final file = _files[i];
-                  final path = file.relativePath.replaceAll('\\', '/');
-                  final value = !existing.contains(path);
-                  return CheckboxListTile(
-                    value: picked.contains(path),
-                    onChanged: value
-                        ? (checked) => setDialogState(() {
-                            checked == true
-                                ? picked.add(path)
-                                : picked.remove(path);
-                          })
-                        : null,
-                    dense: true,
-                    title: Text(
-                      path,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              child: Column(
+                children: [
+                  TextField(
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: '搜索文件',
+                      isDense: true,
+                      border: OutlineInputBorder(),
                     ),
-                  );
-                },
+                    onChanged: (value) =>
+                        setDialogState(() => query = value.trim().toLowerCase()),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: candidates.length,
+                      itemBuilder: (context, i) {
+                        final path = candidates[i];
+                        if (query.isNotEmpty &&
+                            !path.toLowerCase().contains(query)) {
+                          return const SizedBox.shrink();
+                        }
+                        final added = inBook.contains(path);
+                        return CheckboxListTile(
+                          dense: true,
+                          value: selected.contains(path) || added,
+                          // 已在书里的文件不能再选（避免重复章节）
+                          onChanged: added
+                              ? null
+                              : (checked) => setDialogState(() {
+                                  checked == true
+                                      ? selected.add(path)
+                                      : selected.remove(path);
+                                }),
+                          title: Text(
+                            path,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
             actions: [
@@ -261,25 +363,33 @@ class _BookEditorPageState extends State<BookEditorPage> {
                 child: const Text('取消'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, picked),
-                child: const Text('添加'),
+                onPressed: selected.isEmpty
+                    ? null
+                    : () => Navigator.pop(dialogContext, selected),
+                child: Text('添加 ${selected.length} 章'),
               ),
             ],
           ),
         );
       },
     );
-    if (selected == null || selected.isEmpty) return;
+    if (picked == null || picked.isEmpty) return;
     setState(() {
-      for (final path in selected) {
-        _chapters.add(
+      var at = _selectedIndex == null
+          ? _chapters.length
+          : (_selectedIndex! + 1).clamp(0, _chapters.length);
+      for (final path in picked) {
+        _chapters.insert(
+          at++,
           UserChapter(
             path: path,
             title: BookEditorPage.chapterTitleForPath(path),
           ),
         );
       }
+      _selectedIndex = at - 1;
     });
+    _persist();
   }
 
   /// 删除整本电子书：确认后从 `.meta` 移除并返回列表页。
@@ -368,71 +478,42 @@ class _BookEditorPageState extends State<BookEditorPage> {
     );
   }
 
-  Future<void> _save() async {
-    final source = _source;
-    if (source == null || !_canSave) return;
-    final books = [...UserBookStore.read(source.path)];
-    final seen = <String>{};
-    final chapters = [
-      for (final chapter in _chapters)
-        if (seen.add(chapter.path)) chapter,
-    ];
-    final book = UserBook(
-      id: _editId ??= DateTime.now().microsecondsSinceEpoch.toString(),
-      title: _titleController.text.trim(),
-      // 编辑时保留原书根；新建默认仓库根，避免保存后书单被移到别的根。
-      rootPath: widget.book?.rootPath ?? '',
-      chapters: chapters,
-    );
-    books.removeWhere((b) => b.id == book.id);
-    books.add(book);
-    if (!UserBookStore.save(source.path, books)) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('保存失败：书单文件无法写入')));
-      return;
-    }
-    if (mounted) {
-      // sidebar 文件随保存自动更新（.meta/user_books/<来源名>.<id>.sidebar.md）
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已保存，目录文件 _sidebar.md 已同步')));
-      Navigator.pop(context, book);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final editing = widget.book != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(editing ? '编辑电子书' : '创建电子书'),
-        actions: [
-          if (editing)
+    return PopScope(
+      canPop: true,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(editing ? '编辑电子书' : '创建电子书'),
+          actions: [
+            if (editing)
+              IconButton(
+                tooltip: '删除电子书',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: _deleteBook,
+              ),
             IconButton(
-              tooltip: '删除电子书',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _deleteBook,
+              tooltip: '查看目录文件',
+              icon: const Icon(Icons.description_outlined),
+              onPressed: _chapters.isEmpty ? null : _showSidebarDialog,
             ),
-          IconButton(
-            tooltip: '查看目录文件',
-            icon: const Icon(Icons.description_outlined),
-            onPressed: _chapters.isEmpty ? null : _showSidebarDialog,
-          ),
-          IconButton(
-            tooltip: '保存',
-            icon: const Icon(Icons.check),
-            onPressed: _canSave ? _save : null,
-          ),
-        ],
+          ],
+        ),
+        body: widget.sources.isEmpty
+            ? const Center(child: Text('还没有可用的仓库或本地文件夹'))
+            : _buildBody(),
+        floatingActionButton: FloatingActionButton(
+          heroTag: 'book-editor-add',
+          tooltip: '添加章节',
+          onPressed: _files.isEmpty ? null : _addChapters,
+          child: const Icon(Icons.add),
+        ),
       ),
-      body: widget.sources.isEmpty
-          ? const Center(child: Text('还没有可用的仓库或本地文件夹'))
-          : _buildBody(theme),
     );
   }
 
-  Widget _buildBody(ThemeData theme) {
+  Widget _buildBody() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -441,12 +522,12 @@ class _BookEditorPageState extends State<BookEditorPage> {
           child: TextField(
             controller: _titleController,
             decoration: const InputDecoration(
-              labelText: '书名（默认取来源名，可修改）',
+              labelText: '书名',
               border: OutlineInputBorder(),
             ),
             onChanged: (_) {
               _titleTouched = true;
-              setState(() {});
+              _persist();
             },
           ),
         ),
@@ -474,12 +555,10 @@ class _BookEditorPageState extends State<BookEditorPage> {
                 setState(() {
                   _source = value;
                   _files = const [];
-                  // 扫描范围是上一个来源的一级目录；保留会让 Dropdown
-                  // 的值不在新选项里直接触发断言，也会扫错目录。
-                  _scanDir = null;
-                  // 新建时切换来源必须清空已扫章节：章节路径相对来源根，
+                  // 新建时切换来源必须清空已有章节：章节路径相对来源根，
                   // 混入其他来源的路径会在读取时被当缺失章节全部过滤
                   if (widget.book == null) _chapters.clear();
+                  _selectedIndex = null;
                 });
                 // 未手动改过书名时跟随来源名，减少一次输入
                 if (value != null && !_titleTouched) {
@@ -490,99 +569,116 @@ class _BookEditorPageState extends State<BookEditorPage> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              DropdownButton<String?>(
-                value: _scanDir,
-                underline: const SizedBox.shrink(),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('默认（docs/doc）'),
-                  ),
-                  const DropdownMenuItem(value: '', child: Text('整个仓库')),
-                  for (final dir in _scanDirOptions())
-                    DropdownMenuItem(value: dir, child: Text(dir)),
-                ],
-                onChanged: (value) => setState(() => _scanDir = value),
-              ),
-              OutlinedButton.icon(
-                onPressed: _loadingFiles || _files.isEmpty
-                    ? null
-                    : () => setState(() {
-                        _chapters
-                          ..clear()
-                          ..addAll(_scanDocDirs());
-                      }),
-                icon: const Icon(Icons.auto_stories_outlined),
-                label: const Text('按此范围扫描'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _loadingFiles || _files.isEmpty
-                    ? null
-                    : _addChaptersManually,
-                icon: const Icon(Icons.playlist_add),
-                label: const Text('手动添加'),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Text(
             _loadingFiles
                 ? '正在读取文件列表…'
                 : _files.isEmpty
                 ? '来源里没有 Markdown 文件'
-                : '共 ${_chapters.length} 章，长按拖动调整顺序',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+                : '共 ${_chapters.length} 章 · 点标题改名，⋮ 调整顺序与层级',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
         Expanded(
-          child: ReorderableListView.builder(
-            // 只通过默认拖拽柄拖动，列表本身保留滚动（整行拖拽会吃掉滑动）
-            buildDefaultDragHandles: true,
-            padding: const EdgeInsets.only(bottom: 24),
-            itemCount: _chapters.length,
-            onReorderItem: (oldIndex, newIndex) {
-              setState(() {
-                final chapter = _chapters.removeAt(oldIndex);
-                _chapters.insert(newIndex, chapter);
-              });
-            },
-            itemBuilder: (context, i) {
-              final chapter = _chapters[i];
-              return ListTile(
-                // key 只挂路径：混入下标会让拖拽排序时 key 随位置变化，
-                // Element 复用错乱导致拖动跳行
-                key: ValueKey('chapter-${chapter.path}'),
-                dense: true,
-                title: Text(
-                  chapter.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          child: _chapters.isEmpty
+              ? const Center(child: Text('目录还没有章节，点 + 添加'))
+              : ReorderableListView.builder(
+                  // 只通过默认拖拽柄拖动，列表本身保留滚动（整行拖拽会吃掉滑动）
+                  buildDefaultDragHandles: true,
+                  padding: const EdgeInsets.only(bottom: 88),
+                  itemCount: _chapters.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    setState(() {
+                      if (newIndex > oldIndex) newIndex -= 1;
+                      final chapter = _chapters.removeAt(oldIndex);
+                      _chapters.insert(newIndex, chapter);
+                      _selectedIndex = newIndex;
+                    });
+                    _persist();
+                  },
+                  itemBuilder: (context, i) {
+                    final chapter = _chapters[i];
+                    final selected = _selectedIndex == i;
+                    return Container(
+                      // key 只挂路径：混入下标会让拖拽排序时 key 随位置变化，
+                      // Element 复用错乱导致拖动跳行
+                      key: ValueKey('chapter-${chapter.path}-$i'),
+                      color: selected
+                          ? Theme.of(context).colorScheme.primaryContainer
+                                .withAlpha(60)
+                          : null,
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.only(left: 8 + chapter.depth * 20.0),
+                        title: Text(
+                          chapter.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          chapter.path,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => setState(() => _selectedIndex = i),
+                        trailing: PopupMenuButton<String>(
+                          tooltip: '章节操作',
+                          icon: const Icon(Icons.more_vert, size: 20),
+                          onSelected: (value) {
+                            switch (value) {
+                              case 'up':
+                                _moveChapter(i, -1);
+                              case 'down':
+                                _moveChapter(i, 1);
+                              case 'promote':
+                                _changeDepth(i, -1);
+                              case 'demote':
+                                _changeDepth(i, 1);
+                              case 'rename':
+                                _renameChapter(i);
+                              case 'remove':
+                                _removeChapter(i);
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(
+                              value: 'up',
+                              child: Text('上移'),
+                            ),
+                            PopupMenuItem(
+                              value: 'down',
+                              child: Text('下移'),
+                            ),
+                            PopupMenuDivider(),
+                            PopupMenuItem(
+                              value: 'promote',
+                              child: Text('升级（减少缩进）'),
+                            ),
+                            PopupMenuItem(
+                              value: 'demote',
+                              child: Text('降级（增加缩进）'),
+                            ),
+                            PopupMenuDivider(),
+                            PopupMenuItem(
+                              value: 'rename',
+                              child: Text('重命名'),
+                            ),
+                            PopupMenuItem(
+                              value: 'remove',
+                              child: Text('删除'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                subtitle: Text(
-                  chapter.path,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: IconButton(
-                  tooltip: '移除',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(() => _chapters.removeAt(i)),
-                ),
-              );
-            },
-          ),
         ),
       ],
     );
   }
 }
+

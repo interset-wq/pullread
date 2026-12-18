@@ -47,4 +47,15 @@ void main() {
     expect(chapters.map((c) => c.path), ['chapter2.md', 'chapter10.md']);
     expect(chapters.map((c) => c.depth), [0, 0]);
   });
+
+  test('docs first draft maps subdirectory depth for tree indent', () {
+    final chapters = BookEditorPage.scanChapters([
+      _note('docs/intro.md'),
+      _note('docs/part1/ch1.md'),
+      _note('docs/part1/ch2/README.md'),
+    ], '');
+
+    expect(chapters.map((c) => c.depth), [1, 2, 3]);
+    expect(chapters.map((c) => c.title), ['intro', 'ch1', 'ch2']);
+  });
 }
