@@ -675,7 +675,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final missing = _missingPaths.contains(chapter.path);
     return Dismissible(
       key: ValueKey('toc-row-${chapter.path}'),
-      // 右滑降级（行保留），左滑删除
+      // 右滑降级、左滑升级（行都保留）；删除走 ⋮ 菜单
       background: _swipeBackground(
         tokens,
         Icons.format_indent_increase,
@@ -685,18 +685,18 @@ class _BookReaderPageState extends State<BookReaderPage> {
       ),
       secondaryBackground: _swipeBackground(
         tokens,
-        Icons.delete_outline,
-        '删除',
-        tokens.red,
+        Icons.format_indent_decrease,
+        '升级',
+        tokens.green,
         Alignment.centerRight,
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
           _editChapterAt(index, 'demote');
-          return false;
+        } else {
+          _editChapterAt(index, 'promote');
         }
-        _editChapterAt(index, 'remove');
-        return true;
+        return false;
       },
       child: InkWell(
       onTap: () => _openChapter(outline, index),
