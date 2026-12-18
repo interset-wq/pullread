@@ -97,11 +97,14 @@ void main() {
     expect(script.body, contains('decorateCodeCopy'));
     expect(script.body, contains("type: 'copy'"));
     expect(script.body, contains("button.className = 'code-copy'"));
+    expect(script.body, contains("lang.className = 'code-lang'"));
+    expect(script.body, contains("language ? ' language-'"));
 
     final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
     expect(css.status, HttpStatus.ok);
     expect(css.body, contains('.code-copy-wrap'));
     expect(css.body, contains('.code-copy'));
+    expect(css.body, contains('.code-lang'));
   });
 
   test('返回当前笔记正文与相对路径基准地址', () async {

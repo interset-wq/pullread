@@ -168,7 +168,9 @@
           /* 落到纯文本 */
         }
       }
-      return '<pre class="hljs"><code class="hljs">' +
+      // 未收录语言同样保留围栏声明的语言 class，供左上角语言标签展示。
+      return '<pre class="hljs"><code class="hljs' +
+        (language ? ' language-' + escapeHtml(language) : '') + '">' +
         escapeHtml(str) + '</code></pre>';
     },
   });
@@ -322,10 +324,23 @@
       var source = code.textContent || '';
       if (!source.trim()) return;
       var isMermaid = code.classList.contains('language-mermaid');
+      var language = 'text';
+      for (var i = 0; i < code.classList.length; i++) {
+        var cls = code.classList[i];
+        if (cls.indexOf('language-') === 0 && cls.length > 9) {
+          language = cls.slice(9);
+          break;
+        }
+      }
       var wrap = document.createElement('div');
       wrap.className = 'code-copy-wrap';
       pre.parentNode.insertBefore(wrap, pre);
       wrap.appendChild(pre);
+
+      var lang = document.createElement('span');
+      lang.className = 'code-lang';
+      lang.textContent = language;
+      wrap.appendChild(lang);
 
       var label = isMermaid ? '复制源码' : '复制';
       var button = document.createElement('button');

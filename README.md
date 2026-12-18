@@ -76,7 +76,7 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
   金额（`$100`）不误判
 - **代码高亮**：highlight.js，190+ 语言（含 Dart、Dockerfile、Nginx、PowerShell、
   Groovy、CMake、protobuf、Elixir、Scala、Haskell、Julia 等常见 CDN 版本缺失的语言），
-  一键复制
+  代码块左上角显示语言、一键复制
 - **Mermaid**：随包内置 `mermaid@10.9.8`，遇到围栏按需懒加载并渲染（深/浅色主题
   自动切换、切换主题重绘）；加载或语法失败时保留源码并给出提示，不依赖 CDN；
   代码块与图表右上角均可一键复制源码（Web 引擎经 Flutter 剪贴板桥）

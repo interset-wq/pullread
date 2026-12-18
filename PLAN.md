@@ -115,6 +115,7 @@
 | 最近阅读移入设置 | 完成 | `lib/src/ui/home_page.dart`、`lib/src/ui/home_feed.dart`、`lib/src/ui/settings/settings_page.dart`、`lib/src/ui/settings/recent_settings_page.dart`（新增）、`lib/src/ui/settings/reading_settings_page.dart`、`lib/src/ui/settings/settings_search.dart`、`test/home_redesign_test.dart`、`test/settings_page_test.dart`、`test/recent_settings_page_test.dart`（新增）、`README.md`、`docs/reading.md`、`PLAN.md` |
 | 最近阅读容量固定 30 | 完成 | `lib/src/ui/settings/recent_settings_page.dart`、`lib/src/ui/settings/settings_page.dart`、`lib/src/ui/settings/settings_search.dart`、`lib/src/ui/reader/reader_controller.dart`、`lib/src/git/repo_meta.dart`、`lib/src/theme/app_prefs.dart`、`test/app_prefs_test.dart`、`test/recent_settings_page_test.dart`、`test/settings_page_test.dart`、`test/repo_meta_recents_test.dart`、`docs/reading.md`、`PLAN.md` |
 | 首页溢出菜单去设置与页标题 | 完成 | `lib/src/ui/home_page.dart`、`lib/src/ui/books/books_home_page.dart`、`lib/src/ui/reader/reader_tabs_page.dart`、`test/widget_test.dart`、`PLAN.md` |
+| Web 代码块语言标签 | 完成 | `assets/reader/reader.js`、`assets/reader/reader.css`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
 
 ## 6. 队列（按价值排序）
 
@@ -163,6 +164,9 @@
 
 ## 7. 最近完成
 
+- 2026-12-18：Web 阅读器代码块左上角显示语言标签（未声明语言显示 `text`，
+  未收录语言保留围栏声明的名称；Mermaid 源码在提示条期间不重复显示，渲染成功
+  后显示 `mermaid`）；补服务器测试与文档。
 - 2026-12-18：首页「更多」菜单移除重复的「设置」入口（设置已有底部 tab）；
   「电子书」与「多开」tab 补上页面标题，并补充 Widget 测试。
 - 2026-12-18：最近阅读页移除「显示」区与条数滑杆，容量固定为 30 条：

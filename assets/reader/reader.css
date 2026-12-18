@@ -314,6 +314,32 @@ pre.mermaid-source::before {
   padding-top: 40px;
 }
 
+/* 代码块左上角语言标签：不随代码横滚；Mermaid 源码显示提示条时不重复展示。 */
+.code-lang {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  max-width: calc(100% - 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, SF Mono, Menlo,
+    Consolas, "Liberation Mono", monospace;
+  font-size: 0.72em;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.code-copy-wrap > pre.mermaid-source:not(.mermaid-rendered) ~ .code-lang {
+  display: none;
+}
+
 .code-copy {
   position: absolute;
   top: 6px;

@@ -96,7 +96,9 @@ server is closed when the page is disposed.
 3. Fenced code is highlighted by highlight.js with the fence language; unknown
    languages fall back to plain `<pre>`, and `mermaid` fences start as labeled source
    blocks that are replaced by rendered diagrams (see Mermaid below). Every code block
-   and Mermaid diagram carries a top-right copy button; the click posts a `copy`
+   and Mermaid diagram carries a top-right copy button and a top-left language
+   label (fence language, or `text` when omitted; unknown languages keep their
+   declared label); the click posts a `copy`
    message over the JS bridge and Flutter writes the system clipboard, because
    `navigator.clipboard` is not available in every system WebView.
    Front-matter `meta` (cover / author / date / description / tags) is inserted as a
