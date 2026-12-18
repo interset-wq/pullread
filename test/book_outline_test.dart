@@ -252,4 +252,81 @@ void main() {
       expect(roots.first.source, BookOutlineSource.manifest);
     });
   });
+
+  group('docsify', () {
+    test('#/ 路由链接对照真实文件解析', () {
+      final chapters = BookOutlineReader.parseOutlineMarkdown(
+        '''
+- [首页](#/)
+- [指南](#/guide/intro)
+- [进阶](#/guide/advanced/)
+- [附录](#/appendix)
+''',
+        rootPath: '',
+        existing: {
+          'index.md',
+          'guide/intro.md',
+          'guide/advanced/README.md',
+          'appendix/index.md',
+        },
+      );
+      expect(chapters.map((c) => c.path), [
+        'index.md',
+        'guide/intro.md',
+        'guide/advanced/README.md',
+        'appendix/index.md',
+      ]);
+    });
+
+    test('无 existing 时 #/ 路由按 .md 兜底', () {
+      final chapters = BookOutlineReader.parseOutlineMarkdown(
+        '- [指南](#/guide/intro)\n',
+        rootPath: 'docs',
+      );
+      expect(chapters.map((c) => c.path), ['docs/guide/intro.md']);
+    });
+
+    test('解析 \$docsify 的 loadSidebar 与 homepage', () {
+      final config = DocsifyConfig.parse('''
+<script>
+window.\$docsify = {
+  loadSidebar: 'sidebar.md',
+  homepage: 'home.md',
+  subMaxLevel: 3
+}
+</script>
+''');
+      expect(config, isNotNull);
+      expect(config!.sidebarFile, 'sidebar.md');
+      expect(config.homepage, 'home.md');
+    });
+
+    test('默认 loadSidebar 与无配置', () {
+      expect(
+        DocsifyConfig.parse('<script>window.\$docsify={loadSidebar:true}</script>')
+            ?.sidebarFile,
+        '_sidebar.md',
+      );
+      expect(DocsifyConfig.parse('<html></html>'), isNull);
+    });
+
+    test('loadSidebar 自定义文件名参与大纲读取', () {
+      write('index.html', '<script>window.\$docsify={loadSidebar:' "'toc.md'" '}</script>');
+      write('toc.md', '- [第一章](#/ch1)\n- [第二章](#/ch2)\n');
+      final files = [_note('ch1.md'), _note('ch2.md')];
+      final outline = BookOutlineReader.read(temp.path, '', files);
+      expect(outline, isNotNull);
+      expect(outline!.source, BookOutlineSource.sidebar);
+      expect(outline.chapters.map((c) => c.path), ['ch1.md', 'ch2.md']);
+    });
+
+    test('docsify 仓库的目录纳入书根发现', () {
+      write('index.html', '<script>window.\$docsify={loadSidebar:true}</script>');
+      write('guide/_sidebar.md', '- [用法](usage.md)\n');
+      final files = [_note('README.md'), _note('guide/usage.md'), _note('guide/_sidebar.md')];
+      final roots = BookOutlineReader.discover(temp.path, files);
+      expect(roots.map((r) => r.path), contains('guide'));
+      expect(roots.first.chapterCount, 1);
+    });
+  });
 }

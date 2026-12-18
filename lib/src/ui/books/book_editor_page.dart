@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../books/book.dart';
+import '../../books/book_outline.dart';
 import '../../books/user_books.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
@@ -156,9 +158,28 @@ class _BookEditorPageState extends State<BookEditorPage> {
       _files = files;
       _loadingFiles = false;
     });
-    // 自动扫描为主：新建书单且未添加章节时，先扫 docs/doc；笔记类仓库
-    // （md 不在文档目录）自动回退整仓库，用户零操作即可建书
+    // 新建书单且未添加章节时的自动填充，优先级从高到低：
+    // 1. 导入现有大纲（SUMMARY / _sidebar / docsify 路由侧边栏 / 目录推断，
+    //    即 docsify 仓库「直接生成」的路径），章节顺序与层级原样保留；
+    // 2. 自动扫描 docs/doc；笔记类仓库（md 不在文档目录）自动回退整仓库。
     if (widget.book == null && _chapters.isEmpty) {
+      final outline = BookOutlineReader.read(source.path, '', files);
+      if (outline != null && outline.source != BookOutlineSource.user) {
+        setState(() {
+          _chapters.addAll([
+            for (final chapter in outline.chapters)
+              UserChapter(
+                path: chapter.path,
+                title: chapter.title,
+                depth: chapter.depth,
+              ),
+          ]);
+        });
+        if (!_titleTouched) {
+          setState(() => _titleController.text = outline.title);
+        }
+        return;
+      }
       var scanned = _scanDocDirs();
       if (scanned.isEmpty && _hasAnyMarkdown) {
         _scanDir = '';

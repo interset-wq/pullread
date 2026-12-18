@@ -7,6 +7,39 @@ import '../utils/uri_text.dart';
 import 'book.dart';
 import 'user_books.dart';
 
+/// docsify 仓库的 `$docsify` 内联配置（index.html `<script>` 里的
+/// JS 对象字面量）。只提取与目录生成相关的字段。
+class DocsifyConfig {
+  const DocsifyConfig({required this.sidebarFile, this.homepage});
+
+  /// loadSidebar 指向的侧边栏文件名；docsify 默认 `_sidebar.md`。
+  final String sidebarFile;
+
+  /// homepage 指定的首页路由（相对仓库根，扩展名省略）；未配置为 null。
+  final String? homepage;
+
+  /// 从 index.html 文本解析；没有 `$docsify` 配置返回 null。
+  static DocsifyConfig? parse(String indexHtml) {
+    final marker = indexHtml.indexOf(r'$docsify');
+    if (marker < 0) return null;
+    final loadSidebar = RegExp(
+      r'''loadSidebar\s*:\s*(?:true|\'([^\']+)\'|"([^"]+)")''',
+    ).firstMatch(indexHtml);
+    if (loadSidebar == null) return null;
+    final custom = loadSidebar.group(1) ?? loadSidebar.group(2);
+    final homepage = RegExp(
+      r'''homepage\s*:\s*[\'"]([^\'"]+)[\'"]''',
+    ).firstMatch(indexHtml)?.group(1);
+    return DocsifyConfig(
+      // 自定义文件名允许以 / 开头（docsify 路由习惯），按仓库内相对路径处理
+      sidebarFile: custom == null || custom.isEmpty
+          ? BookOutlineReader.sidebarFileName
+          : custom.replaceFirst(RegExp(r'^/'), ''),
+      homepage: homepage,
+    );
+  }
+}
+
 /// 书单发现与解析：显式清单优先，其次 SUMMARY.md / _sidebar.md，
 /// 最后按目录里的 Markdown 文件自动推断。
 class BookOutlineReader {
@@ -72,7 +105,11 @@ class BookOutlineReader {
 
     final summary = _readFile(repoRoot, root, summaryFileName);
     if (summary != null) {
-      final chapters = parseOutlineMarkdown(summary, rootPath: root);
+      final chapters = parseOutlineMarkdown(
+        summary,
+        rootPath: root,
+        existing: existing,
+      );
       if (chapters.isNotEmpty) {
         return BookOutline(
           rootPath: root,
@@ -83,9 +120,22 @@ class BookOutlineReader {
       }
     }
 
-    final sidebar = _readFile(repoRoot, root, sidebarFileName);
-    if (sidebar != null) {
-      final chapters = parseOutlineMarkdown(sidebar, rootPath: root);
+    // docsify：默认 `_sidebar.md`，`$docsify.loadSidebar` 可指向自定义
+    // 文件名。自定义文件仅在默认侧边栏不存在或解析为空时生效。
+    final docsify = readDocsify(repoRoot, root);
+    final sidebarNames = [
+      sidebarFileName,
+      if (docsify != null && docsify.sidebarFile != sidebarFileName)
+        docsify.sidebarFile,
+    ];
+    for (final name in sidebarNames) {
+      final sidebar = _readFile(repoRoot, root, name);
+      if (sidebar == null) continue;
+      final chapters = parseOutlineMarkdown(
+        sidebar,
+        rootPath: root,
+        existing: existing,
+      );
       if (chapters.isNotEmpty) {
         return BookOutline(
           rootPath: root,
@@ -142,9 +192,13 @@ class BookOutlineReader {
   }
 
   /// 解析 mdBook `SUMMARY.md` / docsify `_sidebar.md` 的列表链接。
+  ///
+  /// [existing] 是书根下真实存在的文档路径集合：docsify 惯用 `#/path`
+  /// 路由链接（扩展名省略），需要对照真实文件解析成 `.md` 文档。
   static List<BookChapter> parseOutlineMarkdown(
     String text, {
     required String rootPath,
+    Set<String> existing = const {},
   }) {
     final raw = <({int indent, String title, String href})>[];
     final pattern = RegExp(
@@ -165,7 +219,11 @@ class BookOutlineReader {
     final chapters = <BookChapter>[];
     final seen = <String>{};
     for (final entry in raw) {
-      final path = normalizeChapterPath(entry.href, basePath: rootPath);
+      final path = normalizeChapterPath(
+        entry.href,
+        basePath: rootPath,
+        existing: existing,
+      );
       if (path == null || !seen.add(path)) continue;
       final depth = levels.indexOf(entry.indent);
       chapters.add(
@@ -241,6 +299,19 @@ class BookOutlineReader {
       }
       final slash = path.lastIndexOf('/');
       candidates.add(slash <= 0 ? '' : path.substring(0, slash));
+    }
+    // docsify 仓库：侧边栏可能用自定义文件名（loadSidebar），或全部走
+    // `#/` 路由链接，没有 SUMMARY/_sidebar 命名线索。仓库根的 index.html
+    // 是 docsify 的标志——把根与一级目录都纳入候选，read() 自会过滤掉
+    // 没有可用大纲的目录。
+    if (readDocsify(repoRoot, '') != null) {
+      for (final file in files) {
+        final path = file.relativePath.replaceAll('\\', '/');
+        if (!isBookDocument(path)) continue;
+        final slash = path.indexOf('/');
+        if (slash <= 0) continue;
+        candidates.add(path.substring(0, slash));
+      }
     }
     final roots = <BookRoot>[];
     for (final root in candidates) {
@@ -320,10 +391,56 @@ class BookOutlineReader {
     return false;
   }
 
+  /// 读取书根目录下 `index.html` 的 docsify 配置；不是 docsify 仓库
+  /// （无 index.html 或无 `$docsify` 配置）返回 null。
+  static DocsifyConfig? readDocsify(String repoRoot, String rootPath) {
+    final index = _readFile(repoRoot, rootPath, 'index.html');
+    if (index == null) return null;
+    return DocsifyConfig.parse(index);
+  }
+
   /// 把大纲里的链接规范成仓库根相对路径；外部链接/越界/非文档返回 null。
-  static String? normalizeChapterPath(String href, {required String basePath}) {
+  ///
+  /// [existing] 供 docsify `#/path` 路由链接对照真实文件（原始路径或
+  /// 宽松解码后）解析；为空时按 `path.md` 兜底。
+  static String? normalizeChapterPath(
+    String href, {
+    required String basePath,
+    Set<String> existing = const {},
+  }) {
     var raw = href.trim();
-    if (raw.isEmpty || raw.startsWith('#')) return null;
+    if (raw.isEmpty) return null;
+    if (raw.startsWith('#/')) {
+      // docsify 路由链接：#/path = 扩展名省略的文档路由；README/index
+      // 是目录入口。按 path.md → path/README.md → path/index.md 解析。
+      // 纯锚点（`#标题`，不以 / 开头）仍按原行为过滤。
+      var route = raw
+          .substring(2)
+          .split('#')
+          .first
+          .split('?')
+          .first
+          .replaceAll('\\', '/')
+          .trim();
+      while (route.startsWith('/')) {
+        route = route.substring(1);
+      }
+      final candidates = route.isEmpty
+          ? ['README.md', 'index.md']
+          : route.toLowerCase().endsWith('.md')
+          ? [route]
+          : ['$route.md', '$route/README.md', '$route/index.md'];
+      for (final candidate in candidates) {
+        final resolved = _normalizeDocHref(
+          candidate,
+          basePath: basePath,
+          existing: existing,
+        );
+        if (resolved != null) return resolved;
+      }
+      return null;
+    }
+    if (raw.startsWith('#')) return null;
     if (raw.startsWith('<') && raw.endsWith('>')) {
       raw = raw.substring(1, raw.length - 1).trim();
     }
@@ -354,6 +471,20 @@ class BookOutlineReader {
     if (segments.isEmpty) return null;
     final path = segments.join('/');
     return isBookDocument(path) ? path : null;
+  }
+
+  /// docsify 路由候选解析：规范化后对照真实文件（原始路径或宽松解码）；
+  /// 无 existing 可对照时按规范化结果兜底（与 `.md` 链接行为一致）。
+  static String? _normalizeDocHref(
+    String candidate, {
+    required String basePath,
+    required Set<String> existing,
+  }) {
+    final path = normalizeChapterPath(candidate, basePath: basePath);
+    if (path == null) return null;
+    if (existing.isEmpty || existing.contains(path)) return path;
+    final decoded = decodeUriPathLenient(path);
+    return existing.contains(decoded) ? decoded : null;
   }
 
   static String normalizeRoot(String path) {
