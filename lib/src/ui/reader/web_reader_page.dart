@@ -1078,16 +1078,14 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   void _addBookmark() {
     final heading = _heading >= 0 && _heading < _toc.length ? _heading : null;
-    final bookmark = Bookmark(
+    final bookmark = createNoteBookmark(
+      repoRoot: widget.repoRoot,
       relativePath: _activePath,
-      fraction: _fraction.clamp(0.0, 1.0),
-      title: heading != null
-          ? _toc[heading].text
-          : (_title.isEmpty ? _activeFileName : _title),
+      fraction: _fraction,
+      headingText: heading != null ? _toc[heading].text : null,
+      fallbackTitle: _title.isEmpty ? _activeFileName : _title,
       headingIndex: heading,
-      createdAt: DateTime.now(),
     );
-    RepoMeta.addBookmark(widget.repoRoot, bookmark);
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context)

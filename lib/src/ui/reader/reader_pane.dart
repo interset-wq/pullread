@@ -2433,16 +2433,14 @@ class ReaderPaneState extends State<ReaderPane> {
     final heading = _lastHeadingIndex >= 0 && _lastHeadingIndex < _toc.length
         ? _lastHeadingIndex
         : null;
-    final bookmark = Bookmark(
+    final bookmark = createNoteBookmark(
+      repoRoot: widget.repoRoot,
       relativePath: widget.note.relativePath,
-      fraction: (_scrollController.offset / max).clamp(0.0, 1.0),
-      title: heading != null
-          ? _toc[heading].text
-          : (_title ?? widget.note.fileName),
+      fraction: _scrollController.offset / max,
+      headingText: heading != null ? _toc[heading].text : null,
+      fallbackTitle: _title ?? widget.note.fileName,
       headingIndex: heading,
-      createdAt: DateTime.now(),
     );
-    RepoMeta.addBookmark(widget.repoRoot, bookmark);
     setState(() => _bookmarks = RepoMeta.readBookmarks(widget.repoRoot));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

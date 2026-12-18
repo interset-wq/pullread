@@ -2,6 +2,29 @@ import 'package:flutter/material.dart';
 
 import '../../git/repo_meta.dart';
 
+/// 构造并持久化一条文章书签；引擎各自负责提示与列表刷新。
+///
+/// [fraction] 为全篇滚动比例（自动夹取到 0..1）；标题优先取当前所在
+/// 章节标题 [headingText]，否则回退到 [fallbackTitle]（通常为文件名）。
+Bookmark createNoteBookmark({
+  required String repoRoot,
+  required String relativePath,
+  required double fraction,
+  required String fallbackTitle,
+  String? headingText,
+  int? headingIndex,
+}) {
+  final bookmark = Bookmark(
+    relativePath: relativePath,
+    fraction: fraction.clamp(0.0, 1.0),
+    title: headingText ?? fallbackTitle,
+    headingIndex: headingIndex,
+    createdAt: DateTime.now(),
+  );
+  RepoMeta.addBookmark(repoRoot, bookmark);
+  return bookmark;
+}
+
 /// 文章书签列表表单：两套渲染引擎（WebView / 原生）共用的书签入口。
 ///
 /// 删除书签实时写回 [RepoMeta] 并原地刷新列表，删空后自动收起；
