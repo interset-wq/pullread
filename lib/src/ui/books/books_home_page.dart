@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../books/user_books.dart';
 import '../reader/book_reader_page.dart';
+import 'book_create_from_tree_page.dart';
 import 'book_editor_page.dart';
 
 /// 电子书 tab：列出各来源的用户书单，进入阅读或编辑，并可新建。
@@ -52,7 +53,7 @@ class _BooksHomePageState extends State<BooksHomePage> {
                     const Text('还没有电子书'),
                     const SizedBox(height: 4),
                     Text(
-                      '自动扫描 docs/doc 目录生成章节，再按需调整顺序',
+                      '点 + 从仓库目录树勾选文章创建电子书',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -95,10 +96,38 @@ class _BooksHomePageState extends State<BooksHomePage> {
   }
 
   Future<void> _create() async {
+    // 与仓库页 ⋮「创建电子书」共用同一条目录树流程；多来源时先选来源
+    Directory? source;
+    if (widget.sources.length == 1) {
+      source = widget.sources.first;
+    } else if (widget.sources.length > 1) {
+      source = await showDialog<Directory>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: const Text('选择仓库'),
+          children: [
+            for (final candidate in widget.sources)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, candidate),
+                child: Text(
+                  candidate.path.split(RegExp(r'[\\/]')).last,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    if (!mounted || source == null) return;
+    final repo = source;
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => BookEditorPage(sources: widget.sources),
+        builder: (_) => BookCreateFromTreePage(
+          repoRoot: repo,
+          files: const [],
+        ),
       ),
     );
     if (mounted) setState(() {});

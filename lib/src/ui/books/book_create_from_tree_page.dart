@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../books/user_books.dart';
+import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../reader/book_reader_page.dart';
 import 'book_editor_page.dart';
@@ -26,14 +27,42 @@ class BookCreateFromTreePage extends StatefulWidget {
 
 class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
   /// 受支持的文档路径（相对仓库根，`/` 分隔，自然排序）。
-  late final List<String> _supported = [
-    for (final file in widget.files)
+  /// [widget.files] 为空时进入后台扫描（与书籍详情页同款兜底）。
+  late List<String> _supported = _fromFiles(widget.files);
+  bool _scanning = false;
+
+  static List<String> _fromFiles(List<NoteFile> files) => [
+    for (final file in files)
       if (NoteScanner.mdExtensions.contains(file.extension))
         file.relativePath.replaceAll('\\', '/'),
   ]..sort((a, b) => compareNatural(a.toLowerCase(), b.toLowerCase()));
 
   final Set<String> _expandedDirs = <String>{''};
   final Set<String> _selectedFiles = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    if (_supported.isEmpty) {
+      _scanning = true;
+      _scanInBackground();
+    }
+  }
+
+  Future<void> _scanInBackground() async {
+    try {
+      final files = await scanNotesInBackground(widget.repoRoot.path);
+      await NoteIndexCache.write(widget.repoRoot.path, files);
+      if (!mounted) return;
+      setState(() {
+        _supported = _fromFiles(files);
+        _scanning = false;
+      });
+    } on Object {
+      // 扫描失败保持空列表：页面会提示没有受支持的文档
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
 
   bool get _canCreate => _selectedFiles.isNotEmpty;
 
@@ -115,7 +144,9 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
 
   Widget _buildTree() {
     if (_supported.isEmpty) {
-      return const Center(child: Text('仓库里没有受支持的文档'));
+      return Center(
+        child: Text(_scanning ? '正在扫描仓库文档…' : '仓库里没有受支持的文档'),
+      );
     }
     final rows = <({String? dir, String? name, String? path, int depth})>[];
     void walk(String dirRel, int depth) {
