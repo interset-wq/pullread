@@ -23,7 +23,9 @@ import '../open_note.dart';
 import '../repo_page.dart';
 import '../tag_page.dart';
 import 'local_reader_server.dart';
+import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
+import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'reader_pane.dart';
 import 'reading_wakelock.dart';
@@ -1023,37 +1025,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Future<void> _showFontSheet() async {
-    final prefs = AppPrefs.instance;
-    if (prefs == null) return;
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < AppPrefs.kReadingFontSizes.length; i++)
-              ListTile(
-                title: Text(
-                  '${AppPrefs.kReadingFontSizes[i].toStringAsFixed(0)} dp',
-                ),
-                trailing: i == prefs.readingFontIndex
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: () => Navigator.pop(sheet, i),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null) return;
-    await prefs.setReadingFontIndex(selected);
-    if (!mounted) return;
-    await _evaluate(
-      'window.reader && window.reader.setFontSize('
-      '${AppPrefs.kReadingFontSizes[selected].round()})',
-    );
-    setState(() {});
+    await showReadingFontSheet(context, onSelected: (selected) async {
+      await _evaluate(
+        'window.reader && window.reader.setFontSize('
+        '${AppPrefs.kReadingFontSizes[selected].round()})',
+      );
+      if (mounted) setState(() {});
+    });
   }
 
   /// 原文源码：复用代码查看页（行号/查找/复制都已具备）。
@@ -1128,62 +1106,18 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Future<void> _showBookmarksSheet() async {
-    final list = _noteBookmarks;
-    if (list.isEmpty) {
+    if (_noteBookmarks.isEmpty) {
       _hint('这篇还没有书签');
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
-              child: Text(
-                '书签 · ${list.length}',
-                style: Theme.of(sheet).textTheme.titleMedium,
-              ),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final bookmark in list)
-                    ListTile(
-                      title: Text(
-                        bookmark.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        '读到 ${(bookmark.fraction * 100).round()}%',
-                      ),
-                      trailing: IconButton(
-                        tooltip: '删除书签',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          RepoMeta.removeBookmark(widget.repoRoot, bookmark);
-                          Navigator.pop(sheet);
-                          if (mounted) setState(() {});
-                        },
-                      ),
-                      onTap: () {
-                        Navigator.pop(sheet);
-                        unawaited(
-                          _evaluate(
-                            'window.reader && window.reader.scrollToFraction('
-                            '${bookmark.fraction.toStringAsFixed(4)})',
-                          ),
-                        );
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ],
+    await showNoteBookmarksSheet(
+      context,
+      repoRoot: widget.repoRoot,
+      noteRelativePath: _activePath,
+      onGo: (bookmark) => unawaited(
+        _evaluate(
+          'window.reader && window.reader.scrollToFraction('
+          '${bookmark.fraction.toStringAsFixed(4)})',
         ),
       ),
     );

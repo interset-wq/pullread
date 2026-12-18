@@ -42,7 +42,9 @@ import '../markdown_editor.dart';
 import '../open_note.dart';
 import '../repo_image.dart';
 import '../tag_page.dart';
+import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
+import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'reading_wakelock.dart';
 import 'share_card.dart';
@@ -2456,62 +2458,12 @@ class ReaderPaneState extends State<ReaderPane> {
 
   /// 本文书签列表：点一条跳过去，右侧删除。
   void _showBookmarksSheet() {
-    var list = _noteBookmarks;
-    if (list.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('本文还没有书签：菜单「在此处加书签」可以记下当前位置'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final bookmark in list)
-                ListTile(
-                  leading: const Icon(Icons.bookmark_outline),
-                  title: Text(
-                    bookmark.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    '${(bookmark.fraction * 100).round()}% · '
-                    '${_formatBookmarkTime(bookmark.createdAt)}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: '删除书签',
-                    icon: const Icon(Icons.delete_outline, size: 20),
-                    onPressed: () {
-                      RepoMeta.removeBookmark(widget.repoRoot, bookmark);
-                      final fresh = RepoMeta.readBookmarks(widget.repoRoot);
-                      setSheetState(() {
-                        list = [
-                          for (final b in fresh)
-                            if (b.relativePath == widget.note.relativePath) b,
-                        ];
-                      });
-                      setState(() => _bookmarks = fresh);
-                      if (list.isEmpty && sheetContext.mounted) {
-                        Navigator.pop(sheetContext);
-                      }
-                    },
-                  ),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _jumpToFraction(bookmark.fraction);
-                  },
-                ),
-            ],
-          ),
-        ),
+    unawaited(
+      showNoteBookmarksSheet(
+        context,
+        repoRoot: widget.repoRoot,
+        noteRelativePath: widget.note.relativePath,
+        onGo: (bookmark) => _jumpToFraction(bookmark.fraction),
       ),
     );
   }
@@ -2541,12 +2493,6 @@ class ReaderPaneState extends State<ReaderPane> {
       return;
     }
     _jumpToFraction(fraction);
-  }
-
-  static String _formatBookmarkTime(DateTime time) {
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(time.month)}-${two(time.day)} '
-        '${two(time.hour)}:${two(time.minute)}';
   }
 
   // ---- 文内查找（文内查找） ----
@@ -2966,34 +2912,8 @@ class ReaderPaneState extends State<ReaderPane> {
   }
 
   void _showFontSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(padding: EdgeInsets.all(16), child: Text('字号')),
-            RadioGroup<int>(
-              groupValue: _fontIndex,
-              onChanged: (v) {
-                setState(() {});
-                unawaited(AppPrefs.instance?.setReadingFontIndex(v!));
-                Navigator.pop(context);
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < _fontSizes.length; i++)
-                    RadioListTile<int>(
-                      value: i,
-                      title: Text(_fontSizes[i].toStringAsFixed(0)),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    unawaited(
+      showReadingFontSheet(context, onSelected: (_) => setState(() {})),
     );
   }
 
