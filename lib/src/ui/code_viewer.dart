@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../notes/code_outline.dart';
+import '../notes/lfs_pointer.dart';
 import '../theme/app_prefs.dart';
 import '../theme/reading_paper.dart';
 import '../utils/dir_size.dart' show formatBytes;
@@ -35,6 +36,9 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   /// 文件超过 5 MB 时只显示前 5 MB。
   bool _truncated = false;
   int _totalBytes = 0;
+
+  /// 非空表示内容是 Git LFS 指针：保留原文展示，并在顶部提示实际内容未下载。
+  LfsPointer? _lfsPointer;
 
   @override
   void initState() {
@@ -70,6 +74,7 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
       await raf.close();
     }
     final text = _decode(bytes);
+    _lfsPointer = parseLfsPointer(text);
     _symbols = extractCodeOutline(
       text.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
       _language,
@@ -286,21 +291,39 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                 Expanded(child: code),
               ],
             );
-            if (!_truncated) return page;
+            final lfs = _lfsPointer;
+            if (!_truncated && lfs == null) return page;
             return Column(
               children: [
-                Container(
-                  width: double.infinity,
-                  color: theme.colorScheme.secondaryContainer,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                if (lfs != null)
+                  Container(
+                    key: const ValueKey('lfs-pointer-banner'),
+                    width: double.infinity,
+                    color: theme.colorScheme.secondaryContainer,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      lfs.size != null
+                          ? '这是 Git LFS 指针文件：实际内容（${lfs.size} 字节）未随仓库下载，离线无法获取；下方显示的是指针原文'
+                          : '这是 Git LFS 指针文件：实际内容未随仓库下载，离线无法获取；下方显示的是指针原文',
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ),
-                  child: Text(
-                    '文件过大（${formatBytes(_totalBytes)}），仅显示前 5 MB',
-                    style: theme.textTheme.bodySmall,
+                if (_truncated)
+                  Container(
+                    width: double.infinity,
+                    color: theme.colorScheme.secondaryContainer,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      '文件过大（${formatBytes(_totalBytes)}），仅显示前 5 MB',
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ),
-                ),
                 Expanded(child: page),
               ],
             );

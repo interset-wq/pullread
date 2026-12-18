@@ -109,6 +109,7 @@
 | Notebook 输出 | 完成 | `lib/src/notes/ipynb.dart`、`test/ipynb_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
 | 断链检查增强 | 完成 | `lib/src/notes/link_check.dart`、`lib/src/ui/repo_page.dart`、`test/link_check_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | 本地笔记工作流 | 完成 | `lib/src/local/local_folder_service.dart`、`lib/src/ui/markdown_editor.dart`、`lib/src/ui/repo_page.dart`、`test/local_mirror_sync_test.dart`、`test/markdown_editor_test.dart`、`test/local_notes_ui_test.dart`（新增）、`docs/local-folders.md`、`README.md`、`pubspec.yaml`、`pubspec.lock`、`THIRD_PARTY_NOTICES.md`、`PLAN.md` |
+| 仓库能力说明 | 完成 | `lib/src/git/sync_service.dart`、`lib/src/git/repo_capabilities.dart`（新增）、`lib/src/notes/lfs_pointer.dart`（新增）、`lib/src/ui/home_page.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/reader/reader_controller.dart`、`lib/src/ui/code_viewer.dart`、`test/clone_branch_test.dart`（新增）、`test/repo_capabilities_test.dart`（新增）、`test/lfs_pointer_test.dart`（新增）、`test/repo_capabilities_ui_test.dart`（新增）、`test/home_redesign_test.dart`、`docs/git-sync.md`、`AGENTS.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -143,12 +144,21 @@
    加入 Markdown 语法高亮（`highlight` + GitHub/Atom One Dark，缓存、IME 组合/大文件/
    解析失败回退纯文本）与查找替换（命中计数、大小写切换、上一处/下一处、替换当前/
    全部替换，命中高亮，Ctrl+F/Ctrl+H）；补单测、Widget 测试与文档。
-7. **仓库能力说明**：clone 分支选择、submodule 未初始化提示、LFS 指针提示。
-8. **`/repo/*` Range 支持**：大音频/视频可 seek。
+7. ~~**仓库能力说明**~~：已完成（2026-12-18）。添加仓库对话框新增可选分支字段与
+   「选择远端分支」列表（临时 bare 仓库 `ls-remote`，30s 超时，不联网克隆）；
+   克隆仍不传 `checkoutBranch`，先检出远端 HEAD 再按选择用 `switchBranch` 切换，
+   切换失败保留默认分支并提示、meta 记录真实分支。仓库页顶部提示未初始化的子模块
+   （`.gitmodules` 路径缺失/空目录）与 Git LFS 使用（`.gitattributes` `filter=lfs`）；
+   打开 LFS 指针文件时阅读页正文显示明确提示（Raw 保留原文），代码查看器在原文上方
+   显示横幅。不自动拉取子模块/LFS 内容。
 8. **`/repo/*` Range 支持**：大音频/视频可 seek。
 
 ## 7. 最近完成
 
+- 2026-12-18：仓库能力说明：clone 分支选择（远端分支列表 + 克隆后切换，校验分支名、
+  切换失败保留默认分支并提示）；仓库页提示未初始化子模块与 Git LFS；LFS 指针文件在
+  阅读页显示说明、代码查看器显示横幅（离线不拉取子模块/LFS）；补服务层、解析与
+  Widget 测试。
 - 2026-12-18：本地笔记工作流：本地镜像页支持「更多 → 新建笔记」与长按重命名
   Markdown 笔记，镜像与原文件夹同步（源侧改名失败回滚、源侧新建失败进待写回队列）；
   Markdown 编辑器加入源码语法高亮（`highlight`，缓存与 IME/大文件回退）与查找替换

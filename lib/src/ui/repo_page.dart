@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../git/repo_capabilities.dart';
 import '../git/repo_meta.dart';
 import '../git/sync_service.dart';
 import '../local/local_folder_service.dart';
@@ -125,6 +126,9 @@ class _RepoPageState extends State<RepoPage> {
   /// 断链检查进行中（只读检查，不修改仓库）。
   bool _linkChecking = false;
 
+  /// 仓库能力提示（未初始化子模块 / Git LFS），只在仓库根目录加载展示。
+  RepoCapabilities _capabilities = RepoCapabilities.empty;
+
   /// 文件排序：按名称（自然序，默认）或按修改时间（新的在前）。
   bool _sortByModified = false;
 
@@ -145,6 +149,90 @@ class _RepoPageState extends State<RepoPage> {
     _loadRecentChanges();
     _progress = RepoMeta.readAllProgress(widget.repoDir.path);
     _scanNotes();
+    if (widget.subPath.isEmpty) unawaited(_loadCapabilities());
+  }
+
+  /// 后台检测子模块/LFS 提示；失败静默忽略，不影响文件列表。
+  Future<void> _loadCapabilities() async {
+    final root = widget.repoDir.path;
+    try {
+      final caps = await detectRepoCapabilitiesInBackground(root);
+      if (mounted) setState(() => _capabilities = caps);
+    } on Object {
+      // 只读提示属于增强信息，检测失败时保持空提示
+    }
+  }
+
+  /// 仓库能力提示条：未初始化子模块与 Git LFS。
+  Widget _buildCapabilityHints(ThemeData theme) {
+    final caps = _capabilities;
+    if (!caps.hasNotices) return const SizedBox.shrink();
+    final hints = <Widget>[];
+    if (caps.uninitializedSubmodules.isNotEmpty) {
+      final subs = caps.uninitializedSubmodules;
+      final shown = subs.take(3).join('、');
+      final more = subs.length > 3 ? ' 等 ${subs.length} 个' : '';
+      hints.add(
+        _capabilityHint(
+          key: const ValueKey('repo-submodule-hint'),
+          theme: theme,
+          icon: Icons.account_tree_outlined,
+          text: '包含 ${subs.length} 个未初始化的子模块（$shown$more）：子模块内容未下载，离线仅显示主仓库文件',
+        ),
+      );
+    }
+    if (caps.usesLfs) {
+      hints.add(
+        _capabilityHint(
+          key: const ValueKey('repo-lfs-hint'),
+          theme: theme,
+          icon: Icons.cloud_off_outlined,
+          text: '仓库使用 Git LFS：大文件可能只包含指针，离线无法获取实际内容',
+        ),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Column(mainAxisSize: MainAxisSize.min, children: hints),
+    );
+  }
+
+  Widget _capabilityHint({
+    required Key key,
+    required ThemeData theme,
+    required IconData icon,
+    required String text,
+  }) {
+    return Container(
+      key: key,
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer.withAlpha(140),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon,
+            size: 18,
+            color: theme.colorScheme.onSecondaryContainer,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSecondaryContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 上次 pull 之后新增/修改且尚未打开过的文件（path → 'a'/'m'）。
@@ -667,6 +755,7 @@ class _RepoPageState extends State<RepoPage> {
                 ),
                 if (_scanning || _linkChecking)
                   const LinearProgressIndicator(minHeight: 2),
+                if (widget.subPath.isEmpty) _buildCapabilityHints(theme),
                 Expanded(
                   child: contentSearch
                       ? _buildContentResults(theme)

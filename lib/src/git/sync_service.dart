@@ -190,6 +190,63 @@ class GitSyncService {
     r.free();
   }
 
+  /// 列出远端仓库的分支名（升序，不含 `HEAD`），用于克隆前选择分支。
+  ///
+  /// 仅做一次 `ls-remote`：在系统临时目录建一个匿名 bare 仓库，添加临时
+  /// remote 后连接远端读取引用，结束立即清理临时目录；不写入用户仓库。
+  /// 不在这里猜默认分支——调用方拿到列表后让用户选择，或留空跟随远端 HEAD。
+  Future<List<String>> listRemoteBranches({required String url}) async {
+    if (url.trim().isEmpty) {
+      throw const SyncException('仓库地址不能为空');
+    }
+    try {
+      return await Isolate.run(() => _listRemoteBranchesAt(url.trim()))
+          .timeout(const Duration(seconds: 30));
+    } on TimeoutException {
+      throw const SyncException('读取远端分支超时，请检查网络后重试');
+    } on SyncException {
+      rethrow;
+    } on Object catch (e) {
+      final message = '$e'.replaceFirst(RegExp(r'^Exception: '), '');
+      throw SyncException('读取远端分支失败：$message');
+    }
+  }
+
+  static List<String> _listRemoteBranchesAt(String url) {
+    final temp = Directory.systemTemp.createTempSync('pullread-remote-refs-');
+    try {
+      final repo = Repository.init(path: temp.path, bare: true);
+      try {
+        final remote = Remote.create(repo: repo, name: 'origin', url: url);
+        try {
+          final names = <String>{};
+          for (final ref in remote.ls()) {
+            if (!ref.name.startsWith('refs/heads/')) continue;
+            final short = ref.name.substring('refs/heads/'.length);
+            // 符号引用/非法分支名不作为可选项
+            if (short.isEmpty || short == 'HEAD' || !isSafeBranchName(short)) {
+              continue;
+            }
+            names.add(short);
+          }
+          final sorted = names.toList()
+            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+          return sorted;
+        } finally {
+          remote.free();
+        }
+      } finally {
+        repo.free();
+      }
+    } finally {
+      try {
+        if (temp.existsSync()) temp.deleteSync(recursive: true);
+      } on Object {
+        // 临时目录清理失败不影响结果
+      }
+    }
+  }
+
   /// 读取本地仓库当前分支名（克隆后写 meta 用；读不到返回 null）。
   static String? readHeadBranch(String repoPath) {
     try {

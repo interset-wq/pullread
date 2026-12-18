@@ -1267,6 +1267,76 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// 克隆对话框里选远端分支：先解析地址，再联网列出远端分支让用户选择。
+  /// 选「使用默认分支」清空输入框；取消不改动。
+  Future<void> _chooseRemoteBranch(
+    TextEditingController urlCtrl,
+    TextEditingController branchCtrl,
+  ) async {
+    final prefs = AppPrefs.instance;
+    final rawUrl = urlCtrl.text.trim();
+    final url = prefs == null ? rawUrl : _resolveCloneUrl(rawUrl, prefs);
+    if (url == null || url.isEmpty || parseRepoUrl(url) == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('请先填写有效的仓库地址')),
+        );
+      }
+      return;
+    }
+    final future = GitSyncService().listRemoteBranches(url: url);
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('选择分支'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: FutureBuilder<List<String>>(
+            future: future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError) {
+                return Text('${snapshot.error}');
+              }
+              final branches = snapshot.data ?? const <String>[];
+              if (branches.isEmpty) {
+                return const Text('远端没有可选分支');
+              }
+              return ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final branch in branches)
+                    ListTile(
+                      leading: const Icon(Icons.alt_route),
+                      title: Text(branch),
+                      onTap: () => Navigator.pop(dialogContext, branch),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: const Text('使用默认分支'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    branchCtrl.text = picked;
+  }
+
   /// 解析克隆输入：完整 URL 原样返回；
   /// `owner/repo` / `repo` 按设置的默认平台与用户名拼接完整地址。
   String? _resolveCloneUrl(String input, AppPrefs prefs) {
@@ -1313,6 +1383,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _showCloneDialog() async {
     final urlCtrl = TextEditingController();
+    final branchCtrl = TextEditingController();
     final prefs = AppPrefs.instance;
     unawaited(_prefillFromClipboard(urlCtrl));
     final ok = await showDialog<bool>(
@@ -1333,6 +1404,21 @@ class _HomePageState extends State<HomePage> {
                     : '仅输仓库名时按 ${prefs.platform.displayName} / '
                           '${prefs.defaultOwner.isEmpty ? '<默认用户名>' : prefs.defaultOwner} 拼接'
                           '（可在设置中修改）',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('clone-branch-field'),
+              controller: branchCtrl,
+              decoration: InputDecoration(
+                labelText: '分支（可选）',
+                hintText: '留空使用远端默认分支',
+                suffixIcon: IconButton(
+                  tooltip: '选择远端分支',
+                  icon: const Icon(Icons.alt_route),
+                  onPressed: () => _chooseRemoteBranch(urlCtrl, branchCtrl),
+                ),
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -1376,6 +1462,14 @@ class _HomePageState extends State<HomePage> {
             '也不能包含路径分隔符等非法字符',
           ),
         ),
+      );
+      return;
+    }
+    final branchInput = branchCtrl.text.trim();
+    if (branchInput.isNotEmpty &&
+        !GitSyncService.isSafeBranchName(branchInput)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('分支名不合法：不能包含空格、.. 或路径特殊字符')),
       );
       return;
     }
@@ -1449,13 +1543,35 @@ class _HomePageState extends State<HomePage> {
       );
       final root = await _reposRoot;
       final clonePath = '${root.path}${Platform.pathSeparator}${info.name}';
-      RepoMeta.writeClone(
-        clonePath,
-        url: url,
-        branch: GitSyncService.readHeadBranch(clonePath),
-      );
+      // 克隆始终先检出远端 HEAD（不传 checkoutBranch）；用户选了别的分支时
+      // 再用既有的 switchBranch 切换。切换失败保留已克隆仓库并提示。
+      var branch = GitSyncService.readHeadBranch(clonePath);
+      String? switchError;
+      if (branchInput.isNotEmpty && branchInput != branch) {
+        try {
+          await GitSyncService().switchBranch(
+            repoDir: Directory(clonePath),
+            branch: branchInput,
+          );
+          branch = GitSyncService.readHeadBranch(clonePath) ?? branchInput;
+        } on Object catch (e) {
+          switchError = '$e';
+        }
+      }
+      RepoMeta.writeClone(clonePath, url: url, branch: branch);
       await _loadRepos();
       closeBusy();
+      if (switchError != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '已克隆，但切换到分支“$branchInput”失败：$switchError'
+              '（当前为 ${branch ?? '默认分支'}）',
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
     } on TimeoutException {
       closeBusy();
       if (mounted) {

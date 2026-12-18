@@ -211,4 +211,29 @@ void main() {
     expect(find.textContaining('添加一个仓库'), findsWidgets);
     expect(find.byType(FloatingActionButton), findsOneWidget);
   });
+
+  testWidgets('clone dialog offers optional branch and validates it', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const ValueKey('clone-branch-field')), findsOneWidget);
+    expect(find.byTooltip('选择远端分支'), findsOneWidget);
+
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), 'https://example.com/owner/notes.git');
+    await tester.enterText(fields.at(1), 'bad name');
+    await tester.tap(find.widgetWithText(FilledButton, '克隆'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.textContaining('分支名不合法'), findsOneWidget);
+    expect(find.text('正在克隆仓库…'), findsNothing);
+  });
 }

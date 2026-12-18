@@ -5,8 +5,8 @@
 
 ## Scope
 
-Uses libgit2 through FFI (`git2dart`). Only clone/fetch/pull capabilities are used.
-**Change this layer in small, verifiable steps.**
+Uses libgit2 through FFI (`git2dart`). Only clone/fetch/pull/ls-remote capabilities are
+used. **Change this layer in small, verifiable steps.**
 
 ## Target paths and deletion safety
 
@@ -59,6 +59,24 @@ bootstrap runs *after* `runApp` (see "Startup") so the first frame is not blocke
 - **Never pass `checkoutBranch` to clone.** Guessing the default branch (`main` vs
   `master`) causes libgit2 to wipe and re-clone the whole repository. Let libgit2
   check out the remote HEAD, then store the real branch with `readHeadBranch`.
+- **Clone branch selection**: the add-repository dialog has an optional branch field
+  and an "选择远端分支" picker. `GitSyncService.listRemoteBranches(url)` creates an
+  anonymous bare repository in the system temp directory, runs `Remote.ls()` once
+  (no fetch/clone), filters `refs/heads/*` (skipping `HEAD` and unsafe names), sorts
+  the result, and deletes the temp directory immediately; it times out after 30s and
+  converts native errors to `SyncException`. After cloning succeeds on remote HEAD,
+  the UI calls the existing `switchBranch` when the user picked a different branch.
+  If switching fails, the cloned repository is kept on its HEAD branch, meta records
+  the real branch, and a snackbar explains the failure (the user can retry from
+  "切换分支"). Branch names are validated with `isSafeBranchName` before cloning.
+- **Repository capability hints** (`lib/src/git/repo_capabilities.dart`): read-only
+  `.gitmodules` / `.gitattributes` parsing at the repo root. Submodules whose path is
+  missing or an empty directory are reported as uninitialized; `filter=lfs` lines
+  report Git LFS usage. The repo page shows compact banners (no network, no git
+  submodule/LFS commands, no recursive scan). Git LFS pointer files
+  (`lib/src/notes/lfs_pointer.dart`) are detected when opened: `ReaderController`
+  swaps the body for a clear Markdown notice (keeping the pointer in `rawSource` for
+  Raw view/export) and `CodeViewerPage` shows a banner above the raw pointer text.
 
 ## Branch switching
 

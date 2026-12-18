@@ -4,6 +4,7 @@ import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
 import '../../notes/code_outline.dart';
 import '../../notes/ipynb.dart';
+import '../../notes/lfs_pointer.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
 import '../../notes/obsidian_syntax.dart';
@@ -44,6 +45,9 @@ class ReaderController {
   /// 原始文件内容（Raw 视图、导出、编辑器回写使用）。
   String? rawSource;
   List<CodeSymbol> rawOutline = const [];
+
+  /// 非空表示原文件是 Git LFS 指针；正文已替换为说明提示，Raw 仍保留原文。
+  LfsPointer? lfsPointer;
 
   int readingMinutes = 0;
 
@@ -86,7 +90,15 @@ class ReaderController {
     );
     final isMdx = note.absolutePath.toLowerCase().endsWith('.mdx');
     var body = raw;
-    if (rawIsNotebook) {
+    final pointer = parseLfsPointer(raw);
+    lfsPointer = pointer;
+    if (pointer != null) {
+      // Git LFS 指针：不能把指针当正文；换成明确提示，原文保留给 Raw 视图。
+      frontMatter = null;
+      title = null;
+      tags = const [];
+      body = lfsPointerNoticeMarkdown(pointer);
+    } else if (rawIsNotebook) {
       frontMatter = null;
       title = null;
       tags = const [];

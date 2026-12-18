@@ -135,9 +135,15 @@ and rationale.
 - Clone and pull use `Isolate.spawn` + `ReceivePort`; `checkRemote` uses
   `Isolate.run`. Clone's timeout must `Isolate.kill` the worker and clean the target.
 - Never pass `checkoutBranch` to clone; read the real branch with `readHeadBranch`.
+  Clone branch selection lists remote refs via a temp bare repo (`ls-remote` only)
+  and switches with `switchBranch` after clone; a failed switch keeps the cloned
+  default branch and records its real branch.
 - Branch switching only checks out existing refs; validate the name and clear the
   index cache afterwards. Pull is not cancellable; a diverged branch asks before
   delete + re-clone.
+- Submodule/LFS hints are read-only root `.gitmodules` / `.gitattributes` parsing and
+  pointer detection; never auto-fetch submodules/LFS content or run git commands on
+  the UI isolate.
 - Every test that touches URLs or paths uses temporary directories only.
 
 ### 5.2 Rendering (`markdown_viewer.dart`, `ui/reader/`, `assets/reader/`)
@@ -154,8 +160,9 @@ and rationale.
   never the native-normalized HTML, and never a copy of the body on disk.
 - Frontend assets are vendored under `assets/reader/vendor/` and loaded from the
   loopback server with a same-origin CSP. **No CDN, no runtime download, no network
-  fetch for rendering.** `vendor/mermaid.min.js` (`mermaid@11.12.0`, ~2.7 MB minified
-  / ~790 KB gzip) is loaded lazily with a same-origin `<script>` only when a document
+  fetch for rendering.** `vendor/mermaid.min.js` (`mermaid@10.9.8`, ~3.2 MB minified
+  / ~973 KB gzip, ES2020-compatible with runtime polyfills) is loaded lazily with a
+  same-origin `<script>` only when a document
   has `mermaid` fences; its license is registered in `lib/main.dart` and listed in
   `THIRD_PARTY_NOTICES.md`. Mermaid config keeps `securityLevel: 'strict'` and
   `suppressErrorRendering: true`; rendered SVG passes through DOMPurify (with
