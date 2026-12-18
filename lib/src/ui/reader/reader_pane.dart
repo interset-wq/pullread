@@ -25,7 +25,6 @@ import '../../notes/markdown_source.dart';
 import '../../notes/math_render.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
-import '../../utils/markdown_plain_text.dart';
 import '../../notes/toc.dart';
 import '../../search/text_search.dart';
 import '../../theme/app_prefs.dart';
@@ -44,6 +43,7 @@ import '../repo_image.dart';
 import '../tag_page.dart';
 import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
+import 'reader_copy_full_text.dart';
 import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'reading_wakelock.dart';
@@ -1268,29 +1268,8 @@ class ReaderPaneState extends State<ReaderPane> {
   }
 
   /// 复制全文二级选择（规范 2.2：菜单合并为一项，点击后选 MD 或纯文本）。
-  Future<void> _copyFullTextWithChoice() async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('复制全文'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'md'),
-            child: const Text('Markdown 源码'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'text'),
-            child: const Text('纯文本'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (choice == 'text') {
-      await _copyPlainText();
-    } else if (choice == 'md') {
-      await _copyFullText();
-    }
+  Future<void> _copyFullTextWithChoice() {
+    return copyFullTextWithChoice(context, _rawSource);
   }
 
   /// ⋮ 菜单分组标题（规范 2.2：11px #A5A296 加宽字距，不可点）。
@@ -1307,21 +1286,6 @@ class ReaderPaneState extends State<ReaderPane> {
         ),
       ),
     );
-  }
-
-  /// 复制整篇 Markdown 源码到剪贴板（复制全文）。
-  Future<void> _copyFullText() async {
-    final raw = _rawSource;
-    if (raw == null || raw.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('内容尚未加载完成')));
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: raw));
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已复制全文（Markdown）')));
-    }
   }
 
   /// 当前文章是否是本地镜像里的 md（编辑入口只对它开放）。
@@ -1355,22 +1319,6 @@ class ReaderPaneState extends State<ReaderPane> {
     );
     if (saved == true && mounted) {
       setState(() => _content = _load());
-    }
-  }
-
-  /// 复制整篇为纯文本（纯文本导出）：
-  /// GFM AST 提取正文，剥掉 Markdown 语法标记，直接可粘贴到聊天工具。
-  Future<void> _copyPlainText() async {
-    final raw = _rawSource;
-    if (raw == null || raw.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('内容尚未加载完成')));
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: markdownToPlainText(raw)));
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已复制全文（纯文本）')));
     }
   }
 

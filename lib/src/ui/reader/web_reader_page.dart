@@ -14,7 +14,6 @@ import '../../local/local_folder_service.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../../theme/app_prefs.dart';
-import '../../utils/markdown_plain_text.dart';
 import '../../utils/uri_text.dart';
 import '../code_viewer.dart';
 import '../markdown_editor.dart';
@@ -25,6 +24,7 @@ import '../tag_page.dart';
 import 'local_reader_server.dart';
 import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
+import 'reader_copy_full_text.dart';
 import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'reader_pane.dart';
@@ -1047,33 +1047,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     );
   }
 
-  Future<void> _copyWithChoice() async {
-    final raw = _rawMarkdown;
-    if (raw == null || raw.isEmpty) {
-      _hint('内容尚未加载完成');
-      return;
-    }
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('复制全文'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'md'),
-            child: const Text('Markdown 源码'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'text'),
-            child: const Text('纯文本'),
-          ),
-        ],
-      ),
-    );
-    if (choice == null) return;
-    final text = choice == 'text' ? markdownToPlainText(raw) : raw;
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    _hint(choice == 'text' ? '已复制全文（纯文本）' : '已复制全文（Markdown）');
+  Future<void> _copyWithChoice() {
+    return copyFullTextWithChoice(context, _rawMarkdown);
   }
 
   void _addBookmark() {
