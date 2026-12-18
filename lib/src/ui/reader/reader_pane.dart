@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/github.dart';
-import 'package:app_settings/app_settings.dart';
 import 'package:markdown/markdown.dart' as m;
 import 'package:markdown_widget/markdown_widget.dart';
 import 'package:mermaid_flutter/mermaid_flutter.dart';
@@ -43,6 +42,7 @@ import '../repo_image.dart';
 import '../tag_page.dart';
 import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
+import 'reader_mermaid.dart';
 import 'reader_copy_full_text.dart';
 import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
@@ -3337,8 +3337,8 @@ class _MermaidBlockViewState extends State<_MermaidBlockView> {
               key: _captureKey,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => _openMermaidFullscreen(context, widget.code),
-                onLongPress: () => _showMermaidExport(context, _captureKey),
+                onTap: () => openMermaidFullscreen(context, widget.code),
+                onLongPress: () => showMermaidExport(context, _captureKey),
                 child: ColoredBox(
                   // 图表本身透明；导出到相册/聊天软件时需要纸面底色
                   color: theme.colorScheme.surface,
@@ -3385,121 +3385,6 @@ class _MermaidBlockViewState extends State<_MermaidBlockView> {
         ),
         Positioned(top: 0, right: 0, child: CopyButton(code: widget.code)),
       ],
-    );
-  }
-}
-
-/// mermaid 图表的保存/分享菜单。抓图在用户选好动作后才做，避免每次
-/// 长按都渲染一遍 PNG。
-Future<void> _showMermaidExport(
-  BuildContext context,
-  GlobalKey captureKey,
-) async {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  final action = await showModalBottomSheet<String>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.download_outlined),
-            title: const Text('保存到相册'),
-            onTap: () => Navigator.pop(sheet, 'save'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.share_outlined),
-            title: const Text('分享图片'),
-            onTap: () => Navigator.pop(sheet, 'share'),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (action == null) return;
-
-  final bytes = await captureRepaintBoundaryPng(captureKey);
-  if (bytes == null) {
-    messenger?.showSnackBar(const SnackBar(content: Text('图表导出失败，请稍后重试')));
-    return;
-  }
-  final name = 'mermaid-${DateTime.now().millisecondsSinceEpoch}';
-  if (action == 'save') {
-    final outcome = await saveImageBytesToGallery(bytes, name: name);
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(switch (outcome) {
-          GallerySaveOutcome.saved => '已保存到相册「PullRead」',
-          GallerySaveOutcome.denied => '未获得相册权限，保存失败',
-          GallerySaveOutcome.unsupported => '该图片格式无法存入相册，请使用分享',
-          GallerySaveOutcome.failed => '保存失败，请稍后重试',
-        }),
-        action: outcome == GallerySaveOutcome.denied
-            ? SnackBarAction(
-                label: '去设置',
-                onPressed: () => AppSettings.openAppSettings(),
-              )
-            : null,
-      ),
-    );
-    return;
-  }
-  try {
-    await shareImageBytes(bytes, name: name, extension: '.png');
-  } on Object catch (e) {
-    messenger?.showSnackBar(SnackBar(content: Text('分享失败：$e')));
-  }
-}
-
-/// mermaid 全屏查看：MermaidView 自带 pan/zoom/复位/全屏对话框。
-void _openMermaidFullscreen(BuildContext context, String code) {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => _MermaidFullscreenPage(code: code)),
-  );
-}
-
-class _MermaidFullscreenPage extends StatefulWidget {
-  const _MermaidFullscreenPage({required this.code});
-
-  final String code;
-
-  @override
-  State<_MermaidFullscreenPage> createState() => _MermaidFullscreenPageState();
-}
-
-class _MermaidFullscreenPageState extends State<_MermaidFullscreenPage> {
-  final _captureKey = GlobalKey();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('图表'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.ios_share),
-            tooltip: '保存或分享',
-            onPressed: () => _showMermaidExport(context, _captureKey),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: RepaintBoundary(
-            key: _captureKey,
-            child: ColoredBox(
-              color: theme.colorScheme.surface,
-              child: MermaidView(
-                source: widget.code,
-                theme: MaterialMermaidTheme.fromTheme(theme),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
