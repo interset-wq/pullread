@@ -281,6 +281,8 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
             color: selected ? tokens.greenTint : null,
             child: CheckboxListTile(
               dense: true,
+              // 复选框统一在左，与目录行的勾选框位置一致
+              controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.only(left: 10 + indent, right: 12),
               value: selected,
               onChanged: (checked) => setState(() {
