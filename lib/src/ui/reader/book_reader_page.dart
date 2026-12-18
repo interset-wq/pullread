@@ -233,6 +233,37 @@ class _BookReaderPageState extends State<BookReaderPage> {
     });
   }
 
+  /// 删除章节前二次确认，防误删。
+  Future<void> _confirmRemoveAt(int index) async {
+    final outline = _outline;
+    if (outline == null) return;
+    final chapter = outline.chapters[index];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除章节'),
+        content: Text('将「${chapter.title}」从本书目录中移除？\n仓库里的文件不会被删除。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _applyOutlineEdit((chapters) => chapters.removeAt(index));
+    }
+  }
+
   /// 目录行的行内编辑：上移/下移/升级/降级/删除。
   void _editChapterAt(int index, String action) {
     _applyOutlineEdit((chapters) {
@@ -262,7 +293,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
             depth: chapter.depth + 1,
           );
         case 'remove':
-          chapters.removeAt(index);
+          unawaited(_confirmRemoveAt(index));
       }
     });
   }
