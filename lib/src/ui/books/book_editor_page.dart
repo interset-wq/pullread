@@ -288,8 +288,8 @@ class _BookEditorPageState extends State<BookEditorPage> {
     });
   }
 
-  /// 添加章节：从全部 Markdown 文件里挑（带搜索、已入书标记），
-  /// 插入到选中章节之后；未选中则追加末尾。
+  /// 添加章节：目录树浏览（与仓库页的目录树一致），只列受支持的格式；
+  /// 勾选后插入到选中章节之后，未选中则追加末尾。
   Future<void> _addChapters() async {
     if (_files.isEmpty) return;
     final inBook = _chapters.map((c) => c.path).toSet();
@@ -303,73 +303,102 @@ class _BookEditorPageState extends State<BookEditorPage> {
       context: context,
       builder: (dialogContext) {
         final selected = <String>[];
-        var query = '';
+        final expanded = <String>{''};
+
+        // 树条目：目录行（dir 非空）或文件行（path 非空）
+        final rows = <({String? dir, String? name, String? path, int depth})>[];
+        void walk(String dirRel, int depth) {
+          final prefix = dirRel.isEmpty ? '' : '$dirRel/';
+          final dirs = <String>{};
+          final files = <String>[];
+          for (final path in candidates) {
+            if (!path.startsWith(prefix)) continue;
+            final rest = path.substring(prefix.length);
+            final slash = rest.indexOf('/');
+            if (slash < 0) {
+              files.add(path);
+            } else {
+              dirs.add(rest.substring(0, slash));
+            }
+          }
+          for (final name in dirs.toList()..sort(compareNatural)) {
+            final rel = '$prefix$name';
+            rows.add((dir: rel, name: name, path: null, depth: depth));
+            if (expanded.contains(rel)) walk(rel, depth + 1);
+          }
+          for (final path in files) {
+            rows.add((dir: null, name: null, path: path, depth: depth));
+          }
+        }
+
         return StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text('添加章节'),
-            content: SizedBox(
-              width: 480,
-              height: 420,
-              child: Column(
-                children: [
-                  TextField(
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: '搜索文件',
-                      isDense: true,
-                      border: OutlineInputBorder(),
+          builder: (context, setDialogState) {
+            rows.clear();
+            walk('', 0);
+            return AlertDialog(
+          title: const Text('添加章节'),
+          content: SizedBox(
+            width: 480,
+            height: 460,
+            child: ListView.builder(
+              itemCount: rows.length,
+              itemBuilder: (context, i) {
+                final row = rows[i];
+                final indent = row.depth * 20.0;
+                if (row.dir != null) {
+                  final open = expanded.contains(row.dir);
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.only(left: indent),
+                    leading: Icon(
+                      open ? Icons.folder_open : Icons.folder,
+                      size: 20,
+                      color: Theme.of(dialogContext).colorScheme.primary,
                     ),
-                    onChanged: (value) =>
-                        setDialogState(() => query = value.trim().toLowerCase()),
+                    title: Text(row.name!),
+                    onTap: () => setDialogState(() {
+                      open ? expanded.remove(row.dir) : expanded.add(row.dir!);
+                    }),
+                  );
+                }
+                final path = row.path!;
+                final added = inBook.contains(path);
+                return CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.only(left: indent),
+                  value: selected.contains(path) || added,
+                  // 已在书里的文件不能再选（避免重复章节）
+                  onChanged: added
+                      ? null
+                      : (checked) => setDialogState(() {
+                          checked == true
+                              ? selected.add(path)
+                              : selected.remove(path);
+                        }),
+                  title: Text(
+                    BookEditorPage.baseTitleForPath(path),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: candidates.length,
-                      itemBuilder: (context, i) {
-                        final path = candidates[i];
-                        if (query.isNotEmpty &&
-                            !path.toLowerCase().contains(query)) {
-                          return const SizedBox.shrink();
-                        }
-                        final added = inBook.contains(path);
-                        return CheckboxListTile(
-                          dense: true,
-                          value: selected.contains(path) || added,
-                          // 已在书里的文件不能再选（避免重复章节）
-                          onChanged: added
-                              ? null
-                              : (checked) => setDialogState(() {
-                                  checked == true
-                                      ? selected.add(path)
-                                      : selected.remove(path);
-                                }),
-                          title: Text(
-                            path,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
+                  subtitle: added ? const Text('已入书') : null,
+                );
+              },
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                onPressed: selected.isEmpty
-                    ? null
-                    : () => Navigator.pop(dialogContext, selected),
-                child: Text('添加 ${selected.length} 章'),
-              ),
-            ],
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(dialogContext, selected),
+              child: Text('添加 ${selected.length} 章'),
+            ),
+          ],
+        );
+          },
         );
       },
     );

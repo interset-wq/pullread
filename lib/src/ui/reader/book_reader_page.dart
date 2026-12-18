@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 import '../../books/book.dart';
 import '../../books/book_outline.dart';
 import '../../books/book_site.dart';
+import '../../books/user_books.dart';
 import '../../git/repo_meta.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
+import '../books/book_editor_page.dart';
 import '../home_feed.dart';
 import '../../theme/app_prefs.dart';
 import 'book_pages_page.dart';
@@ -125,6 +127,102 @@ class _BookReaderPageState extends State<BookReaderPage> {
     } finally {
       _rescanning = false;
     }
+  }
+
+  /// 把当前大纲物化为可编辑的用户书单：user 来源直接取对应书单，
+  /// 其他来源（manifest / SUMMARY / sidebar / 推断）一次性复制成新书单。
+  UserBook _materializeUserBook(BookOutline outline) {
+    if (outline.source == BookOutlineSource.user) {
+      for (final book in UserBookStore.read(widget.repoRoot)) {
+        if (book.rootPath == outline.rootPath) return book;
+      }
+    }
+    return UserBook(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      title: outline.title,
+      rootPath: outline.rootPath,
+      chapters: [
+        for (final chapter in outline.chapters)
+          UserChapter(
+            path: chapter.path,
+            title: chapter.title,
+            depth: chapter.depth,
+          ),
+      ],
+    );
+  }
+
+  /// 应用一次目录编辑并保存：物化用户书单 → [edit] 变换 → 写回 → 刷新。
+  /// sidebar 文件随保存自动重新生成。
+  Future<void> _applyOutlineEdit(void Function(List<UserChapter>) edit) async {
+    final outline = _outline;
+    if (outline == null) return;
+    final book = _materializeUserBook(outline);
+    edit(book.chapters);
+    if (book.chapters.isEmpty) return;
+    final books = [...UserBookStore.read(widget.repoRoot)];
+    books.removeWhere((b) => b.id == book.id);
+    books.add(book);
+    if (!UserBookStore.save(widget.repoRoot, books)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('保存失败：书单文件无法写入')));
+      }
+      return;
+    }
+    await _load();
+  }
+
+  /// 打开目录编辑器：预填当前大纲，返回后刷新。
+  Future<void> _openOutlineEditor() async {
+    final outline = _outline;
+    if (outline == null) return;
+    final book = _materializeUserBook(outline);
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => BookEditorPage(
+          sources: [Directory(widget.repoRoot)],
+          initialSource: Directory(widget.repoRoot),
+          book: book,
+        ),
+      ),
+    );
+    await _load();
+  }
+
+  /// 目录行的行内编辑：上移/下移/升级/降级/删除。
+  void _editChapterAt(int index, String action) {
+    _applyOutlineEdit((chapters) {
+      switch (action) {
+        case 'up':
+          if (index > 0) {
+            final chapter = chapters.removeAt(index);
+            chapters.insert(index - 1, chapter);
+          }
+        case 'down':
+          if (index < chapters.length - 1) {
+            final chapter = chapters.removeAt(index);
+            chapters.insert(index + 1, chapter);
+          }
+        case 'promote':
+          final chapter = chapters[index];
+          chapters[index] = UserChapter(
+            path: chapter.path,
+            title: chapter.title,
+            depth: (chapter.depth - 1).clamp(0, 8),
+          );
+        case 'demote':
+          final chapter = chapters[index];
+          chapters[index] = UserChapter(
+            path: chapter.path,
+            title: chapter.title,
+            depth: chapter.depth + 1,
+          );
+        case 'remove':
+          chapters.removeAt(index);
+      }
+    });
   }
 
   ({BookOutline? outline, List<BookRoot> roots}) _resolve(
@@ -450,14 +548,29 @@ class _BookReaderPageState extends State<BookReaderPage> {
             const SizedBox(height: 18),
             Padding(
               padding: const EdgeInsets.only(left: 4, bottom: 6),
-              child: Text(
-                '目录',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: tokens.section,
-                ),
+              child: Row(
+                children: [
+                  Text(
+                    '目录',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: tokens.section,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: _openOutlineEditor,
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    label: const Text('编辑目录'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      textStyle: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                ],
               ),
             ),
             Container(
@@ -550,8 +663,25 @@ class _BookReaderPageState extends State<BookReaderPage> {
             ),
             const SizedBox(width: 8),
             if (missing)
-              Text('文件缺失', style: TextStyle(fontSize: 11.5, color: tokens.meta))
-            else
+              Text('文件缺失', style: TextStyle(fontSize: 11.5, color: tokens.meta)),
+            // ⋮ 行内编辑：调整顺序/层级、删除，保存即同步用户书单
+            PopupMenuButton<String>(
+              tooltip: '编辑章节',
+              icon: Icon(Icons.more_vert, size: 18, color: tokens.chevron),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onSelected: (value) => _editChapterAt(index, value),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'up', child: Text('上移')),
+                PopupMenuItem(value: 'down', child: Text('下移')),
+                PopupMenuDivider(),
+                PopupMenuItem(value: 'promote', child: Text('升级（减少缩进）')),
+                PopupMenuItem(value: 'demote', child: Text('降级（增加缩进）')),
+                PopupMenuDivider(),
+                PopupMenuItem(value: 'remove', child: Text('删除')),
+              ],
+            ),
+            if (!missing)
               Icon(
                 current ? Icons.play_arrow_rounded : Icons.chevron_right,
                 size: 19,
