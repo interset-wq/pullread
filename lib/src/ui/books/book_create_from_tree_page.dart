@@ -247,10 +247,9 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
             leading: Checkbox(
               tristate: true,
               value: all ? true : (partial ? null : false),
-              onChanged: (checked) => setState(() {
-                _toggleDir(row.dir!, checked == true);
-                _expandedDirs.add(row.dir!);
-              }),
+              // 勾选只改选中状态，不改变目录的展开/折叠
+              onChanged: (checked) =>
+                  setState(() => _toggleDir(row.dir!, checked == true)),
             ),
             iconColor: tokens.green,
             title: Text(
