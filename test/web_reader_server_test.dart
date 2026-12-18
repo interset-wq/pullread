@@ -127,7 +127,88 @@ void main() {
     final response = await _get(Uri.parse('${server.origin}/repo/docs/a.png'));
     expect(response.status, HttpStatus.ok);
     expect(response.headers['content-type'], startsWith('image/png'));
+    expect(response.headers['accept-ranges'], 'bytes');
+    expect(response.headers['content-range'], isNull);
     expect(response.bytes, [1, 2, 3, 4]);
+  });
+
+  test('媒体响应按 Range 返回 206 与 Content-Range', () async {
+    Future<_Response> range(String value) => _get(
+      Uri.parse('${server.origin}/repo/docs/a.png'),
+      headers: {HttpHeaders.rangeHeader: value},
+    );
+
+    final middle = await range('bytes=1-2');
+    expect(middle.status, HttpStatus.partialContent);
+    expect(middle.headers['accept-ranges'], 'bytes');
+    expect(middle.headers['content-range'], 'bytes 1-2/4');
+    expect(middle.headers['content-length'], '2');
+    expect(middle.bytes, [2, 3]);
+
+    final openEnded = await range('bytes=2-');
+    expect(openEnded.status, HttpStatus.partialContent);
+    expect(openEnded.headers['content-range'], 'bytes 2-3/4');
+    expect(openEnded.bytes, [3, 4]);
+
+    final suffix = await range('bytes=-2');
+    expect(suffix.status, HttpStatus.partialContent);
+    expect(suffix.headers['content-range'], 'bytes 2-3/4');
+    expect(suffix.bytes, [3, 4]);
+
+    final suffixTooLong = await range('bytes=-99');
+    expect(suffixTooLong.status, HttpStatus.partialContent);
+    expect(suffixTooLong.headers['content-range'], 'bytes 0-3/4');
+    expect(suffixTooLong.bytes, [1, 2, 3, 4]);
+
+    final clamped = await range('bytes=2-99');
+    expect(clamped.status, HttpStatus.partialContent);
+    expect(clamped.headers['content-range'], 'bytes 2-3/4');
+    expect(clamped.bytes, [3, 4]);
+  });
+
+  test('非法、多段或越界 Range 返回 416', () async {
+    Future<_Response> range(String value) => _get(
+      Uri.parse('${server.origin}/repo/docs/a.png'),
+      headers: {HttpHeaders.rangeHeader: value},
+    );
+
+    for (final header in [
+      'bytes=4-',
+      'bytes=4-5',
+      'bytes=3-1',
+      'bytes=0-1,2-3',
+      'bytes=abc',
+      'bytes=-',
+      'bytes=-0',
+      'items=0-1',
+    ]) {
+      final response = await range(header);
+      expect(
+        response.status,
+        HttpStatus.requestedRangeNotSatisfiable,
+        reason: header,
+      );
+      expect(response.headers['accept-ranges'], 'bytes', reason: header);
+      expect(response.headers['content-range'], 'bytes */4', reason: header);
+      expect(response.body, 'Range Not Satisfiable', reason: header);
+    }
+  });
+
+  test('空媒体文件全量读取返回 200 且 Range 为 416', () async {
+    await File(p.join(repo.path, 'docs', 'empty.mp4')).writeAsBytes(const []);
+    final full = await _get(Uri.parse('${server.origin}/repo/docs/empty.mp4'));
+    expect(full.status, HttpStatus.ok);
+    expect(full.headers['accept-ranges'], 'bytes');
+    expect(full.headers['content-length'], '0');
+    expect(full.bytes, isEmpty);
+
+    final range = await _get(
+      Uri.parse('${server.origin}/repo/docs/empty.mp4'),
+      headers: {HttpHeaders.rangeHeader: 'bytes=0-'},
+    );
+    expect(range.status, HttpStatus.requestedRangeNotSatisfiable);
+    expect(range.headers['accept-ranges'], 'bytes');
+    expect(range.headers['content-range'], 'bytes */0');
   });
 
   test('拒绝仓库内非媒体文件', () async {
@@ -432,20 +513,21 @@ class _Response {
   String get body => utf8.decode(bytes, allowMalformed: true);
 }
 
-Future<_Response> _get(Uri uri) async {
+Future<_Response> _get(Uri uri, {Map<String, String>? headers}) async {
   final client = HttpClient();
   try {
     final request = await client.getUrl(uri);
+    headers?.forEach((name, value) => request.headers.set(name, value));
     final response = await request.close();
+    final responseHeaders = <String, String>{};
     final bytes = await response.fold<List<int>>(
       <int>[],
       (all, chunk) => all..addAll(chunk),
     );
-    final headers = <String, String>{};
     response.headers.forEach((name, values) {
-      headers[name.toLowerCase()] = values.join(', ');
+      responseHeaders[name.toLowerCase()] = values.join(', ');
     });
-    return _Response(response.statusCode, headers, bytes);
+    return _Response(response.statusCode, responseHeaders, bytes);
   } finally {
     client.close(force: true);
   }

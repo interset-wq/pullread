@@ -111,6 +111,7 @@
 | 本地笔记工作流 | 完成 | `lib/src/local/local_folder_service.dart`、`lib/src/ui/markdown_editor.dart`、`lib/src/ui/repo_page.dart`、`test/local_mirror_sync_test.dart`、`test/markdown_editor_test.dart`、`test/local_notes_ui_test.dart`（新增）、`docs/local-folders.md`、`README.md`、`pubspec.yaml`、`pubspec.lock`、`THIRD_PARTY_NOTICES.md`、`PLAN.md` |
 | 仓库能力说明 | 完成 | `lib/src/git/sync_service.dart`、`lib/src/git/repo_capabilities.dart`（新增）、`lib/src/notes/lfs_pointer.dart`（新增）、`lib/src/ui/home_page.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/reader/reader_controller.dart`、`lib/src/ui/code_viewer.dart`、`test/clone_branch_test.dart`（新增）、`test/repo_capabilities_test.dart`（新增）、`test/lfs_pointer_test.dart`（新增）、`test/repo_capabilities_ui_test.dart`（新增）、`test/home_redesign_test.dart`、`docs/git-sync.md`、`AGENTS.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
+| `/repo/*` Range 支持 | 完成 | `lib/src/ui/reader/local_reader_server.dart`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`PLAN.md` |
 
 ## 6. 队列（按价值排序）
 
@@ -151,10 +152,20 @@
    （`.gitmodules` 路径缺失/空目录）与 Git LFS 使用（`.gitattributes` `filter=lfs`）；
    打开 LFS 指针文件时阅读页正文显示明确提示（Raw 保留原文），代码查看器在原文上方
    显示横幅。不自动拉取子模块/LFS 内容。
-8. **`/repo/*` Range 支持**：大音频/视频可 seek。
+8. ~~**`/repo/*` Range 支持**~~：已完成（2026-12-18）。`/repo/*` 媒体响应声明
+   `Accept-Ranges: bytes`，支持单段 `Range: bytes=start-end` / `start-` /
+   `-suffix`，返回 `206 Partial Content` 与 `Content-Range`；非法、多段或越界范围
+   返回 `416` 与 `Content-Range: bytes */<size>`；空文件全量 `200`、任何 Range
+   为 `416`。补服务器测试与文档，大音频/视频可在 WebView 内 seek。
 
 ## 7. 最近完成
 
+- 2026-12-18：`/repo/*` Range 支持：媒体响应声明 `Accept-Ranges: bytes`，
+  `Range` 单段请求返回 `206` + `Content-Range`，非法/多段/越界返回 `416`，
+  空文件边界已覆盖；补服务器测试，并从 `docs/rendering.md` 已知缺口中移除。
+- 2026-12-18：正式发布 `v2.0.0-rc8`（prerelease，tag `v2.0.0-rc8` / commit
+  `d17c6f1`，含队列 #7 仓库能力说明）：GitHub Release 与 CI 工作流均成功，
+  资产 `app-arm64-v8a-release.apk`。
 - 2026-12-18：仓库能力说明：clone 分支选择（远端分支列表 + 克隆后切换，校验分支名、
   切换失败保留默认分支并提示）；仓库页提示未初始化子模块与 Git LFS；LFS 指针文件在
   阅读页显示说明、代码查看器显示横幅（离线不拉取子模块/LFS）；补服务层、解析与

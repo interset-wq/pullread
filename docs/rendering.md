@@ -79,7 +79,10 @@ random port with a random token:
   `{path, route, title, count, snippet}` sorted by hit count then page order.
 - `/t/<token>/repo/*` — repository media only (image/audio/video extensions,
   canonical-path check, symlink escape denied). HTML/JS files in the repo are never
-  served as pages.
+  served as pages. Responses advertise `Accept-Ranges: bytes`; a single-range
+  `Range: bytes=start-end|start-|-suffix` request returns `206 Partial Content`
+  with `Content-Range`, while malformed/multi-range/out-of-bounds requests return
+  `416 Range Not Satisfiable` with `Content-Range: bytes */<size>`.
 
 The token prevents other local apps or a browser from guessing the endpoint. The
 server is closed when the page is disposed.
@@ -271,8 +274,6 @@ shared by the Web page's 原文源码 action, so both engines show the same sour
   `vendor/mermaid.min.js` fails to load, blocks stay as readable source with a tip.
 - Long-image export is intentionally not offered (removed). Share cards render
   off-screen from the raw Markdown via `ShareCard`, independent of the WebView.
-- `/repo/*` has no HTTP Range support, so seeking inside large audio/video is not
-  available.
 - Split view still uses the native engine; books use Pages mode in the WebView.
 - Hardware volume keys never reach Flutter on some devices (the system volume panel
   handles them), so volume paging is best-effort and unverified on those devices.

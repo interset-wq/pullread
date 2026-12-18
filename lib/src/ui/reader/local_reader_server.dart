@@ -589,14 +589,75 @@ class LocalReaderServer {
       await _plain(request, HttpStatus.forbidden, 'Forbidden');
       return;
     }
+    final total = await file.length();
+    final rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
+    var start = 0;
+    var end = total - 1;
+    var partial = false;
+    if (rangeHeader != null) {
+      final range = _parseByteRange(rangeHeader, total);
+      if (range == null) {
+        final response = request.response
+          ..statusCode = HttpStatus.requestedRangeNotSatisfiable
+          ..headers.contentType = ContentType('text', 'plain', charset: 'utf-8')
+          ..headers.set(HttpHeaders.acceptRangesHeader, 'bytes')
+          ..headers.set(HttpHeaders.contentRangeHeader, 'bytes */$total')
+          ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+          ..headers.set('X-Content-Type-Options', 'nosniff');
+        response.write('Range Not Satisfiable');
+        await response.close();
+        return;
+      }
+      start = range.start;
+      end = range.end;
+      partial = true;
+    }
+    final length = total == 0 ? 0 : end - start + 1;
     final response = request.response
-      ..statusCode = HttpStatus.ok
+      ..statusCode = partial ? HttpStatus.partialContent : HttpStatus.ok
       ..headers.contentType = ContentType.parse(mediaType)
+      ..headers.set(HttpHeaders.acceptRangesHeader, 'bytes')
       ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
       ..headers.set('X-Content-Type-Options', 'nosniff');
-    response.contentLength = await file.length();
-    await response.addStream(file.openRead());
+    if (partial) {
+      response.headers.set(
+        HttpHeaders.contentRangeHeader,
+        'bytes $start-$end/$total',
+      );
+    }
+    response.contentLength = length;
+    if (length == 0) {
+      await response.close();
+      return;
+    }
+    await response.addStream(file.openRead(start, end + 1));
     await response.close();
+  }
+
+  /// 解析单段 `Range: bytes=…` 请求头（`start-end` / `start-` / `-suffix`）。
+  ///
+  /// 返回闭区间 `[start, end]`；格式非法、多段范围或落在文件之外时返回
+  /// `null`，由调用方以 416 响应。
+  static ({int start, int end})? _parseByteRange(String header, int total) {
+    final match = RegExp(
+      r'^\s*bytes\s*=\s*(\d*)-(\d*)\s*$',
+      caseSensitive: false,
+    ).firstMatch(header);
+    if (match == null || total <= 0) return null;
+    final startText = match.group(1)!;
+    final endText = match.group(2)!;
+    if (startText.isEmpty && endText.isEmpty) return null;
+    if (startText.isEmpty) {
+      final suffix = int.tryParse(endText);
+      if (suffix == null || suffix <= 0) return null;
+      return (start: max(0, total - suffix), end: total - 1);
+    }
+    final start = int.tryParse(startText);
+    if (start == null || start < 0 || start >= total) return null;
+    if (endText.isEmpty) return (start: start, end: total - 1);
+    final end = int.tryParse(endText);
+    if (end == null || end < start) return null;
+    return (start: start, end: min(end, total - 1));
   }
 
   Future<void> _plain(HttpRequest request, int status, String message) async {
