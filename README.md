@@ -126,7 +126,7 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 - 文内查找：命中计数 + 上一处/下一处；从搜索结果进入直接定位第一处命中
 - 段落书签：阅读页菜单添加，首页与书签页可跨仓库直达
 - 原文源码、复制全文（Markdown / 纯文本）、分享卡片（系统分享面板）
-- 收藏 / 最近阅读 / 继续阅读：首页聚合展示
+- 收藏 / 继续阅读：首页聚合展示；最近阅读在设置页查看
 - 图片操作：长按保存到相册、分享、复制地址；网络图复用磁盘缓存
 - 屏幕常亮：设置内开关，阅读页内生效，离开自动释放
 
@@ -163,7 +163,7 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 | | |
 |---|---|
 | ![首页](docs/screenshots/01_home.png) | ![目录树](docs/screenshots/02_tree.png) |
-| *首页：最近阅读、收藏与仓库管理* | *目录树：按原结构浏览* |
+| *首页：继续阅读与仓库管理* | *目录树：按原结构浏览* |
 | ![阅读页](docs/screenshots/03_reading.png) | ![折叠块](docs/screenshots/04_details.png) |
 | *阅读页：表格与 TOC* | *折叠块：点击展开答案* |
 | ![Mermaid 流程图](docs/screenshots/06_mermaid_flowchart.png) | ![Mermaid 时序图](docs/screenshots/07_mermaid_sequence.png) |

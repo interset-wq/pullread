@@ -22,7 +22,6 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
   late double _lineHeight;
   late double _pageMargin;
   late double _codeFoldThreshold;
-  late double _recentsLimit;
   late int _fontIndex;
 
   AppPrefs get _prefs => widget.prefs;
@@ -33,7 +32,6 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     _lineHeight = _prefs.lineHeight;
     _pageMargin = _prefs.pageMargin;
     _codeFoldThreshold = _prefs.codeFoldThreshold.toDouble();
-    _recentsLimit = _prefs.recentsLimit.toDouble();
     _fontIndex = _prefs.readingFontIndex;
   }
 
@@ -49,7 +47,6 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     await _prefs.setCodeLineNumbers(true);
     await _prefs.setCodeFoldEnabled(true);
     await _prefs.setCodeFoldThreshold(30);
-    await _prefs.setRecentsLimit(5);
     await _prefs.setReaderEngine(AppPrefs.kReaderEngineWeb);
     await _prefs.setObsidianCompat(false);
     if (!mounted) return;
@@ -57,7 +54,6 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
       _lineHeight = 1.75;
       _pageMargin = 16;
       _codeFoldThreshold = 30;
-      _recentsLimit = 5;
       _fontIndex = AppPrefs.kDefaultReadingFontIndex;
     });
   }
@@ -326,25 +322,6 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 onChanged: (v) => setState(() => _codeFoldThreshold = v),
                 onChangeEnd: (v) =>
                     unawaited(_prefs.setCodeFoldThreshold(v.round())),
-              ),
-            ],
-          ),
-          SettingsSection(
-            title: '首页',
-            children: [
-              SettingsSliderTile(
-                anchor: 'recentsLimit',
-                icon: Icons.history,
-                title: '最近阅读条数',
-                subtitle: '首页最近阅读最多保留',
-                valueLabel: '${_recentsLimit.round()} 条',
-                value: _recentsLimit,
-                min: 1,
-                max: 20,
-                divisions: 19,
-                onChanged: (v) => setState(() => _recentsLimit = v),
-                onChangeEnd: (v) =>
-                    unawaited(_prefs.setRecentsLimit(v.round())),
               ),
             ],
           ),

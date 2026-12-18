@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 
 import '../git/repo_meta.dart';
 
-/// 首页「最近阅读」聚合与展示组件。
+/// 「最近阅读」聚合与展示组件（首页「继续阅读」与设置 → 最近阅读共用）。
 ///
 /// 本地文件夹镜像（`<docs>/local/<name>`）与 Git 仓库（`<docs>/repos/<name>`）
 /// 共用同一套元数据：最近阅读按来源根目录（`<root>/.meta/recents.json`）各存
 /// 一份、带时间戳。这里跨两类来源合并，按时间倒序去重后取前 [limit] 条。
 
-/// 首页最近阅读条目：保留来源目录、相对路径与记录时间。
+/// 最近阅读条目：保留来源目录、相对路径与记录时间。
 class HomeRecentEntry {
   const HomeRecentEntry({
     required this.source,
@@ -111,7 +111,7 @@ List<(Directory, String)> collectHomeRecents(
   return [for (final e in entries) (e.source, e.relativePath)];
 }
 
-/// 首页最近阅读展示列表：与「继续阅读」当前文件去重，最多 [limit] 条。
+/// 最近阅读展示列表：与「继续阅读」当前文件去重，最多 [limit] 条。
 List<HomeRecentEntry> homeRecentsForDisplay({
   required List<HomeRecentEntry> all,
   HomeRecentEntry? skip,
@@ -619,91 +619,6 @@ class HomeRecentRow extends StatelessWidget {
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 平板「最近阅读」双列缩略卡。
-class HomeRecentCard extends StatelessWidget {
-  const HomeRecentCard({
-    super.key,
-    required this.title,
-    required this.repo,
-    required this.chapter,
-    required this.timeLabel,
-    required this.onTap,
-  });
-
-  final String title;
-  final String repo;
-  final String chapter;
-  final String timeLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = HomeTokens.of(context);
-    return Material(
-      color: tokens.card,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: tokens.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: tokens.greenTint,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  chapter,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: tokens.green,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.title,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      timeLabel.isEmpty ? repo : '$repo · $timeLabel',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, color: tokens.meta),
-                    ),
-                  ],
                 ),
               ),
             ],

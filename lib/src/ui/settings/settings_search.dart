@@ -5,10 +5,11 @@ import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
 import 'file_display_settings_page.dart';
 import 'reading_settings_page.dart';
+import 'recent_settings_page.dart';
 import 'repo_settings_page.dart';
 
 /// 设置搜索可跳转的页面。
-enum SettingsTarget { reading, appearance, repo, fileDisplay, data }
+enum SettingsTarget { reading, recents, appearance, repo, fileDisplay, data }
 
 /// 一条可被搜索的设置项。`anchor` 与子页里的 [SettingsAnchor.id] 对应。
 class SettingsEntry {
@@ -32,6 +33,7 @@ class SettingsEntry {
 
   String get pageTitle => switch (target) {
     SettingsTarget.reading => '阅读与显示',
+    SettingsTarget.recents => '最近阅读',
     SettingsTarget.appearance => '外观与图标',
     SettingsTarget.repo => '仓库与同步',
     SettingsTarget.fileDisplay => '文件显示',
@@ -155,11 +157,11 @@ const List<SettingsEntry> kSettingsEntries = [
   ),
   SettingsEntry(
     title: '最近阅读条数',
-    section: '首页',
-    target: SettingsTarget.reading,
+    section: '显示',
+    target: SettingsTarget.recents,
     anchor: 'recentsLimit',
     icon: Icons.history,
-    aliases: ['首页', '最近', '条数', '历史'],
+    aliases: ['最近阅读', '最近', '条数', '历史', '记录'],
   ),
   SettingsEntry(
     title: '主题',
@@ -306,6 +308,10 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
   void _open(SettingsEntry entry) {
     Widget page = switch (entry.target) {
       SettingsTarget.reading => ReadingSettingsPage(
+        prefs: widget.prefs,
+        focus: entry.anchor,
+      ),
+      SettingsTarget.recents => RecentSettingsPage(
         prefs: widget.prefs,
         focus: entry.anchor,
       ),

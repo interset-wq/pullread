@@ -10,6 +10,7 @@ import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
 import 'file_display_settings_page.dart';
 import 'reading_settings_page.dart';
+import 'recent_settings_page.dart';
 import 'repo_settings_page.dart';
 import 'settings_components.dart';
 import 'settings_search.dart';
@@ -90,6 +91,13 @@ class _SettingsPageState extends State<SettingsPage> {
         value:
             '${prefs.lineHeight.toStringAsFixed(2)} / ${prefs.pageMargin.round()} dp',
         page: ReadingSettingsPage(prefs: prefs),
+      ),
+      _SettingsCategory(
+        icon: Icons.history,
+        title: '最近阅读',
+        subtitle: '最近打开的文章与条数',
+        tone: SettingsTone.pine,
+        page: RecentSettingsPage(prefs: prefs),
       ),
       _SettingsCategory(
         icon: Icons.palette_outlined,

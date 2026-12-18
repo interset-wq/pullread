@@ -112,6 +112,7 @@
 | 仓库能力说明 | 完成 | `lib/src/git/sync_service.dart`、`lib/src/git/repo_capabilities.dart`（新增）、`lib/src/notes/lfs_pointer.dart`（新增）、`lib/src/ui/home_page.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/reader/reader_controller.dart`、`lib/src/ui/code_viewer.dart`、`test/clone_branch_test.dart`（新增）、`test/repo_capabilities_test.dart`（新增）、`test/lfs_pointer_test.dart`（新增）、`test/repo_capabilities_ui_test.dart`（新增）、`test/home_redesign_test.dart`、`docs/git-sync.md`、`AGENTS.md`、`README.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 | `/repo/*` Range 支持 | 完成 | `lib/src/ui/reader/local_reader_server.dart`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`PLAN.md` |
+| 最近阅读移入设置 | 完成 | `lib/src/ui/home_page.dart`、`lib/src/ui/home_feed.dart`、`lib/src/ui/settings/settings_page.dart`、`lib/src/ui/settings/recent_settings_page.dart`（新增）、`lib/src/ui/settings/reading_settings_page.dart`、`lib/src/ui/settings/settings_search.dart`、`test/home_redesign_test.dart`、`test/settings_page_test.dart`、`test/recent_settings_page_test.dart`（新增）、`README.md`、`docs/reading.md`、`PLAN.md` |
 
 ## 6. 队列（按价值排序）
 
@@ -160,6 +161,10 @@
 
 ## 7. 最近完成
 
+- 2026-12-18：最近阅读从首页移除，移入设置 tab：设置新增「最近阅读」分类页，
+  按最近打开时间汇总仓库与本地文件夹记录、过滤已删除文件，条目可重新打开文章；
+  「最近阅读条数」滑杆从阅读设置移入该页，设置搜索同步指向新页；首页保留
+  「继续阅读」与仓库/本地切换；更新文档与 Widget 测试。
 - 2026-12-18：`/repo/*` Range 支持：媒体响应声明 `Accept-Ranges: bytes`，
   `Range` 单段请求返回 `206` + `Content-Range`，非法/多段/越界返回 `416`，
   空文件边界已覆盖；补服务器测试，并从 `docs/rendering.md` 已知缺口中移除。

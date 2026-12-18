@@ -367,11 +367,6 @@ class _HomePageState extends State<HomePage> {
       limit: 50,
     );
     final resume = _continueEntry(recentsAll);
-    final recents = homeRecentsForDisplay(
-      all: recentsAll,
-      skip: resume?.entry,
-      limit: 5,
-    );
     final isLandscape = MediaQuery.sizeOf(context).width >= 1000;
     return DesktopShortcuts(
       bindings: {
@@ -408,24 +403,8 @@ class _HomePageState extends State<HomePage> {
             ? ReaderTabsPage(sources: [...repos, ..._localMirrors], embedded: true): _footerTab == 1
             ? BooksHomePage(sources: [...repos, ..._localMirrors])
             : isLandscape
-            ? _buildLandscape(
-                context,
-                tokens,
-                repos,
-                locals,
-                resume,
-                recents,
-                recentsAll,
-              )
-            : _buildPortrait(
-                context,
-                tokens,
-                repos,
-                locals,
-                resume,
-                recents,
-                recentsAll,
-              ),
+            ? _buildLandscape(context, tokens, repos, locals, resume)
+            : _buildPortrait(context, tokens, repos, locals, resume),
         // 多开 tab 全屏（隐藏底栏，浏览器体验）；通过总览页的
         // 「退出多开」返回之前的 tab。
         bottomNavigationBar: _footerTab == 2
@@ -644,8 +623,6 @@ class _HomePageState extends State<HomePage> {
     List<Directory> repos,
     List<LocalFolder> locals,
     _ContinueTarget? resume,
-    List<HomeRecentEntry> recents,
-    List<HomeRecentEntry> recentsAll,
   ) {
     final isTablet = MediaQuery.sizeOf(context).width >= 600;
     return LayoutBuilder(
@@ -683,24 +660,6 @@ class _HomePageState extends State<HomePage> {
                         fraction: resume.fraction,
                         onTap: () => _openRecentEntry(resume.entry),
                       ),
-              if (recents.isNotEmpty) ...[
-                if (resume != null) const SizedBox(height: 6),
-                HomeSectionHeader(
-                  title: '最近阅读',
-                  onAction: recentsAll.isEmpty
-                      ? null
-                      : () => _openAllRecents(recentsAll),
-                ),
-                if (isTablet)
-                  ..._recentGrid(recents, innerWidth)
-                else
-                  for (final entry in recents)
-                    HomeRecentRow(
-                      title: entry.fileName,
-                      repo: _sourceLabel(entry),
-                      onTap: () => _openRecentEntry(entry),
-                    ),
-              ],
               const SizedBox(height: 16),
               HomeSegmentedTabs(
                 repoCount: repos.length,
@@ -730,8 +689,6 @@ class _HomePageState extends State<HomePage> {
     List<Directory> repos,
     List<LocalFolder> locals,
     _ContinueTarget? resume,
-    List<HomeRecentEntry> recents,
-    List<HomeRecentEntry> recentsAll,
   ) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -743,14 +700,7 @@ class _HomePageState extends State<HomePage> {
             children: [
               SizedBox(
                 width: leftWidth,
-                child: _buildLeftPane(
-                  tokens,
-                  repos,
-                  locals,
-                  resume,
-                  recents,
-                  recentsAll,
-                ),
+                child: _buildLeftPane(tokens, repos, locals, resume),
               ),
               Container(width: 1, color: tokens.heroDivider),
               Expanded(
@@ -768,8 +718,6 @@ class _HomePageState extends State<HomePage> {
     List<Directory> repos,
     List<LocalFolder> locals,
     _ContinueTarget? resume,
-    List<HomeRecentEntry> recents,
-    List<HomeRecentEntry> recentsAll,
   ) {
     return Column(
       children: [
@@ -800,20 +748,6 @@ class _HomePageState extends State<HomePage> {
                     onTap: () => _openRecentEntry(resume.entry),
                   ),
                   const SizedBox(height: 16),
-                ],
-                if (recents.isNotEmpty) ...[
-                  HomeSectionHeader(
-                    title: '最近阅读',
-                    onAction: recentsAll.isEmpty
-                        ? null
-                        : () => _openAllRecents(recentsAll),
-                  ),
-                  for (final entry in recents)
-                    HomeRecentRow(
-                      title: entry.fileName,
-                      repo: _sourceLabel(entry),
-                      onTap: () => _openRecentEntry(entry),
-                    ),
                 ],
               ],
             ),
@@ -989,27 +923,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  List<Widget> _recentGrid(List<HomeRecentEntry> recents, double width) {
-    const gap = 12.0;
-    return [
-      const SizedBox(height: 10),
-      _twoColumn(
-        width: width,
-        gap: gap,
-        children: [
-          for (final entry in recents)
-            HomeRecentCard(
-              title: entry.fileName,
-              repo: _sourceLabel(entry),
-              chapter: homeChapterLabel(entry.relativePath),
-              timeLabel: homeRecentTimeLabel(entry.at),
-              onTap: () => _openRecentEntry(entry),
-            ),
-        ],
-      ),
-    ];
-  }
-
   HomeRepoCard _repoCard(Directory repo, {required bool large}) {
     final name = repo.path.split(Platform.pathSeparator).last;
     final meta = RepoMeta.read(repo.path);
@@ -1117,21 +1030,6 @@ class _HomePageState extends State<HomePage> {
     return dirs.take(4).toList();
   }
 
-  Future<void> _openAllRecents(List<HomeRecentEntry> entries) async {
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => _FileListPage(
-          title: '最近阅读',
-          emptyText: '还没有阅读记录',
-          entries: entries,
-          onOpen: _openRecentEntry,
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
   Future<void> _openHotDirectory(Directory repo, String subPath) async {
     await Navigator.push<void>(
       context,
@@ -1167,7 +1065,7 @@ class _HomePageState extends State<HomePage> {
         sizeBytes: stat.size,
       ),
     );
-    // 阅读页会更新进度：回到首页刷新「继续阅读」与「最近阅读」
+    // 阅读页会更新进度：回到首页刷新「继续阅读」
     if (mounted) setState(() {});
   }
 
@@ -1646,7 +1544,7 @@ class _HotDirectory {
   final String recentFile;
 }
 
-/// 跨来源文件列表页（最近阅读 / 收藏共用）。
+/// 跨来源文件列表页（收藏）。
 class _FileListPage extends StatelessWidget {
   const _FileListPage({
     required this.title,

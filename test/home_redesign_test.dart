@@ -133,16 +133,13 @@ void main() {
 
     await pumpHome(tester);
 
-    // 区块顺序：继续阅读 → 最近阅读 → 切换器。
+    // 首页只保留继续阅读与切换器；最近阅读已移入设置 tab。
     final continueY = tester.getTopLeft(find.textContaining('继续阅读').first).dy;
-    final recentsY = tester.getTopLeft(find.text('最近阅读')).dy;
     final tabsY = tester.getTopLeft(find.text('仓库 · 1')).dy;
-    expect(continueY, lessThan(recentsY));
-    expect(recentsY, lessThan(tabsY));
-
-    // 继续阅读与最近阅读去重，最近阅读最多 5 条。
+    expect(continueY, lessThan(tabsY));
     expect(find.text(continueFile), findsOneWidget);
-    expect(find.byType(HomeRecentRow), findsNWidgets(5));
+    expect(find.text('最近阅读'), findsNothing);
+    expect(find.byType(HomeRecentRow), findsNothing);
 
     // 仓库 Tab 只显示仓库，本地文件夹不出现；FAB 是仓库专用入口。
     expect(find.text('math'), findsOneWidget);
@@ -202,7 +199,8 @@ void main() {
 
     // 横屏使用自绘左栏头部，不再有整宽的 AppBar。
     expect(find.byType(AppBar), findsNothing);
-    expect(find.text('最近阅读'), findsOneWidget);
+    expect(find.text('最近阅读'), findsNothing);
+    expect(find.byType(HomeRecentRow), findsNothing);
     expect(find.text('仓库内热门目录'), findsOneWidget);
     expect(find.text('01-入门'), findsOneWidget);
     expect(find.text('02-进阶'), findsOneWidget);
