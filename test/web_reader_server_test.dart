@@ -80,7 +80,28 @@ void main() {
     );
     expect(mermaid.status, HttpStatus.ok);
     expect(mermaid.headers['content-type'], contains('javascript'));
-    expect(mermaid.body, contains('mermaid'));
+    expect(mermaid.body, contains('"10.9.8"'));
+    // 旧系统 WebView 缺少的 API 由 reader.js 在加载前兜底。
+    final readerJs = await _get(Uri.parse('${server.origin}/reader/reader.js'));
+    expect(readerJs.body, contains('ensureMermaidPolyfills'));
+    expect(readerJs.body, contains('mermaid.parse(source)'));
+    expect(
+      readerJs.body,
+      contains('HTML_INTEGRATION_POINTS: { foreignobject: true }'),
+    );
+  });
+
+  test('代码块与 Mermaid 提供复制按钮并走剪贴板桥', () async {
+    final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
+    expect(script.status, HttpStatus.ok);
+    expect(script.body, contains('decorateCodeCopy'));
+    expect(script.body, contains("type: 'copy'"));
+    expect(script.body, contains("button.className = 'code-copy'"));
+
+    final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
+    expect(css.status, HttpStatus.ok);
+    expect(css.body, contains('.code-copy-wrap'));
+    expect(css.body, contains('.code-copy'));
   });
 
   test('返回当前笔记正文与相对路径基准地址', () async {

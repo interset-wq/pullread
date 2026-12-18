@@ -150,6 +150,17 @@ void main() {
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
   });
+
+  testWidgets('preview code blocks show a copy button', (tester) async {
+    file.writeAsStringSync('# 标题\n\n```dart\nvoid main() {}\n```\n');
+    await pumpEditor(tester);
+
+    await tester.tap(find.byTooltip('预览'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byTooltip('复制代码'), findsOneWidget);
+  });
 }
 
 /// 带 BOM 的 UTF-16LE 字节。

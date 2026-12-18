@@ -54,7 +54,7 @@ PullRead 本体以 [MIT](../LICENSE) 发布。本文件列出随应用一起分�
 | DOMPurify | 3.5.1 | Apache-2.0 | 仓库 HTML 清洗 |
 | KaTeX | 0.19.1 | MIT | Web 阅读器数学公式与本地字体 |
 | highlight.js | 11.12.0 | BSD-3-Clause | Web 阅读器代码高亮与 GitHub 主题 |
-| mermaid | 11.12.0 | MIT | Web 阅读器 Mermaid 图表（按需加载 `assets/reader/vendor/mermaid.min.js`；全文见 [`LICENSES/mermaid-MIT.txt`](../LICENSES/mermaid-MIT.txt)） |
+| mermaid | 10.9.8 | MIT | Web 阅读器 Mermaid 图表（按需加载 `assets/reader/vendor/mermaid.min.js`；全文见 [`LICENSES/mermaid-MIT.txt`](../LICENSES/mermaid-MIT.txt)） |
 
 ### 关于 libgit2 的 GPL 例外
 

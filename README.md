@@ -77,8 +77,9 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 - **代码高亮**：highlight.js，190+ 语言（含 Dart、Dockerfile、Nginx、PowerShell、
   Groovy、CMake、protobuf、Elixir、Scala、Haskell、Julia 等常见 CDN 版本缺失的语言），
   一键复制
-- **Mermaid**：随包内置 `mermaid@11.12.0`，遇到围栏按需懒加载并渲染（深/浅色主题
-  自动切换、切换主题重绘）；加载或语法失败时保留源码并给出提示，不依赖 CDN
+- **Mermaid**：随包内置 `mermaid@10.9.8`，遇到围栏按需懒加载并渲染（深/浅色主题
+  自动切换、切换主题重绘）；加载或语法失败时保留源码并给出提示，不依赖 CDN；
+  代码块与图表右上角均可一键复制源码（Web 引擎经 Flutter 剪贴板桥）
 - **Obsidian 兼容（可选）**：设置「阅读与显示 → 阅读行为」开启后，`[[笔记]]` /
   `[[笔记|别名]]` / `[[笔记#标题]]` 双链、`![[图片]]` 嵌入与行内 `#标签` 在两套
   引擎和 Pages 模式中渲染，行内标签可点击进标签页；代码块与原文源码保持原样

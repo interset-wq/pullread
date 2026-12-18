@@ -450,6 +450,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
           _findTotal = (data['total'] as num?)?.toInt() ?? 0;
           _findIndex = (data['index'] as num?)?.toInt() ?? 0;
         });
+      case 'copy':
+        // WebView 内 navigator.clipboard 在部分系统 WebView 上不可用，
+        // 复制按钮统一经桥交给 Flutter 写系统剪贴板。
+        final text = data['text'];
+        if (text is String && text.isNotEmpty) {
+          unawaited(Clipboard.setData(ClipboardData(text: text)));
+        }
       case 'error':
         final text = data['message'];
         setState(() {

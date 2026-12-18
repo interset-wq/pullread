@@ -282,7 +282,7 @@ pre.mermaid-source::before {
   content: attr(data-tip);
   display: block;
   margin: 0 -14px 10px;
-  padding: 6px 12px;
+  padding: 6px 64px 6px 12px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   background: var(--surface-2);
@@ -290,6 +290,59 @@ pre.mermaid-source::before {
   font-size: 0.78em;
   line-height: 1.4;
   white-space: normal;
+}
+
+/* 代码块与 Mermaid 源码的复制按钮：包裹层负责定位与外边距，按钮固定在
+ * 右上角，不随代码横向滚动。 */
+.code-copy-wrap {
+  position: relative;
+  margin: 1.15em 0;
+}
+
+.code-copy-wrap > pre {
+  margin: 0;
+  /* 给右上角按钮留出位置，首行代码不会压在按钮下面。 */
+  padding-top: 34px;
+}
+
+.code-copy-wrap > pre.mermaid-source {
+  padding-top: 0;
+}
+
+.code-copy-wrap > .mermaid-diagram {
+  margin: 0;
+  padding-top: 40px;
+}
+
+.code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.72em;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.code-copy:active {
+  background: var(--surface);
+}
+
+.code-copy.copied {
+  border-color: var(--link);
+  color: var(--link);
 }
 
 img.image-error {

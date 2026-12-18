@@ -8,6 +8,7 @@
  *      book 模式另带 path / route / index
  *   -> {type:"link", href}
  *   -> {type:"findResult", total, index}
+ *   -> {type:"copy", text}  代码块/Mermaid 源码复制（由 Flutter 写系统剪贴板）
  *   -> {type:"error", message}
  *   -> book 模式按需返回 {type:"pageMarkdown", path, title, markdown}
  * Flutter -> JS：
@@ -309,11 +310,132 @@
     });
   }
 
+  /* 代码块与 Mermaid 源码右上角的复制按钮：用包裹层定位，按钮不随
+   * 代码横滚移动；点击经 Flutter 桥写系统剪贴板（WebView 内直接调用
+   * navigator.clipboard 在部分系统 WebView 上不可用）。 */
+  function decorateCodeCopy(root) {
+    root.querySelectorAll('pre.hljs').forEach(function (pre) {
+      var parent = pre.parentElement;
+      if (parent && parent.classList.contains('code-copy-wrap')) return;
+      var code = pre.querySelector('code');
+      if (!code) return;
+      var source = code.textContent || '';
+      if (!source.trim()) return;
+      var isMermaid = code.classList.contains('language-mermaid');
+      var wrap = document.createElement('div');
+      wrap.className = 'code-copy-wrap';
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+
+      var label = isMermaid ? '复制源码' : '复制';
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'code-copy';
+      button.textContent = label;
+      button.setAttribute(
+        'aria-label',
+        isMermaid ? '复制 Mermaid 源码' : '复制代码'
+      );
+      var resetTimer = null;
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        post({ type: 'copy', text: source });
+        button.textContent = '已复制';
+        button.classList.add('copied');
+        if (resetTimer) clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () {
+          button.textContent = label;
+          button.classList.remove('copied');
+        }, 1600);
+      });
+      wrap.appendChild(button);
+    });
+  }
+
+  /* 旧系统 WebView（如华为 WebView 12）没有 structuredClone / Object.hasOwn，
+   * Mermaid 10 运行时会直接调用；在加载脚本前补齐，避免整包加载后报错。 */
+  var mermaidPolyfillsReady = false;
+  function ensureMermaidPolyfills() {
+    if (mermaidPolyfillsReady) return;
+    mermaidPolyfillsReady = true;
+    if (!Object.hasOwn) {
+      Object.hasOwn = function (obj, key) {
+        return Object.prototype.hasOwnProperty.call(obj, key);
+      };
+    }
+    var root = typeof globalThis !== 'undefined' ? globalThis : window;
+    if (typeof root.structuredClone !== 'function') {
+      root.structuredClone = function (value) {
+        var seen = [];
+        var copies = [];
+        function clone(item) {
+          if (item === null || typeof item !== 'object') return item;
+          var index = seen.indexOf(item);
+          if (index !== -1) return copies[index];
+          var out;
+          if (item instanceof Date) return new Date(item.getTime());
+          if (item instanceof RegExp) {
+            return new RegExp(item.source, item.flags);
+          }
+          if (Array.isArray(item)) {
+            out = [];
+          } else if (typeof Map !== 'undefined' && item instanceof Map) {
+            out = new Map();
+            seen.push(item);
+            copies.push(out);
+            item.forEach(function (v, k) {
+              out.set(clone(k), clone(v));
+            });
+            return out;
+          } else if (typeof Set !== 'undefined' && item instanceof Set) {
+            out = new Set();
+            seen.push(item);
+            copies.push(out);
+            item.forEach(function (v) {
+              out.add(clone(v));
+            });
+            return out;
+          } else {
+            out = {};
+          }
+          seen.push(item);
+          copies.push(out);
+          if (Array.isArray(item)) {
+            item.forEach(function (v, i) {
+              out[i] = clone(v);
+            });
+          } else {
+            Object.keys(item).forEach(function (key) {
+              out[key] = clone(item[key]);
+            });
+          }
+          return out;
+        }
+        return clone(value);
+      };
+    }
+    if (!String.prototype.replaceAll) {
+      String.prototype.replaceAll = function (search, replacement) {
+        if (search instanceof RegExp) {
+          if (!search.global) {
+            throw new TypeError(
+              'replaceAll must be called with a global RegExp'
+            );
+          }
+          return this.replace(search, replacement);
+        }
+        return this.split(String(search)).join(String(replacement));
+      };
+    }
+  }
+
   function ensureMermaid() {
     if (window.mermaid && typeof window.mermaid.render === 'function') {
       return Promise.resolve(window.mermaid);
     }
     if (mermaidLoad) return mermaidLoad;
+    ensureMermaidPolyfills();
     mermaidLoad = new Promise(function (resolve, reject) {
       var script = document.createElement('script');
       script.src = new URL('vendor/mermaid.min.js', location.href).href;
@@ -348,10 +470,14 @@
   }
 
   /* Mermaid 输出是 SVG + foreignObject（htmlLabels），需要 style 才能保留配色；
-   * 这里仍经过 DOMPurify，并禁止脚本、表单与嵌入内容。 */
+   * 这里仍经过 DOMPurify，并禁止脚本、表单与嵌入内容。
+   * DOMPurify 3.5 的默认 HTML_INTEGRATION_POINTS 只有 annotation-xml，不把
+   * SVG foreignObject 当作 HTML 集成点，会清空其中的标签文本；显式声明后
+   * 内部 HTML 仍按 HTML 规则清洗，标签文字可正常保留。 */
   function mermaidSvgConfig() {
     return {
       USE_PROFILES: { html: true, svg: true, svgFilters: true },
+      HTML_INTEGRATION_POINTS: { foreignobject: true },
       ADD_TAGS: ['style', 'foreignObject'],
       ADD_ATTR: [
         'dominant-baseline',
@@ -409,6 +535,13 @@
             var source = code.textContent || '';
             var id = 'pullread-mermaid-' + seq + '-' + index;
             return Promise.resolve()
+              .then(function () {
+                // 先 parse 再 render：Mermaid 10 的 render 在语法错误时可能
+                // 仍返回一张错误图；parse 抛错后走源码回退分支。
+                if (typeof mermaid.parse === 'function') {
+                  return mermaid.parse(source);
+                }
+              })
               .then(function () {
                 return mermaid.render(id, source);
               })
@@ -623,7 +756,8 @@
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         var tag = parent.tagName;
         if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'MARK' ||
-            tag === 'TEXTAREA' || tag === 'OPTION' || tag === 'CODE') {
+            tag === 'TEXTAREA' || tag === 'OPTION' || tag === 'CODE' ||
+            tag === 'BUTTON') {
           return NodeFilter.FILTER_REJECT;
         }
         // front-matter 元信息不属于正文，文内查找不命中（与仓库搜索一致）。
@@ -1473,6 +1607,7 @@
     rewriteMediaUrls(content);
     wrapTables(content);
     markMermaidBlocks(content);
+    decorateCodeCopy(content);
     decorateAlerts(content);
     content.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
       box.disabled = true;

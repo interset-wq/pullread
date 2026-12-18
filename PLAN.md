@@ -23,7 +23,7 @@
 
 - **正文渲染默认走 WebView 引擎**（`WebReaderPage` + `assets/reader/` 离线前端），
   设置「阅读与显示 → 正文渲染」可切回原生。原生引擎保留为兼容回退，负责分屏与
-  `.ipynb`；Mermaid 两套引擎都能渲染（Web 引擎懒加载随包的 `mermaid@11.12.0`，
+  `.ipynb`；Mermaid 两套引擎都能渲染（Web 引擎懒加载随包的 `mermaid@10.9.8`，
   加载/语法失败保留源码提示）。
 - **电子书 Pages 模式**：`BookReaderPage` 保留为 Flutter 书库入口（选书/切书根/
   章节目录/继续阅读），点开章节后整本书作为 Docsify 风格多页站点在 WebView 中打开
@@ -56,10 +56,12 @@
    带「从头读」撤销入口（2026-12-15）。
 3. **电子书 Pages 模式真机验收**：书库进入、书根 README 首页、侧栏目录/全书搜索、
    上下章、章内链接与进度落盘（当前无真机，待验收）。
-4. ~~mermaid~~：已完成（2026-12-17）。打包 `mermaid@11.12.0`（`assets/reader/vendor/
-   mermaid.min.js`，2.7 MB min / 约 790 KB gzip），仅在文档含 mermaid 围栏时按需
-   加载；SVG 经 DOMPurify 清洗（strict 配置），失败/未加载回退源码与提示条；主题
-   切换重绘；许可证注册进 `main.dart` 与 `THIRD_PARTY_NOTICES.md`。
+4. ~~mermaid~~：已完成（2026-12-18 真机验证）。打包 `mermaid@10.9.8`（`assets/reader/vendor/
+   mermaid.min.js`，3.2 MB min / 约 973 KB gzip，兼容旧系统 WebView），仅在文档含
+   mermaid 围栏时按需加载；加载前补齐 `structuredClone`/`Object.hasOwn`/`replaceAll`，
+   先 `parse` 再 `render`；SVG 经 DOMPurify 清洗（strict 配置 + foreignObject 集成点，
+   保留标签文本），失败/未加载回退源码与提示条；主题切换重绘；许可证注册进
+   `main.dart` 与 `THIRD_PARTY_NOTICES.md`。
 5. **iOS / iPadOS 真机验收**：WebView 回环服务、本地文件夹安全书签、分享面板、
    平板分屏布局。
 6. **版本**：`pubspec.yaml` 直接 bump `2.0.0`，打完 tag 再跑一次真机回归。
@@ -98,7 +100,9 @@
 | --- | --- | --- |
 | Web 渲染引擎（默认） | 收尾 | `lib/src/ui/reader/web_reader_page.dart`、`local_reader_server.dart`、`reader_controller.dart`、`reading_wakelock.dart`、`share_card.dart`、`lib/src/ui/markdown_viewer.dart`（引擎路由）、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`assets/reader/`、`test/web_reader_server_test.dart` |
 | 电子书 Pages 模式 | 实现完成，待真机 | `lib/src/books/book_site.dart`、`lib/src/ui/reader/book_pages_page.dart`、`book_reader_page.dart`、`web_reader_page.dart`、`local_reader_server.dart`、`reader_pane.dart`、`assets/reader/`、`test/book_site_test.dart`、`test/book_reader_page_test.dart`、`test/web_reader_server_test.dart` |
-| Mermaid（Web 引擎） | 实现完成，待真机 | `assets/reader/reader.js`、`assets/reader/reader.css`、`assets/reader/vendor/mermaid.min.js`、`LICENSES/mermaid-MIT.txt`、`lib/main.dart`、`THIRD_PARTY_NOTICES.md`、`test/web_reader_server_test.dart` |
+| Mermaid（Web 引擎） | 完成（真机验证） | `assets/reader/reader.js`、`assets/reader/reader.css`、`assets/reader/vendor/mermaid.min.js`、`LICENSES/mermaid-MIT.txt`、`lib/main.dart`、`THIRD_PARTY_NOTICES.md`、`test/web_reader_server_test.dart` |
+| 代码块/Mermaid 复制按钮（Web + 编辑器预览） | 完成（真机验证） | `assets/reader/reader.js`、`assets/reader/reader.css`、`lib/src/ui/reader/web_reader_page.dart`、`lib/src/ui/markdown_editor.dart`、`test/web_reader_server_test.dart`、`test/markdown_editor_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
+| Mermaid 旧 WebView 兼容 | 完成（真机验证） | `assets/reader/reader.js`、`assets/reader/vendor/mermaid.min.js`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`README.md`、`THIRD_PARTY_NOTICES.md`、`PLAN.md` |
 | 搜索分页 | 完成 | `lib/src/search/repo_search.dart`、`lib/src/ui/repo_page.dart`、`lib/src/ui/global_search_page.dart`、`test/repo_search_test.dart`、`test/repo_search_ui_test.dart`、`test/global_search_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Front matter 增强 | 完成 | `lib/src/notes/note_scanner.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/front_matter_test.dart`、`test/web_reader_server_test.dart`、`test/tag_index_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Obsidian 兼容 | 完成 | `lib/src/notes/obsidian_syntax.dart`（新增）、`tag_index.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`settings_search.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`lib/src/ui/tag_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/obsidian_syntax_test.dart`（新增）、`test/tag_index_test.dart`、`test/app_prefs_test.dart`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
@@ -139,6 +143,12 @@
 
 ## 7. 最近完成
 
+- 2026-12-18：代码块/Mermaid 复制按钮：Web 阅读器为代码块与图表生成右上角复制按钮
+  （经 JS 桥写入 Flutter 剪贴板），编辑器预览加入原生复制按钮与语言标签；真机验证
+  Mermaid 源码复制成功。Mermaid 旧 WebView 兼容：换用 ES2020 兼容的 `mermaid@10.9.8`
+  并在加载前补齐 `structuredClone`/`Object.hasOwn`/`replaceAll`；先 `parse` 再
+  `render`；DOMPurify 声明 `foreignObject` 为 HTML 集成点以保留标签文本。华为
+  WebView 12 真机验证流程图与中文标签、边标签均正常渲染。
 - 2026-12-17：断链检查增强：支持 reference-style 链接/图片与页内锚点校验（同文件/
   跨 Markdown 文件、重复标题后缀、HTML id/name、百分号编码），断链清单展示
   `path#anchor`；补单元测试与文档。
@@ -154,7 +164,7 @@
   Web（单篇 + Pages 模式）与原生阅读页展示元信息头，元信息不参与查找与正文检索。
 - 2026-12-17：搜索分页：仓库内正文搜索与跨仓库搜索按 60 个命中文件分页并显示总数，
   支持「加载更多」；查询/模式/过滤变化作废旧请求；补充单测与 Widget 测试。
-- 2026-12-17：Web 引擎接入 Mermaid（随包 `mermaid@11.12.0` 懒加载、DOMPurify 清洗
+- 2026-12-17：Web 引擎接入 Mermaid（随包 `mermaid@10.9.8` 懒加载、DOMPurify 清洗
   SVG、失败保留源码、主题切换重绘）；Pages 模式加固（搜索竞态作废、「从第一章」
   跳过书根首页、渲染未落定前不上报滚动）。
 - 2026-12：电子书改为 WebView Pages 多页站点（`BookSite` + `/api/site`、`/api/page`、

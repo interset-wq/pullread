@@ -49,7 +49,7 @@ Vendored, no CDN, no runtime download:
   `hljs-languages.min.js` (Dart, Dockerfile, Nginx, PowerShell, Groovy, CMake,
   protobuf, HTTP, Elixir, Erlang, Scala, Haskell, Julia — omitted by the default CDN
   build), KaTeX 0.19 + local fonts, `katex-auto-render`, and
-  `mermaid.min.js` (`mermaid@11.12.0`, lazy-loaded only for mermaid fences).
+  `mermaid.min.js` (`mermaid@10.9.8`, lazy-loaded only for mermaid fences).
 
 The server sends
 `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' http: https:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`.
@@ -92,7 +92,10 @@ server is closed when the page is disposed.
    permalink-free heading ids (GitHub-style slug), footnotes and task lists.
 3. Fenced code is highlighted by highlight.js with the fence language; unknown
    languages fall back to plain `<pre>`, and `mermaid` fences start as labeled source
-   blocks that are replaced by rendered diagrams (see Mermaid below).
+   blocks that are replaced by rendered diagrams (see Mermaid below). Every code block
+   and Mermaid diagram carries a top-right copy button; the click posts a `copy`
+   message over the JS bridge and Flutter writes the system clipboard, because
+   `navigator.clipboard` is not available in every system WebView.
    Front-matter `meta` (cover / author / date / description / tags) is inserted as a
    `.doc-meta` header built with `textContent` before the rendered body; relative
    cover paths resolve like body images and the header is excluded from in-text find.
@@ -113,16 +116,25 @@ server is closed when the page is disposed.
 
 ### Mermaid
 
-- `assets/reader/vendor/mermaid.min.js` (`mermaid@11.12.0`, MIT) is bundled and loaded
+- `assets/reader/vendor/mermaid.min.js` (`mermaid@10.9.8`, MIT) is bundled and loaded
   lazily with a same-origin `<script>` only when the rendered document actually has
-  `mermaid` fences; documents without Mermaid never pay for the 2.7 MB bundle. The
+  `mermaid` fences; documents without Mermaid never pay for the 3.2 MB bundle. The
   loopback CSP (`script-src 'self'`) already permits it; no network fetch is involved.
+  Version 10 is used because its bundle is ES2020-compatible, unlike Mermaid 11's ES2022
+  syntax (`static {}` blocks), which fails to parse on older system WebViews such as
+  Huawei WebView 12. Before loading, reader.js polyfills `structuredClone` (deep clone),
+  `Object.hasOwn` and `String.prototype.replaceAll` when missing.
 - Each `mermaid` fence keeps its source block visible while loading and after a load or
-  parse failure (with a tip explaining the state). Valid diagrams are rendered
-  sequentially with `mermaid.render`, then a `.mermaid-diagram` wrapper replaces the
-  source block.
-- Mermaid runs with `securityLevel: 'strict'`, `suppressErrorRendering: true` and a
-  `default`/`dark` theme matching the reader theme. The generated SVG is sanitized
+  parse failure (with a tip explaining the state). Valid diagrams are checked with
+  `mermaid.parse` first, rendered sequentially with `mermaid.render`, then a
+  `.mermaid-diagram` wrapper replaces the source block.
+- A rendered diagram keeps the source block's top-right copy button, so the Mermaid
+  source can be copied without opening the raw view; failed blocks keep both the
+  source and the copy button.
+- Mermaid runs with `securityLevel: 'strict'` and a `default`/`dark` theme matching
+  the reader theme. DOMPurify is configured with `HTML_INTEGRATION_POINTS:
+  { foreignobject: true }` so labels inside Mermaid's `<foreignObject>` elements are
+  kept (and still sanitized as HTML). The generated SVG is sanitized
   through DOMPurify before insertion: `style` and `foreignObject` are allowed (Mermaid
   `htmlLabels` need them) while `script/link/meta/base/form/object/embed/iframe` and
   `srcdoc`/`formaction` are still stripped. Theme changes rerender existing diagrams.

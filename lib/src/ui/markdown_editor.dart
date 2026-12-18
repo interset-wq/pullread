@@ -15,6 +15,7 @@ import '../theme/app_prefs.dart';
 import '../theme/reading_paper.dart';
 import '../utils/text_encoding.dart';
 import 'code_font.dart';
+import 'copy_button.dart';
 import 'desktop_shortcuts.dart';
 
 /// 本地 Markdown 编辑器：
@@ -383,15 +384,25 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
   }
 
   /// 预览代码块：mermaid 围栏走原生图表（失败回退源码），其余直接高亮。
+  /// 与阅读页一致：左上语言标签、右上复制按钮，按钮不随代码横滚移动。
   Widget _previewCodeBlock(
     String code,
     String language,
     Map<String, TextStyle> highlightTheme,
     ThemeData theme,
   ) {
-    if (language.toLowerCase() == 'mermaid') {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+    final isMermaid = language.toLowerCase() == 'mermaid';
+    final label = isMermaid
+        ? 'mermaid'
+        : (language.isEmpty ? 'text' : language);
+    final codeStyle = currentCodeFontStyle().copyWith(
+      fontSize: 13,
+      height: 1.5,
+    );
+    final Widget body;
+    if (isMermaid) {
+      body = Padding(
+        padding: const EdgeInsets.only(top: 26, left: 8, right: 8, bottom: 4),
         child: MermaidDiagram(
           source: code,
           theme: MaterialMermaidTheme.fromTheme(theme),
@@ -399,17 +410,12 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
             code,
             language: 'mermaid',
             theme: highlightTheme,
-            textStyle: currentCodeFontStyle().copyWith(
-              fontSize: 13,
-              height: 1.5,
-            ),
+            textStyle: codeStyle,
           ),
         ),
       );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: ScrollConfiguration(
+    } else {
+      body = ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -417,13 +423,35 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
             code,
             language: language.isEmpty ? 'text' : language,
             theme: highlightTheme,
-            padding: const EdgeInsets.all(12),
-            textStyle: currentCodeFontStyle().copyWith(
-              fontSize: 13,
-              height: 1.5,
+            padding: const EdgeInsets.only(
+              top: 28,
+              left: 12,
+              right: 12,
+              bottom: 10,
             ),
+            textStyle: codeStyle,
           ),
         ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Stack(
+        children: [
+          body,
+          Positioned(
+            top: 4,
+            left: 12,
+            child: Text(
+              label,
+              style: currentCodeFontStyle().copyWith(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Positioned(top: 0, right: 0, child: CopyButton(code: code)),
+        ],
       ),
     );
   }
