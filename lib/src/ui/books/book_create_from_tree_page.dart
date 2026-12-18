@@ -1,0 +1,264 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../books/user_books.dart';
+import '../../notes/note_scanner.dart';
+import '../reader/book_reader_page.dart';
+import 'book_editor_page.dart';
+
+/// 从仓库目录树创建电子书：像浏览仓库源码树一样勾选文章或整个目录
+/// （目录 = 递归其下全部受支持文件），确认后生成用户书单并进入书籍
+/// 详情页——侧边栏文件随保存自动生成，层级与顺序之后可在详情页调整。
+class BookCreateFromTreePage extends StatefulWidget {
+  const BookCreateFromTreePage({
+    required this.repoRoot,
+    required this.files,
+    super.key,
+  });
+
+  final Directory repoRoot;
+  final List<NoteFile> files;
+
+  @override
+  State<BookCreateFromTreePage> createState() => _BookCreateFromTreePageState();
+}
+
+class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
+  /// 受支持的文档路径（相对仓库根，`/` 分隔，自然排序）。
+  late final List<String> _supported = [
+    for (final file in widget.files)
+      if (NoteScanner.mdExtensions.contains(file.extension))
+        file.relativePath.replaceAll('\\', '/'),
+  ]..sort((a, b) => compareNatural(a.toLowerCase(), b.toLowerCase()));
+
+  final Set<String> _expandedDirs = <String>{''};
+  final Set<String> _selectedFiles = <String>{};
+
+  bool get _canCreate => _selectedFiles.isNotEmpty;
+
+  /// [dirRel] 目录下（递归）的全部受支持文件。
+  Iterable<String> _filesUnder(String dirRel) {
+    final prefix = dirRel.isEmpty ? '' : '$dirRel/';
+    return _supported.where(
+      (path) => dirRel.isEmpty ? true : path.startsWith(prefix),
+    );
+  }
+
+  /// 目录勾选状态：全选 / 部分选 / 未选（用于三态勾选框）。
+  bool _dirAllSelected(String dirRel) =>
+      _filesUnder(dirRel).every(_isFileSelected);
+
+  bool _dirPartiallySelected(String dirRel) =>
+      _filesUnder(dirRel).any(_isFileSelected);
+
+  bool _isFileSelected(String path) =>
+      _selectedFiles.contains(path) ||
+      _selectedFiles.any((dir) => path.startsWith('$dir/'));
+
+  void _toggleDir(String dirRel, bool checked) {
+    final files = _filesUnder(dirRel).toList();
+    if (checked) {
+      _selectedFiles.addAll(files);
+    } else {
+      _selectedFiles.removeAll(files);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('创建电子书'),
+        actions: [
+          IconButton(
+            tooltip: '创建',
+            icon: const Icon(Icons.check),
+            onPressed: _canCreate ? _create : null,
+          ),
+        ],
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              '浏览仓库目录树，勾选文章或整个目录（目录 = 递归其下全部文档）',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(child: _buildTree()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: FilledButton.icon(
+              onPressed: _canCreate ? _create : null,
+              icon: const Icon(Icons.auto_stories_outlined),
+              label: Text('创建电子书（已选 ${_selectedCount()} 章）'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  int _selectedCount() {
+    final paths = <String>{};
+    for (final path in _supported) {
+      if (_isFileSelected(path)) paths.add(path);
+    }
+    return paths.length;
+  }
+
+  Widget _buildTree() {
+    if (_supported.isEmpty) {
+      return const Center(child: Text('仓库里没有受支持的文档'));
+    }
+    final rows = <({String? dir, String? name, String? path, int depth})>[];
+    void walk(String dirRel, int depth) {
+      final prefix = dirRel.isEmpty ? '' : '$dirRel/';
+      final dirs = <String>{};
+      final files = <String>[];
+      for (final path in _supported) {
+        if (!path.startsWith(prefix)) continue;
+        final rest = path.substring(prefix.length);
+        final slash = rest.indexOf('/');
+        if (slash < 0) {
+          files.add(path);
+        } else {
+          dirs.add(rest.substring(0, slash));
+        }
+      }
+      for (final name in dirs.toList()..sort(compareNatural)) {
+        final rel = '$prefix$name';
+        rows.add((dir: rel, name: name, path: null, depth: depth));
+        if (_expandedDirs.contains(rel)) walk(rel, depth + 1);
+      }
+      for (final path in files) {
+        rows.add((dir: null, name: null, path: path, depth: depth));
+      }
+    }
+
+    walk('', 0);
+    return ListView.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, i) {
+        final row = rows[i];
+        final indent = row.depth * 20.0;
+        if (row.dir != null) {
+          final open = _expandedDirs.contains(row.dir);
+          final all = _dirAllSelected(row.dir!);
+          final partial = !all && _dirPartiallySelected(row.dir!);
+          return ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.only(left: indent),
+            leading: Checkbox(
+              tristate: true,
+              value: all ? true : (partial ? null : false),
+              onChanged: (checked) => setState(() {
+                _toggleDir(row.dir!, checked == true);
+                _expandedDirs.add(row.dir!);
+              }),
+            ),
+            iconColor: Theme.of(context).colorScheme.primary,
+            title: Text(row.name!),
+            onTap: () => setState(() {
+              open ? _expandedDirs.remove(row.dir) : _expandedDirs.add(row.dir!);
+            }),
+          );
+        }
+        final path = row.path!;
+        return CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.only(left: indent),
+          value: _isFileSelected(path),
+          onChanged: (checked) => setState(() {
+            checked == true
+                ? _selectedFiles.add(path)
+                : _selectedFiles.remove(path);
+          }),
+          title: Text(
+            BookEditorPage.chapterTitleForPath(path),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            path,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11.5),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _create() async {
+    final paths = <String>[
+      for (final path in _supported)
+        if (_isFileSelected(path)) path,
+    ];
+    if (paths.isEmpty) return;
+    final defaultName = widget.repoRoot.path.split(RegExp(r'[\\/]')).last;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final controller = TextEditingController(text: defaultName);
+        return AlertDialog(
+          title: const Text('书名'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            onSubmitted: (_) => Navigator.pop(dialogContext, controller.text),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: const Text('创建'),
+            ),
+          ],
+        );
+      },
+    );
+    if (name == null || name.trim().isEmpty) return;
+    final book = UserBook(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      title: name.trim(),
+      rootPath: '',
+      chapters: [
+        for (final path in paths)
+          UserChapter(
+            path: path,
+            title: BookEditorPage.chapterTitleForPath(path),
+            depth: path.split('/').length - 1,
+          ),
+      ],
+    );
+    if (!UserBookStore.save(widget.repoRoot.path, [book])) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('创建失败：书单文件无法写入')));
+      }
+      return;
+    }
+    if (!mounted) return;
+    // 进入书籍详情页：层级/顺序在详情页目录里继续调整
+    await Navigator.pushReplacement<void, void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => BookReaderPage(
+          repoRoot: widget.repoRoot.path,
+          rootPath: '',
+          files: widget.files,
+        ),
+      ),
+    );
+  }
+}

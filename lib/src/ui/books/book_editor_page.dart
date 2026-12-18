@@ -24,6 +24,7 @@ class BookEditorPage extends StatefulWidget {
     required this.sources,
     this.initialSource,
     this.book,
+    this.initialRootPath = '',
     super.key,
   });
 
@@ -35,6 +36,10 @@ class BookEditorPage extends StatefulWidget {
 
   /// 传入则为编辑模式；null 为新建。
   final UserBook? book;
+
+  /// 新建时的书根（相对仓库根，'' = 仓库根）：导入现有大纲与保存时使用，
+  /// 让从阅读页进入的编辑器对着当前书根操作而不是仓库根。
+  final String initialRootPath;
 
   /// Markdown 文件判定（供扫描与手动添加共用）。
   static bool isMarkdown(String path) {
@@ -165,7 +170,11 @@ class _BookEditorPageState extends State<BookEditorPage> {
     // 1. 导入现有大纲（SUMMARY / _sidebar / docsify 路由侧边栏）；
     // 2. 整仓库自然排序生成初稿。两者都不需要用户选范围。
     if (widget.book == null && _chapters.isEmpty) {
-      final outline = BookOutlineReader.read(source.path, '', files);
+      final outline = BookOutlineReader.read(
+        source.path,
+        widget.initialRootPath,
+        files,
+      );
       if (outline != null && outline.source != BookOutlineSource.user) {
         setState(() {
           _chapters.addAll([
@@ -206,8 +215,8 @@ class _BookEditorPageState extends State<BookEditorPage> {
     final book = UserBook(
       id: _editId ??= DateTime.now().microsecondsSinceEpoch.toString(),
       title: _titleController.text.trim(),
-      // 编辑时保留原书根；新建默认仓库根，避免保存后书单被移到别的根。
-      rootPath: widget.book?.rootPath ?? '',
+      // 编辑时保留原书根；新建沿用进入时的书根，避免保存后书单被移走。
+      rootPath: widget.book?.rootPath ?? widget.initialRootPath,
       chapters: chapters,
     );
     books.removeWhere((b) => b.id == book.id);

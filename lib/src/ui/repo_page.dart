@@ -9,6 +9,7 @@ import '../git/repo_capabilities.dart';
 import '../git/repo_meta.dart';
 import '../git/sync_service.dart';
 import '../local/local_folder_service.dart';
+import 'books/book_create_from_tree_page.dart';
 import '../notes/link_check.dart';
 import '../notes/note_index.dart';
 import '../notes/note_scanner.dart';
@@ -438,6 +439,22 @@ class _RepoPageState extends State<RepoPage> {
   }
 
   /// 检查仓库内相对链接/图片是否仍然存在（只读，不改任何文件）。
+  /// 从仓库目录树创建电子书：勾选文章/目录生成用户书单，
+  /// 创建后进入书籍详情页继续调整层级与顺序。
+  Future<void> _createBookFromTree() async {
+    final files = _allNotes ?? const <NoteFile>[];
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => BookCreateFromTreePage(
+          repoRoot: widget.repoDir,
+          files: files,
+        ),
+      ),
+    );
+    _refresh();
+  }
+
   Future<void> _checkLinks() async {
     if (_linkChecking) return;
     setState(() => _linkChecking = true);
@@ -643,6 +660,8 @@ class _RepoPageState extends State<RepoPage> {
                     _switchBranch();
                   case 'links':
                     _checkLinks();
+                  case 'create-book':
+                    _createBookFromTree();
                 }
               },
               itemBuilder: (_) => [
@@ -657,6 +676,16 @@ class _RepoPageState extends State<RepoPage> {
                       ],
                     ),
                   ),
+                const PopupMenuItem(
+                  value: 'create-book',
+                  child: Row(
+                    children: [
+                      Icon(Icons.menu_book_outlined, size: 20),
+                      SizedBox(width: 12),
+                      Text('创建电子书'),
+                    ],
+                  ),
+                ),
                 PopupMenuItem(
                   value: 'unread',
                   child: Row(
