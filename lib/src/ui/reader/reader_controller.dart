@@ -81,7 +81,6 @@ class ReaderController {
     RepoMeta.pushRecent(
       repoRoot,
       note.relativePath,
-      limit: AppPrefs.instance?.recentsLimit ?? 5,
       // 本地镜像没有 .git，显式让所有镜像共用 <docs>/local 的全局记录，
       // 否则每个镜像各写一份，首页无法跨来源按时间排序。
       recentsRoot: LocalFolderService.isLocalMirror(repoRoot)

@@ -112,43 +112,64 @@ void main() {
   });
 
   testWidgets('最近阅读页按条数上限汇总仓库与本地来源', (tester) async {
-    final prefs = await AppPrefs.load();
-    await tester.pumpWidget(
-      MaterialApp(home: RecentSettingsPage(prefs: prefs)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: RecentSettingsPage()));
     await tester.pumpAndSettle();
 
     expect(find.text('最近阅读'), findsOneWidget);
-    expect(find.text('最近阅读条数'), findsOneWidget);
-    // 默认最多 5 条：最新的是已删除的 missing.md（被过滤），随后是
-    // 02、01、local-note、03、04。
+    expect(find.text('显示'), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('最近阅读条数'), findsNothing);
+    // 最新的是已删除的 missing.md（被过滤），其余按时间倒序全部展示。
     expect(find.text('missing.md'), findsNothing);
     expect(find.text('02-笔记2.md'), findsOneWidget);
     expect(find.text('01-笔记1.md'), findsOneWidget);
     expect(find.text('local-note.md'), findsOneWidget);
     expect(find.text('03-笔记3.md'), findsOneWidget);
-    expect(find.text('04-笔记4.md'), findsOneWidget);
     expect(find.textContaining('本地 · 本地笔记'), findsOneWidget);
-    expect(find.text('05-笔记5.md'), findsNothing);
-    expect(find.text('07-笔记7.md'), findsNothing);
+    await tester.scrollUntilVisible(find.text('07-笔记7.md'), 200);
+    expect(find.text('07-笔记7.md'), findsOneWidget);
   });
 
-  testWidgets('条数上限提高后显示更多记录', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'localFolders': ['file:///tmp/local||本地笔记'],
-      'recentsLimit': 20,
-    });
-    final prefs = await AppPrefs.load();
-    await tester.pumpWidget(
-      MaterialApp(home: RecentSettingsPage(prefs: prefs)),
+  testWidgets('最近阅读固定上限 30 条', (tester) async {
+    final now = DateTime(2026, 11, 10, 12);
+    final entries = <String>[];
+    for (var i = 1; i <= 35; i++) {
+      final name = '${i.toString().padLeft(2, '0')}-笔记$i.md';
+      writeFile(repo, name);
+      entries.insert(
+        0,
+        'math\t$name\t${now.subtract(Duration(minutes: i)).toIso8601String()}',
+      );
+    }
+    writeJson(
+      File(
+        '${reposRoot.path}${Platform.pathSeparator}.meta'
+        '${Platform.pathSeparator}recents.json',
+      ),
+      {'recents': entries},
     );
+    writeJson(
+      File(
+        '${docs.path}${Platform.pathSeparator}local'
+        '${Platform.pathSeparator}.meta'
+        '${Platform.pathSeparator}recents.json',
+      ),
+      {'recents': const <String>[]},
+    );
+
+    await tester.pumpWidget(const MaterialApp(home: RecentSettingsPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('07-笔记7.md'), findsOneWidget);
-    expect(find.text('local-note.md'), findsOneWidget);
+    expect(find.text('01-笔记1.md'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('30-笔记30.md'), 400);
+    expect(find.text('30-笔记30.md'), findsOneWidget);
+    expect(find.text('31-笔记31.md'), findsNothing);
   });
 
   testWidgets('设置 tab 的最近阅读入口打开列表', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'localFolders': ['file:///tmp/local||本地笔记'],
+    });
     final prefs = await AppPrefs.load();
     await tester.pumpWidget(MaterialApp(home: SettingsPage(prefs: prefs)));
     await tester.pump(const Duration(seconds: 4));
@@ -156,7 +177,7 @@ void main() {
 
     await tester.tap(find.text('最近阅读'));
     await tester.pumpAndSettle();
-    expect(find.text('最近阅读条数'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
     expect(find.text('02-笔记2.md'), findsOneWidget);
     expect(find.textContaining('本地 · 本地笔记'), findsOneWidget);
   });
@@ -171,12 +192,9 @@ void main() {
       '${Platform.pathSeparator}.meta'
       '${Platform.pathSeparator}recents.json',
     ).deleteSync();
-    final prefs = await AppPrefs.load();
-    await tester.pumpWidget(
-      MaterialApp(home: RecentSettingsPage(prefs: prefs)),
-    );
+    await tester.pumpWidget(const MaterialApp(home: RecentSettingsPage()));
     await tester.pumpAndSettle();
-    expect(find.text('最近阅读条数'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
     expect(find.text('还没有阅读记录'), findsOneWidget);
   });
 }

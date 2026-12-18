@@ -52,6 +52,16 @@ void main() {
     expect(entries.single.at, isNotNull);
   });
 
+  test('默认容量固定为 30 条', () {
+    for (var i = 0; i < 35; i++) {
+      RepoMeta.pushRecent(repoA.path, 'note-$i.md');
+    }
+    final entries = RepoMeta.readRecentEntries(reposRoot.path);
+    expect(entries, hasLength(30));
+    expect(entries.first.relativePath, 'note-34.md');
+    expect(entries.last.relativePath, 'note-5.md');
+  });
+
   test('本地镜像显式传入 recentsRoot 时共用 <docs>/local 的记录', () {
     RepoMeta.pushRecent(mirrorB.path, 'b.md', recentsRoot: localRoot.path);
     RepoMeta.pushRecent(mirrorC.path, 'c.md', recentsRoot: localRoot.path);

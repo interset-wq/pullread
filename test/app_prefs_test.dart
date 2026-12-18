@@ -30,7 +30,6 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'lineHeight': 9.0,
       'pageMargin': 2.0,
-      'recentsLimit': 99,
       'appIcon': 'nope',
       // 旧版本曾用字符串存布尔：'0' 应被识别为 false
       'codeLineNumbers': '0',
@@ -38,7 +37,6 @@ void main() {
     final prefs = await AppPrefs.load();
     expect(prefs.lineHeight, 2.2);
     expect(prefs.pageMargin, 8.0);
-    expect(prefs.recentsLimit, 20);
     expect(prefs.appIcon, 'book', reason: '非法图标回退默认');
     expect(prefs.codeLineNumbers, isFalse);
   });
@@ -97,14 +95,10 @@ void main() {
   });
 
   test('loading with corrupt values keeps startup safe', () async {
-    SharedPreferences.setMockInitialValues({
-      'lineHeight': 'not-a-double',
-      'recentsLimit': 'many',
-    });
+    SharedPreferences.setMockInitialValues({'lineHeight': 'not-a-double'});
     final prefs = await AppPrefs.load();
     // getDouble/getInt 抛类型异常后整体回退默认值，但不影响启动
     expect(prefs.lineHeight, 1.75);
-    expect(prefs.recentsLimit, 5);
   });
 
   test('reader engine defaults to web and persists both values', () async {

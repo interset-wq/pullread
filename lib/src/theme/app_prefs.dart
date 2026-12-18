@@ -18,7 +18,6 @@ class AppPrefs extends ChangeNotifier {
     this._codeLineNumbers,
     this._codeFoldThreshold,
     this._codeFoldEnabled,
-    this._recentsLimit,
   );
 
   static const _modeKey = 'themeMode';
@@ -32,7 +31,6 @@ class AppPrefs extends ChangeNotifier {
   static const _lineHeightKey = 'lineHeight';
   static const _pageMarginKey = 'pageMargin';
   static const _codeFoldEnabledKey = 'codeFoldEnabled';
-  static const _recentsLimitKey = 'recentsLimit';
   static const _appIconKey = 'appIcon';
   static const _swipePagingKey = 'swipePaging';
   static const _wideTableKey = 'wideTable';
@@ -98,11 +96,6 @@ class AppPrefs extends ChangeNotifier {
   // getter 兜底默认值，set 前用 getter 比较
   bool? _codeFoldEnabled;
   bool get codeFoldEnabled => _codeFoldEnabled ?? true;
-
-  // 同 codeLineNumbers：热重载会保留无此参数的旧实例（字段为 null），
-  // getter 兜底默认值
-  int? _recentsLimit;
-  int get recentsLimit => _recentsLimit ?? 5;
 
   // 手势翻页开关：默认关闭（易与代码块/表格横滑混淆，交由用户显式开启）
   bool? _swipePaging;
@@ -284,7 +277,6 @@ class AppPrefs extends ChangeNotifier {
     var lineHeight = 1.75;
     var pageMargin = 16.0;
     var codeFoldEnabled = true;
-    var recentsLimit = 5;
     var appIcon = 'book';
     var swipePaging = false;
     var wideTable = true;
@@ -330,7 +322,6 @@ class AppPrefs extends ChangeNotifier {
       lineHeight = (sp.getDouble(_lineHeightKey) ?? 1.75).clamp(1.4, 2.2);
       pageMargin = (sp.getDouble(_pageMarginKey) ?? 16.0).clamp(8.0, 32.0);
       codeFoldEnabled = sp.getBool(_codeFoldEnabledKey) ?? true;
-      recentsLimit = (sp.getInt(_recentsLimitKey) ?? 5).clamp(1, 20);
       appIcon = sp.getString(_appIconKey) ?? 'book';
       swipePaging = sp.getBool(_swipePagingKey) ?? false;
       wideTable = sp.getBool(_wideTableKey) ?? true;
@@ -361,7 +352,6 @@ class AppPrefs extends ChangeNotifier {
       codeLineNumbers,
       codeFoldThreshold.clamp(10, 200),
       codeFoldEnabled,
-      recentsLimit,
     );
     prefs._appIcon = appIcon;
     prefs._lineHeight = lineHeight;
@@ -497,21 +487,6 @@ class AppPrefs extends ChangeNotifier {
         const Duration(seconds: 3),
       );
       await sp.setBool(_codeFoldEnabledKey, v);
-    } on Object {
-      // 保存失败不影响本次会话
-    }
-  }
-
-  Future<void> setRecentsLimit(int v) async {
-    final clamped = v.clamp(1, 20);
-    if (clamped == recentsLimit) return;
-    _recentsLimit = clamped;
-    notifyListeners();
-    try {
-      final sp = await SharedPreferences.getInstance().timeout(
-        const Duration(seconds: 3),
-      );
-      await sp.setInt(_recentsLimitKey, clamped);
     } on Object {
       // 保存失败不影响本次会话
     }

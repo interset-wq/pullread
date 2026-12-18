@@ -80,6 +80,9 @@ class RepoMeta {
   /// 进度/收藏/历史条目数量上限，防止 meta 文件无限膨胀。
   static const _maxEntries = 50;
 
+  /// 最近阅读固定保留条数（设置页不再提供滑杆调整）。
+  static const int recentsCapacity = 30;
+
   /// 最近更新标记的条目上限（超过整体清空）。
   static const _maxRecentChanges = 200;
 
@@ -466,7 +469,7 @@ class RepoMeta {
   static void pushRecent(
     String repoRoot,
     String relativePath, {
-    int limit = 5,
+    int limit = recentsCapacity,
     String? recentsRoot,
   }) {
     final name = repoRoot.split(Platform.pathSeparator).last;

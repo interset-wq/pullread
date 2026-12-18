@@ -144,8 +144,9 @@
   local mirrors must pass `recentsRoot: <docs>/local` so they share
   `<docs>/local/.meta/recents.json`. Entries carry an ISO-8601 timestamp;
   Settings → 最近阅读 merges both roots, sorts newest first and dedupes per
-  source. Filtering (`home_feed.dart`) also drops entries whose file no longer
-  exists, so deleted/renamed notes never leave unresponsive ghost cards.
+  source, keeping at most 30 entries (fixed capacity, no slider in settings).
+  Filtering (`home_feed.dart`) also drops entries whose file no longer exists,
+  so deleted/renamed notes never leave unresponsive ghost cards.
 - **Repository reading status**: file rows show "read N% / finished" (<0.5% is not
   shown); the toolbar's "unread only" filter hides only files that already have
   reading records. Read all records at once with `RepoMeta.readAllProgress` and

@@ -156,12 +156,12 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['阈值', '行数', '折叠', '代码'],
   ),
   SettingsEntry(
-    title: '最近阅读条数',
-    section: '显示',
+    title: '最近阅读',
+    section: '最近打开',
     target: SettingsTarget.recents,
-    anchor: 'recentsLimit',
+    anchor: 'recentsList',
     icon: Icons.history,
-    aliases: ['最近阅读', '最近', '条数', '历史', '记录'],
+    aliases: ['最近阅读', '最近', '历史', '记录', '最近打开', '文章'],
   ),
   SettingsEntry(
     title: '主题',
@@ -311,10 +311,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
         prefs: widget.prefs,
         focus: entry.anchor,
       ),
-      SettingsTarget.recents => RecentSettingsPage(
-        prefs: widget.prefs,
-        focus: entry.anchor,
-      ),
+      SettingsTarget.recents => RecentSettingsPage(focus: entry.anchor),
       SettingsTarget.appearance => AppearanceSettingsPage(
         prefs: widget.prefs,
         focus: entry.anchor,

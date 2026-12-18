@@ -112,7 +112,7 @@ void main() {
     expect(searchSettings('行距').map((e) => e.title), contains('正文行距'));
     expect(searchSettings('深色').map((e) => e.title), contains('主题'));
     expect(searchSettings('待写回').map((e) => e.title), contains('未写回的修改'));
-    expect(searchSettings('最近阅读').map((e) => e.title), contains('最近阅读条数'));
+    expect(searchSettings('最近阅读').map((e) => e.title), contains('最近阅读'));
     expect(searchSettings('行距 深色'), isEmpty);
     expect(searchSettings('   '), isEmpty);
     expect(searchSettings('不存在的设置项'), isEmpty);

@@ -95,9 +95,9 @@ class _SettingsPageState extends State<SettingsPage> {
       _SettingsCategory(
         icon: Icons.history,
         title: '最近阅读',
-        subtitle: '最近打开的文章与条数',
+        subtitle: '最近打开的文章',
         tone: SettingsTone.pine,
-        page: RecentSettingsPage(prefs: prefs),
+        page: const RecentSettingsPage(),
       ),
       _SettingsCategory(
         icon: Icons.palette_outlined,
