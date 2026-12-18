@@ -27,7 +27,7 @@ class _BooksHomePageState extends State<BooksHomePage> {
     ];
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: const Text('电子书')),
+      appBar: AppBar(title: const Text('书架')),
       floatingActionButton: widget.sources.isEmpty
           ? null
           : FloatingActionButton(

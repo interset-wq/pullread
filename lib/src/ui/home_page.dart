@@ -71,7 +71,7 @@ class _HomePageState extends State<HomePage> {
   /// 仓库 / 本地文件夹互斥切换（默认仓库）。
   _HomeTab _tab = _HomeTab.repos;
 
-  /// 底部导航：0 = 阅读（原有首页），1 = 电子书（用户书单）。
+  /// 底部导航：0 = 仓库（原有首页），1 = 书架（用户书单）。
   int _footerTab = 0;
 
   /// 进入「多开」前的底部 tab，退出多开时恢复。
@@ -428,12 +428,12 @@ class _HomePageState extends State<HomePage> {
             NavigationDestination(
               icon: Icon(Icons.menu_book_outlined),
               selectedIcon: Icon(Icons.menu_book),
-              label: '阅读',
+              label: '仓库',
             ),
             NavigationDestination(
               icon: Icon(Icons.auto_stories_outlined),
               selectedIcon: Icon(Icons.auto_stories),
-              label: '电子书',
+              label: '书架',
             ),
             NavigationDestination(
               icon: Icon(Icons.tab_outlined),

@@ -65,16 +65,16 @@ void main() {
     expect(find.text('标签'), findsOneWidget);
   });
 
-  testWidgets('电子书与多开 tab 显示页面标题', (tester) async {
+  testWidgets('书架与多开 tab 显示页面标题', (tester) async {
     await tester.pumpWidget(const ReaderApp());
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    await tester.tap(find.text('电子书'));
+    await tester.tap(find.text('书架'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.widgetWithText(AppBar, '电子书'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '书架'), findsOneWidget);
 
     await tester.tap(find.text('多开'));
     await tester.pump();
