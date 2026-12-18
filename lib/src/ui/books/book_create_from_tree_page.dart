@@ -6,6 +6,7 @@ import '../../books/user_books.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../reader/book_reader_page.dart';
+import '../home_feed.dart';
 import 'book_editor_page.dart';
 
 /// 从仓库目录树创建电子书：像浏览仓库源码树一样勾选文章或整个目录
@@ -96,43 +97,97 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = HomeTokens.of(context);
+    final count = _selectedCount();
     return Scaffold(
+      backgroundColor: tokens.paper,
       appBar: AppBar(
-        title: const Text('创建电子书'),
-        actions: [
-          IconButton(
-            tooltip: '创建',
-            icon: const Icon(Icons.check),
-            onPressed: _canCreate ? _create : null,
+        backgroundColor: tokens.paper,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 3,
+        elevation: 0,
+        iconTheme: IconThemeData(color: tokens.icon),
+        title: Text(
+          '创建电子书',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: tokens.title,
           ),
-        ],
+        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              '浏览仓库目录树，勾选文章或整个目录（目录 = 递归其下全部文档）',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '浏览仓库目录树，勾选文章或整个目录（目录 = 递归其下全部文档）',
+                    style: TextStyle(fontSize: 12.5, color: tokens.meta),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // 已选计数徽章：随勾选实时更新
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: count > 0 ? tokens.greenTint : tokens.segment,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '已选 $count 章',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: count > 0 ? tokens.green : tokens.meta,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          Expanded(child: _buildTree()),
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              decoration: BoxDecoration(
+                color: tokens.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: tokens.border),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: _buildTree(tokens),
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: FilledButton.icon(
-              onPressed: _canCreate ? _create : null,
-              icon: const Icon(Icons.auto_stories_outlined),
-              label: Text('创建电子书（已选 ${_selectedCount()} 章）'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: _canCreate ? _create : null,
+                icon: const Icon(Icons.auto_stories_outlined),
+                label: Text(
+                  _canCreate ? '创建电子书（$_selectedCountText）' : '先勾选文章或目录',
+                ),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
+  String get _selectedCountText => '已选 ${_selectedCount()} 章';
 
   int _selectedCount() {
     final paths = <String>{};
@@ -142,7 +197,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
     return paths.length;
   }
 
-  Widget _buildTree() {
+  Widget _buildTree(HomeTokens tokens) {
     if (_supported.isEmpty) {
       return Center(
         child: Text(_scanning ? '正在扫描仓库文档…' : '仓库里没有受支持的文档'),
@@ -175,17 +230,19 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
 
     walk('', 0);
     return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       itemCount: rows.length,
       itemBuilder: (context, i) {
         final row = rows[i];
-        final indent = row.depth * 20.0;
+        final indent = row.depth * 22.0;
         if (row.dir != null) {
           final open = _expandedDirs.contains(row.dir);
           final all = _dirAllSelected(row.dir!);
           final partial = !all && _dirPartiallySelected(row.dir!);
+          final docCount = _filesUnder(row.dir!).length;
           return ListTile(
             dense: true,
-            contentPadding: EdgeInsets.only(left: indent),
+            contentPadding: EdgeInsets.only(left: 8 + indent),
             leading: Checkbox(
               tristate: true,
               value: all ? true : (partial ? null : false),
@@ -194,33 +251,63 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
                 _expandedDirs.add(row.dir!);
               }),
             ),
-            iconColor: Theme.of(context).colorScheme.primary,
-            title: Text(row.name!),
+            iconColor: tokens.green,
+            title: Text(
+              row.name!,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: tokens.secondary,
+              ),
+            ),
+            subtitle: Text(
+              '$docCount 篇',
+              style: TextStyle(fontSize: 11.5, color: tokens.meta),
+            ),
+            trailing: AnimatedRotation(
+              turns: open ? 0 : -0.25,
+              duration: const Duration(milliseconds: 150),
+              child: Icon(Icons.expand_more, size: 20, color: tokens.chevron),
+            ),
             onTap: () => setState(() {
               open ? _expandedDirs.remove(row.dir) : _expandedDirs.add(row.dir!);
             }),
           );
         }
         final path = row.path!;
-        return CheckboxListTile(
-          dense: true,
-          contentPadding: EdgeInsets.only(left: indent),
-          value: _isFileSelected(path),
-          onChanged: (checked) => setState(() {
-            checked == true
-                ? _selectedFiles.add(path)
-                : _selectedFiles.remove(path);
-          }),
-          title: Text(
-            BookEditorPage.chapterTitleForPath(path),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            path,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11.5),
+        final selected = _isFileSelected(path);
+        return Container(
+          color: selected ? tokens.greenTint : null,
+          child: CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.only(left: indent, right: 12),
+            value: selected,
+            onChanged: (checked) => setState(() {
+              checked == true
+                  ? _selectedFiles.add(path)
+                  : _selectedFiles.remove(path);
+            }),
+            secondary: Icon(
+              Icons.description_outlined,
+              size: 19,
+              color: selected ? tokens.green : tokens.chevron,
+            ),
+            title: Text(
+              BookEditorPage.chapterTitleForPath(path),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? tokens.green : tokens.secondary,
+              ),
+            ),
+            subtitle: Text(
+              path,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: tokens.meta),
+            ),
           ),
         );
       },
