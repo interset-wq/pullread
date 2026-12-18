@@ -27,6 +27,56 @@ void main() {
     ],
   );
 
+  test('toSidebarMarkdown 生成 docsify 风格列表，depth 映射为缩进', () {
+    final book = UserBook(
+      id: '1',
+      title: '书',
+      chapters: [
+        const UserChapter(path: 'README.md', title: '首页'),
+        const UserChapter(path: 'guide/intro.md', title: '指南', depth: 1),
+        const UserChapter(path: 'guide/adv.md', title: '进阶', depth: 1),
+      ],
+    );
+    expect(book.toSidebarMarkdown(), '''
+- [首页](README.md)
+  - [指南](guide/intro.md)
+  - [进阶](guide/adv.md)
+''');
+  });
+
+  test('save 自动生成 sidebar 文件，删除书后清理', () {
+    final root = sourceRoot('repo');
+    UserBookStore.save(root, [sampleBook('1')]);
+    final sidebar = UserBookStore.sidebarFileFor(root, '1');
+    expect(sidebar.existsSync(), isTrue);
+    expect(sidebar.readAsStringSync(), '''
+- [A](docs/a.md)
+- [B](docs/b.md)
+''');
+
+    UserBookStore.save(root, []);
+    expect(sidebar.existsSync(), isFalse);
+  });
+
+  test('sidebar 文件随章节编辑同步更新', () {
+    final root = sourceRoot('repo');
+    UserBookStore.save(root, [sampleBook('1')]);
+    UserBookStore.save(root, [
+      UserBook(
+        id: '1',
+        title: '示例书',
+        chapters: [
+          const UserChapter(path: 'docs/b.md', title: 'B'),
+          const UserChapter(path: 'docs/a.md', title: 'A', depth: 1),
+        ],
+      ),
+    ]);
+    expect(UserBookStore.sidebarFileFor(root, '1').readAsStringSync(), '''
+- [B](docs/b.md)
+  - [A](docs/a.md)
+''');
+  });
+
   test('save then read round-trips books and chapter order', () {
     final root = sourceRoot('repo');
     final book = sampleBook('1');

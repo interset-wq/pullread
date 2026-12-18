@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../books/book.dart';
 import '../../books/book_outline.dart';
@@ -319,6 +320,54 @@ class _BookEditorPageState extends State<BookEditorPage> {
     if (mounted) Navigator.pop(context);
   }
 
+  /// 查看当前章节列表生成的 docsify `_sidebar.md` 内容：编辑目录的每个
+  /// 操作（添加/删除/移动）保存后都会同步到 `.meta` 里的 sidebar 文件，
+  /// 此处展示的就是那份文件的内容，可一键复制进仓库直接当 docsify 侧边栏。
+  void _showSidebarDialog() {
+    if (_source == null) return;
+    final preview = UserBook(
+      id: _editId ?? 'preview',
+      title: _titleController.text.trim(),
+      rootPath: widget.book?.rootPath ?? '',
+      chapters: [..._chapters],
+    ).toSidebarMarkdown();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('_sidebar.md'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              preview.isEmpty ? '（还没有章节）' : preview,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: preview.isEmpty
+                ? null
+                : () async {
+                    await Clipboard.setData(ClipboardData(text: preview));
+                    if (dialogContext.mounted) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('已复制 sidebar 内容')),
+                      );
+                    }
+                  },
+            icon: const Icon(Icons.copy_outlined, size: 18),
+            label: const Text('复制'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _save() async {
     final source = _source;
     if (source == null || !_canSave) return;
@@ -343,7 +392,12 @@ class _BookEditorPageState extends State<BookEditorPage> {
           .showSnackBar(const SnackBar(content: Text('保存失败：书单文件无法写入')));
       return;
     }
-    if (mounted) Navigator.pop(context, book);
+    if (mounted) {
+      // sidebar 文件随保存自动更新（.meta/user_books/<来源名>.<id>.sidebar.md）
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已保存，目录文件 _sidebar.md 已同步')));
+      Navigator.pop(context, book);
+    }
   }
 
   @override
@@ -360,6 +414,11 @@ class _BookEditorPageState extends State<BookEditorPage> {
               icon: const Icon(Icons.delete_outline),
               onPressed: _deleteBook,
             ),
+          IconButton(
+            tooltip: '查看目录文件',
+            icon: const Icon(Icons.description_outlined),
+            onPressed: _chapters.isEmpty ? null : _showSidebarDialog,
+          ),
           IconButton(
             tooltip: '保存',
             icon: const Icon(Icons.check),
