@@ -117,9 +117,6 @@ class _AboutPageState extends State<AboutPage> {
                       elevation: 0,
                       scrolledUnderElevation: 1,
                       centerTitle: true,
-                      titleTextStyle: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   );
                   Navigator.of(context).push(

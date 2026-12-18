@@ -150,12 +150,18 @@ class _ReaderAppState extends State<ReaderApp> {
               // 灰调 surface 不再使用；深色保持种子默认
               scaffoldBackgroundColor: Colors.white,
               // Header 以 home 为准（docs/style.md 基准）：与屏底
-              // 同色、无 tint，滚动后 3dp 阴影明确「浮在内容之上」
+              // 同色、无 tint，滚动后 3dp 阴影明确「浮在内容之上」；
+              // 标题全 app 统一 17sp / w600
               appBarTheme: const AppBarTheme(
                 backgroundColor: Colors.white,
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 3,
                 elevation: 0,
+                titleTextStyle: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.black,
+                ),
               ),
               useMaterial3: true,
               pageTransitionsTheme: transitions,
@@ -167,11 +173,17 @@ class _ReaderAppState extends State<ReaderApp> {
                 seedColor: brandPine,
                 brightness: Brightness.dark,
               ),
-              // 深色 header 保持种子 surface 底，滚动阴影行为与浅色一致
+              // 深色 header 保持种子 surface 底，滚动阴影行为与浅色一致；
+              // 标题与浅色统一 17sp / w600
               appBarTheme: const AppBarTheme(
                 surfaceTintColor: Colors.transparent,
                 scrolledUnderElevation: 3,
                 elevation: 0,
+                titleTextStyle: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               ),
               useMaterial3: true,
               pageTransitionsTheme: transitions,

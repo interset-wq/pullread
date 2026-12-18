@@ -85,13 +85,16 @@
   mode) rather than `MarkdownViewerPage`. `ReaderPane(embedded: true)` drops the
   page `Scaffold`/`AppBar` and renders a compact pane bar so split reading can host
   two independent readers under one route.
-- **Multi-open** (`reader/split_reader_page.dart`, `reader/reader_session.dart`):
-  opened from the home AppBar, with candidates from cross-source recents. At
-  ≥900 dp two columns render side by side; below that an `IndexedStack` plus a
-  bottom segmented switcher keeps both pane states alive. Each pane has its own
-  nested `Navigator`, so chapter/sibling navigation and the back stack stay
-  local; closing a pane clears only that slot. Panes use the native engine
-  (`forceNative`).
+- **Multi-open** (`reader/reader_tabs_page.dart`, `reader/reader_tab_controller.dart`):
+  a first-class bottom tab ("多开") hosting browser-style tabs. One tab = one
+  repository hosting the full `RepoPage`; the same repository may be opened in
+  several tabs (each instance gets a `#n` suffix in the overview). Tabs are
+  lazily built and kept alive in an `IndexedStack`, each with its own nested
+  `Navigator`, so browsing depth and progress stay per tab. A floating
+  square-with-count FAB opens a grid overview (switch / close / create tabs);
+  when the 多开 tab is active the bottom `NavigationBar` is hidden, and the
+  overview's home action returns to the previous tab. Tab sessions are
+  in-memory only.
 - **Open and resume**: after the first layout, restore the last position (heading
   anchor first, fraction fallback). Both engines offer "read from start" as a SnackBar
   action; the Web reader shows the hint after `ready`, but not when the page was

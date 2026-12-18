@@ -692,29 +692,7 @@ class ReaderPaneState extends State<ReaderPane> {
                       ),
                       onPressed: _codeController.toggleWrap,
                     ),
-                  ] else
-                    IconButton(
-                      tooltip: _findOpen ? '关闭查找' : '查找',
-                      icon: Icon(_findOpen ? Icons.search_off : Icons.search),
-                      onPressed: _toggleFind,
-                    ),
-                  IconButton(
-                    tooltip: _starred ? '取消收藏' : '收藏',
-                    icon: Icon(
-                      _starred
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: _starred ? const Color(0xFFF5B301) : null,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _starred = RepoMeta.toggleStar(
-                          widget.repoRoot,
-                          widget.note.relativePath,
-                        );
-                      });
-                    },
-                  ),
+                  ],
                   if (_tags.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -747,6 +725,15 @@ class ReaderPaneState extends State<ReaderPane> {
                           setState(() => _showRaw = enteringRaw);
                         case 'font':
                           _showFontSheet();
+                        case 'find':
+                          _toggleFind();
+                        case 'star':
+                          setState(() {
+                            _starred = RepoMeta.toggleStar(
+                              widget.repoRoot,
+                              widget.note.relativePath,
+                            );
+                          });
                         case 'web':
                           _openWebReader();
                         case 'bookmark':
@@ -765,6 +752,43 @@ class ReaderPaneState extends State<ReaderPane> {
                       // 分组结构（规范 2.2）：阅读 / 书签 / 导出与分享；
                       // 8 项原文不增删，仅复制全文合并为一项
                       _menuHeader('阅读'),
+                      if (!_showRaw) ...[
+                        PopupMenuItem(
+                          value: 'find',
+                          height: 40,
+                          child: Row(
+                            children: [
+                              Icon(
+                                _findOpen ? Icons.search_off : Icons.search,
+                                size: 17,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(_findOpen ? '关闭查找' : '查找'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'star',
+                          height: 40,
+                          child: Row(
+                            children: [
+                              Icon(
+                                _starred
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                size: 17,
+                                color: _starred ? const Color(0xFFF5B301) : null,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(_starred ? '取消收藏' : '收藏'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       PopupMenuItem(
                         value: 'raw',
                         height: 40,

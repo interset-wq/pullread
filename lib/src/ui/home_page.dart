@@ -24,7 +24,8 @@ import 'home_feed.dart';
 import 'books/books_home_page.dart';
 import 'open_note.dart';
 import 'pull_progress.dart';
-import 'reader/split_reader_page.dart';
+import 'reader/reader_tab_controller.dart';
+import 'reader/reader_tabs_page.dart';
 import 'repo_page.dart';
 import 'settings/settings_page.dart';
 import 'settings/theme_mode_selector.dart';
@@ -60,6 +61,9 @@ class _HomePageState extends State<HomePage> {
   /// 底部导航：0 = 阅读（原有首页），1 = 电子书（用户书单）。
   int _footerTab = 0;
 
+  /// 进入「多开」前的底部 tab，退出多开时恢复。
+  int _previousFooterTab = 0;
+
   Future<Directory> get _reposRoot async {
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory('${docs.path}${Platform.pathSeparator}repos');
@@ -73,6 +77,20 @@ class _HomePageState extends State<HomePage> {
     _loadRepos();
     _loadLocals();
     _silentPullAll();
+    // 多开 tab 隐藏了底栏：监听总览页的「退出多开」请求，
+    // 恢复进入多开之前的底部 tab。
+    ReaderTabController.instance.addListener(_onTabControllerChanged);
+  }
+
+  void _onTabControllerChanged() {
+    if (!mounted || !ReaderTabController.instance.takeExitRequest()) return;
+    setState(() => _footerTab = _previousFooterTab);
+  }
+
+  @override
+  void dispose() {
+    ReaderTabController.instance.removeListener(_onTabControllerChanged);
+    super.dispose();
   }
 
   Future<void> _loadLocals() async {
@@ -382,11 +400,12 @@ class _HomePageState extends State<HomePage> {
                     : const Icon(Icons.add),
               )
             : null,
-        body: _footerTab == 2
+        body: _footerTab == 3
             ? AppPrefs.instance != null
                   ? SettingsPage(prefs: AppPrefs.instance!)
                   : const SizedBox.shrink()
-            : _footerTab == 1
+            : _footerTab == 2
+            ? ReaderTabsPage(sources: [...repos, ..._localMirrors], embedded: true): _footerTab == 1
             ? BooksHomePage(sources: [...repos, ..._localMirrors])
             : isLandscape
             ? _buildLandscape(
@@ -407,7 +426,11 @@ class _HomePageState extends State<HomePage> {
                 recents,
                 recentsAll,
               ),
-        bottomNavigationBar: NavigationBar(
+        // 多开 tab 全屏（隐藏底栏，浏览器体验）；通过总览页的
+        // 「退出多开」返回之前的 tab。
+        bottomNavigationBar: _footerTab == 2
+            ? null
+            : NavigationBar(
           selectedIndex: _footerTab,
           destinations: const [
             NavigationDestination(
@@ -421,35 +444,25 @@ class _HomePageState extends State<HomePage> {
               label: '电子书',
             ),
             NavigationDestination(
+              icon: Icon(Icons.tab_outlined),
+              selectedIcon: Icon(Icons.tab),
+              label: '多开',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.settings_outlined),
               selectedIcon: Icon(Icons.settings),
               label: '设置',
             ),
           ],
-          onDestinationSelected: (index) => setState(() => _footerTab = index),
+          onDestinationSelected: (index) => setState(() {
+            if (index == 2 && _footerTab != 2) {
+              _previousFooterTab = _footerTab;
+            }
+            _footerTab = index;
+          }),
         ),
       ),
     );
-  }
-
-  Future<void> _openSplitReader() async {
-    final entries = collectHomeRecentEntries(
-      _repos ?? const <Directory>[],
-      _localMirrors,
-      limit: 50,
-    );
-    if (entries.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('还没有可多开的阅读记录')));
-      return;
-    }
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => SplitReaderPage(candidates: entries),
-      ),
-    );
-    if (mounted) setState(() {});
   }
 
   void _openGlobalSearch(List<Directory> repos, List<LocalFolder> locals) {
@@ -488,11 +501,6 @@ class _HomePageState extends State<HomePage> {
     required bool includeOverflow,
   }) {
     return [
-      IconButton(
-        tooltip: '多开阅读',
-        icon: const Icon(Icons.vertical_split_outlined),
-        onPressed: (repos.isEmpty && locals.isEmpty) ? null : _openSplitReader,
-      ),
       IconButton(
         tooltip: '搜索全部仓库和本地文件夹',
         icon: const Icon(Icons.search),

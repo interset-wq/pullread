@@ -306,9 +306,7 @@ class _CategoryPane extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '设置',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).appBarTheme.titleTextStyle,
                   ),
                 ),
                 IconButton(
