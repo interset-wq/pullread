@@ -234,15 +234,16 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
       itemCount: rows.length,
       itemBuilder: (context, i) {
         final row = rows[i];
-        final indent = row.depth * 22.0;
+        final indent = row.depth * 18.0;
+        Widget child;
         if (row.dir != null) {
           final open = _expandedDirs.contains(row.dir);
           final all = _dirAllSelected(row.dir!);
           final partial = !all && _dirPartiallySelected(row.dir!);
           final docCount = _filesUnder(row.dir!).length;
-          return ListTile(
+          child = ListTile(
             dense: true,
-            contentPadding: EdgeInsets.only(left: 8 + indent),
+            contentPadding: EdgeInsets.only(left: 10 + indent, right: 10),
             leading: Checkbox(
               tristate: true,
               value: all ? true : (partial ? null : false),
@@ -273,42 +274,49 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
               open ? _expandedDirs.remove(row.dir) : _expandedDirs.add(row.dir!);
             }),
           );
-        }
-        final path = row.path!;
-        final selected = _isFileSelected(path);
-        return Container(
-          color: selected ? tokens.greenTint : null,
-          child: CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.only(left: indent, right: 12),
-            value: selected,
-            onChanged: (checked) => setState(() {
-              checked == true
-                  ? _selectedFiles.add(path)
-                  : _selectedFiles.remove(path);
-            }),
-            secondary: Icon(
-              Icons.description_outlined,
-              size: 19,
-              color: selected ? tokens.green : tokens.chevron,
-            ),
-            title: Text(
-              BookEditorPage.chapterTitleForPath(path),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? tokens.green : tokens.secondary,
+        } else {
+          final path = row.path!;
+          final selected = _isFileSelected(path);
+          child = Container(
+            color: selected ? tokens.greenTint : null,
+            child: CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.only(left: 10 + indent, right: 12),
+              value: selected,
+              onChanged: (checked) => setState(() {
+                checked == true
+                    ? _selectedFiles.add(path)
+                    : _selectedFiles.remove(path);
+              }),
+              secondary: Icon(
+                Icons.description_outlined,
+                size: 19,
+                color: selected ? tokens.green : tokens.chevron,
+              ),
+              title: Text(
+                BookEditorPage.chapterTitleForPath(path),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? tokens.green : tokens.secondary,
+                ),
+              ),
+              subtitle: Text(
+                path,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, color: tokens.meta),
               ),
             ),
-            subtitle: Text(
-              path,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: tokens.meta),
-            ),
-          ),
+          );
+        }
+        return Column(
+          children: [
+            if (i > 0) Divider(height: 1, thickness: 1, color: tokens.divider),
+            child,
+          ],
         );
       },
     );
