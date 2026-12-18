@@ -534,15 +534,6 @@ class _HomePageState extends State<HomePage> {
             _pullAll();
           case 'theme':
             if (prefs != null) _showThemeSheet(prefs);
-          case 'settings':
-            if (prefs != null) {
-              Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => SettingsPage(prefs: prefs),
-                ),
-              );
-            }
         }
       },
       itemBuilder: (_) => [
@@ -599,17 +590,6 @@ class _HomePageState extends State<HomePage> {
               Icon(Icons.brightness_auto, size: 20),
               SizedBox(width: 12),
               Text('主题'),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'settings',
-          enabled: AppPrefs.instance != null,
-          child: const Row(
-            children: [
-              Icon(Icons.settings_outlined, size: 20),
-              SizedBox(width: 12),
-              Text('设置'),
             ],
           ),
         ),

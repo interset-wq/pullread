@@ -13,7 +13,11 @@ import '../repo_page.dart';
 /// 懒加载并由 [IndexedStack] 保活，各标签状态互不影响；同一仓库
 /// 不重复开标签。会话在内存中，不落盘。
 class ReaderTabsPage extends StatefulWidget {
-  const ReaderTabsPage({required this.sources, this.embedded = false, super.key});
+  const ReaderTabsPage({
+    required this.sources,
+    this.embedded = false,
+    super.key,
+  });
 
   /// 可供新建标签的来源根（仓库 + 本地镜像）。
   final List<Directory> sources;
@@ -81,9 +85,8 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
   Future<void> _addTab() async {
     // 同仓库允许多开：所有来源都可再次选择。
     if (widget.sources.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('还没有可用的仓库或本地文件夹')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('还没有可用的仓库或本地文件夹')));
       return;
     }
     final picked = await showDialog<Directory>(
@@ -142,9 +145,7 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
       children: [
         IndexedStack(
           index: active,
-          children: [
-            for (var i = 0; i < tabs.length; i++) _paneFor(i),
-          ],
+          children: [for (var i = 0; i < tabs.length; i++) _paneFor(i)],
         ),
         // 常驻 FAB：无论在标签内浏览到哪一层，都能一键进入标签
         // 总览（切换 / 新建标签），类似 Edge 的方框按钮。
@@ -172,7 +173,24 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.embedded) return _buildBody();
+    if (widget.embedded) {
+      if (_controller.tabs.isEmpty) {
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('多开'),
+            actions: [
+              IconButton(
+                tooltip: '退出多开',
+                icon: const Icon(Icons.home_outlined),
+                onPressed: () => _controller.requestExit(),
+              ),
+            ],
+          ),
+          body: _TabOverviewGrid(onAction: _onOverviewAction),
+        );
+      }
+      return _buildBody();
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('标签阅读')),
       body: _buildBody(),
@@ -277,41 +295,39 @@ class _TabOverviewGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = ReaderTabController.instance;
     return GridView.builder(
-        padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.86,
-        ),
-        itemCount: controller.tabs.length + 1,
-        itemBuilder: (context, i) {
-          if (i == controller.tabs.length) {
-            return _NewTabCard(
-              onTap: () => onAction(_OverviewAction.add),
-            );
-          }
-          final repoRoot = controller.tabs[i];
-          final name = repoRoot
-              .split(RegExp(r'[\\/]'))
-              .lastWhere((segment) => segment.isNotEmpty);
-          // 同仓库多开时按出现顺序加序号，便于区分各实例
-          final duplicates = controller.tabs
-              .asMap()
-              .entries
-              .where((entry) => entry.value == repoRoot)
-              .toList();
-          final displayName = duplicates.length > 1
-              ? '$name #${duplicates.indexWhere((entry) => entry.key == i) + 1}'
-              : name;
-          return _TabCard(
-            name: displayName,
-            selected: i == controller.activeIndex,
-            onTap: () => onAction(_OverviewAction.select),
-            onClose: () => controller.close(i),
-          );
-        },
-      );
+      padding: const EdgeInsets.all(12),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.86,
+      ),
+      itemCount: controller.tabs.length + 1,
+      itemBuilder: (context, i) {
+        if (i == controller.tabs.length) {
+          return _NewTabCard(onTap: () => onAction(_OverviewAction.add));
+        }
+        final repoRoot = controller.tabs[i];
+        final name = repoRoot
+            .split(RegExp(r'[\\/]'))
+            .lastWhere((segment) => segment.isNotEmpty);
+        // 同仓库多开时按出现顺序加序号，便于区分各实例
+        final duplicates = controller.tabs
+            .asMap()
+            .entries
+            .where((entry) => entry.value == repoRoot)
+            .toList();
+        final displayName = duplicates.length > 1
+            ? '$name #${duplicates.indexWhere((entry) => entry.key == i) + 1}'
+            : name;
+        return _TabCard(
+          name: displayName,
+          selected: i == controller.activeIndex,
+          onTap: () => onAction(_OverviewAction.select),
+          onClose: () => controller.close(i),
+        );
+      },
+    );
   }
 }
 

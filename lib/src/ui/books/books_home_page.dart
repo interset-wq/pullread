@@ -24,19 +24,21 @@ class _BooksHomePageState extends State<BooksHomePage> {
       for (final source in widget.sources)
         for (final book in UserBookStore.read(source.path)) (source, book),
     ];
-    if (widget.sources.isEmpty) {
-      return const Center(child: Text('还没有可用的仓库或本地文件夹'));
-    }
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _create(),
-        tooltip: '创建电子书',
-        child: const Icon(Icons.add),
-      ),
+      appBar: AppBar(title: const Text('电子书')),
+      floatingActionButton: widget.sources.isEmpty
+          ? null
+          : FloatingActionButton(
+              onPressed: () => _create(),
+              tooltip: '创建电子书',
+              child: const Icon(Icons.add),
+            ),
       body: SafeArea(
         bottom: false,
-        child: books.isEmpty
+        child: widget.sources.isEmpty
+            ? const Center(child: Text('还没有可用的仓库或本地文件夹'))
+            : books.isEmpty
             ? Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
