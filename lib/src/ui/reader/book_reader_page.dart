@@ -191,6 +191,48 @@ class _BookReaderPageState extends State<BookReaderPage> {
     await _load();
   }
 
+  /// 滑动手势的背景：动作图标 + 文案贴在滑动方向一侧。
+  Widget _swipeBackground(
+    HomeTokens tokens,
+    IconData icon,
+    String label,
+    Color color,
+    Alignment alignment,
+  ) {
+    final isLeft = alignment == Alignment.centerLeft;
+    return Container(
+      color: color.withAlpha(28),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      alignment: alignment,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isLeft) Icon(icon, size: 20, color: color),
+          if (isLeft) const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+          if (!isLeft) const SizedBox(width: 6),
+          if (!isLeft) Icon(icon, size: 20, color: color),
+        ],
+      ),
+    );
+  }
+
+  /// 长按拖动排序：把 [oldIndex] 章节移到 [newIndex]。
+  void _reorderChapter(int oldIndex, int newIndex) {
+    _applyOutlineEdit((chapters) {
+      if (newIndex > oldIndex) newIndex -= 1;
+      final chapter = chapters.removeAt(oldIndex);
+      chapters.insert(newIndex, chapter);
+    });
+  }
+
   /// 目录行的行内编辑：上移/下移/升级/降级/删除。
   void _editChapterAt(int index, String action) {
     _applyOutlineEdit((chapters) {
@@ -579,10 +621,29 @@ class _BookReaderPageState extends State<BookReaderPage> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: tokens.border),
               ),
-              child: Column(
-                children: [
-                  for (var i = 0; i < outline.chapters.length; i++) ...[
-                    _chapterRow(
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                // 关闭默认拖拽柄：长按整行即可拖动排序
+                buildDefaultDragHandles: false,
+                onReorder: _reorderChapter,
+                proxyDecorator: (child, index, animation) => AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, _) => Material(
+                    color: Color.lerp(
+                      tokens.card,
+                      tokens.greenTint,
+                      animation.value,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    child: child,
+                  ),
+                ),
+                itemCount: outline.chapters.length,
+                itemBuilder: (context, i) {
+                  return KeyedSubtree(
+                    key: ValueKey('toc-${outline.chapters[i].path}'),
+                    child: _chapterRow(
                       tokens,
                       outline,
                       i,
@@ -591,10 +652,8 @@ class _BookReaderPageState extends State<BookReaderPage> {
                           ? '首页'
                           : numberByPath[outline.chapters[i].path],
                     ),
-                    if (i != outline.chapters.length - 1)
-                      Divider(height: 1, thickness: 1, color: tokens.divider),
-                  ],
-                ],
+                  );
+                },
               ),
             ),
           ],
@@ -614,7 +673,32 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final current = chapter.path == progressPath;
     // 缺失文件灰显标记：pull 删文件或缓存过期时用户一眼可辨，点击仍有提示
     final missing = _missingPaths.contains(chapter.path);
-    return InkWell(
+    return Dismissible(
+      key: ValueKey('toc-row-${chapter.path}'),
+      // 右滑降级（行保留），左滑删除
+      background: _swipeBackground(
+        tokens,
+        Icons.format_indent_increase,
+        '降级',
+        tokens.green,
+        Alignment.centerLeft,
+      ),
+      secondaryBackground: _swipeBackground(
+        tokens,
+        Icons.delete_outline,
+        '删除',
+        tokens.red,
+        Alignment.centerRight,
+      ),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          _editChapterAt(index, 'demote');
+          return false;
+        }
+        _editChapterAt(index, 'remove');
+        return true;
+      },
+      child: InkWell(
       onTap: () => _openChapter(outline, index),
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -689,6 +773,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
               ),
           ],
         ),
+      ),
       ),
     );
   }
