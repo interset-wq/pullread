@@ -102,7 +102,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _SettingsCategory(
         icon: Icons.palette_outlined,
         title: '外观与图标',
-        subtitle: isAndroid ? '主题与桌面图标' : '主题',
+        subtitle: isAndroid ? '主题、图标与交互' : '主题与交互',
         tone: SettingsTone.pine,
         value: themeModeLabel(prefs.mode),
         page: AppearanceSettingsPage(prefs: prefs),

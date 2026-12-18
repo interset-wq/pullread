@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_prefs.dart';
+import '../tap_feedback.dart';
 import 'settings_components.dart';
 import 'theme_mode_selector.dart';
 
@@ -88,6 +89,7 @@ class AppearanceSettingsPage extends StatelessWidget {
   Future<void> _reset() async {
     await prefs.setMode(ThemeMode.system);
     await prefs.setAppIcon('book');
+    await prefs.setHapticFeedback(true);
   }
 
   @override
@@ -130,6 +132,23 @@ class AppearanceSettingsPage extends StatelessWidget {
                 ),
               ],
             ),
+          SettingsSection(
+            title: '交互',
+            help: '开启后轻点按钮、列表项等界面元素会触发轻微振动；系统关闭触感反馈时可能无效果。',
+            children: [
+              SettingsSwitchTile(
+                anchor: 'hapticFeedback',
+                icon: Icons.vibration_outlined,
+                title: '点击振动反馈',
+                subtitle: '轻点按钮时轻微振动',
+                value: prefs.hapticFeedback,
+                onChanged: (v) {
+                  unawaited(prefs.setHapticFeedback(v));
+                  if (v) TapFeedbackRegion.fire();
+                },
+              ),
+            ],
+          ),
         ],
       ),
     );

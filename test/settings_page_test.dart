@@ -69,6 +69,26 @@ void main() {
 
     expect(find.text('主题'), findsWidgets);
     expect(find.text('桌面图标'), findsNothing);
+    expect(find.text('点击振动反馈'), findsOneWidget);
+  });
+
+  testWidgets('tap haptic switch updates preference and reset restores it', (
+    tester,
+  ) async {
+    final prefs = await pumpSettings(tester);
+    await tester.tap(find.text('外观与图标'));
+    await tester.pumpAndSettle();
+
+    expect(prefs.hapticFeedback, isTrue);
+    await tester.ensureVisible(find.text('点击振动反馈'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('点击振动反馈'));
+    await tester.pumpAndSettle();
+    expect(prefs.hapticFeedback, isFalse);
+
+    await tester.tap(find.text('恢复默认'));
+    await tester.pumpAndSettle();
+    expect(prefs.hapticFeedback, isTrue);
   });
 
   testWidgets('sliders persist only after the drag ends', (tester) async {
@@ -113,6 +133,8 @@ void main() {
     expect(searchSettings('深色').map((e) => e.title), contains('主题'));
     expect(searchSettings('待写回').map((e) => e.title), contains('未写回的修改'));
     expect(searchSettings('最近阅读').map((e) => e.title), contains('最近阅读'));
+    expect(searchSettings('振动').map((e) => e.title), contains('点击振动反馈'));
+    expect(searchSettings('触感').map((e) => e.title), contains('点击振动反馈'));
     expect(searchSettings('行距 深色'), isEmpty);
     expect(searchSettings('   '), isEmpty);
     expect(searchSettings('不存在的设置项'), isEmpty);

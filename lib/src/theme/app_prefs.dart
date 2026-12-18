@@ -46,6 +46,7 @@ class AppPrefs extends ChangeNotifier {
   static const _paperDarkKey = 'paperDark';
   static const _readerEngineKey = 'readerEngine';
   static const _obsidianCompatKey = 'obsidianCompat';
+  static const _hapticFeedbackKey = 'hapticFeedback';
 
   /// 浅色纸色可选值（白纸 / sepia 暖色），深色纸色（柔和暗 / OLED 纯黑）。
   static const kPaperLightKeys = ['white', 'sepia'];
@@ -292,6 +293,7 @@ class AppPrefs extends ChangeNotifier {
     var paperDark = 'soft';
     var readerEngine = kReaderEngineWeb;
     var obsidianCompat = false;
+    var hapticFeedback = true;
     var readingFontIndex = kDefaultReadingFontIndex;
     try {
       final sp = await SharedPreferences.getInstance().timeout(
@@ -339,6 +341,7 @@ class AppPrefs extends ChangeNotifier {
       paperDark = sp.getString(_paperDarkKey) ?? 'soft';
       readerEngine = sp.getString(_readerEngineKey) ?? kReaderEngineWeb;
       obsidianCompat = sp.getBool(_obsidianCompatKey) ?? false;
+      hapticFeedback = sp.getBool(_hapticFeedbackKey) ?? true;
       readingFontIndex = sp.getInt(_fontKey) ?? kDefaultReadingFontIndex;
     } on Object {
       // 保持默认（跟随系统 + GitCode）
@@ -372,6 +375,7 @@ class AppPrefs extends ChangeNotifier {
       prefs._readerEngine = readerEngine;
     }
     prefs._obsidianCompat = obsidianCompat;
+    prefs._hapticFeedback = hapticFeedback;
     prefs._readingFontIndex = readingFontIndex;
     return _instance = prefs;
   }
@@ -690,6 +694,26 @@ class AppPrefs extends ChangeNotifier {
         const Duration(seconds: 3),
       );
       await sp.setBool(_obsidianCompatKey, v);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  // 点击振动反馈（触感反馈）：默认开启，可在「外观与图标 → 交互」关闭；
+  // 系统关闭触感反馈时由系统决定是否实际振动。热重载旧实例字段为 null 时
+  // 由 getter 兜底为 true。
+  bool? _hapticFeedback;
+  bool get hapticFeedback => _hapticFeedback ?? true;
+
+  Future<void> setHapticFeedback(bool v) async {
+    if (v == hapticFeedback) return;
+    _hapticFeedback = v;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setBool(_hapticFeedbackKey, v);
     } on Object {
       // 保存失败不影响本次会话
     }

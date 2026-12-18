@@ -180,6 +180,14 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['图标', '启动图标', 'launcher'],
   ),
   SettingsEntry(
+    title: '点击振动反馈',
+    section: '交互',
+    target: SettingsTarget.appearance,
+    anchor: 'hapticFeedback',
+    icon: Icons.vibration_outlined,
+    aliases: ['振动', '震动', '触感', '反馈', '点击', '按钮', 'haptic', 'vibrate'],
+  ),
+  SettingsEntry(
     title: '默认平台',
     section: '默认平台',
     target: SettingsTarget.repo,

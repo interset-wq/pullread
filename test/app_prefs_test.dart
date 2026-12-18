@@ -24,6 +24,7 @@ void main() {
     expect(prefs.treeMode, isFalse);
     expect(prefs.dirTags, isTrue);
     expect(prefs.searchHistory, isEmpty);
+    expect(prefs.hapticFeedback, isTrue);
   });
 
   test('clamps persisted values into safe ranges', () async {
@@ -121,6 +122,21 @@ void main() {
     SharedPreferences.setMockInitialValues({'readerEngine': 'nope'});
     final prefs = await AppPrefs.load();
     expect(prefs.readerEngine, AppPrefs.kReaderEngineWeb);
+  });
+
+  test('tap haptic feedback defaults on and persists', () async {
+    final prefs = await AppPrefs.load();
+    expect(prefs.hapticFeedback, isTrue);
+
+    await prefs.setHapticFeedback(false);
+    expect(prefs.hapticFeedback, isFalse);
+
+    AppPrefs.resetForTest();
+    final reloaded = await AppPrefs.load();
+    expect(reloaded.hapticFeedback, isFalse);
+
+    await reloaded.setHapticFeedback(true);
+    expect(reloaded.hapticFeedback, isTrue);
   });
 
   test('obsidian compat defaults off and persists', () async {

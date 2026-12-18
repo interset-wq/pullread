@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/main.dart';
+import 'package:pullread/src/ui/tap_feedback.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 把 path_provider 指向测试自己的临时目录。
@@ -53,6 +54,7 @@ void main() {
     // 头部品牌已由文字改为 logo；标签/更新收进「更多」菜单；
     // 设置只保留底部 footer tab 入口，不再重复出现在「更多」菜单。
     expect(find.byType(Scaffold), findsOneWidget);
+    expect(find.byType(TapFeedbackRegion), findsOneWidget);
     expect(find.byIcon(Icons.more_vert), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
 

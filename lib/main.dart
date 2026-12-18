@@ -11,6 +11,7 @@ import 'package:git2dart_binaries/git2dart_binaries.dart' show AndroidSSLHelper;
 import 'src/theme/app_prefs.dart';
 import 'src/ui/brand_splash.dart';
 import 'src/ui/home_page.dart';
+import 'src/ui/tap_feedback.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -191,6 +192,10 @@ class _ReaderAppState extends State<ReaderApp> {
               cardTheme: card,
             ),
             themeMode: prefs.mode,
+            builder: (context, child) => TapFeedbackRegion(
+              enabled: prefs.hapticFeedback,
+              child: child ?? const SizedBox.shrink(),
+            ),
             home: const HomePage(),
           ),
         );
