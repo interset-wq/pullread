@@ -80,6 +80,7 @@ the same commit.
 | `lib/src/ui/reader/book_pages_page.dart` | Pages-mode entry: wraps `BookSite` + `WebReaderPage(book)` |
 | `lib/src/ui/reader/book_reader_page.dart` | Flutter book library entry (book selection, root switch, chapter list, continue card) |
 | `lib/src/ui/reader/local_reader_server.dart` | Tokenized loopback HTTP server for notes + Pages site/page/search + bundled frontend + repo media |
+| `lib/src/ui/clone_task.dart` | Non-blocking clone task controller, native progress notification channel, in-app clone banner |
 | `lib/src/ui/reader/reader_controller.dart` | Renderer-independent load (front matter, ipynb, MDX strip) |
 | `lib/src/ui/reader/reader_pane.dart` | Native fallback renderer (split view, `.ipynb`) |
 | `lib/src/ui/reader/{share_card,reading_wakelock}.dart` | Renderer-independent share card and ref-counted wakelock |
@@ -134,6 +135,11 @@ and rationale.
   local-mirror root and the documents root.
 - Clone and pull use `Isolate.spawn` + `ReceivePort`; `checkRemote` uses
   `Isolate.run`. Clone's timeout must `Isolate.kill` the worker and clean the target.
+- Cloning is non-blocking: no modal progress dialog; `CloneTaskController` pushes
+  throttled progress to the native `app_clone` channel (Android ongoing notification
+  with cancel action) and the in-app `CloneProgressBanner`. Only one clone task runs
+  at a time; notification cancellation sets `CloneCancelToken`, and a missing channel
+  (iOS/tests) degrades silently to the in-app banner.
 - Never pass `checkoutBranch` to clone; read the real branch with `readHeadBranch`.
   Clone branch selection lists remote refs via a temp bare repo (`ls-remote` only)
   and switches with `switchBranch` after clone; a failed switch keeps the cloned
