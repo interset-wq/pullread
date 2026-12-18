@@ -113,7 +113,7 @@ class MainActivity : FlutterActivity() {
                 audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM) == 0
         val pool = soundPool
         if (!silent && pool != null && tapSoundId != 0) {
-            pool.play(tapSoundId, 0.85f, 0.85f, 1, 0, 1f)
+            pool.play(tapSoundId, 1.0f, 1.0f, 1, 0, 1f)
         }
         val vib = vibrator ?: return
         try {

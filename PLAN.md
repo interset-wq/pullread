@@ -118,6 +118,7 @@
 | Web 代码块语言标签 | 完成 | `assets/reader/reader.js`、`assets/reader/reader.css`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
 | 点击振动反馈（可开关） | 完成 | `lib/src/ui/tap_feedback.dart`（新增）、`lib/main.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/appearance_settings_page.dart`、`lib/src/ui/settings/settings_page.dart`、`lib/src/ui/settings/settings_search.dart`、`test/tap_feedback_test.dart`（新增）、`test/app_prefs_test.dart`、`test/settings_page_test.dart`、`docs/style.md`、`README.md`、`PLAN.md` |
 | 点击反馈：明显振动与提示音 | 完成 | `assets/sounds/feedback_tap.wav`（新增）、`android/app/src/main/res/raw/feedback_tap.wav`（新增）、`android/app/src/main/AndroidManifest.xml`、`android/app/src/main/kotlin/com/intersetwq/pullread/MainActivity.kt`、`ios/Runner/AppDelegate.swift`、`pubspec.yaml`、`lib/src/ui/tap_feedback.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/appearance_settings_page.dart`、`lib/src/ui/settings/settings_search.dart`、`test/tap_feedback_test.dart`、`test/app_prefs_test.dart`、`test/settings_page_test.dart`、`docs/style.md`、`README.md`、`PLAN.md` |
+| 点击反馈提示音改为低频沉闷音 | 完成 | `assets/sounds/feedback_tap.wav`、`android/app/src/main/res/raw/feedback_tap.wav`、`android/app/src/main/kotlin/com/intersetwq/pullread/MainActivity.kt`、`docs/style.md`、`README.md`、`PLAN.md` |
 
 ## 6. 队列（按价值排序）
 
@@ -166,6 +167,10 @@
 
 ## 7. 最近完成
 
+- 2026-12-18：点击反馈提示音改为低频沉闷音：重新合成 75ms 随包 WAV，
+  基频由约 300Hz 滑落到 190Hz、只保留少量二次泛音与低通噪声瞬态（主能量
+  约 200–400Hz，去掉原先 1–4kHz 尖锐高频），SoundPool 播放音量提到 1.0。
+  更新文档并在真机重装验证。
 - 2026-12-18：点击反馈升级为原生振动 + 提示音：新增 `app_feedback`
   通道，Android 用 Vibrator 直接短振（32ms）并用 SoundPool 播放随包
   提示音，iOS 用 UIImpactFeedbackGenerator + AVAudioPlayer；不再依赖
