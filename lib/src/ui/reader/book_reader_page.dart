@@ -103,7 +103,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
   bool _numberingFor(String rootPath) =>
       RepoMeta.readBookNumbering(widget.repoRoot, rootPath) ??
       AppPrefs.instance?.tocNumbering ??
-      false;
+      true;
 
   /// 后台重扫并刷新书目录；失败保持现状，不影响已渲染内容。
   Future<void> _rescanInBackground() async {

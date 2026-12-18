@@ -137,7 +137,7 @@ class AppPrefs extends ChangeNotifier {
   // 目录章节自动编号（issue #13）：目录弹层与平板侧栏的章节标题前
   // 显示 `2.1.3` 层级编号。默认关闭——不是所有文档都适合编号。
   bool? _tocNumbering;
-  bool get tocNumbering => _tocNumbering ?? false;
+  bool get tocNumbering => _tocNumbering ?? true;
 
   Future<void> setTocNumbering(bool v) async {
     if (v == tocNumbering) return;
@@ -288,7 +288,7 @@ class AppPrefs extends ChangeNotifier {
     var treeMode = false;
     var searchHistory = const <String>[];
     var dirTags = true;
-    var tocNumbering = false;
+    var tocNumbering = true;
     var paperLight = 'white';
     var paperDark = 'soft';
     var readerEngine = kReaderEngineWeb;
@@ -334,7 +334,7 @@ class AppPrefs extends ChangeNotifier {
       treeMode = sp.getBool(_treeModeKey) ?? false;
       searchHistory = sp.getStringList(_searchHistoryKey) ?? const <String>[];
       dirTags = sp.getBool(_dirTagsKey) ?? true;
-      tocNumbering = sp.getBool(_tocNumberingKey) ?? false;
+      tocNumbering = sp.getBool(_tocNumberingKey) ?? true;
       paperLight = sp.getString(_paperLightKey) ?? 'white';
       paperDark = sp.getString(_paperDarkKey) ?? 'soft';
       paperLight = sp.getString(_paperLightKey) ?? 'white';

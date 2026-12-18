@@ -81,13 +81,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第 1 节'), findsWidgets, reason: '目录面板应已打开');
     // 弹层加了筛选输入框后列表可视行数变少，ListView 本身也是懒构建：
-    // 先滚动到目标条目构建出来再点
+    // 先滚动到目标条目构建出来再点。编号默认开启，条目带层级序号前缀，
+    // 用包含匹配而不是精确匹配
     await tester.scrollUntilVisible(
-      find.text('第 6 节'),
+      find.textContaining('第 6 节'),
       120,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('第 6 节'));
+    await tester.tap(find.textContaining('第 6 节'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(
       find.textContaining('第 6 节'),

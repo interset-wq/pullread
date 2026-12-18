@@ -97,7 +97,7 @@ class ReaderPaneState extends State<ReaderPane> {
   bool? _tocNumberingOverride;
 
   bool get _effectiveTocNumbering =>
-      _tocNumberingOverride ?? AppPrefs.instance?.tocNumbering ?? false;
+      _tocNumberingOverride ?? AppPrefs.instance?.tocNumbering ?? true;
 
   void _toggleTocNumbering({void Function()? onChanged}) {
     setState(() => _tocNumberingOverride = !_effectiveTocNumbering);
