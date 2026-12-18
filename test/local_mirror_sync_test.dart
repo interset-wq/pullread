@@ -108,6 +108,143 @@ void main() {
     expect(File('${mirror.path}/a.md').readAsStringSync(), 'v2 from pc');
   });
 
+  group('本地笔记新建/重命名', () {
+    test('文件名规范化补 .md 并拒绝非法输入', () {
+      expect(LocalFolderService.normalizeNoteFileName('新笔记'), '新笔记.md');
+      expect(LocalFolderService.normalizeNoteFileName('a.MD'), 'a.MD');
+      expect(LocalFolderService.normalizeNoteFileName(' 目录/笔记 '), isNull);
+      expect(LocalFolderService.normalizeNoteFileName('.hidden'), isNull);
+      expect(LocalFolderService.normalizeNoteFileName('a:b'), isNull);
+      expect(LocalFolderService.normalizeNoteFileName(''), isNull);
+      expect(
+        LocalFolderService.normalizeRelativeNotePath('sub\\a.md'),
+        'sub/a.md',
+      );
+      expect(LocalFolderService.normalizeRelativeNotePath('../a.md'), isNull);
+      expect(LocalFolderService.normalizeRelativeNotePath('/a.md'), isNull);
+    });
+
+    test('新建笔记同时写入镜像与原文件夹', () async {
+      final result = await LocalFolderService.createNote(
+        folder: folder,
+        mirrorRoot: mirror.path,
+        relativePath: 'sub/新笔记.md',
+        bytes: 'hello'.codeUnits,
+      );
+      expect(result.ok, isTrue);
+      expect(result.pending, isFalse);
+      expect(File('${mirror.path}/sub/新笔记.md').readAsStringSync(), 'hello');
+      expect(File('${src.path}/sub/新笔记.md').readAsStringSync(), 'hello');
+
+      final dup = await LocalFolderService.createNote(
+        folder: folder,
+        mirrorRoot: mirror.path,
+        relativePath: 'sub/新笔记.md',
+      );
+      expect(dup.ok, isFalse);
+      expect(dup.error, '同名笔记已存在');
+    });
+
+    test('没有授权时新建保留镜像并记入待写回', () async {
+      final result = await LocalFolderService.createNote(
+        folder: null,
+        mirrorRoot: mirror.path,
+        relativePath: 'pending.md',
+        bytes: 'offline'.codeUnits,
+      );
+      expect(result.mirrorOk, isTrue);
+      expect(result.sourceOk, isFalse);
+      expect(result.pending, isTrue);
+      expect(LocalFolderService.pendingCount(mirror.path), 1);
+      expect(File('${mirror.path}/pending.md').readAsStringSync(), 'offline');
+    });
+
+    test('重命名同时改镜像与原文件夹并更新清单', () async {
+      File('${src.path}/old.md').writeAsStringSync('v1');
+      await LocalFolderService.syncInto(folder, mirror);
+
+      final result = await LocalFolderService.renameNote(
+        folder: folder,
+        mirrorRoot: mirror.path,
+        fromRelativePath: 'old.md',
+        toRelativePath: '新名字.md',
+      );
+      expect(result.ok, isTrue);
+      expect(File('${mirror.path}/old.md').existsSync(), isFalse);
+      expect(File('${src.path}/old.md').existsSync(), isFalse);
+      expect(File('${mirror.path}/新名字.md').readAsStringSync(), 'v1');
+      expect(File('${src.path}/新名字.md').readAsStringSync(), 'v1');
+
+      // 清单已更新：再次同步不应把旧名字从源侧重新写回镜像。
+      expect(await LocalFolderService.syncInto(folder, mirror), 0);
+      expect(File('${mirror.path}/old.md').existsSync(), isFalse);
+    });
+
+    test('待写回的新笔记重命名后写到源侧新路径', () async {
+      await LocalFolderService.createNote(
+        folder: null,
+        mirrorRoot: mirror.path,
+        relativePath: 'draft.md',
+        bytes: 'draft body'.codeUnits,
+      );
+      expect(LocalFolderService.pendingCount(mirror.path), 1);
+
+      final result = await LocalFolderService.renameNote(
+        folder: folder,
+        mirrorRoot: mirror.path,
+        fromRelativePath: 'draft.md',
+        toRelativePath: 'final.md',
+      );
+      expect(result.ok, isTrue);
+      expect(LocalFolderService.pendingCount(mirror.path), 0);
+      expect(File('${src.path}/draft.md').existsSync(), isFalse);
+      expect(File('${src.path}/final.md').readAsStringSync(), 'draft body');
+      expect(File('${mirror.path}/final.md').readAsStringSync(), 'draft body');
+    });
+
+    test('原文件夹重命名失败时回滚镜像改名', () async {
+      // 镜像里有、原文件夹没有：重命名源侧失败，镜像应保持旧名字。
+      File('${mirror.path}/orphan.md').writeAsStringSync('mirror only');
+      final result = await LocalFolderService.renameNote(
+        folder: folder,
+        mirrorRoot: mirror.path,
+        fromRelativePath: 'orphan.md',
+        toRelativePath: 'renamed.md',
+      );
+      expect(result.ok, isFalse);
+      expect(File('${mirror.path}/orphan.md').existsSync(), isTrue);
+      expect(File('${mirror.path}/renamed.md').existsSync(), isFalse);
+      expect(
+        File('${mirror.path}/orphan.md').readAsStringSync(),
+        'mirror only',
+      );
+    });
+
+    test('重命名拒绝跨目录与同名冲突', () async {
+      File('${src.path}/a.md').writeAsStringSync('a');
+      Directory('${src.path}/sub').createSync();
+      File('${src.path}/sub/b.md').writeAsStringSync('b');
+      await LocalFolderService.syncInto(folder, mirror);
+
+      final cross = await LocalFolderService.renameNote(
+        folder: folder,
+        mirrorRoot: mirror.path,
+        fromRelativePath: 'a.md',
+        toRelativePath: 'sub/a.md',
+      );
+      expect(cross.ok, isFalse);
+      expect(cross.error, '重命名只能在同一个目录内进行');
+
+      final conflict = await LocalFolderService.renameNote(
+        folder: folder,
+        mirrorRoot: mirror.path,
+        fromRelativePath: 'a.md',
+        toRelativePath: 'sub/b.md',
+      );
+      expect(conflict.ok, isFalse);
+    });
+  });
+
   group('LocalFolder 持久化', () {
     test('旧记录（无书签）仍可解码，编码保持两段', () {
       final f = LocalFolder.decode('/docs/notes||notes');

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import '../search/repo_search.dart';
 import '../search/text_search.dart';
 import '../theme/app_prefs.dart';
 import 'desktop_shortcuts.dart';
+import 'markdown_editor.dart';
 import 'open_note.dart';
 import 'reader/book_reader_page.dart';
 import 'pull_progress.dart';
@@ -535,6 +537,8 @@ class _RepoPageState extends State<RepoPage> {
               tooltip: '更多',
               onSelected: (value) {
                 switch (value) {
+                  case 'new-note':
+                    _createLocalNote();
                   case 'unread':
                     setState(() => _unreadOnly = !_unreadOnly);
                   case 'home':
@@ -552,6 +556,17 @@ class _RepoPageState extends State<RepoPage> {
                 }
               },
               itemBuilder: (_) => [
+                if (LocalFolderService.isLocalMirror(widget.repoDir.path))
+                  const PopupMenuItem(
+                    value: 'new-note',
+                    child: Row(
+                      children: [
+                        Icon(Icons.note_add_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('新建笔记'),
+                      ],
+                    ),
+                  ),
                 PopupMenuItem(
                   value: 'unread',
                   child: Row(
@@ -712,6 +727,7 @@ class _RepoPageState extends State<RepoPage> {
                                         ),
                                         trailing: _fileTrailing(note, theme),
                                         onTap: () => _openFile(note),
+                                        onLongPress: () => _onNoteLongPress(note),
                                       ),
                                   ],
                                 )
@@ -812,6 +828,9 @@ class _RepoPageState extends State<RepoPage> {
                                             theme,
                                           ),
                                           onTap: () => _openFile(entry.note!),
+                                          onLongPress: () => _onNoteLongPress(
+                                            entry.note!,
+                                          ),
                                         ),
                                   ],
                                 )
@@ -874,6 +893,7 @@ class _RepoPageState extends State<RepoPage> {
                                         ),
                                         trailing: _fileTrailing(note, theme),
                                         onTap: () => _openFile(note),
+                                        onLongPress: () => _onNoteLongPress(note),
                                       ),
                                   ],
                                 ),
@@ -1039,6 +1059,113 @@ class _RepoPageState extends State<RepoPage> {
           _progress = RepoMeta.readAllProgress(widget.repoDir.path);
         });
       }),
+    );
+  }
+
+  /// 长按本地镜像里的 Markdown 笔记：弹出重命名。
+  Future<void> _onNoteLongPress(NoteFile note) async {
+    if (!LocalFolderService.isLocalMirror(widget.repoDir.path)) return;
+    if (!note.isMarkdown) return;
+    await _renameLocalNote(note);
+  }
+
+  /// 在本地文件夹镜像里新建笔记：镜像 + 原文件夹（SAF/路径）同步创建。
+  Future<void> _createLocalNote() async {
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (_) => const _NoteNameDialog(
+        title: '新建笔记',
+        confirmLabel: '创建',
+      ),
+    );
+    if (!mounted || raw == null) return;
+    final name = LocalFolderService.normalizeNoteFileName(raw);
+    if (name == null) return;
+    final rel = widget.subPath.isEmpty ? name : '${widget.subPath}/$name';
+    final mirroredRel = LocalFolderService.normalizeRelativeNotePath(rel);
+    if (mirroredRel == null) return;
+    final folder = await LocalFolderService.matchMirror(widget.repoDir.path);
+    final title = name.replaceFirst(
+      RegExp(r'\.(md|markdown|mdx)$', caseSensitive: false),
+      '',
+    );
+    final bytes = utf8.encode('# $title\n\n');
+    final result = await LocalFolderService.createNote(
+      folder: folder,
+      mirrorRoot: widget.repoDir.path,
+      relativePath: mirroredRel,
+      bytes: bytes,
+    );
+    if (!mounted) return;
+    if (!result.mirrorOk) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.error ?? '新建笔记失败')),
+      );
+      return;
+    }
+    await _refresh();
+    if (!mounted) return;
+    if (result.error != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result.error!)));
+    }
+    final file = File(
+      '${widget.repoDir.path}${Platform.pathSeparator}'
+      '${mirroredRel.replaceAll('/', Platform.pathSeparator)}',
+    );
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => MarkdownEditorPage(
+          filePath: file.path,
+          mirrorRoot: widget.repoDir.path,
+          displayTitle: title,
+          relativePath: mirroredRel,
+        ),
+      ),
+    );
+    if (mounted) await _refresh();
+  }
+
+  /// 重命名本地镜像笔记（镜像与原文件夹一起改名）。
+  Future<void> _renameLocalNote(NoteFile note) async {
+    final currentName = note.relativePath.split('/').last;
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (_) => _NoteNameDialog(
+        title: '重命名笔记',
+        confirmLabel: '重命名',
+        initialName: currentName,
+      ),
+    );
+    if (!mounted || raw == null) return;
+    final name = LocalFolderService.normalizeNoteFileName(raw);
+    if (name == null || name == currentName) return;
+    final slash = note.relativePath.lastIndexOf('/');
+    final parent = slash < 0 ? '' : note.relativePath.substring(0, slash);
+    final to = parent.isEmpty ? name : '$parent/$name';
+    final folder = await LocalFolderService.matchMirror(widget.repoDir.path);
+    final result = await LocalFolderService.renameNote(
+      folder: folder,
+      mirrorRoot: widget.repoDir.path,
+      fromRelativePath: note.relativePath,
+      toRelativePath: to,
+    );
+    if (!mounted) return;
+    if (!result.ok) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(result.error ?? '重命名失败')));
+      return;
+    }
+    await _refresh();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('已重命名为 $name'),
+        duration: const Duration(seconds: 1),
+      ),
     );
   }
 
@@ -1437,6 +1564,70 @@ class _BrokenLinksSheet extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 新建/重命名笔记的名称输入对话框：校验通过后返回规范化文件名。
+class _NoteNameDialog extends StatefulWidget {
+  const _NoteNameDialog({
+    required this.title,
+    required this.confirmLabel,
+    this.initialName = '',
+  });
+
+  final String title;
+  final String confirmLabel;
+  final String initialName;
+
+  @override
+  State<_NoteNameDialog> createState() => _NoteNameDialogState();
+}
+
+class _NoteNameDialogState extends State<_NoteNameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _controller.text;
+    final name = LocalFolderService.normalizeNoteFileName(raw);
+    if (name == null) {
+      setState(() => _error = '请输入有效的文件名（不能包含 / \\ : * ? " < > |）');
+      return;
+    }
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: '文件名',
+          hintText: '例如：读书笔记',
+          suffixText: '.md',
+          errorText: _error,
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('取消'),
+        ),
+        FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
+      ],
     );
   }
 }

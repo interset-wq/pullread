@@ -44,6 +44,29 @@ class LocalFolder {
       bookmark == null ? '$uri||$name' : '$uri||$name||$bookmark';
 }
 
+/// 新建/重命名本地笔记的结果。
+class LocalNoteResult {
+  const LocalNoteResult({
+    this.mirrorOk = false,
+    this.sourceOk = false,
+    this.pending = false,
+    this.error,
+  });
+
+  /// 镜像侧是否已成功创建/重命名。
+  final bool mirrorOk;
+
+  /// 原文件夹（SAF / 路径）是否已同步成功。
+  final bool sourceOk;
+
+  /// 镜像成功但原文件夹失败，且已记入待写回队列（新建场景）。
+  final bool pending;
+
+  final String? error;
+
+  bool get ok => mirrorOk && sourceOk;
+}
+
 /// 本地文件夹服务：系统选择器授权 → 镜像到应用私有目录 → 与 git 仓库
 /// 同构地用 RepoPage/MarkdownViewerPage 浏览阅读（渲染、进度、收藏、
 /// 导出全部复用，无需为 SAF 单独抽象内容源）。
@@ -543,6 +566,385 @@ class LocalFolderService {
       if (!parent.existsSync()) return false;
       final target = File('$parentPath${Platform.pathSeparator}$name');
       await target.writeAsBytes(bytes, flush: true);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  // ---- 新建/重命名笔记（镜像 + 原文件夹同步） -------------------------
+
+  /// 校验并规范化相对镜像根的笔记路径（`/` 分隔）。
+  ///
+  /// 拒绝绝对路径、`..`/`.`、隐藏段与跨平台非法字符；返回 null 表示无效。
+  static String? normalizeRelativeNotePath(String input) {
+    final raw = input.trim().replaceAll('\\', '/');
+    if (raw.isEmpty || raw.startsWith('/')) return null;
+    final parts = raw.split('/');
+    for (final part in parts) {
+      if (part.isEmpty || part == '.' || part == '..') return null;
+      if (part.startsWith('.') || part.endsWith('.')) return null;
+      if (RegExp(r'[\x00-\x1F:*?"<>|]').hasMatch(part)) return null;
+    }
+    return parts.join('/');
+  }
+
+  /// 规范化新建/重命名对话框输入的文件名：无 Markdown 扩展名时自动补 `.md`。
+  /// 无效（空、隐藏、含路径分隔符或非法字符）返回 null。
+  static String? normalizeNoteFileName(String input) {
+    var name = input.trim();
+    if (name.isEmpty || name == '.' || name == '..') return null;
+    if (RegExp(r'[/\\\x00-\x1F:*?"<>|]').hasMatch(name)) return null;
+    if (name.startsWith('.') || name.endsWith('.')) return null;
+    final lower = name.toLowerCase();
+    if (!lower.endsWith('.md') &&
+        !lower.endsWith('.markdown') &&
+        !lower.endsWith('.mdx')) {
+      name = '$name.md';
+    }
+    return name;
+  }
+
+  /// 新建本地笔记：先写镜像，再写原文件夹（必要时创建父目录）。
+  /// 原文件夹失败时保留镜像并记入待写回队列，下次同步重试。
+  static Future<LocalNoteResult> createNote({
+    required LocalFolder? folder,
+    required String mirrorRoot,
+    required String relativePath,
+    List<int> bytes = const [],
+  }) async {
+    final rel = normalizeRelativeNotePath(relativePath);
+    if (rel == null) {
+      return const LocalNoteResult(error: '文件名无效');
+    }
+    final mirror = Directory(mirrorRoot);
+    final target = File(_abs(mirror, rel));
+    if (FileSystemEntity.typeSync(target.path, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      return const LocalNoteResult(error: '同名笔记已存在');
+    }
+    if (folder != null && await _sourceExists(folder, rel)) {
+      return const LocalNoteResult(error: '原文件夹里已有同名笔记');
+    }
+    try {
+      await target.create(recursive: true);
+      await target.writeAsBytes(bytes, flush: true);
+    } on Object catch (e) {
+      return LocalNoteResult(error: '新建笔记失败：$e');
+    }
+    var sourceOk = false;
+    String? error;
+    if (folder == null) {
+      error = '找不到本地文件夹授权，已保存到本地镜像';
+    } else {
+      sourceOk = await _createInSource(folder, rel, bytes);
+      if (!sourceOk) error = '写入原文件夹失败';
+    }
+    if (sourceOk) {
+      clearPending(mirrorRoot, rel);
+    } else {
+      markPending(mirrorRoot, rel);
+    }
+    return LocalNoteResult(
+      mirrorOk: true,
+      sourceOk: sourceOk,
+      pending: !sourceOk,
+      error: error,
+    );
+  }
+
+  /// 重命名本地笔记（同目录内）：镜像与原文件夹一起改名。
+  ///
+  /// 原文件夹重命名失败时回滚镜像改名，避免镜像与源侧路径分叉。
+  static Future<LocalNoteResult> renameNote({
+    required LocalFolder? folder,
+    required String mirrorRoot,
+    required String fromRelativePath,
+    required String toRelativePath,
+  }) async {
+    final from = normalizeRelativeNotePath(fromRelativePath);
+    final to = normalizeRelativeNotePath(toRelativePath);
+    if (from == null || to == null) {
+      return const LocalNoteResult(error: '文件名无效');
+    }
+    if (from == to) {
+      return const LocalNoteResult(mirrorOk: true, sourceOk: true);
+    }
+    if (_parentOf(from) != _parentOf(to)) {
+      return const LocalNoteResult(error: '重命名只能在同一个目录内进行');
+    }
+    if (folder == null) {
+      return const LocalNoteResult(error: '找不到本地文件夹授权，请重新添加');
+    }
+    final mirror = Directory(mirrorRoot);
+    final oldFile = File(_abs(mirror, from));
+    final newFile = File(_abs(mirror, to));
+    if (!oldFile.existsSync()) {
+      return const LocalNoteResult(error: '原笔记不存在');
+    }
+    if (FileSystemEntity.typeSync(newFile.path, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      return const LocalNoteResult(error: '同名笔记已存在');
+    }
+    if (await _sourceExists(folder, to)) {
+      return const LocalNoteResult(error: '原文件夹里已有同名笔记');
+    }
+    final manifest = _readManifest(mirror);
+    final pending = _readPending(mirror);
+    final stamp = manifest.stampOf(from);
+    final oldPending = pending[from];
+    try {
+      oldFile.renameSync(newFile.path);
+    } on Object catch (e) {
+      return LocalNoteResult(error: '重命名镜像失败：$e');
+    }
+    final sourceFromExists = await _sourceExists(folder, from);
+    var pendingResolved = false;
+    var sourceRenamed = false;
+    bool sourceOk;
+    if (sourceFromExists) {
+      sourceOk = await _renameSource(folder, from, to);
+      sourceRenamed = sourceOk;
+      // 重命名前有未写回的编辑：源侧改名后立即把镜像内容写到新名字，
+      // 否则旧内容会一直留在源侧，直到下次重试写回。
+      if (sourceOk && oldPending != null) {
+        sourceOk = await writeBack(folder, to, newFile.readAsBytesSync());
+        if (sourceOk) pendingResolved = true;
+      }
+    } else if (oldPending != null) {
+      // 之前新建时源侧写入失败：直接把镜像内容写到新路径。
+      sourceOk = await _createInSource(folder, to, newFile.readAsBytesSync());
+      pendingResolved = sourceOk;
+    } else {
+      sourceOk = false;
+    }
+    if (!sourceOk) {
+      if (sourceRenamed) {
+        try {
+          await _renameSource(folder, to, from);
+        } on Object {
+          // 源侧回滚失败只能留给用户处理，镜像仍回滚保持原名
+        }
+      }
+      try {
+        if (newFile.existsSync() && !oldFile.existsSync()) {
+          newFile.renameSync(oldFile.path);
+        }
+      } on Object {
+        // 回滚失败也尽量返回错误；下次同步会按清单处理
+      }
+      return const LocalNoteResult(error: '重命名原文件夹失败（可能没有权限或目标已存在）');
+    }
+    if (stamp != null) {
+      manifest.remove(from);
+      manifest.record(to, stamp.size, stamp.mtimeMs);
+    } else {
+      manifest.remove(from);
+      manifest.remove(to);
+    }
+    _writeManifest(mirror, manifest);
+    if (oldPending != null && !pendingResolved) {
+      pending.remove(from);
+      pending.put(
+        PendingEdit(
+          relativePath: to,
+          base: oldPending.base,
+          conflict: oldPending.conflict,
+        ),
+      );
+    } else {
+      pending.remove(from);
+      pending.remove(to);
+    }
+    _writePending(mirror, pending);
+    return const LocalNoteResult(mirrorOk: true, sourceOk: true);
+  }
+
+  static String _parentOf(String relativePath) {
+    final slash = relativePath.lastIndexOf('/');
+    return slash < 0 ? '' : relativePath.substring(0, slash);
+  }
+
+  static Future<bool> _sourceExists(
+    LocalFolder folder,
+    String relativePath,
+  ) async {
+    final segments = relativePath.split('/');
+    if (Platform.isAndroid) {
+      try {
+        return await Saf().child(folder.uri, segments) != null;
+      } on Object {
+        return false;
+      }
+    }
+    if (Platform.isIOS) {
+      final scoped = await IosFolderAccess.startAccess(
+        name: folder.name,
+        bookmark: folder.bookmark,
+      );
+      if (scoped == null) return false;
+      try {
+        return _pathExists(scoped.path, segments);
+      } finally {
+        await IosFolderAccess.stopAccess(scoped.path);
+      }
+    }
+    return _pathExists(folder.uri, segments);
+  }
+
+  static bool _pathExists(String root, List<String> segments) {
+    final path =
+        '$root${Platform.pathSeparator}'
+        '${segments.join(Platform.pathSeparator)}';
+    return FileSystemEntity.typeSync(path, followLinks: false) !=
+        FileSystemEntityType.notFound;
+  }
+
+  static Future<bool> _createInSource(
+    LocalFolder folder,
+    String relativePath,
+    List<int> bytes,
+  ) async {
+    final segments = relativePath.split('/');
+    final name = segments.removeLast();
+    if (Platform.isAndroid) {
+      try {
+        final saf = Saf();
+        String dirUri;
+        if (segments.isEmpty) {
+          dirUri = folder.uri;
+        } else {
+          final existing = await saf.child(folder.uri, segments);
+          if (existing != null) {
+            if (!existing.isDir) return false;
+            dirUri = existing.uri;
+          } else {
+            dirUri = (await saf.mkdirp(folder.uri, segments)).uri;
+          }
+        }
+        if (await saf.child(dirUri, [name]) != null) return false;
+        final written = await saf.writeFileBytes(
+          dirUri,
+          name,
+          _mimeOf(name),
+          Uint8List.fromList(bytes),
+          overwrite: false,
+        );
+        if (written.name != name) {
+          // Provider auto-renamed on a race: don't leave a stray copy.
+          try {
+            await saf.delete(written.uri);
+          } on Object {
+            // 忽略清理失败
+          }
+          return false;
+        }
+        return true;
+      } on Object {
+        return false;
+      }
+    }
+    if (Platform.isIOS) {
+      final scoped = await IosFolderAccess.startAccess(
+        name: folder.name,
+        bookmark: folder.bookmark,
+      );
+      if (scoped == null) return false;
+      try {
+        return _createAtPath(scoped.path, segments, name, bytes);
+      } finally {
+        await IosFolderAccess.stopAccess(scoped.path);
+      }
+    }
+    return _createAtPath(folder.uri, segments, name, bytes);
+  }
+
+  static bool _createAtPath(
+    String root,
+    List<String> segments,
+    String name,
+    List<int> bytes,
+  ) {
+    try {
+      final parentPath = segments.isEmpty
+          ? root
+          : '$root${Platform.pathSeparator}'
+                '${segments.join(Platform.pathSeparator)}';
+      final parent = Directory(parentPath);
+      if (FileSystemEntity.typeSync(parentPath) !=
+          FileSystemEntityType.notFound) {
+        if (!parent.existsSync()) return false;
+      } else {
+        parent.createSync(recursive: true);
+      }
+      final target = File('$parentPath${Platform.pathSeparator}$name');
+      if (target.existsSync()) return false;
+      target.writeAsBytesSync(bytes, flush: true);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  static Future<bool> _renameSource(
+    LocalFolder folder,
+    String fromRelativePath,
+    String toRelativePath,
+  ) async {
+    final segments = fromRelativePath.split('/');
+    final toName = toRelativePath.split('/').last;
+    if (Platform.isAndroid) {
+      try {
+        final saf = Saf();
+        final parentSegments = segments.sublist(0, segments.length - 1);
+        String dirUri;
+        if (parentSegments.isEmpty) {
+          dirUri = folder.uri;
+        } else {
+          final dir = await saf.child(folder.uri, parentSegments);
+          if (dir == null || !dir.isDir) return false;
+          dirUri = dir.uri;
+        }
+        final doc = await saf.child(dirUri, [segments.last]);
+        if (doc == null || doc.isDir) return false;
+        if (await saf.child(dirUri, [toName]) != null) return false;
+        final renamed = await saf.rename(doc.uri, toName);
+        return renamed.name == toName;
+      } on Object {
+        return false;
+      }
+    }
+    if (Platform.isIOS) {
+      final scoped = await IosFolderAccess.startAccess(
+        name: folder.name,
+        bookmark: folder.bookmark,
+      );
+      if (scoped == null) return false;
+      try {
+        return _renameAtPath(scoped.path, segments, toName);
+      } finally {
+        await IosFolderAccess.stopAccess(scoped.path);
+      }
+    }
+    return _renameAtPath(folder.uri, segments, toName);
+  }
+
+  static bool _renameAtPath(
+    String root,
+    List<String> segments,
+    String newName,
+  ) {
+    try {
+      final parentPath = segments.length == 1
+          ? root
+          : '$root${Platform.pathSeparator}'
+                '${segments.sublist(0, segments.length - 1).join(Platform.pathSeparator)}';
+      final oldFile = File(
+        '$parentPath${Platform.pathSeparator}${segments.last}',
+      );
+      final newFile = File('$parentPath${Platform.pathSeparator}$newName');
+      if (!oldFile.existsSync() || newFile.existsSync()) return false;
+      oldFile.renameSync(newFile.path);
       return true;
     } on Object {
       return false;

@@ -34,6 +34,23 @@
   original folder (Android SAF `writeFileBytes(overwrite:)`, resolving each path
   segment with `child()`). Returning to the reader
   reloads automatically. Repository files remain read-only and are never committed.
+- **Source highlighting and find/replace**: the source `TextField` uses
+  `MarkdownEditingController`, which tokenizes Markdown with the `highlight` package
+  and maps tokens to the GitHub / Atom One Dark palettes. Parse results are cached per
+  text + brightness; it falls back to plain text while an IME composition is active,
+  for texts over 100 KiB, or if parsing fails. The app bar "查找替换" action (or Ctrl+F /
+  Ctrl+H on desktop) opens a bar with find query, hit count, case-sensitive toggle
+  (`Aa`, off by default), previous/next, replace current and replace all; matches are
+  marked in the editor, and replacers preserve the exact replacement string.
+- **Local note create/rename** (`LocalFolderService.createNote` /
+  `renameNote`, wired in `RepoPage`): local mirrors show "更多 → 新建笔记", which
+  validates the filename (auto-appends `.md`, rejects separators / illegal characters)
+  and writes the mirror first, then the source (`mkdirp` + `writeFileBytes(overwrite:
+  false)` on SAF, path write on iOS/desktop). A source failure keeps the mirror copy
+  and records it in `.pullread_pending.json`. Long-pressing a Markdown note renames it
+  in the same directory in both mirror and source; if the source rename fails the
+  mirror rename is rolled back. Renaming a pending new note writes the mirror content
+  to the new source path and clears the pending entry.
 - If write-back fails, record the file in `.pullread_pending.json` next to
   `.pullread_manifest.json`. Later incremental syncs **skip** those files and retry
   the write-back; never overwrite the mirror with stale source content. Settings →

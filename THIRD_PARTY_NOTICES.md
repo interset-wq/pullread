@@ -19,6 +19,7 @@ PullRead 本体以 [MIT](../LICENSE) 发布。本文件列出随应用一起分�
 | [`markdown_widget`](https://pub.dev/packages/markdown_widget) | 2.3.2+8 | MIT | Markdown 组件渲染 |
 | [`mermaid_flutter`](https://pub.dev/packages/mermaid_flutter) | 0.3.2 | MIT | Mermaid 图表（纯 Dart 绘制） |
 | [`flutter_highlight`](https://pub.dev/packages/flutter_highlight) | 0.7.0 | MIT | highlight.js 代码高亮绑定 |
+| [`highlight`](https://pub.dev/packages/highlight) | 0.7.0 | MIT | highlight.js 词法高亮引擎（编辑器源码高亮） |
 | [`flutter_svg`](https://pub.dev/packages/flutter_svg) | 2.3.2 | MIT | SVG 图片渲染 |
 | [`archive`](https://pub.dev/packages/archive) | 4.5.2 | MIT | 压缩包/归档处理 |
 | [`app_settings`](https://pub.dev/packages/app_settings) | 9.0.1 | MIT | 权限被拒后跳转系统设置 |
@@ -122,7 +123,7 @@ libgit2 采用 GPL-2.0 + linking exception：把**未修改的** libgit2 链接�
 | [`file_selector_web`](https://pub.dev/packages/file_selector_web) | 0.9.5 | BSD-3-Clause | 传递 |
 | [`file_selector_windows`](https://pub.dev/packages/file_selector_windows) | 0.9.3+6 | BSD-3-Clause | 传递 |
 | [`fixnum`](https://pub.dev/packages/fixnum) | 1.1.1 | BSD-3-Clause | 传递 |
-| [`highlight`](https://pub.dev/packages/highlight) | 0.7.0 | MIT | 传递 |
+| [`highlight`](https://pub.dev/packages/highlight) | 0.7.0 | MIT | 运行时 |
 | [`hooks`](https://pub.dev/packages/hooks) | 2.2.0 | BSD-3-Clause | 传递 |
 | [`http_parser`](https://pub.dev/packages/http_parser) | 4.1.2 | BSD-3-Clause | 传递 |
 | [`image`](https://pub.dev/packages/image) | 4.12.0 | MIT | 传递 |

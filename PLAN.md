@@ -108,6 +108,7 @@
 | Obsidian 兼容 | 完成 | `lib/src/notes/obsidian_syntax.dart`（新增）、`tag_index.dart`、`lib/src/theme/app_prefs.dart`、`lib/src/ui/settings/reading_settings_page.dart`、`settings_search.dart`、`lib/src/ui/reader/reader_controller.dart`、`reader_pane.dart`、`local_reader_server.dart`、`web_reader_page.dart`、`lib/src/ui/tag_page.dart`、`assets/reader/reader.js`、`assets/reader/reader.css`、`test/obsidian_syntax_test.dart`（新增）、`test/tag_index_test.dart`、`test/app_prefs_test.dart`、`test/web_reader_server_test.dart`、`docs/rendering.md`、`docs/reading.md`、`README.md`、`PLAN.md` |
 | Notebook 输出 | 完成 | `lib/src/notes/ipynb.dart`、`test/ipynb_test.dart`、`docs/rendering.md`、`README.md`、`PLAN.md` |
 | 断链检查增强 | 完成 | `lib/src/notes/link_check.dart`、`lib/src/ui/repo_page.dart`、`test/link_check_test.dart`、`docs/reading.md`、`README.md`、`PLAN.md` |
+| 本地笔记工作流 | 完成 | `lib/src/local/local_folder_service.dart`、`lib/src/ui/markdown_editor.dart`、`lib/src/ui/repo_page.dart`、`test/local_mirror_sync_test.dart`、`test/markdown_editor_test.dart`、`test/local_notes_ui_test.dart`（新增）、`docs/local-folders.md`、`README.md`、`pubspec.yaml`、`pubspec.lock`、`THIRD_PARTY_NOTICES.md`、`PLAN.md` |
 | 文档重写 | 完成 | `README.md`、`AGENTS.md`、`PLAN.md`、`docs/*.md` |
 
 ## 6. 队列（按价值排序）
@@ -136,13 +137,23 @@
    `#锚点`：同文件与跨 Markdown 文件的 ATX/setext 标题（兼容原生与 Web slug、
    重复标题 `-1` 后缀、显式 HTML `id`/`name`、百分号编码），缺失时以
    `目标#锚点` 展示与复制；非 Markdown 目标的锚点不误报。
-6. **本地笔记工作流**：新建/重命名笔记（镜像 + SAF 源文件夹）；编辑器查找替换与
-   语法高亮。
+6. ~~**本地笔记工作流**~~：已完成（2026-12-18）。本地镜像页「更多 → 新建笔记」
+   与长按重命名 Markdown 笔记，镜像与原文件夹（SAF/路径/安全书签）同步；源侧改名
+   失败回滚镜像改名，新建源侧失败记入待写回并可在重命名时落到新路径。编辑器源码
+   加入 Markdown 语法高亮（`highlight` + GitHub/Atom One Dark，缓存、IME 组合/大文件/
+   解析失败回退纯文本）与查找替换（命中计数、大小写切换、上一处/下一处、替换当前/
+   全部替换，命中高亮，Ctrl+F/Ctrl+H）；补单测、Widget 测试与文档。
 7. **仓库能力说明**：clone 分支选择、submodule 未初始化提示、LFS 指针提示。
+8. **`/repo/*` Range 支持**：大音频/视频可 seek。
 8. **`/repo/*` Range 支持**：大音频/视频可 seek。
 
 ## 7. 最近完成
 
+- 2026-12-18：本地笔记工作流：本地镜像页支持「更多 → 新建笔记」与长按重命名
+  Markdown 笔记，镜像与原文件夹同步（源侧改名失败回滚、源侧新建失败进待写回队列）；
+  Markdown 编辑器加入源码语法高亮（`highlight`，缓存与 IME/大文件回退）与查找替换
+  （命中高亮、大小写开关、上一处/下一处、替换当前/全部，Ctrl+F/Ctrl+H）；补服务层、
+  编辑器与页面 Widget 测试。
 - 2026-12-18：代码块/Mermaid 复制按钮：Web 阅读器为代码块与图表生成右上角复制按钮
   （经 JS 桥写入 Flutter 剪贴板），编辑器预览加入原生复制按钮与语言标签；真机验证
   Mermaid 源码复制成功。Mermaid 旧 WebView 兼容：换用 ES2020 兼容的 `mermaid@10.9.8`

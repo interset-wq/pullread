@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fast_gbk/fast_gbk.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_highlight/themes/github.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/local/local_folder_service.dart';
 import 'package:pullread/src/ui/markdown_editor.dart';
@@ -161,6 +162,156 @@ void main() {
 
     expect(find.byTooltip('复制代码'), findsOneWidget);
   });
+
+  testWidgets('find and replace works in the source editor', (tester) async {
+    file.writeAsStringSync('# 标题\n\n查找 查找\n第二个查找\n');
+    await pumpEditor(tester);
+    final source = find.byKey(const ValueKey('editor-source-field'));
+    final controller = tester.widget<TextField>(source).controller!;
+
+    await tester.tap(find.byTooltip('查找替换'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('editor-find-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('editor-replace-field')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('editor-find-field')),
+      '查找',
+    );
+    await tester.pump();
+    expect(find.text('1/3'), findsOneWidget);
+    final first = controller.text.indexOf('查找');
+    expect(controller.selection.start, first);
+    expect(controller.selection.end, first + 2);
+
+    await tester.tap(find.byTooltip('下一处'));
+    await tester.pump();
+    expect(find.text('2/3'), findsOneWidget);
+    final second = controller.text.indexOf('查找', first + 1);
+    expect(controller.selection.start, second);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('editor-replace-field')),
+      '替换',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '替换'));
+    await tester.pump();
+    expect(controller.text, contains('查找 替换'));
+    // 替换后跳到下一处（第三处命中变成当前第 2 处）。
+    expect(find.text('2/2'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, '全部替换'));
+    await tester.pump();
+    expect(controller.text, isNot(contains('查找')));
+    expect(controller.text, '# 标题\n\n替换 替换\n第二个替换\n');
+    expect(find.text('无匹配'), findsOneWidget);
+    expect(find.text('已替换 2 处'), findsWidgets);
+  });
+
+  testWidgets('find supports case-sensitive toggle', (tester) async {
+    file.writeAsStringSync('Alpha alpha ALPHA\n');
+    await pumpEditor(tester);
+    await tester.tap(find.byTooltip('查找替换'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('editor-find-field')),
+      'alpha',
+    );
+    await tester.pump();
+    expect(find.text('1/3'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('区分大小写'));
+    await tester.pump();
+    expect(find.text('1/1'), findsOneWidget);
+  });
+
+  testWidgets('source editor highlights Markdown tokens', (tester) async {
+    file.writeAsStringSync('# 标题\n\n**粗体** 和 `code`\n');
+    await pumpEditor(tester);
+    final source = find.byKey(const ValueKey('editor-source-field'));
+    final controller =
+        tester.widget<TextField>(source).controller!
+            as MarkdownEditingController;
+    final context = tester.element(source);
+
+    final span = controller.buildTextSpan(
+      context: context,
+      style: const TextStyle(fontSize: 14),
+      withComposing: false,
+    );
+    final leaves = _leafSpans(span);
+    expect(leaves.map((s) => s.text).join(), controller.text);
+    final sectionColor = githubTheme['section']!.color;
+    expect(
+      leaves.any((s) => s.style?.color == sectionColor),
+      isTrue,
+      reason: 'Markdown 标题应有高亮颜色',
+    );
+  });
+
+  testWidgets('highlight controller falls back for composing and large text', (
+    tester,
+  ) async {
+    // 用最小 MaterialApp 提供 Theme context（不依赖页面）。
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            ctx = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    final composing = MarkdownEditingController(text: 'ni hao');
+    composing.value = const TextEditingValue(
+      text: 'ni hao',
+      selection: TextSelection.collapsed(offset: 6),
+      composing: TextRange(start: 0, end: 2),
+    );
+    final composingSpan = composing.buildTextSpan(
+      context: ctx,
+      style: const TextStyle(fontSize: 14),
+      withComposing: true,
+    );
+    final composingLeaves = _leafSpans(composingSpan);
+    expect(composingLeaves.map((s) => s.text).join(), 'ni hao');
+    expect(
+      composingLeaves.any(
+        (s) => s.style?.decoration == TextDecoration.underline,
+      ),
+      isTrue,
+    );
+    composing.dispose();
+
+    final longText = '# ${'a' * MarkdownEditingController.maxHighlightLength}';
+    final large = MarkdownEditingController(text: longText);
+    final largeSpan = large.buildTextSpan(
+      context: ctx,
+      style: const TextStyle(fontSize: 14),
+      withComposing: false,
+    );
+    expect(_leafSpans(largeSpan).map((s) => s.text).join(), longText);
+    large.dispose();
+
+    expect(findEditorMatches('a A a', 'a').length, 3);
+    expect(findEditorMatches('a A a', 'a', caseSensitive: true).length, 2);
+    expect(findEditorMatches('abc', ''), isEmpty);
+  });
+}
+
+List<TextSpan> _leafSpans(TextSpan root) {
+  final out = <TextSpan>[];
+  void visit(InlineSpan span) {
+    if (span is! TextSpan) return;
+    if (span.text != null && span.text!.isNotEmpty) out.add(span);
+    span.children?.forEach(visit);
+  }
+
+  visit(root);
+  return out;
 }
 
 /// 带 BOM 的 UTF-16LE 字节。

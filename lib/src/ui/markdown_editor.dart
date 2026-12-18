@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/github.dart';
+import 'package:highlight/highlight.dart' show Node, highlight;
 import 'package:markdown_widget/markdown_widget.dart';
 import 'package:mermaid_flutter/mermaid_flutter.dart';
 
@@ -47,7 +49,7 @@ class MarkdownEditorPage extends StatefulWidget {
 }
 
 class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
-  late final TextEditingController _controller;
+  late final MarkdownEditingController _controller;
   late String _savedText;
   late final AppLifecycleListener _lifecycle;
 
@@ -55,6 +57,18 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
   late final TextFileEncoding _encoding;
   bool _preview = false;
   bool _saving = false;
+
+  // 查找替换状态（源码编辑模式）
+  final FocusNode _editorFocus = FocusNode();
+  final FocusNode _findFocus = FocusNode();
+  final FocusNode _replaceFocus = FocusNode();
+  final TextEditingController _findController = TextEditingController();
+  final TextEditingController _replaceController = TextEditingController();
+  bool _findOpen = false;
+  bool _caseSensitive = false;
+  String _findQuery = '';
+  List<TextRange> _matches = const [];
+  int _matchIndex = -1;
 
   bool get _dirty => _controller.text != _savedText;
 
@@ -64,7 +78,7 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     final bytes = File(widget.filePath).readAsBytesSync();
     _encoding = detectTextEncoding(bytes);
     _savedText = decodeTextBytes(bytes);
-    _controller = TextEditingController(text: _savedText);
+    _controller = MarkdownEditingController(text: _savedText);
     // 桌面端点窗口关闭按钮不会走 Navigator.pop，必须在这里拦一次，
     // 否则未保存的修改会随窗口消失（移动端仍由 PopScope 负责）。
     _lifecycle = AppLifecycleListener(onExitRequested: _handleExitRequested);
@@ -74,7 +88,190 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
   void dispose() {
     _lifecycle.dispose();
     _controller.dispose();
+    _findController.dispose();
+    _replaceController.dispose();
+    _editorFocus.dispose();
+    _findFocus.dispose();
+    _replaceFocus.dispose();
     super.dispose();
+  }
+
+  // ---- 查找替换 ---------------------------------------------------------
+
+  void _openFind({bool focusReplace = false}) {
+    if (_preview) setState(() => _preview = false);
+    if (!_findOpen) {
+      // 有选中文本且不是多行时，把它作为初始查找词（常见编辑器行为）。
+      if (_findQuery.isEmpty) {
+        final sel = _controller.selection;
+        if (sel.isValid && !sel.isCollapsed) {
+          final selected = sel.textInside(_controller.text);
+          if (selected.isNotEmpty && !selected.contains('\n')) {
+            _findController.text = selected;
+            _findQuery = selected;
+          }
+        }
+      }
+      setState(() => _findOpen = true);
+      _recomputeMatches(selectMatch: true);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      (focusReplace ? _replaceFocus : _findFocus).requestFocus();
+    });
+  }
+
+  void _closeFind() {
+    if (!_findOpen) return;
+    setState(() {
+      _findOpen = false;
+      _findQuery = '';
+      _matches = const [];
+      _matchIndex = -1;
+    });
+    _findController.clear();
+    _replaceController.clear();
+    _controller.setFindHighlights(const [], -1);
+    _editorFocus.requestFocus();
+  }
+
+  void _onFindChanged(String query) {
+    _findQuery = query;
+    _recomputeMatches(selectMatch: true, anchor: _currentMatchStart());
+  }
+
+  void _onCaseSensitiveChanged() {
+    setState(() => _caseSensitive = !_caseSensitive);
+    _recomputeMatches(selectMatch: true, anchor: _currentMatchStart());
+  }
+
+  int? _currentMatchStart() {
+    if (_matchIndex >= 0 && _matchIndex < _matches.length) {
+      return _matches[_matchIndex].start;
+    }
+    final sel = _controller.selection;
+    return sel.isValid ? sel.baseOffset : null;
+  }
+
+  /// 按当前查找词重算匹配；[anchor] 为空时从源码选区/光标位置向后找，
+  /// 找不到则回绕到第一处。[selectMatch] 会把当前命中设为源码选区。
+  void _recomputeMatches({
+    int? anchor,
+    bool selectMatch = false,
+    bool focusEditor = false,
+  }) {
+    final matches = findEditorMatches(
+      _controller.text,
+      _findQuery,
+      caseSensitive: _caseSensitive,
+    );
+    var index = -1;
+    if (matches.isNotEmpty) {
+      final base =
+          anchor ??
+          (_controller.selection.isValid
+              ? _controller.selection.baseOffset
+              : 0);
+      index = matches.indexWhere((m) => m.start >= base);
+      if (index < 0) index = 0;
+      if (selectMatch) {
+        final match = matches[index];
+        _controller.selection = TextSelection(
+          baseOffset: match.start,
+          extentOffset: match.end,
+        );
+      }
+    }
+    setState(() {
+      _matches = matches;
+      _matchIndex = index;
+    });
+    _controller.setFindHighlights(matches, index);
+    if (focusEditor) _editorFocus.requestFocus();
+  }
+
+  void _gotoMatch(int index, {bool focusEditor = true}) {
+    if (index < 0 || index >= _matches.length) return;
+    final match = _matches[index];
+    _controller.selection = TextSelection(
+      baseOffset: match.start,
+      extentOffset: match.end,
+    );
+    _controller.setFindHighlights(_matches, index);
+    setState(() => _matchIndex = index);
+    if (focusEditor) _editorFocus.requestFocus();
+  }
+
+  void _findNext() {
+    if (_matches.isEmpty) return;
+    final next = _matchIndex < 0 ? 0 : (_matchIndex + 1) % _matches.length;
+    _gotoMatch(next);
+  }
+
+  void _findPrev() {
+    if (_matches.isEmpty) return;
+    final prev = _matchIndex < 0
+        ? _matches.length - 1
+        : (_matchIndex - 1 + _matches.length) % _matches.length;
+    _gotoMatch(prev);
+  }
+
+  void _replaceCurrent() {
+    if (_matches.isEmpty) return;
+    var index = _matchIndex;
+    if (index < 0 || index >= _matches.length) index = 0;
+    final match = _matches[index];
+    final text = _controller.text;
+    if (match.end > text.length) return;
+    final replacement = _replaceController.text;
+    final newText = text.replaceRange(match.start, match.end, replacement);
+    final caret = match.start + replacement.length;
+    _controller.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: caret),
+    );
+    _recomputeMatches(anchor: caret, selectMatch: true);
+  }
+
+  void _replaceAll() {
+    if (_findQuery.isEmpty) return;
+    final matches = findEditorMatches(
+      _controller.text,
+      _findQuery,
+      caseSensitive: _caseSensitive,
+    );
+    if (matches.isEmpty) return;
+    final replacement = _replaceController.text;
+    final regex = RegExp(
+      RegExp.escape(_findQuery),
+      caseSensitive: _caseSensitive,
+    );
+    final oldText = _controller.text;
+    final caret = _controller.selection.isValid
+        ? _controller.selection.baseOffset.clamp(0, oldText.length)
+        : 0;
+    final newText = oldText.replaceAllMapped(regex, (_) => replacement);
+    // 保持光标大致位置（长度变化后夹到新文本长度）。
+    final newCaret = caret.clamp(0, newText.length);
+    _controller.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: newCaret),
+    );
+    _recomputeMatches(anchor: newCaret, selectMatch: true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('已替换 ${matches.length} 处'),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  void _onSourceChanged() {
+    if (_findOpen && _findQuery.isNotEmpty) {
+      _recomputeMatches(anchor: _currentMatchStart());
+    } else {
+      setState(() {});
+    }
   }
 
   Future<AppExitResponse> _handleExitRequested() async {
@@ -189,6 +386,12 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
           if (!_saving) _save();
         },
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+          _openFind();
+        },
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () {
+          _openFind(focusReplace: true);
+        },
       },
       child: PopScope(
         canPop: !_dirty,
@@ -231,6 +434,12 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
             ),
             actions: [
               IconButton(
+                tooltip: '查找替换',
+                icon: Icon(_findOpen ? Icons.search_off : Icons.search),
+                isSelected: _findOpen,
+                onPressed: _findOpen ? _closeFind : _openFind,
+              ),
+              IconButton(
                 tooltip: _preview ? '编辑' : '预览',
                 icon: Icon(
                   _preview ? Icons.edit_outlined : Icons.visibility_outlined,
@@ -255,32 +464,160 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
           ),
           body: _preview
               ? _buildPreview(theme)
-              : Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 860),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      child: TextField(
-                        controller: _controller,
-                        maxLines: null,
-                        expands: true,
-                        textAlignVertical: TextAlignVertical.top,
-                        keyboardType: TextInputType.multiline,
-                        // 未保存状态驱动保存按钮颜色、「未保存」圆点与 PopScope.canPop；
-                        // 在桌面端关闭编辑器离开时会弹提醒（canPop 不是绝对值）。
-                        onChanged: (_) => setState(() {}),
-                        style: currentCodeFontStyle().copyWith(
-                          fontSize: 14,
-                          height: AppPrefs.instance?.lineHeight ?? 1.75,
-                        ),
-                        decoration: const InputDecoration.collapsed(
-                          hintText: '',
+              : Column(
+                  children: [
+                    if (_findOpen) _buildFindBar(theme),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 860),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                            child: TextField(
+                              key: const ValueKey('editor-source-field'),
+                              controller: _controller,
+                              focusNode: _editorFocus,
+                              maxLines: null,
+                              expands: true,
+                              textAlignVertical: TextAlignVertical.top,
+                              keyboardType: TextInputType.multiline,
+                              // 未保存状态驱动保存按钮颜色、「未保存」圆点与 PopScope.canPop；
+                              // 在桌面端关闭编辑器离开时会弹提醒（canPop 不是绝对值）。
+                              onChanged: (_) => _onSourceChanged(),
+                              style: currentCodeFontStyle().copyWith(
+                                fontSize: 14,
+                                height: AppPrefs.instance?.lineHeight ?? 1.75,
+                              ),
+                              decoration: const InputDecoration.collapsed(
+                                hintText: '',
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  /// 查找替换条：查找词 + 命中计数 + 大小写/上一处/下一处/关闭，
+  /// 第二行为替换词与「替换 / 全部替换」。
+  Widget _buildFindBar(ThemeData theme) {
+    final hasQuery = _findQuery.isNotEmpty;
+    final hasMatches = _matches.isNotEmpty;
+    final countLabel = !hasQuery
+        ? ''
+        : hasMatches
+        ? '${_matchIndex + 1}/${_matches.length}'
+        : '无匹配';
+    final compact = IconButton.styleFrom(
+      minimumSize: const Size(36, 36),
+      fixedSize: const Size(36, 36),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    return Material(
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('editor-find-field'),
+                    controller: _findController,
+                    focusNode: _findFocus,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: '查找',
+                    ),
+                    onChanged: _onFindChanged,
+                    onSubmitted: (_) => _findNext(),
                   ),
                 ),
+                if (hasQuery)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      countLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: hasMatches
+                            ? theme.colorScheme.onSurfaceVariant
+                            : theme.colorScheme.error,
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: '区分大小写',
+                  style: compact,
+                  icon: Text(
+                    'Aa',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _caseSensitive
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onPressed: _onCaseSensitiveChanged,
+                ),
+                IconButton(
+                  tooltip: '上一处',
+                  style: compact,
+                  icon: const Icon(Icons.keyboard_arrow_up, size: 22),
+                  onPressed: hasMatches ? _findPrev : null,
+                ),
+                IconButton(
+                  tooltip: '下一处',
+                  style: compact,
+                  icon: const Icon(Icons.keyboard_arrow_down, size: 22),
+                  onPressed: hasMatches ? _findNext : null,
+                ),
+                IconButton(
+                  tooltip: '关闭查找',
+                  style: compact,
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: _closeFind,
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('editor-replace-field'),
+                    controller: _replaceController,
+                    focusNode: _replaceFocus,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: '替换为',
+                    ),
+                    onSubmitted: (_) => _replaceCurrent(),
+                  ),
+                ),
+                TextButton(
+                  onPressed: hasMatches ? _replaceCurrent : null,
+                  child: const Text('替换'),
+                ),
+                TextButton(
+                  onPressed: hasMatches ? _replaceAll : null,
+                  child: const Text('全部替换'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -454,6 +791,209 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
         ],
       ),
     );
+  }
+}
+
+/// 查找编辑器里的全部非重叠命中（空查找词返回空）。
+List<TextRange> findEditorMatches(
+  String text,
+  String query, {
+  bool caseSensitive = false,
+}) {
+  if (query.isEmpty) return const [];
+  final regex = RegExp(RegExp.escape(query), caseSensitive: caseSensitive);
+  return [
+    for (final match in regex.allMatches(text))
+      TextRange(start: match.start, end: match.end),
+  ];
+}
+
+class _HighlightRun {
+  const _HighlightRun(this.text, this.style);
+
+  final String text;
+  final TextStyle? style;
+}
+
+/// 编辑器源码高亮控制器：用 highlight.js 的 Markdown 词法给 TextField
+/// 产出按 token 着色的 [TextSpan]，并叠加查找命中的背景标记。
+///
+/// 性能/兼容回退：解析结果按（文本、明暗主题）缓存；超过
+/// [maxHighlightLength] 或解析失败时退回纯文本；IME 组合输入期间也退回
+/// 纯文本（带下划线），避免候选变换时高亮闪烁或破坏输入法。
+class MarkdownEditingController extends TextEditingController {
+  MarkdownEditingController({super.text});
+
+  /// 超过该字符数不再做词法高亮（保持输入流畅）。
+  static const int maxHighlightLength = 100 * 1024;
+
+  List<TextRange> _findRanges = const [];
+  int _currentMatchIndex = -1;
+  String? _cachedText;
+  bool? _cachedDark;
+  List<_HighlightRun>? _cachedRuns;
+
+  /// 由编辑器状态在查找词/命中变化时更新高亮范围。
+  void setFindHighlights(List<TextRange> ranges, int currentIndex) {
+    _findRanges = ranges;
+    _currentMatchIndex = currentIndex;
+    notifyListeners();
+  }
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final text = value.text;
+    if (text.isEmpty) return TextSpan(style: style, text: text);
+    final composing = value.composing;
+    if (withComposing &&
+        composing.isValid &&
+        !composing.isCollapsed &&
+        composing.end <= text.length) {
+      return _buildComposingSpan(text, composing, style);
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final root = (dark ? atomOneDarkTheme : githubTheme)['root'];
+    final baseStyle = style == null
+        ? (root == null ? null : TextStyle(color: root.color))
+        : (root == null ? style : style.merge(TextStyle(color: root.color)));
+    final runs = _runsFor(text, dark);
+    return TextSpan(
+      style: baseStyle,
+      children: _spansWithFindHighlights(runs, dark),
+    );
+  }
+
+  TextSpan _buildComposingSpan(
+    String text,
+    TextRange composing,
+    TextStyle? style,
+  ) {
+    const underline = TextStyle(decoration: TextDecoration.underline);
+    final composingStyle = style == null ? underline : style.merge(underline);
+    final before = text.substring(0, composing.start);
+    final middle = text.substring(composing.start, composing.end);
+    final after = text.substring(composing.end);
+    return TextSpan(
+      style: style,
+      children: [
+        if (before.isNotEmpty) TextSpan(text: before),
+        TextSpan(text: middle, style: composingStyle),
+        if (after.isNotEmpty) TextSpan(text: after),
+      ],
+    );
+  }
+
+  List<_HighlightRun> _runsFor(String text, bool dark) {
+    if (_cachedText == text && _cachedDark == dark && _cachedRuns != null) {
+      return _cachedRuns!;
+    }
+    List<_HighlightRun> runs;
+    if (text.length > maxHighlightLength) {
+      runs = [_HighlightRun(text, null)];
+    } else {
+      try {
+        final theme = dark ? atomOneDarkTheme : githubTheme;
+        final nodes = highlight.parse(text, language: 'markdown').nodes;
+        final out = <_HighlightRun>[];
+        void walk(Node node, TextStyle? inherited) {
+          final cls = node.className;
+          final token = cls == null ? null : theme[cls];
+          final style = token == null
+              ? inherited
+              : (inherited == null ? token : inherited.merge(token));
+          final nodeValue = node.value;
+          if (nodeValue != null) {
+            if (nodeValue.isNotEmpty) out.add(_HighlightRun(nodeValue, style));
+          } else if (node.children != null) {
+            for (final child in node.children!) {
+              walk(child, style);
+            }
+          }
+        }
+
+        if (nodes != null) {
+          for (final node in nodes) {
+            walk(node, null);
+          }
+        }
+        // 词法节点必须完整覆盖原文；否则宁可不上色也不让文本错位。
+        final length = out.fold<int>(0, (sum, run) => sum + run.text.length);
+        runs = length == text.length ? out : [_HighlightRun(text, null)];
+      } on Object {
+        runs = [_HighlightRun(text, null)];
+      }
+    }
+    _cachedText = text;
+    _cachedDark = dark;
+    _cachedRuns = runs;
+    return runs;
+  }
+
+  List<TextSpan> _spansWithFindHighlights(List<_HighlightRun> runs, bool dark) {
+    final ranges = _findRanges;
+    if (ranges.isEmpty) {
+      return [
+        for (final run in runs) TextSpan(text: run.text, style: run.style),
+      ];
+    }
+    final matchBg = TextStyle(
+      backgroundColor: dark ? const Color(0x668A6D00) : const Color(0x66FFEB3B),
+    );
+    final currentBg = TextStyle(
+      backgroundColor: dark ? const Color(0xAA8A6D00) : const Color(0xCCFFB300),
+    );
+    final spans = <TextSpan>[];
+    var matchIndex = 0;
+    var offset = 0;
+    for (final run in runs) {
+      final text = run.text;
+      final runEnd = offset + text.length;
+      var pos = offset;
+      while (pos < runEnd) {
+        while (matchIndex < ranges.length && ranges[matchIndex].end <= pos) {
+          matchIndex++;
+        }
+        if (matchIndex >= ranges.length || ranges[matchIndex].start >= runEnd) {
+          final segment = text.substring(pos - offset);
+          if (segment.isNotEmpty) {
+            spans.add(TextSpan(text: segment, style: run.style));
+          }
+          break;
+        }
+        final range = ranges[matchIndex];
+        if (pos < range.start) {
+          final end = math.min(range.start, runEnd);
+          final segment = text.substring(pos - offset, end - offset);
+          if (segment.isNotEmpty) {
+            spans.add(TextSpan(text: segment, style: run.style));
+          }
+          pos = end;
+          continue;
+        }
+        final end = math.min(range.end, runEnd);
+        final segment = text.substring(pos - offset, end - offset);
+        if (segment.isNotEmpty) {
+          final overlay = matchIndex == _currentMatchIndex
+              ? currentBg
+              : matchBg;
+          final base = run.style;
+          spans.add(
+            TextSpan(
+              text: segment,
+              style: base == null ? overlay : base.merge(overlay),
+            ),
+          );
+        }
+        pos = end;
+        if (pos >= range.end) matchIndex++;
+      }
+      offset = runEnd;
+    }
+    return spans;
   }
 }
 
