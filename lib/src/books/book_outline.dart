@@ -274,6 +274,14 @@ class BookOutlineReader {
         ),
       );
     }
+    // GitHub 语义：书根 README/index 作为仓库介绍排在第一（仅书根一级）
+    final homeIndex = chapters.indexWhere((chapter) {
+      final inside = chapter.path.substring(prefix.length);
+      if (inside.contains('/')) return false;
+      final name = inside.split('/').last.toLowerCase();
+      return name == 'readme.md' || name == 'index.md';
+    });
+    if (homeIndex > 0) chapters.insert(0, chapters.removeAt(homeIndex));
     return BookOutline(
       rootPath: root,
       title: _fallbackTitle(repoRoot, root),

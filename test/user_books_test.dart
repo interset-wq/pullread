@@ -58,6 +58,33 @@ void main() {
     expect(sidebar.existsSync(), isFalse);
   });
 
+  test('promoteHomeChapterFirst 把书根 README/index 置顶', () {
+    final chapters = [
+      const UserChapter(path: 'guide/a.md', title: 'A'),
+      const UserChapter(path: 'README.md', title: 'README'),
+      const UserChapter(path: 'guide/README.md', title: 'guide'),
+    ];
+    promoteHomeChapterFirst(chapters);
+    expect(chapters.map((c) => c.path), [
+      'README.md',
+      'guide/a.md',
+      'guide/README.md',
+    ]);
+
+    // 已经在第一位时保持原序
+    final head = [
+      const UserChapter(path: 'README.md', title: 'README'),
+      const UserChapter(path: 'guide/a.md', title: 'A'),
+    ];
+    promoteHomeChapterFirst(head);
+    expect(head.map((c) => c.path), ['README.md', 'guide/a.md']);
+
+    // 没有书根 README 时不变
+    final none = [const UserChapter(path: 'guide/a.md', title: 'A')];
+    promoteHomeChapterFirst(none);
+    expect(none.map((c) => c.path), ['guide/a.md']);
+  });
+
   test('sidebar 文件随章节编辑同步更新', () {
     final root = sourceRoot('repo');
     UserBookStore.save(root, [sampleBook('1')]);

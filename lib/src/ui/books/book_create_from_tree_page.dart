@@ -356,18 +356,21 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
       },
     );
     if (name == null || name.trim().isEmpty) return;
+    final chapters = [
+      for (final path in paths)
+        UserChapter(
+          path: path,
+          title: BookEditorPage.chapterTitleForPath(path),
+          depth: path.split('/').length - 1,
+        ),
+    ];
+    // GitHub 语义：书根 README/index 作为仓库介绍排在第一
+    promoteHomeChapterFirst(chapters);
     final book = UserBook(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       title: name.trim(),
       rootPath: '',
-      chapters: [
-        for (final path in paths)
-          UserChapter(
-            path: path,
-            title: BookEditorPage.chapterTitleForPath(path),
-            depth: path.split('/').length - 1,
-          ),
-      ],
+      chapters: chapters,
     );
     if (!UserBookStore.save(widget.repoRoot.path, [book])) {
       if (mounted) {

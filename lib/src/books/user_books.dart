@@ -205,3 +205,17 @@ class UserBookStore {
     );
   }
 }
+
+/// 书根的 `README.md` / `readme.md` / `index.md` 是仓库介绍（GitHub
+/// 语义），生成书单初稿时始终排到第一；用户之后仍可在编辑器里调整。
+/// 只作用于书根一级（子目录里的 README 是章节入口，不置顶）。
+void promoteHomeChapterFirst(List<UserChapter> chapters) {
+  final index = chapters.indexWhere((chapter) {
+    final path = chapter.path.replaceAll('\\', '/');
+    if (path.contains('/')) return false;
+    final name = path.split('/').last.toLowerCase();
+    return name == 'readme.md' || name == 'index.md';
+  });
+  if (index <= 0) return;
+  chapters.insert(0, chapters.removeAt(index));
+}

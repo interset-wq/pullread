@@ -193,9 +193,13 @@ class _BookEditorPageState extends State<BookEditorPage> {
         return;
       }
       final draft = BookEditorPage.scanChapters(_files, '');
-      if (draft.isNotEmpty && mounted && _source == source) {
-        setState(() => _chapters.addAll(draft));
-        _persist();
+      if (draft.isNotEmpty) {
+        // GitHub 语义：书根 README/index 作为仓库介绍排在第一
+        promoteHomeChapterFirst(draft);
+        if (mounted && _source == source) {
+          setState(() => _chapters.addAll(draft));
+          _persist();
+        }
       }
     }
   }
