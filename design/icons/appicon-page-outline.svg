@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Pull 拉读 · 页即箭（描边）</title>
+  <!-- app 内专用：无实心色块，页形轮廓与文本条均为描边线条，背景全透明 -->
+  <g transform="translate(38.4 38.4) scale(0.7)" fill="none" stroke="#1F6F54" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M88 48 H168 A16 16 0 0 1 184 64 V168
+      L128 216 L72 168 V64 A16 16 0 0 1 88 48 Z"/>
+    <path d="M90 84 H166 M90 120 H166"/>
+  </g>
+</svg>
