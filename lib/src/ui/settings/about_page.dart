@@ -64,13 +64,10 @@ class _AboutPageState extends State<AboutPage> {
             children: [
               const SizedBox(height: 40),
               Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: Image.asset(
-                    'assets/icon/app_logo.png',
-                    width: 96,
-                    height: 96,
-                  ),
+                child: Image.asset(
+                  'assets/icon/app_logo_fg.png',
+                  width: 96,
+                  height: 96,
                 ),
               ),
               const SizedBox(height: 16),
@@ -129,11 +126,11 @@ class _AboutPageState extends State<AboutPage> {
                               ? null
                               : 'v$version',
                           applicationLegalese:
-                              '© 2026 interset-wq · MIT License',
+                              '© 2026 interset-wq · AGPL-3.0',
                           applicationIcon: Padding(
                             padding: const EdgeInsets.all(8),
                             child: Image.asset(
-                              'assets/icon/app_logo.png',
+                              'assets/icon/app_logo_fg.png',
                               width: 48,
                               height: 48,
                             ),
@@ -148,7 +145,7 @@ class _AboutPageState extends State<AboutPage> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.description_outlined),
                 title: const Text('项目许可证'),
-                subtitle: const Text('MIT License'),
+                subtitle: const Text('AGPL-3.0'),
                 trailing: const Icon(Icons.open_in_new, size: 18),
                 onTap: () => _open(Uri.parse(_licenseUrl)),
               ),

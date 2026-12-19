@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../books/user_books.dart';
+import '../home_feed.dart';
 import '../reader/book_reader_page.dart';
 import 'book_create_from_tree_page.dart';
 import 'book_editor_page.dart';
@@ -31,6 +32,9 @@ class _BooksHomePageState extends State<BooksHomePage> {
       floatingActionButton: widget.sources.isEmpty
           ? null
           : FloatingActionButton(
+              // 与仓库 tab 的 + 同色：绿底纸色图标
+              backgroundColor: HomeTokens.of(context).green,
+              foregroundColor: HomeTokens.of(context).paper,
               onPressed: () => _create(),
               tooltip: '创建电子书',
               child: const Icon(Icons.add),

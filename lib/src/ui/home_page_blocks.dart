@@ -471,7 +471,8 @@ extension _HomePageLayout on _HomePageState {
           padding: const EdgeInsets.fromLTRB(24, 14, 16, 10),
           child: Row(
             children: [
-              Image.asset('assets/icon/app_logo.png', width: 34, height: 34),
+              // 透明前景版：header 自带底色，不叠不透明方块图标
+              Image.asset('assets/icon/app_logo_fg.png', width: 34, height: 34),
               const Spacer(),
               ..._headerActions(tokens, repos, locals, includeOverflow: false),
             ],
