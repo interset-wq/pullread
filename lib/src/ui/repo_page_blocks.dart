@@ -396,15 +396,28 @@ extension _RepoPageGitOps on _RepoPageState {
   }
 
   /// 删除本地仓库目录并按原 URL 重新克隆（进度/收藏等元数据保留）。
+  ///
+  /// 非阻塞：确认后立即关闭弹窗，删除与克隆在后台 isolate 执行，进度同步到
+  /// 系统通知与页面顶部横幅；完成后首页自动刷新。重新克隆期间本地内容暂时
+  /// 不可读，先清空当前列表避免点到已被删除的旧文件。
   Future<void> _reclone() async {
-    final meta = RepoMeta.read(widget.repoDir.path);
+    final repoPath = widget.repoDir.path;
+    final parent = widget.repoDir.parent;
+    final meta = RepoMeta.read(repoPath);
     final url = meta?.url;
     if (url == null || url.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('缺少仓库来源信息，请删除该仓库后重新添加')));
       return;
     }
-    final name = widget.repoDir.path.split(Platform.pathSeparator).last;
+    final cloneTasks = CloneTaskController.instance;
+    if (cloneTasks.isCloning) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')),
+      );
+      return;
+    }
+    final name = repoPath.split(Platform.pathSeparator).last;
     var owner = '';
     try {
       final segments = Uri.parse(url).path.split('/')
@@ -419,42 +432,80 @@ extension _RepoPageGitOps on _RepoPageState {
       name: name,
       cloneUrl: url,
     );
-    final rootNav = Navigator.of(context, rootNavigator: true);
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 24),
-            Expanded(child: Text('正在重新克隆仓库…')),
-          ],
-        ),
+    final messenger = ScaffoldMessenger.of(context);
+    final cancelToken = CloneCancelToken();
+    final task = cloneTasks.begin(
+      repoName: name,
+      cancelToken: cancelToken,
+      initialDetail: '正在准备重新克隆…',
+    );
+    _clearSearch();
+    _clearNotesForReclone();
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('已开始后台重新克隆，进度显示在通知栏'),
+        duration: Duration(seconds: 2),
       ),
     );
     try {
-      await GitSyncService().deleteRepo(
-        widget.repoDir.path,
-        reposRoot: widget.repoDir.parent.path,
-      );
+      await task.setStage('正在删除本地仓库…', cancellable: false);
+      await GitSyncService().deleteRepo(repoPath, reposRoot: parent.path);
+      if (task.isCancelled) throw const SyncException('已取消克隆');
+      await task.setStage('正在连接远端…', cancellable: true);
       await GitSyncService().clone(
         repo: info,
-        parentDir: widget.repoDir.parent,
+        parentDir: parent,
+        onProgress: task.updateProgress,
+        cancelToken: cancelToken,
       );
-      RepoMeta.writeClone(
-        widget.repoDir.path,
-        url: url,
-        branch: GitSyncService.readHeadBranch(widget.repoDir.path),
-      );
-      await _refresh();
-    } on Exception catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('重新克隆失败: $e')));
+      if (task.isCancelled) {
+        await GitSyncService().deleteRepo(repoPath, reposRoot: parent.path);
+        throw const SyncException('已取消克隆');
       }
+      await task.setStage('正在检出文件…', cancellable: false);
+      RepoMeta.writeClone(
+        repoPath,
+        url: url,
+        branch: GitSyncService.readHeadBranch(repoPath),
+      );
+      await task.finish(kind: CloneFinishKind.success);
+      cloneTasks.markReposChanged();
+      if (mounted) await _refresh();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('已重新克隆「$name」'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } on SyncException catch (e) {
+      final cancelled = e.message == '已取消克隆';
+      await task.finish(
+        kind: cancelled ? CloneFinishKind.cancelled : CloneFinishKind.failed,
+        message: cancelled ? null : e.message,
+      );
+      if (cancelled) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('已取消重新克隆；本地仓库已删除，可在首页重新添加（阅读进度与收藏保留）'),
+            duration: Duration(seconds: 5),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text('重新克隆失败: $e')));
+      }
+      unawaited(() async {
+        await GitSyncService.waitForCleanup(repoPath);
+        cloneTasks.markReposChanged();
+      }());
+    } on Exception catch (e) {
+      await task.finish(kind: CloneFinishKind.failed, message: '$e');
+      messenger.showSnackBar(SnackBar(content: Text('重新克隆失败: $e')));
+      unawaited(() async {
+        await GitSyncService.waitForCleanup(repoPath);
+        cloneTasks.markReposChanged();
+      }());
     } finally {
-      if (rootNav.canPop()) rootNav.pop();
+      await task.finish(kind: CloneFinishKind.failed, message: '重新克隆失败');
     }
   }
 }

@@ -15,13 +15,13 @@ import '../platforms/git_platform.dart';
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
 import '../theme/app_prefs.dart';
-import '../utils/dir_size.dart' show formatBytes;
 import 'bookmarks_page.dart';
 import 'brand_splash.dart';
 import 'desktop_shortcuts.dart';
 import 'global_search_page.dart';
 import 'home_feed.dart';
 import 'books/books_home_page.dart';
+import 'clone_task.dart';
 import 'open_note.dart';
 import 'pull_progress.dart';
 import 'reader/reader_tab_controller.dart';
@@ -52,6 +52,8 @@ class _HomePageState extends State<HomePage> {
   /// 全局搜索和续读卡都需要真实目录，提前解析好避免每帧 await。
   List<Directory> _localMirrors = const [];
   bool _cloning = false;
+  // 克隆通知：监听 CloneTaskController 后按其版本号刷新仓库列表。
+  int _seenReposRevision = 0;
 
   /// 供克隆对话框 extension（part 文件）刷新状态：setState 是 State 的
   /// 受保护成员，extension 不能直接调用。
@@ -87,6 +89,10 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    final cloneTasks = CloneTaskController.instance;
+    _cloning = cloneTasks.isCloning;
+    _seenReposRevision = cloneTasks.reposRevision;
+    cloneTasks.addListener(_onCloneTaskChanged);
     _loadRepos();
     _loadLocals();
     _silentPullAll();
@@ -100,8 +106,21 @@ class _HomePageState extends State<HomePage> {
     setState(() => _footerTab = _previousFooterTab);
   }
 
+  void _onCloneTaskChanged() {
+    if (!mounted) return;
+    final cloneTasks = CloneTaskController.instance;
+    if (cloneTasks.reposRevision != _seenReposRevision) {
+      _seenReposRevision = cloneTasks.reposRevision;
+      unawaited(_loadRepos());
+    }
+    if (cloneTasks.isCloning != _cloning) {
+      _setCloning(cloneTasks.isCloning);
+    }
+  }
+
   @override
   void dispose() {
+    CloneTaskController.instance.removeListener(_onCloneTaskChanged);
     ReaderTabController.instance.removeListener(_onTabControllerChanged);
     super.dispose();
   }
@@ -478,12 +497,16 @@ class _HomePageState extends State<HomePage> {
           horizontal,
           (constraints.maxWidth - contentWidth) / 2 + horizontal,
         );
-        return RefreshIndicator(
-          onRefresh: _loadRepos,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(sideInset, 6, sideInset, 96),
-            children: [
+        return Column(
+          children: [
+            const CloneProgressBanner(),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _loadRepos,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(sideInset, 6, sideInset, 96),
+                  children: [
               if (resume != null)
                 isTablet
                     ? HomeContinueHero(
@@ -516,14 +539,17 @@ class _HomePageState extends State<HomePage> {
                 isTablet: isTablet,
                 contentWidth: innerWidth,
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
   }
 
-  Future<void> _openHotDirectory(Directory repo, String subPath) async {
+Future<void> _openHotDirectory(Directory repo, String subPath) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
@@ -658,5 +684,4 @@ class _HomePageState extends State<HomePage> {
     }
   }
 }
-
 

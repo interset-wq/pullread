@@ -18,6 +18,7 @@ import '../platforms/repo_info.dart';
 import '../search/repo_search.dart';
 import '../search/text_search.dart';
 import '../theme/app_prefs.dart';
+import 'clone_task.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editor.dart';
 import 'open_note.dart';
@@ -293,6 +294,14 @@ class _RepoPageState extends State<RepoPage> {
       _contentTotal = 0;
       _contentSearching = false;
       _contentLoadingMore = false;
+    });
+  }
+
+  /// 供重新克隆（part 文件）清空当前列表：setState 是 State 的受保护成员。
+  void _clearNotesForReclone() {
+    setState(() {
+      _allNotes = const [];
+      _recentChanges = const {};
     });
   }
 
@@ -755,6 +764,7 @@ class _RepoPageState extends State<RepoPage> {
             constraints: const BoxConstraints(maxWidth: 1040),
             child: Column(
               children: [
+                const CloneProgressBanner(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: SearchBar(

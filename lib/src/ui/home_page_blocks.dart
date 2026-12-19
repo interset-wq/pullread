@@ -305,70 +305,41 @@ extension _HomePageCloneDialog on _HomePageState {
       name: parsed.name,
       cloneUrl: url,
     );
-    _setCloning(true);
-    final rootNav = Navigator.of(context, rootNavigator: true);
-    var busyClosed = false;
-    void closeBusy() {
-      if (busyClosed) return;
-      busyClosed = true;
-      rootNav.pop();
+    final cloneTasks = CloneTaskController.instance;
+    if (cloneTasks.isCloning) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')),
+      );
+      return;
     }
-
-    // 进度对话框：对象传输阶段显示百分比与已下载体积，可取消
+    final messenger = ScaffoldMessenger.of(context);
     final cancelToken = CloneCancelToken();
-    final progress = ValueNotifier<CloneProgress?>(null);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          content: ValueListenableBuilder<CloneProgress?>(
-            valueListenable: progress,
-            builder: (dialogContext, p, _) {
-              final fraction = p?.fraction;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('正在克隆仓库…'),
-                  const SizedBox(height: 16),
-                  LinearProgressIndicator(value: fraction),
-                  const SizedBox(height: 8),
-                  Text(
-                    p == null
-                        ? '连接中…'
-                        : fraction == null
-                        ? formatBytes(p.receivedBytes)
-                        : '${p.receivedObjects} / ${p.totalObjects} 个对象 · '
-                              '${formatBytes(p.receivedBytes)}',
-                    style: Theme.of(dialogContext).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: cancelToken.cancel,
-                      child: const Text('取消'),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
+    final task = cloneTasks.begin(
+      repoName: info.name,
+      cancelToken: cancelToken,
+    );
+    // 非阻塞：对话框已关闭，克隆在后台 isolate 继续；进度显示在系统通知
+    // 与首页顶部横幅，用户可继续浏览、阅读或离开应用。
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('已开始后台克隆「${info.name}」，进度显示在通知栏'),
+        duration: const Duration(seconds: 2),
       ),
     );
     try {
+      final root = await _reposRoot;
       await _sync.clone(
         repo: info,
-        parentDir: await _reposRoot,
-        onProgress: (p) {
-          if (!busyClosed) progress.value = p;
-        },
+        parentDir: root,
+        onProgress: task.updateProgress,
         cancelToken: cancelToken,
       );
-      final root = await _reposRoot;
       final clonePath = '${root.path}${Platform.pathSeparator}${info.name}';
+      if (task.isCancelled) {
+        await _sync.deleteRepo(clonePath, reposRoot: root.path);
+        throw const SyncException('已取消克隆');
+      }
+      await task.setStage('正在检出文件…', cancellable: false);
       // 克隆始终先检出远端 HEAD（不传 checkoutBranch）；用户选了别的分支时
       // 再用既有的 switchBranch 切换。切换失败保留已克隆仓库并提示。
       var branch = GitSyncService.readHeadBranch(clonePath);
@@ -386,9 +357,9 @@ extension _HomePageCloneDialog on _HomePageState {
       }
       RepoMeta.writeClone(clonePath, url: url, branch: branch);
       await _loadRepos();
-      closeBusy();
+      await task.finish(kind: CloneFinishKind.success);
       if (switchError != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               '已克隆，但切换到分支“$branchInput”失败：$switchError'
@@ -397,11 +368,21 @@ extension _HomePageCloneDialog on _HomePageState {
             duration: const Duration(seconds: 4),
           ),
         );
+      } else if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('已克隆「${info.name}」'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
     } on TimeoutException {
-      closeBusy();
+      await task.finish(
+        kind: CloneFinishKind.failed,
+        message: '克隆超时：请检查手机网络后重试',
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('克隆超时：请检查手机网络（Wi-Fi DNS / 移动数据）后重试'),
             duration: Duration(seconds: 6),
@@ -409,18 +390,22 @@ extension _HomePageCloneDialog on _HomePageState {
         );
       }
     } on SyncException catch (e) {
-      closeBusy();
+      final cancelled = e.message == '已取消克隆';
+      await task.finish(
+        kind: cancelled ? CloneFinishKind.cancelled : CloneFinishKind.failed,
+        message: cancelled ? null : e.message,
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
-            content: Text(e.message == '已取消克隆' ? '已取消克隆' : '克隆失败: $e'),
+            content: Text(cancelled ? '已取消克隆' : '克隆失败: $e'),
             duration: const Duration(seconds: 2),
           ),
         );
       }
-      if (e.message == '已取消克隆') {
+      if (cancelled) {
         // 孤儿 isolate 会在原生克隆自然返回后退出；在后台等它清理完
-        // 半成品目录再刷新列表，不阻塞 UI（加号按钮由 finally 立即复位，
+        // 半成品目录再刷新列表，不阻塞 UI（加号按钮由任务结束立即复位，
         // 重试克隆前 clone() 也会隐式等待清理完成）
         unawaited(() async {
           final root = await _reposRoot;
@@ -431,13 +416,12 @@ extension _HomePageCloneDialog on _HomePageState {
         }());
       }
     } on Exception catch (e) {
-      closeBusy();
+      await task.finish(kind: CloneFinishKind.failed, message: '$e');
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('克隆失败: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('克隆失败: $e')));
       }
     } finally {
-      _setCloning(false);
+      await task.finish(kind: CloneFinishKind.failed, message: '克隆失败');
     }
   }
 }

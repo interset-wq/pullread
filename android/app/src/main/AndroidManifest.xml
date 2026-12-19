@@ -2,6 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- 点击反馈：直接调用 Vibrator 触发短振（不依赖系统触感开关） -->
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- 后台克隆：前台服务常驻通知显示进度；Android 13+ 通知权限用于进度/完成通知 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- 导出长图存相册（gal）：API <= 29 需要旧版存储权限 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
                  android:maxSdkVersion="29" />
@@ -99,6 +103,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity-alias>
+        <!-- 后台克隆进度通知：前台服务（dataSync）保持进程存活并常驻状态栏通知 -->
+        <service
+            android:name=".CloneNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="true" />
+        <!-- 通知栏「取消」按钮广播：转发取消请求到 Dart 克隆任务 -->
+        <receiver
+            android:name=".CloneCancelReceiver"
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
