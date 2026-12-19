@@ -36,6 +36,11 @@ the same commit.
   Push directly without asking for approval.
 - Using the GitHub CLI (`gh`) requires explicit user permission.
 - Releases use strict semantic versions; never publish prerelease versions.
+- No Dart source file may exceed 1500 lines; split before growing. Existing
+  oversized files must shrink when touched.
+- The WebView frontend is the only Markdown renderer; the native `ReaderPane` is
+  being removed and must not receive new features.
+- Follow `PLAN.md` for the active development roadmap and release cadence.
 - Format codes before commit.
 - Temporary files go in `temp/` (git-ignored), not the system tmp directory.
 
