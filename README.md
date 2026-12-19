@@ -179,8 +179,8 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 ### Android
 
 前往 [Releases](https://github.com/interset-wq/pullread/releases) 下载
-`app-arm64-v8a-release.apk`（arm64-v8a，约 32 MB）。
-带 `-rc*` 后缀的版本是预发布版，表示尚未完成真机验收；稳定版没有后缀。
+`app-arm64-v8a-release.apk`（arm64-v8a，约 32 MB）。所有版本均使用正式语义化版本号，
+不再发布预发布版。
 
 官方 APK 与本地构建使用不同签名；本地安装出现
 `INSTALL_FAILED_UPDATE_INCOMPATIBLE` 时，先卸载旧包或使用临时
@@ -297,7 +297,7 @@ assets/reader/              # 离线 Web 前端（index.html / reader.js / vendo
 1. 更新 `pubspec.yaml` 的 `version`（例如 `2.0.0+2040`）。
 2. 提交后打同名 tag（`v2.0.0`）并推送。
 3. GitHub Actions 校验 tag 与 pubspec 版本一致，构建 arm64 APK 并创建 Release。
-4. 带 SemVer 预发布后缀的 tag（`v2.0.0-rc1`）会标记为 prerelease。
+4. 只发布正式语义化版本，不发布预发布版本。
 
 官方 Release 只包含 Android APK；iOS/iPadOS 由源码构建，不提供手动上传的二进制。
 
