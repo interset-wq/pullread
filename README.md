@@ -50,16 +50,6 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 | 数据归属 | 平台账号 | 仓库与 `.meta` 都在本机 |
 | 阅读体验 | 通用网页排版 | 浏览器级 HTML + 原生结构导航 |
 
-## 💻 平台支持
-
-| 平台 | 状态 | 获取方式 |
-| --- | --- | --- |
-| **Android** | 主要发布平台，arm64 APK | [GitHub Releases](https://github.com/interset-wq/pullread/releases) |
-| **iPadOS / iOS** | 同一代码库，源码构建；真机验收进行中 | 在 macOS + Xcode 上 `flutter build ios`（暂无签名安装包） |
-
-> 每个设备的克隆副本、阅读进度和收藏都保存在本机（`<应用文档目录>/repos` 与
-> `.meta/`），**不提供跨设备同步**。同一仓库可以在多台设备分别 clone。
-
 ## ✨ 功能特性
 
 ### 📄 正文渲染（双引擎）
@@ -147,58 +137,11 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
   文件夹同步变更；源文件夹写入/改名失败会回滚或记账待写回
 - 写回失败会记账并在下次同步时自动重试（「设置 → 存储与数据 → 未写回的修改」）
 
-### 🎨 外观与设置
-
-- 深色模式：跟随系统 + 手动切换；阅读纸色支持白纸 / sepia / 柔和暗 / OLED 纯黑
-- 阅读排版可调：正文行距、页边距、字号五档，网页与原生引擎共用同一份设置；
-  正文渲染引擎可选
-- 代码字体可选（JetBrains Mono / Consolas），默认关闭连字
-- Android 应用图标五选一（应用内切换）
-- 两级设置页 + 设置搜索；滑杆松手才写盘；危险操作独立分组并二次确认
-- 点击反馈：轻点按钮、列表项等控件触发短振与低频沉闷短提示音，不依赖系统触感/点击音效开关；默认开启，可在「外观与图标 → 交互」关闭
-
 ### 💾 数据与存储
 
 - 远程图片磁盘缓存：命中即出图（离线可读），总量上限 200MB 按最久未用淘汰
 - 存储占用页：分别统计仓库 / 本地镜像 / 图片缓存 / 元数据体积，图片缓存可一键清理
 - 阅读进度、收藏、最近阅读、更新标记存放在仓库旁的 `.meta/`，pull 不会触碰
-
-## 📸 截图预览
-
-| | |
-|---|---|
-| ![首页](docs/screenshots/01_home.png) | ![目录树](docs/screenshots/02_tree.png) |
-| *首页：继续阅读与仓库管理* | *目录树：按原结构浏览* |
-| ![阅读页](docs/screenshots/03_reading.png) | ![折叠块](docs/screenshots/04_details.png) |
-| *阅读页：表格与 TOC* | *折叠块：点击展开答案* |
-| ![Mermaid 流程图](docs/screenshots/06_mermaid_flowchart.png) | ![Mermaid 时序图](docs/screenshots/07_mermaid_sequence.png) |
-| *Mermaid 流程图（原生引擎）* | *Mermaid 时序图（原生引擎）* |
-
-## 📥 下载与安装
-
-### Android
-
-前往 [Releases](https://github.com/interset-wq/pullread/releases) 下载
-`app-arm64-v8a-release.apk`（arm64-v8a，约 32 MB）。所有版本均使用正式语义化版本号，
-不再发布预发布版。
-
-官方 APK 与本地构建使用不同签名；本地安装出现
-`INSTALL_FAILED_UPDATE_INCOMPATIBLE` 时，先卸载旧包或使用临时
-`applicationIdSuffix`，不要提交签名改动。
-
-### iPadOS / iOS
-
-需要 macOS 与 Xcode：
-
-```bash
-flutter pub get
-flutter build ios --release
-```
-
-也可以在 GitHub Actions 手动运行 **iOS build** 工作流，下载未签名 IPA
-`PullRead-unsigned.ipa`，再用 Sideloadly、AltStore 或 Xcode 以个人 Apple ID /
-开发者证书重签（免费 Apple ID 有效期 7 天）。最低系统 iOS 15.0，Bundle id 为
-`com.intersetwq.pullread`。
 
 ## 🚀 从源码运行
 
@@ -211,14 +154,8 @@ flutter run                  # 连接设备/模拟器后运行
 flutter analyze --fatal-infos
 flutter test
 
-# Android release APK（仅 arm64；一次只构建一个 ABI）
 flutter build apk --split-per-abi --target-platform android-arm64
 ```
-
-- Android 真机/模拟器：`flutter devices` 查看设备 id，必要时 `flutter run -d <id>`。
-- x86_64 模拟器装不了 arm64 release APK，请使用 debug 构建。
-- **不要同时跑多个 Gradle/Flutter 构建，也不要构建 fat APK**，会耗尽内存。
-- 测试只触碰临时目录或 mock 的 `PathProvider`，不会读写真实用户数据目录。
 
 ## 🧱 技术架构
 
@@ -263,47 +200,9 @@ assets/reader/              # 离线 Web 前端（index.html / reader.js / vendo
   前端资源同源加载且有 CSP；Notebook 图片不写回 Markdown 源码。
 - **每台设备独立**：不做跨设备同步；换设备是重新 clone，而不是「续读接力」。
 
-## 🗺 路线图
-
-**2.0.0 收尾**（详见 [`PLAN.md`](PLAN.md)）：
-
-- [x] Web 阅读页补齐上一篇/下一篇与从头读（2026-12-15）
-- [x] 电子书改为 WebView Pages 多页站点，原生电子书路径已删除（2026-12-16）
-- [x] 网页引擎打包 mermaid.js 并按需渲染（2026-12-17）
-- [ ] iOS / iPadOS 真机验收
-- [ ] bump `2.0.0` 并发布
-
-明确不做：私有仓库鉴权、协作、双链/图谱、TTS、PDF、阅读统计、静态站点生成、
-平台 REST API 依赖、桌面端。
-
-## 📚 文档与协作
-
-| 文档 | 内容 |
-| --- | --- |
-| [`AGENTS.md`](AGENTS.md) | 工程契约、红线规则、开发与发布流程 |
-| [`PLAN.md`](PLAN.md) | 当前状态、2.0.0 收尾清单与真机验收 |
-| [`docs/rendering.md`](docs/rendering.md) | Web 引擎、安全边界、桥接协议、原生回退、已知缺口 |
-| [`docs/reading.md`](docs/reading.md) | 阅读流程、电子书、分屏、书签、搜索、标签、存储、设置 |
-| [`docs/git-sync.md`](docs/git-sync.md) | Git 层、路径安全、分支切换、同步标记 |
-| [`docs/local-folders.md`](docs/local-folders.md) | SAF / 安全书签、增量镜像与写回 |
-| [`docs/platform.md`](docs/platform.md) | 平台适配、启动链、图标与 Android 构建 |
-| [`docs/style.md`](docs/style.md) | UI token、布局断点与新页面检查清单 |
-| [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | 第三方依赖与原生组件许可证清单 |
-
-参与开发前请先读 `AGENTS.md` 和 `PLAN.md`。
-
-## 📦 发布流程
-
-1. 更新 `pubspec.yaml` 的 `version`（例如 `2.0.0+2040`）。
-2. 提交后打同名 tag（`v2.0.0`）并推送。
-3. GitHub Actions 校验 tag 与 pubspec 版本一致，构建 arm64 APK 并创建 Release。
-4. 只发布正式语义化版本，不发布预发布版本。
-
-官方 Release 只包含 Android APK；iOS/iPadOS 由源码构建，不提供手动上传的二进制。
-
 ## 📄 许可证
 
-PullRead 本体以 [AGPL-3.0](LICENSE) 发布，Copyright © 2026 interset-wq。
+[AGPL-3.0](LICENSE)
 
 - **pub 依赖**：以 BSD-3-Clause、MIT、Apache-2.0 为主；完整清单见
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
@@ -314,4 +213,3 @@ PullRead 本体以 [AGPL-3.0](LICENSE) 发布，Copyright © 2026 interset-wq。
 - **JetBrains Mono**：SIL OFL-1.1，全文见
   [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt)。
 
-应用内「设置 → 关于 PullRead → 开源许可证」可查看所有包与手动注册的许可证原文。
