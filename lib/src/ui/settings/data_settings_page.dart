@@ -5,11 +5,13 @@ import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../diagnostics/app_log.dart';
 import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
 import '../../local/mirror_state.dart';
 import '../../theme/app_prefs.dart';
 import '../storage_page.dart';
+import 'diagnostics_page.dart';
 import 'settings_components.dart';
 
 class DataSettingsPage extends StatefulWidget {
@@ -171,7 +173,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _prefs,
+      animation: Listenable.merge([_prefs, AppLog.instance]),
       builder: (context, _) {
         final pending = _pendingCount;
         final recents = _recentsCount;
@@ -210,6 +212,18 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   },
                   value: pending == null ? null : '$pending 个',
                   onTap: _openPending,
+                ),
+                SettingsNavTile(
+                  anchor: 'diagnostics',
+                  icon: Icons.bug_report_outlined,
+                  title: '诊断日志',
+                  subtitle: '查看、复制或分享最近的运行与错误日志',
+                  value: '${AppLog.instance.count} 条',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DiagnosticsPage(),
+                    ),
+                  ),
                 ),
                 SettingsNavTile(
                   anchor: 'clearSearchHistory',

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
@@ -9,6 +11,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:git2dart/git2dart.dart';
 import 'package:git2dart_binaries/git2dart_binaries.dart' show AndroidSSLHelper;
 
+import 'src/diagnostics/app_log.dart';
 import 'src/theme/app_prefs.dart';
 import 'src/ui/brand_splash.dart';
 import 'src/ui/home_page.dart';
@@ -16,11 +19,38 @@ import 'src/ui/tap_feedback.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _installErrorLogging();
+  AppLog.instance.info(
+    'app',
+    'PullRead 启动 · ${Platform.operatingSystem} '
+        '${Platform.operatingSystemVersion} · Dart '
+        '${Platform.version.split(' ').first}',
+  );
   _registerBundledLicenses();
   // 立刻 runApp：libgit2 / CA 证书初始化要几百毫秒到数秒，放在 runApp 之前
   // 会让 Flutter 的 SurfaceView 先挂上一块黑屏（与深色/浅色模式无关）。
   // 重量级初始化挪到 _bootstrap，期间显示品牌闪屏页。
   runApp(const ReaderApp());
+}
+
+void _installErrorLogging() {
+  FlutterError.onError = (details) {
+    AppLog.instance.error(
+      'flutter',
+      details.exceptionAsString(),
+      stackTrace: details.stack,
+    );
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    AppLog.instance.error(
+      'isolate',
+      '未捕获的异步异常',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return false;
+  };
 }
 
 /// 把不经过 pub 分发、但会随应用打包的许可证注册到 Flutter 的许可证页。
@@ -90,12 +120,21 @@ void _registerBundledLicenses() {
 /// `git2dart_binaries` 内置的 `cacert.pem` 解包到应用沙盒。`AndroidSSLHelper`
 /// 的命名虽带 Android，实现是纯 Dart（rootBundle + path_provider），iOS 可用。
 Future<AppPrefs> _bootstrap() async {
-  if (Platform.isAndroid || Platform.isIOS) {
-    Libgit2.version;
-    final certPath = await AndroidSSLHelper.initialize();
-    Libgit2.setSSLCertLocations(file: certPath);
+  // Diagnostics I/O must never delay first paint or gate startup failure UI.
+  unawaited(AppLog.instance.init());
+  try {
+    if (Platform.isAndroid || Platform.isIOS) {
+      Libgit2.version;
+      final certPath = await AndroidSSLHelper.initialize();
+      Libgit2.setSSLCertLocations(file: certPath);
+    }
+    final prefs = await AppPrefs.load();
+    AppLog.instance.info('app', '启动初始化完成');
+    return prefs;
+  } on Object catch (e, st) {
+    AppLog.instance.error('startup', '启动初始化失败', error: e, stackTrace: st);
+    rethrow;
   }
-  return AppPrefs.load();
 }
 
 class ReaderApp extends StatefulWidget {

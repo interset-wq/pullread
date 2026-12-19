@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../diagnostics/app_log.dart';
 import '../git/repo_meta.dart';
 import '../git/sync_service.dart';
 import '../local/local_folder_service.dart';

@@ -265,6 +265,14 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['写回', '待写回', '冲突', 'pending', '本地文件夹'],
   ),
   SettingsEntry(
+    title: '诊断日志',
+    section: '存储',
+    target: SettingsTarget.data,
+    anchor: 'diagnostics',
+    icon: Icons.bug_report_outlined,
+    aliases: ['日志', '诊断', '排查', '错误', 'bug', 'log', 'diagnostics'],
+  ),
+  SettingsEntry(
     title: '清空搜索历史',
     section: '存储',
     target: SettingsTarget.data,

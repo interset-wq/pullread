@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../diagnostics/app_log.dart';
 import '../git/repo_capabilities.dart';
 import '../git/repo_meta.dart';
 import '../git/sync_service.dart';

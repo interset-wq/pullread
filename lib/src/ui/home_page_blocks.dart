@@ -351,8 +351,13 @@ extension _HomePageCloneDialog on _HomePageState {
             branch: branchInput,
           );
           branch = GitSyncService.readHeadBranch(clonePath) ?? branchInput;
-        } on Object catch (e) {
+        } on Object catch (e, st) {
           switchError = '$e';
+          AppLog.instance.warn(
+            'clone',
+            '克隆后切换分支失败: ${info.name} -> $branchInput',
+            details: '$e\n$st',
+          );
         }
       }
       RepoMeta.writeClone(clonePath, url: url, branch: branch);
@@ -376,7 +381,8 @@ extension _HomePageCloneDialog on _HomePageState {
           ),
         );
       }
-    } on TimeoutException {
+    } on TimeoutException catch (e, st) {
+      AppLog.instance.warn('clone', '克隆超时: ${info.name}', details: '$e\n$st');
       await task.finish(
         kind: CloneFinishKind.failed,
         message: '克隆超时：请检查手机网络后重试',
@@ -389,8 +395,18 @@ extension _HomePageCloneDialog on _HomePageState {
           ),
         );
       }
-    } on SyncException catch (e) {
+    } on SyncException catch (e, st) {
       final cancelled = e.message == '已取消克隆';
+      if (cancelled) {
+        AppLog.instance.info('clone', '已取消克隆: ${info.name}');
+      } else {
+        AppLog.instance.error(
+          'clone',
+          '克隆失败: ${info.name}',
+          error: e,
+          stackTrace: st,
+        );
+      }
       await task.finish(
         kind: cancelled ? CloneFinishKind.cancelled : CloneFinishKind.failed,
         message: cancelled ? null : e.message,
@@ -415,7 +431,13 @@ extension _HomePageCloneDialog on _HomePageState {
           if (mounted) await _loadRepos();
         }());
       }
-    } on Exception catch (e) {
+    } on Exception catch (e, st) {
+      AppLog.instance.error(
+        'clone',
+        '克隆异常: ${info.name}',
+        error: e,
+        stackTrace: st,
+      );
       await task.finish(kind: CloneFinishKind.failed, message: '$e');
       if (mounted) {
         messenger.showSnackBar(SnackBar(content: Text('克隆失败: $e')));

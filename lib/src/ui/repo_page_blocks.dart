@@ -263,9 +263,19 @@ extension _RepoPageGitOps on _RepoPageState {
         },
       );
     } on SyncException catch (e) {
+      AppLog.instance.warn(
+        'branch',
+        '切换分支失败: ${widget.repoDir.path} -> $selected',
+        details: '$e',
+      );
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
       return;
-    } on Object catch (e) {
+    } on Object catch (e, st) {
+      AppLog.instance.warn(
+        'branch',
+        '切换分支异常: ${widget.repoDir.path} -> $selected',
+        details: '$e\n$st',
+      );
       messenger.showSnackBar(SnackBar(content: Text('切换分支失败：$e')));
       return;
     }
@@ -347,7 +357,13 @@ extension _RepoPageGitOps on _RepoPageState {
           ),
         );
       }
-    } on SyncException catch (e) {
+    } on SyncException catch (e, st) {
+      AppLog.instance.error(
+        'sync',
+        '拉取失败: ${widget.repoDir.path}',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       if (e.diverged) {
         // 远端改写了提交历史，本地永远无法 fast-forward：询问是否重新克隆
@@ -356,7 +372,13 @@ extension _RepoPageGitOps on _RepoPageState {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('同步失败: $e')));
       }
-    } on Exception catch (e) {
+    } on Exception catch (e, st) {
+      AppLog.instance.error(
+        'sync',
+        '拉取异常: ${widget.repoDir.path}',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('同步失败: $e')));
@@ -477,8 +499,18 @@ extension _RepoPageGitOps on _RepoPageState {
           duration: const Duration(seconds: 2),
         ),
       );
-    } on SyncException catch (e) {
+    } on SyncException catch (e, st) {
       final cancelled = e.message == '已取消克隆';
+      if (cancelled) {
+        AppLog.instance.info('clone', '已取消重新克隆: $name');
+      } else {
+        AppLog.instance.error(
+          'clone',
+          '重新克隆失败: $name',
+          error: e,
+          stackTrace: st,
+        );
+      }
       await task.finish(
         kind: cancelled ? CloneFinishKind.cancelled : CloneFinishKind.failed,
         message: cancelled ? null : e.message,
@@ -497,7 +529,13 @@ extension _RepoPageGitOps on _RepoPageState {
         await GitSyncService.waitForCleanup(repoPath);
         cloneTasks.markReposChanged();
       }());
-    } on Exception catch (e) {
+    } on Exception catch (e, st) {
+      AppLog.instance.error(
+        'clone',
+        '重新克隆异常: $name',
+        error: e,
+        stackTrace: st,
+      );
       await task.finish(kind: CloneFinishKind.failed, message: '$e');
       messenger.showSnackBar(SnackBar(content: Text('重新克隆失败: $e')));
       unawaited(() async {

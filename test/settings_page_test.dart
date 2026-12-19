@@ -136,6 +136,8 @@ void main() {
     expect(searchSettings('振动').map((e) => e.title), contains('点击反馈'));
     expect(searchSettings('触感').map((e) => e.title), contains('点击反馈'));
     expect(searchSettings('提示音').map((e) => e.title), contains('点击反馈'));
+    expect(searchSettings('诊断').map((e) => e.title), contains('诊断日志'));
+    expect(searchSettings('日志').map((e) => e.title), contains('诊断日志'));
     expect(searchSettings('行距 深色'), isEmpty);
     expect(searchSettings('   '), isEmpty);
     expect(searchSettings('不存在的设置项'), isEmpty);
@@ -211,6 +213,7 @@ void main() {
     expect(find.text('清空收藏'), findsOneWidget);
     expect(find.text('存储占用'), findsOneWidget);
     expect(find.text('未写回的修改'), findsOneWidget);
+    expect(find.text('诊断日志'), findsOneWidget);
     expect(find.text('清空搜索历史'), findsOneWidget);
   });
 
