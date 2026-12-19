@@ -13,7 +13,7 @@
 [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)](#-平台支持)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Release](https://img.shields.io/github/v/release/interset-wq/pullread?include_prereleases&sort=semver&label=release&color=f5b301)](https://github.com/interset-wq/pullread/releases)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 </div>
 
@@ -303,7 +303,7 @@ assets/reader/              # 离线 Web 前端（index.html / reader.js / vendo
 
 ## 📄 许可证
 
-PullRead 本体以 [MIT](LICENSE) 发布，Copyright © 2026 interset-wq。
+PullRead 本体以 [AGPL-3.0](LICENSE) 发布，Copyright © 2026 interset-wq。
 
 - **pub 依赖**：以 BSD-3-Clause、MIT、Apache-2.0 为主；完整清单见
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
