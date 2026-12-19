@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icons/icon_page.png" width="128" alt="PullRead logo"/>
+<img src="design/icons/appicon-page.svg" width="128" alt="PullRead logo"/>
 
 # PullRead 拉读
 
