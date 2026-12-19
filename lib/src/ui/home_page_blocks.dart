@@ -472,7 +472,11 @@ extension _HomePageLayout on _HomePageState {
           child: Row(
             children: [
               // 透明前景版：header 自带底色，不叠不透明方块图标
-              Image.asset('assets/icon/app_logo_fg.png', width: 34, height: 34),
+              SvgPicture.asset(
+                'design/icons/icon_page_transparent.svg',
+                width: 34,
+                height: 34,
+              ),
               const Spacer(),
               ..._headerActions(tokens, repos, locals, includeOverflow: false),
             ],
@@ -803,7 +807,11 @@ extension _HomePageChrome on _HomePageState {
       elevation: 0,
       centerTitle: false,
       iconTheme: IconThemeData(color: tokens.icon),
-      title: Image.asset('assets/icon/app_logo.png', width: 34, height: 34),
+      title: SvgPicture.asset(
+        'design/icons/icon_page_transparent.svg',
+        width: 34,
+        height: 34,
+      ),
       actions: _headerActions(tokens, repos, locals, includeOverflow: true),
     );
   }

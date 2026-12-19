@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// 品牌闪屏：纸白底 + 居中 logo。
 ///
@@ -18,8 +19,8 @@ class BrandSplash extends StatelessWidget {
       child: ColoredBox(
         color: Colors.white,
         child: Center(
-          child: Image(
-            image: const AssetImage('assets/icon/app_logo.png'),
+          child: SvgPicture.asset(
+            'design/icons/icon_page_transparent.svg',
             width: logoWidth,
           ),
         ),

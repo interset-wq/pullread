@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:git2dart/git2dart.dart';
 import 'package:git2dart_binaries/git2dart_binaries.dart' show AndroidSSLHelper;
@@ -224,8 +225,8 @@ class _StartupError extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Image(
-                  image: AssetImage('assets/icon/app_logo.png'),
+                SvgPicture.asset(
+                  'design/icons/icon_page_transparent.svg',
                   width: 96,
                 ),
                 const SizedBox(height: 24),

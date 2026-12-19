@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'settings_components.dart';
@@ -64,8 +65,8 @@ class _AboutPageState extends State<AboutPage> {
             children: [
               const SizedBox(height: 40),
               Center(
-                child: Image.asset(
-                  'assets/icon/app_logo_fg.png',
+                child: SvgPicture.asset(
+                  'design/icons/icon_page_transparent.svg',
                   width: 96,
                   height: 96,
                 ),
@@ -129,8 +130,8 @@ class _AboutPageState extends State<AboutPage> {
                               '© 2026 interset-wq · AGPL-3.0',
                           applicationIcon: Padding(
                             padding: const EdgeInsets.all(8),
-                            child: Image.asset(
-                              'assets/icon/app_logo_fg.png',
+                            child: SvgPicture.asset(
+                              'design/icons/icon_page_transparent.svg',
                               width: 48,
                               height: 48,
                             ),
