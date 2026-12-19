@@ -207,48 +207,25 @@ class _TabCountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SizedBox(
+    return Container(
       width: 24,
       height: 24,
-      child: CustomPaint(
-        painter: _TabBadgePainter(color: theme.colorScheme.onSurfaceVariant),
-        child: Center(
-          child: Text(
-            count > 99 ? '99+' : '$count',
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: theme.colorScheme.onSurfaceVariant,
+          width: 2,
+        ),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
-}
-
-/// 圆角方框描边（示意浏览器标签的「窗口」）。
-class _TabBadgePainter extends CustomPainter {
-  const _TabBadgePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = color;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-        const Radius.circular(6),
-      ),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _TabBadgePainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// 标签总览：网格卡片展示所有已打开的仓库标签，点卡片切换，
