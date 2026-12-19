@@ -1,7 +1,7 @@
 # AGENTS.md
 
 **PullRead** is a mobile-first, offline reader for note repositories. It clones a
-public Git repository (or mirrors an authorized local folder) onto the device and
+Git repository (or mirrors an authorized local folder) onto the device and
 renders it with an **offline WebView frontend bundled in `assets/reader/`**:
 Markdown, GFM, raw HTML, Jupyter notebooks, math, highlighted code and mermaid
 diagrams, plus article TOC, the original directory tree, tags, bookmarks, reading

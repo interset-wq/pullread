@@ -19,9 +19,8 @@
 
 ---
 
-PullRead 把任意公开 Git 笔记仓库克隆到设备，离线阅读 Markdown、Jupyter Notebook
-和代码。没有后端、没有账号、没有构建步骤；仓库是唯一数据源，`pull` 一下，内容继续
-生长，阅读体验不变。
+PullRead 把任意 Git 笔记仓库克隆到设备，离线阅读 Markdown、Jupyter Notebook
+和代码。仓库是唯一数据源，`pull` 一下，内容继续增长，阅读体验不变。
 
 正文默认由**随包内置的 WebView 前端**渲染（markdown-it + DOMPurify + KaTeX +
 highlight.js，无 CDN）：任意 HTML、复杂表格、公式与代码都按浏览器效果呈现。电子书
@@ -78,7 +77,7 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 
 ### 📡 克隆、分支与同步
 
-- 只依赖仓库完整 URL：GitHub / Gitee / GitCode / GitLab 与自建 Gitea 等公开仓库都能
+- 只依赖仓库完整 URL：GitHub / Gitee / GitCode / GitLab 与自建 Gitea 等仓库都能
   加；平台枚举只用于来源展示和短地址拼接，不调用任何平台 REST API
 - 整仓克隆；启动时可选择后台自动拉取（默认关闭），仓库页支持下拉刷新与按钮同步
 - **克隆时选择分支**：添加仓库对话框可留空跟随远端默认分支，或联网列出远端分支
@@ -169,7 +168,7 @@ flutter build apk --split-per-abi --target-platform android-arm64
 - **本地能力**：`saf`（Android SAF）、`path_provider`、`shared_preferences`、
   `gal` / `share_plus`（图片保存与分享）、`webview_flutter`。
 - **存储**：偏好设置走 `shared_preferences`；阅读进度、收藏、最近阅读和更新标记
-  以 JSON 存于仓库旁 `.meta/`，无数据库、无后端。
+  以 JSON 存于仓库旁 `.meta/`。
 
 ```text
 lib/
@@ -190,15 +189,6 @@ lib/
     └── utils/              # 排序、文本编码、目录体积等
 assets/reader/              # 离线 Web 前端（index.html / reader.js / vendor/）
 ```
-
-## 🧭 设计约束
-
-- **本地优先**：没有账号系统、没有服务端，仓库和元数据都在设备上。
-- **仓库只读**：clone / pull / 切换分支可以，commit / push / 改写历史永远不做。
-- **渲染优先**：复杂 HTML 以浏览器为准；原生回退只在网页引擎未覆盖处使用。
-- **内容不执行**：仓库 HTML 经 DOMPurify 清洗，脚本、iframe、事件属性被剥离；
-  前端资源同源加载且有 CSP；Notebook 图片不写回 Markdown 源码。
-- **每台设备独立**：不做跨设备同步；换设备是重新 clone，而不是「续读接力」。
 
 ## 📄 许可证
 
