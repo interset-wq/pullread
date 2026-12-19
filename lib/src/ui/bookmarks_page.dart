@@ -163,10 +163,24 @@ class _BookmarksPageState extends State<BookmarksPage> {
         color: theme.colorScheme.primary,
       ),
       title: Text(bookmark.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '$fileName · ${(bookmark.fraction * 100).round()}%',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (bookmark.excerpt != null && bookmark.excerpt!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                bookmark.excerpt!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          Text(
+            '$fileName · ${(bookmark.fraction * 100).round()}%',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
       trailing: IconButton(
         tooltip: '删除书签',

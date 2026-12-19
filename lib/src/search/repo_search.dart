@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:isolate';
 
+import '../annotations/annotation_store.dart';
 import '../notes/ipynb.dart';
 import '../notes/markdown_source.dart';
 import '../notes/note_scanner.dart';
@@ -190,6 +191,7 @@ class RepoSearchService {
         );
         if (hit != null) results.add(hit);
       }
+      _mergeAnnotationHits(repoRoot: repoRoot, query: q, results: results);
       results.sort((a, b) {
         // 标题/路径里命中全部关键词的排前面：搜「flutter 状态」时，
         // flutter-state.md 比正文里凑巧出现两词的长文更可能是目标。
@@ -216,6 +218,72 @@ class RepoSearchService {
       totalHitFiles: total,
       offset: start,
     );
+  }
+
+  /// 把批注（引文 + 笔记 + 章节标题）的命中并入文件检索结果：
+  /// 同一文件累加命中数并追加带标记的摘要；正文没命中但批注命中的文件
+  /// 也会出现在结果里。
+  static void _mergeAnnotationHits({
+    required String repoRoot,
+    required String query,
+    required List<FileSearchResult> results,
+  }) {
+    final annotations = AnnotationStore.read(repoRoot);
+    if (annotations.isEmpty) return;
+    final byPath = <String, FileSearchResult>{
+      for (final result in results) result.relativePath: result,
+    };
+    final addedSnippets = <String, List<SearchSnippet>>{};
+    final addedMatches = <String, int>{};
+    for (final annotation in annotations) {
+      final path = annotation.relativePath;
+      if (path.isEmpty) continue;
+      final content = [
+        annotation.quote,
+        if (annotation.note.trim().isNotEmpty) annotation.note,
+        if (annotation.heading != null && annotation.heading!.isNotEmpty)
+          annotation.heading!,
+      ].join('\n');
+      final hit = searchInText(
+        relativePath: path,
+        content: content,
+        query: query,
+        maxSnippets: 2,
+      );
+      if (hit == null) continue;
+      addedMatches[path] = (addedMatches[path] ?? 0) + hit.matches;
+      final list = addedSnippets.putIfAbsent(path, () => []);
+      for (final snippet in hit.snippets) {
+        if (list.length >= 2) break;
+        list.add(
+          SearchSnippet(
+            line: snippet.line,
+            text: snippet.text,
+            highlights: snippet.highlights,
+            fromAnnotation: true,
+          ),
+        );
+      }
+    }
+    if (addedMatches.isEmpty) return;
+    for (final path in addedMatches.keys) {
+      final existing = byPath[path];
+      final snippets = addedSnippets[path] ?? const <SearchSnippet>[];
+      byPath[path] = existing == null
+          ? FileSearchResult(
+              relativePath: path,
+              matches: addedMatches[path]!,
+              snippets: snippets,
+            )
+          : FileSearchResult(
+              relativePath: existing.relativePath,
+              matches: existing.matches + addedMatches[path]!,
+              snippets: [...existing.snippets, ...snippets],
+            );
+    }
+    results
+      ..clear()
+      ..addAll(byPath.values);
   }
 
   /// 与阅读页一致的正文预处理：front matter → `.mdx` 模块语法 → HTML 图片。

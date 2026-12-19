@@ -13,12 +13,14 @@ Bookmark createNoteBookmark({
   required String fallbackTitle,
   String? headingText,
   int? headingIndex,
+  String? excerpt,
 }) {
   final bookmark = Bookmark(
     relativePath: relativePath,
     fraction: fraction.clamp(0.0, 1.0),
     title: headingText ?? fallbackTitle,
     headingIndex: headingIndex,
+    excerpt: excerpt == null || excerpt.trim().isEmpty ? null : excerpt.trim(),
     createdAt: DateTime.now(),
   );
   RepoMeta.addBookmark(repoRoot, bookmark);
@@ -64,9 +66,24 @@ Future<void> showNoteBookmarksSheet(
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Text(
-                  '${(bookmark.fraction * 100).round()}% · '
-                  '${_formatBookmarkTime(bookmark.createdAt)}',
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (bookmark.excerpt != null &&
+                        bookmark.excerpt!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          bookmark.excerpt!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    Text(
+                      '${(bookmark.fraction * 100).round()}% · '
+                      '${_formatBookmarkTime(bookmark.createdAt)}',
+                    ),
+                  ],
                 ),
                 trailing: IconButton(
                   tooltip: '删除书签',

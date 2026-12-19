@@ -14,6 +14,7 @@ class Bookmark {
     required this.title,
     required this.createdAt,
     this.headingIndex,
+    this.excerpt,
   });
 
   final String relativePath;
@@ -27,6 +28,9 @@ class Bookmark {
   /// 章节在 TOC 里的下标；无标题文档为 null。
   final int? headingIndex;
 
+  /// 加书签时视口附近的一小段正文（可缺省，兼容旧书签）。
+  final String? excerpt;
+
   final DateTime createdAt;
 
   Map<String, Object?> toJson() => {
@@ -35,6 +39,7 @@ class Bookmark {
     't': title,
     'ts': createdAt.toIso8601String(),
     if (headingIndex != null) 'h': headingIndex,
+    if (excerpt != null && excerpt!.trim().isNotEmpty) 'e': excerpt!.trim(),
   };
 
   static Bookmark? fromJson(Object? raw) {
@@ -52,6 +57,9 @@ class Bookmark {
           DateTime.tryParse(ts is String ? ts : '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       headingIndex: raw['h'] is int ? raw['h'] as int : null,
+      excerpt: raw['e'] is String && (raw['e'] as String).trim().isNotEmpty
+          ? (raw['e'] as String).trim()
+          : null,
     );
   }
 }
@@ -271,6 +279,45 @@ class RepoMeta {
     }
     raw['bookmarks'] = [for (final b in list) b.toJson()];
     _write(repoRoot, raw);
+  }
+
+  /// 给刚创建的书签补上正文摘录（创建与 WebView 回传摘录是异步的）。
+  /// 找到并写入返回 true。
+  static bool updateBookmarkExcerpt(
+    String repoRoot,
+    String relativePath,
+    DateTime createdAt,
+    String excerpt,
+  ) {
+    final trimmed = excerpt.trim();
+    if (trimmed.isEmpty) return false;
+    final raw = _readRaw(repoRoot);
+    final rawList = raw['bookmarks'];
+    if (rawList is! List) return false;
+    final list = [for (final item in rawList) ?Bookmark.fromJson(item)];
+    final targetMicros = createdAt.microsecondsSinceEpoch;
+    var changed = false;
+    for (var i = 0; i < list.length; i++) {
+      final b = list[i];
+      if (b.relativePath != relativePath ||
+          b.createdAt.microsecondsSinceEpoch != targetMicros) {
+        continue;
+      }
+      list[i] = Bookmark(
+        relativePath: b.relativePath,
+        fraction: b.fraction,
+        title: b.title,
+        createdAt: b.createdAt,
+        headingIndex: b.headingIndex,
+        excerpt: trimmed,
+      );
+      changed = true;
+      break;
+    }
+    if (!changed) return false;
+    raw['bookmarks'] = [for (final b in list) b.toJson()];
+    _write(repoRoot, raw);
+    return true;
   }
 
   /// 删除一条书签（按文件 + 创建时间定位）。

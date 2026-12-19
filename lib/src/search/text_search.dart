@@ -21,6 +21,7 @@ class SearchSnippet {
     required this.line,
     required this.text,
     required this.highlights,
+    this.fromAnnotation = false,
   });
 
   /// 命中所在行号（0 基）。
@@ -31,6 +32,9 @@ class SearchSnippet {
 
   /// 该片段内所有命中词的区间（按起点升序，可能重叠）。
   final List<SearchHighlight> highlights;
+
+  /// 摘要来自批注引文/笔记，而不是正文本身。
+  final bool fromAnnotation;
 }
 
 /// 单个文件的检索结果。

@@ -111,6 +111,7 @@ void main() {
         relativePath: 'long.md',
         fraction: 0.4,
         title: '第一章',
+        excerpt: '书签附近的一小段正文摘录',
         createdAt: DateTime(2026, 10, 1, 9),
       ),
     );
@@ -126,6 +127,7 @@ void main() {
 
     expect(find.text('书签（1）'), findsOneWidget);
     expect(find.text('第一章'), findsOneWidget);
+    expect(find.text('书签附近的一小段正文摘录'), findsOneWidget);
     expect(find.textContaining('long.md · 40%'), findsOneWidget);
 
     await tester.tap(find.byTooltip('删除书签'));

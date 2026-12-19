@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:pullread/src/annotations/annotation.dart';
 import 'package:pullread/src/annotations/annotation_export.dart';
 import 'package:pullread/src/annotations/annotation_store.dart';
+import 'package:pullread/src/git/repo_meta.dart';
 
 void main() {
   late Directory root;
@@ -170,5 +171,39 @@ void main() {
     expect(list, hasLength(2));
     expect((list.first as Map)['color'], 'blue');
     expect((list.first as Map)['quote'], '离线阅读');
+  });
+
+  test('bookmark excerpt is optional, persisted and updatable', () {
+    final created = DateTime(2026, 12, 19, 12, 30, 15, 123, 456);
+    RepoMeta.addBookmark(
+      repoA.path,
+      Bookmark(
+        relativePath: 'notes/readme.md',
+        fraction: 0.4,
+        title: '第一章',
+        createdAt: created,
+      ),
+    );
+    expect(RepoMeta.readBookmarks(repoA.path).single.excerpt, isNull);
+
+    expect(
+      RepoMeta.updateBookmarkExcerpt(
+        repoA.path,
+        'notes/readme.md',
+        created,
+        '视口附近的一段正文',
+      ),
+      isTrue,
+    );
+    expect(RepoMeta.readBookmarks(repoA.path).single.excerpt, '视口附近的一段正文');
+    expect(
+      RepoMeta.updateBookmarkExcerpt(
+        repoA.path,
+        'notes/readme.md',
+        created.add(const Duration(seconds: 1)),
+        '不匹配',
+      ),
+      isFalse,
+    );
   });
 }

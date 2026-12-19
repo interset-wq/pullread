@@ -497,7 +497,23 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           for (final snippet in result.snippets)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: SearchSnippetText(snippet: snippet),
+              child: snippet.fromAnnotation
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.format_quote,
+                            size: 14,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(child: SearchSnippetText(snippet: snippet)),
+                      ],
+                    )
+                  : SearchSnippetText(snippet: snippet),
             ),
         ],
       ),
