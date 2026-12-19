@@ -49,7 +49,7 @@ String annotationExportMarkdown(
       '${_formatDate(annotation.createdAt)}',
     );
   }
-  return buffer.toString().trimRight() + '\n';
+  return '${buffer.toString().trimRight()}\n';
 }
 
 /// 导出 JSON：包含 schema 版本与导出时间，条目字段与本地存储一致。

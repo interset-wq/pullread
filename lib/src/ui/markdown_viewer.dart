@@ -18,6 +18,7 @@ class MarkdownViewerPage extends StatelessWidget {
     required this.repoRoot,
     this.initialFindQuery,
     this.initialFraction,
+    this.initialAnnotationId,
     this.forceNative = false,
     super.key,
   });
@@ -32,6 +33,9 @@ class MarkdownViewerPage extends StatelessWidget {
   /// 从书签进入时携带的全篇滚动比例（0~1）：加载后直接落到该位置，
   /// 优先级低于 [initialFindQuery]。与续读恢复互斥。
   final double? initialFraction;
+
+  /// 从全局批注页进入时携带的批注 id：WebView 渲染并定位高亮。
+  final String? initialAnnotationId;
 
   /// 强制原生渲染：网页渲染页里的「原生渲染」入口用它回退对比，
   /// 不受设置项影响。
@@ -57,6 +61,7 @@ class MarkdownViewerPage extends StatelessWidget {
         repoRoot: repoRoot,
         initialFindQuery: initialFindQuery,
         initialFraction: initialFraction,
+        initialAnnotationId: initialAnnotationId,
       );
     }
     return ReaderPane(

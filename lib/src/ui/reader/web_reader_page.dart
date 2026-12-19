@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../annotations/annotation.dart';
+import '../../annotations/annotation_store.dart';
 import '../../books/book_site.dart';
 import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
@@ -21,6 +23,7 @@ import '../markdown_viewer.dart';
 import '../open_note.dart';
 import '../repo_page.dart';
 import '../tag_page.dart';
+import 'annotation_widgets.dart';
 import 'local_reader_server.dart';
 import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
@@ -31,6 +34,7 @@ import 'reader_pane.dart';
 import 'reading_wakelock.dart';
 import 'share_card.dart';
 
+part 'web_reader_page_annotations.dart';
 part 'web_reader_page_bridge.dart';
 part 'web_reader_page_chrome.dart';
 part 'web_reader_page_links.dart';
@@ -52,6 +56,7 @@ class WebReaderPage extends StatefulWidget {
     this.initialAnchor,
     this.initialFindQuery,
     this.initialFraction,
+    this.initialAnnotationId,
     super.key,
   });
 
@@ -69,6 +74,9 @@ class WebReaderPage extends StatefulWidget {
 
   /// 从书签进入时携带的全篇滚动比例（0~1），优先于续读进度。
   final double? initialFraction;
+
+  /// 从全局批注页进入时携带的批注 id，渲染完成后定位到其高亮。
+  final String? initialAnnotationId;
 
   @override
   State<WebReaderPage> createState() => _WebReaderPageState();
@@ -104,6 +112,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   /// 续读提示只弹一次（ready 可能在重载时重复到达）。
   bool _restoredHinted = false;
+
+  /// 首屏批注同步完成后要定位的批注 id（用完清空）。
+  String? _pendingInitialAnnotationId;
 
   /// 原始 Markdown（front-matter 之后的正文源码）：复制全文、分享卡片用。
   String? _rawMarkdown;
@@ -142,6 +153,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _chapterTitle = initial?.title ?? '';
     _title = initial?.title ?? widget.note.fileName;
     _starred = RepoMeta.isStarred(widget.repoRoot, _activePath);
+    _pendingInitialAnnotationId = widget.initialAnnotationId;
     // 音量键翻页：与原生阅读器同一套全局 handler，页面销毁即注销。
     HardwareKeyboard.instance.addHandler(_handleVolumeKey);
     if (AppPrefs.instance?.keepScreenOn ?? false) {
@@ -330,6 +342,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
     await web.loadRequest(uri);
   }
 
+  /// part 扩展不是 State 子类，不能直接访问受保护的 [setState]；
+  /// 统一经这里刷新，并顺带避免页面已销毁时误调用。
+  void _updateUi(VoidCallback fn) {
+    if (!mounted) return;
+    setState(fn);
+  }
+
   /// 旧服务由 [_boot] 重试时替换；单独抽成扩展点避免把 dispose 的异步
   /// 清理塞进 setState 流程。
   void _closeOldServer() {
@@ -426,6 +445,12 @@ class _WebReaderPageState extends State<WebReaderPage> {
       headingText: heading != null ? _toc[heading].text : null,
       fallbackTitle: _title.isEmpty ? _activeFileName : _title,
       headingIndex: heading,
+    );
+    unawaited(
+      _evaluate(
+        'window.reader && window.reader.requestBookmarkExcerpt('
+        '${jsonEncode('${bookmark.createdAt.microsecondsSinceEpoch}')})',
+      ),
     );
     if (!mounted) return;
     setState(() {});

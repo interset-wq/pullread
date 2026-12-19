@@ -61,6 +61,7 @@ Future<void> openNoteFile(
   required NoteFile note,
   String? findQuery,
   double? initialFraction,
+  String? initialAnnotationId,
 }) {
   RepoMeta.touchLastOpened(repoRoot, note.relativePath);
   RepoMeta.clearRecentChange(repoRoot, note.relativePath);
@@ -73,6 +74,7 @@ Future<void> openNoteFile(
           repoRoot: repoRoot,
           initialFindQuery: findQuery,
           initialFraction: initialFraction,
+          initialAnnotationId: initialAnnotationId,
         ),
       ),
     );

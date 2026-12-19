@@ -6,7 +6,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       _closeFind();
       return;
     }
-    setState(() => _findOpen = true);
+    _updateUi(() => _findOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _findFocus.requestFocus();
     });
@@ -16,7 +16,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
     _findDebounce?.cancel();
     _findController.clear();
     unawaited(_evaluate('window.reader && window.reader.clearFind()'));
-    setState(() {
+    _updateUi(() {
       _findOpen = false;
       _findTotal = 0;
       _findIndex = 0;
@@ -30,7 +30,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       if (query.isEmpty) {
         unawaited(_evaluate('window.reader && window.reader.clearFind()'));
         if (mounted) {
-          setState(() {
+          _updateUi(() {
             _findTotal = 0;
             _findIndex = 0;
           });
@@ -131,6 +131,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         _addBookmark();
       case 'bookmarks':
         unawaited(_showBookmarksSheet());
+      case 'annotations':
+        unawaited(_showNoteAnnotationsSheet());
       case 'copy':
         unawaited(_copyWithChoice());
       case 'card':
@@ -214,6 +216,13 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         Icons.bookmark_outline,
         '书签列表',
         detail: '${_noteBookmarks.length}',
+      ),
+      header('批注'),
+      tile(
+        'annotations',
+        Icons.highlight_alt,
+        '本文批注',
+        detail: '$_noteAnnotationCount',
       ),
       header('导出与分享'),
       tile('copy', Icons.copy_outlined, '复制全文', detail: 'MD / 纯文本'),

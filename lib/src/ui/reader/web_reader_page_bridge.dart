@@ -8,7 +8,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _findController.text = query;
-      setState(() => _findOpen = true);
+      _updateUi(() => _findOpen = true);
       unawaited(
         _evaluate('window.reader && window.reader.find(${jsonEncode(query)})'),
       );
@@ -34,7 +34,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
           break;
         }
         final title = data['title'];
-        setState(() {
+        _updateUi(() {
           _loading = false;
           _error = null;
           _toc = toc;
@@ -45,6 +45,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         _sendAppearance();
         _applyInitialFindQuery();
         _showRestoredHint(_fraction);
+        _applyReadyAnnotations();
       case 'pageMarkdown':
         if (!_bookMode) break;
         final path = data['path'];
@@ -73,7 +74,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         if (href is String) unawaited(_openLink(href));
       case 'findResult':
         if (!mounted) break;
-        setState(() {
+        _updateUi(() {
           _findTotal = (data['total'] as num?)?.toInt() ?? 0;
           _findIndex = (data['index'] as num?)?.toInt() ?? 0;
         });
@@ -84,9 +85,20 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         if (text is String && text.isNotEmpty) {
           unawaited(Clipboard.setData(ClipboardData(text: text)));
         }
+      case 'selectionAction':
+        unawaited(_onSelectionAction(data));
+      case 'annotationTap':
+        final id = data['id'];
+        if (id is String && id.isNotEmpty) {
+          unawaited(_showAnnotationDetail(id));
+        }
+      case 'annotationsAnchored':
+        break;
+      case 'bookmarkExcerpt':
+        _handleBookmarkExcerpt(data);
       case 'error':
         final text = data['message'];
-        setState(() {
+        _updateUi(() {
           _loading = false;
           _error = text is String && text.trim().isNotEmpty
               ? text.trim()
@@ -138,7 +150,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         : chapterTitle;
     final rawIndex = data['index'];
     final index = rawIndex is num ? rawIndex.toInt() : site.pages.indexOf(page);
-    setState(() {
+    _updateUi(() {
       _loading = false;
       _error = null;
       _toc = toc;
@@ -161,6 +173,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       // 仓库被删除/切走时静默失败，不打断阅读。
     }
     _sendAppearance();
+    _applyReadyAnnotations();
     unawaited(_evaluate('window.reader && window.reader.requestMarkdown()'));
     final query = _findController.text.trim();
     final searching = _findOpen && query.isNotEmpty;

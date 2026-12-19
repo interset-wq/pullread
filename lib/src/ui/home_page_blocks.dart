@@ -895,6 +895,8 @@ extension _HomePageChrome on _HomePageState {
             _openStarred();
           case 'bookmarks':
             _openBookmarks();
+          case 'annotations':
+            _openAnnotations();
           case 'sync':
             _pullAll();
           case 'theme':
@@ -932,6 +934,17 @@ extension _HomePageChrome on _HomePageState {
               Icon(Icons.bookmark_outline, size: 20),
               SizedBox(width: 12),
               Text('书签'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'annotations',
+          enabled: !(repos.isEmpty && locals.isEmpty),
+          child: const Row(
+            children: [
+              Icon(Icons.highlight_alt, size: 20),
+              SizedBox(width: 12),
+              Text('批注'),
             ],
           ),
         ),

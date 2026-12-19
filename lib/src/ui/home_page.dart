@@ -17,6 +17,7 @@ import '../platforms/git_platform.dart';
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
 import '../theme/app_prefs.dart';
+import 'annotations_page.dart';
 import 'bookmarks_page.dart';
 import 'brand_splash.dart';
 import 'desktop_shortcuts.dart';
@@ -327,6 +328,34 @@ class _HomePageState extends State<HomePage> {
       ),
     );
     if (mounted) setState(() {});
+  }
+
+  /// 全部批注页（跨仓库/本地文件夹）。
+  Future<void> _openAnnotations() async {
+    final sources = <AnnotationSource>[];
+    for (final dir in _repos ?? const <Directory>[]) {
+      sources.add(
+        AnnotationSource(
+          name: dir.path.split(Platform.pathSeparator).last,
+          root: dir,
+        ),
+      );
+    }
+    for (final folder in _localFolders ?? const <LocalFolder>[]) {
+      sources.add(
+        AnnotationSource(
+          name: folder.name,
+          root: await LocalFolderService.mirrorDir(folder.name),
+        ),
+      );
+    }
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => AnnotationsPage(sources: sources),
+      ),
+    );
   }
 
   /// 全部书签页（跨仓库/本地文件夹）。
