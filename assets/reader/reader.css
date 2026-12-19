@@ -15,6 +15,10 @@
   --inline-code-bg: rgba(175, 184, 193, 0.22);
   --mark: #fff3a3;
   --mark-current: #ffb454;
+  --annot-yellow: rgba(255, 213, 79, 0.42);
+  --annot-green: rgba(102, 187, 106, 0.35);
+  --annot-blue: rgba(79, 172, 254, 0.32);
+  --annot-pink: rgba(244, 143, 177, 0.35);
   --table-stripe: #f6f8fa;
   --shadow: 0 1px 2px rgba(27, 31, 36, 0.08);
   color-scheme: light;
@@ -33,6 +37,10 @@
   --inline-code-bg: rgba(110, 118, 129, 0.34);
   --mark: #9e6a03;
   --mark-current: #d29922;
+  --annot-yellow: rgba(210, 153, 34, 0.36);
+  --annot-green: rgba(63, 185, 80, 0.32);
+  --annot-blue: rgba(88, 166, 255, 0.32);
+  --annot-pink: rgba(219, 109, 151, 0.32);
   --table-stripe: #161b22;
   --shadow: none;
   color-scheme: dark;
@@ -592,6 +600,74 @@ mark.find-hit {
 mark.find-hit.current {
   background: var(--mark-current);
   box-shadow: 0 0 0 2px var(--mark-current);
+}
+
+/* 批注高亮与选区工具条 */
+mark.annotation-hit {
+  padding: 0.04em 0;
+  border-radius: 3px;
+  background: var(--annot-yellow);
+  color: inherit;
+  cursor: pointer;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+mark.annotation-hit.color-yellow {
+  background: var(--annot-yellow);
+}
+
+mark.annotation-hit.color-green {
+  background: var(--annot-green);
+}
+
+mark.annotation-hit.color-blue {
+  background: var(--annot-blue);
+}
+
+mark.annotation-hit.color-pink {
+  background: var(--annot-pink);
+}
+
+.annotation-toolbar {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.annotation-toolbar[hidden] {
+  display: none;
+}
+
+.annotation-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.annotation-action:active {
+  background: var(--surface-2);
 }
 
 /* 加载与错误 */

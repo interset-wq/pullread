@@ -8,13 +8,20 @@
  *      book 模式另带 path / route / index
  *   -> {type:"link", href}
  *   -> {type:"findResult", total, index}
- *   -> {type:"copy", text}  代码块/Mermaid 源码复制（由 Flutter 写系统剪贴板）
+ *   -> {type:"copy", text}  代码块/Mermaid 源码/选区复制（由 Flutter 写系统剪贴板）
+ *   -> {type:"selectionAction", action:"highlight"|"annotate"|"translate", selection}
+ *      WebView 选区工具条的批注动作（含 blockPath/offsets/quote/prefix/suffix）
+ *   -> {type:"annotationTap", id, ids}  点击正文高亮
+ *   -> {type:"annotationsAnchored", anchored, missing, total}
+ *   -> {type:"bookmarkExcerpt", requestId, excerpt}
  *   -> {type:"error", message}
  *   -> book 模式按需返回 {type:"pageMarkdown", path, title, markdown}
  * Flutter -> JS：
  *   window.reader.setTheme(bool) / setFontSize(px) / setLineHeight(倍数)
  *   window.reader.setPageMargin(px) / scrollToId(id)
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
+ *   window.reader.setAnnotations(list, path) / scrollToAnnotation(id)
+ *   window.reader.requestBookmarkExcerpt(requestId)
  *   book 模式：openSidebar() / closeSidebar() / toggleSidebar() / openSearch()
  *   loadPath(path) / loadRoute(route, anchor) / nextPage() / prevPage()
  *   requestMarkdown() / restoreProgress(fraction, heading)
@@ -46,6 +53,14 @@
   var scrollTicking = false;
   var userInteracted = false;
   var restoreTimer = null;
+
+  /* 批注：选区工具条、高亮标记与正文重排后的重锚定。 */
+  var annotations = [];
+  var annotationsPath = '';
+  var selectionInfo = null;
+  var selectionToolbar = null;
+  var selectionTimer = null;
+  var lastToolbarTouch = 0;
 
   /* Pages 模式（整本书站点）状态 */
   var site = null;
@@ -770,13 +785,13 @@
         if (!parent) return NodeFilter.FILTER_REJECT;
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         var tag = parent.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'MARK' ||
+        if (tag === 'SCRIPT' || tag === 'STYLE' ||
             tag === 'TEXTAREA' || tag === 'OPTION' || tag === 'CODE' ||
             tag === 'BUTTON') {
           return NodeFilter.FILTER_REJECT;
         }
-        // front-matter 元信息不属于正文，文内查找不命中（与仓库搜索一致）。
-        if (parent.closest && parent.closest('.doc-meta')) {
+        // front-matter 元信息与批注工具条不属于正文，文内查找不命中。
+        if (parent.closest && parent.closest('.doc-meta, .annotation-toolbar')) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -840,6 +855,731 @@
     focusHit(findIndex + (direction >= 0 ? 1 : -1), true);
   }
 
+  /* ---------- 批注：选区捕获、工具条、高亮与重锚定 ---------- */
+
+  var ANNOTATION_EXCLUDE_SELECTOR = [
+    'script',
+    'style',
+    'textarea',
+    'button',
+    'input',
+    'select',
+    '.doc-meta',
+    '.katex-mathml',
+    '.code-copy',
+    '.code-lang',
+    '#book-sidebar',
+    '#book-pager',
+    '#book-backdrop',
+    '.annotation-toolbar',
+  ].join(',');
+
+  var ANNOTATION_BLOCK_TAGS = {
+    P: true,
+    LI: true,
+    H1: true,
+    H2: true,
+    H3: true,
+    H4: true,
+    H5: true,
+    H6: true,
+    BLOCKQUOTE: true,
+    PRE: true,
+    TD: true,
+    TH: true,
+    DT: true,
+    DD: true,
+    FIGCAPTION: true,
+    SUMMARY: true,
+    DIV: true,
+  };
+
+  function isAnnotationTextNode(node) {
+    if (!node || node.nodeType !== 3 || !node.nodeValue) return false;
+    var parent = node.parentElement;
+    if (!parent || !content.contains(parent)) return false;
+    if (parent.closest && parent.closest(ANNOTATION_EXCLUDE_SELECTOR)) {
+      return false;
+    }
+    return true;
+  }
+
+  function annotationBlockOf(node) {
+    var el = node && node.nodeType === 3 ? node.parentElement : node;
+    var fallback = el;
+    while (el && el !== content) {
+      var tag = (el.tagName || '').toUpperCase();
+      // 行内元素继续向上找块级容器；DIV 只在直接位于 content 下时才作为块，
+      // 避免表格/代码包裹层里的 div 把正文切碎。
+      if (
+        ANNOTATION_BLOCK_TAGS[tag] &&
+        (tag !== 'DIV' || el.parentElement === content)
+      ) {
+        return el;
+      }
+      el = el.parentElement;
+    }
+    var block = fallback || content;
+    while (block && block.parentElement && block.parentElement !== content) {
+      block = block.parentElement;
+    }
+    return block;
+  }
+
+  function annotationBlockPath(el) {
+    var path = [];
+    var node = el;
+    while (node && node !== content) {
+      var parent = node.parentElement;
+      if (!parent) break;
+      var index = 0;
+      var sibling = node.previousElementSibling;
+      while (sibling) {
+        index += 1;
+        sibling = sibling.previousElementSibling;
+      }
+      path.unshift(index);
+      node = parent;
+    }
+    return path;
+  }
+
+  function buildAnnotationTextMap() {
+    var walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, null);
+    var items = [];
+    var parts = [];
+    var offset = 0;
+    var current;
+    while ((current = walker.nextNode())) {
+      if (!isAnnotationTextNode(current)) continue;
+      var text = current.nodeValue || '';
+      if (!text.length) continue;
+      var block = annotationBlockOf(current);
+      var blockPath = annotationBlockPath(block);
+      var blockKey = blockPath.join('.');
+      items.push({
+        node: current,
+        start: offset,
+        end: offset + text.length,
+        blockPath: blockPath,
+        blockKey: blockKey,
+        blockStart: 0,
+      });
+      parts.push(text);
+      offset += text.length;
+    }
+    var blockStarts = Object.create(null);
+    items.forEach(function (item) {
+      if (blockStarts[item.blockKey] === undefined) {
+        blockStarts[item.blockKey] = item.start;
+      }
+      item.blockStart = blockStarts[item.blockKey];
+    });
+    return { text: parts.join(''), items: items };
+  }
+
+  function collapsedRangeAt(container, offset) {
+    try {
+      var range = document.createRange();
+      range.setStart(container, offset);
+      range.collapse(true);
+      return range;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function annotationOffsetAt(map, container, offset) {
+    if (container && container.nodeType === 3) {
+      for (var i = 0; i < map.items.length; i++) {
+        var item = map.items[i];
+        if (item.node === container) {
+          var len = item.node.nodeValue ? item.node.nodeValue.length : 0;
+          return item.start + Math.max(0, Math.min(offset, len));
+        }
+      }
+    }
+    var boundary = collapsedRangeAt(container, offset);
+    if (!boundary) return 0;
+    var total = 0;
+    for (var j = 0; j < map.items.length; j++) {
+      var entry = map.items[j];
+      var startRange = collapsedRangeAt(entry.node, 0);
+      if (!startRange) continue;
+      var cmpStart = boundary.compareBoundaryPoints(
+        Range.START_TO_START,
+        startRange
+      );
+      if (cmpStart <= 0) return total;
+      var textLength = entry.node.nodeValue ? entry.node.nodeValue.length : 0;
+      var endRange = collapsedRangeAt(entry.node, textLength);
+      if (!endRange) continue;
+      var cmpEnd = boundary.compareBoundaryPoints(
+        Range.START_TO_START,
+        endRange
+      );
+      if (cmpEnd >= 0) {
+        total += textLength;
+        continue;
+      }
+      return total;
+    }
+    return total;
+  }
+
+  function currentScrollFraction() {
+    var doc = document.documentElement;
+    var max = Math.max(0, doc.scrollHeight - window.innerHeight);
+    var y = window.scrollY || window.pageYOffset || 0;
+    return max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+  }
+
+  function annotationSelectionInfo() {
+    var selection = window.getSelection ? window.getSelection() : null;
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+      return null;
+    }
+    var range = selection.getRangeAt(0);
+    if (!range || range.collapsed) return null;
+    if (
+      !content.contains(range.startContainer) ||
+      !content.contains(range.endContainer)
+    ) {
+      return null;
+    }
+    var ancestor = range.commonAncestorContainer;
+    if (
+      ancestor &&
+      ancestor.nodeType === 1 &&
+      ancestor.closest &&
+      ancestor.closest('.annotation-toolbar, #book-sidebar, #book-pager')
+    ) {
+      return null;
+    }
+    var map = buildAnnotationTextMap();
+    if (!map.items.length) return null;
+    var start = annotationOffsetAt(map, range.startContainer, range.startOffset);
+    var end = annotationOffsetAt(map, range.endContainer, range.endOffset);
+    if (end <= start || end - start > 4000) return null;
+    var quote = map.text.slice(start, end);
+    if (!quote.trim()) return null;
+    var startItem = null;
+    var endItem = null;
+    for (var i = 0; i < map.items.length; i++) {
+      var item = map.items[i];
+      if (!startItem && item.end > start) startItem = item;
+      if (item.end >= end) {
+        endItem = item;
+        break;
+      }
+    }
+    if (!startItem) startItem = map.items[map.items.length - 1];
+    if (!endItem) endItem = map.items[map.items.length - 1];
+    if (!startItem || !endItem) return null;
+    var headingIndex = currentHeadingIndex();
+    var heading =
+      headingIndex >= 0 && toc[headingIndex] ? toc[headingIndex].text || '' : '';
+    return {
+      quote: quote,
+      prefix: map.text.slice(Math.max(0, start - 32), start),
+      suffix: map.text.slice(end, Math.min(map.text.length, end + 32)),
+      blockPath: startItem.blockPath,
+      startOffset: start - startItem.blockStart,
+      endOffset: end - endItem.blockStart,
+      endBlockPath: endItem.blockPath,
+      endBlockOffset: end - endItem.blockStart,
+      heading: heading,
+      headingIndex: headingIndex,
+      fraction: currentScrollFraction(),
+      start: start,
+      end: end,
+    };
+  }
+
+  function ensureSelectionToolbar() {
+    if (selectionToolbar) return selectionToolbar;
+    var bar = document.createElement('div');
+    bar.id = 'annotation-toolbar';
+    bar.className = 'annotation-toolbar';
+    bar.hidden = true;
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', '选区操作');
+    var actions = [
+      ['highlight', '高亮'],
+      ['copy', '复制'],
+      ['annotate', '笔记'],
+      ['translate', '翻译'],
+    ];
+    actions.forEach(function (pair) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'annotation-action';
+      button.setAttribute('data-action', pair[0]);
+      button.setAttribute('aria-label', pair[1] + '选中文字');
+      button.textContent = pair[1];
+      button.addEventListener('mousedown', function (event) {
+        event.preventDefault();
+      });
+      button.addEventListener(
+        'touchstart',
+        function (event) {
+          event.preventDefault();
+          lastToolbarTouch = Date.now();
+          runSelectionAction(pair[0]);
+        },
+        { passive: false }
+      );
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (Date.now() - lastToolbarTouch < 600) return;
+        runSelectionAction(pair[0]);
+      });
+      bar.appendChild(button);
+    });
+    document.body.appendChild(bar);
+    selectionToolbar = bar;
+    return bar;
+  }
+
+  function hideSelectionToolbar() {
+    if (selectionToolbar) selectionToolbar.hidden = true;
+  }
+
+  function clearSelectionState() {
+    selectionInfo = null;
+    hideSelectionToolbar();
+  }
+
+  function clearWindowSelection() {
+    try {
+      var selection = window.getSelection ? window.getSelection() : null;
+      if (selection && selection.removeAllRanges) selection.removeAllRanges();
+    } catch (e) {
+      /* 选区清理失败不影响批注创建 */
+    }
+    clearSelectionState();
+  }
+
+  function showSelectionToolbarFor(range) {
+    var rect = range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) {
+      hideSelectionToolbar();
+      return;
+    }
+    var bar = ensureSelectionToolbar();
+    bar.hidden = false;
+    var barRect = bar.getBoundingClientRect();
+    var gap = 10;
+    var top = rect.top - barRect.height - gap;
+    if (top < 8) top = rect.bottom + gap;
+    if (top + barRect.height > window.innerHeight - 8) {
+      top = Math.max(8, window.innerHeight - barRect.height - 8);
+    }
+    var left = rect.left + rect.width / 2 - barRect.width / 2;
+    left = Math.max(8, Math.min(window.innerWidth - barRect.width - 8, left));
+    bar.style.left = Math.round(left) + 'px';
+    bar.style.top = Math.round(top) + 'px';
+  }
+
+  function scheduleSelectionUpdate(delay) {
+    if (selectionTimer) clearTimeout(selectionTimer);
+    selectionTimer = setTimeout(function () {
+      selectionTimer = null;
+      var selection = window.getSelection ? window.getSelection() : null;
+      if (
+        !selection ||
+        selection.rangeCount === 0 ||
+        selection.isCollapsed ||
+        !String(selection).trim()
+      ) {
+        clearSelectionState();
+        return;
+      }
+      var info = annotationSelectionInfo();
+      if (!info) {
+        clearSelectionState();
+        return;
+      }
+      selectionInfo = info;
+      showSelectionToolbarFor(selection.getRangeAt(0));
+    }, delay == null ? 120 : delay);
+  }
+
+  function runSelectionAction(action) {
+    var info = selectionInfo;
+    if (!info) return;
+    hideSelectionToolbar();
+    if (action === 'copy') {
+      post({ type: 'copy', text: info.quote });
+      clearWindowSelection();
+      return;
+    }
+    post({
+      type: 'selectionAction',
+      action: action,
+      selection: {
+        quote: info.quote,
+        prefix: info.prefix,
+        suffix: info.suffix,
+        blockPath: info.blockPath,
+        startOffset: info.startOffset,
+        endOffset: info.endOffset,
+        endBlockPath: info.endBlockPath,
+        endBlockOffset: info.endBlockOffset,
+        heading: info.heading,
+        headingIndex: info.headingIndex,
+        fraction: info.fraction,
+      },
+    });
+    clearWindowSelection();
+  }
+
+  function clearAnnotationHighlights() {
+    var marks = content.querySelectorAll('mark.annotation-hit');
+    var parents = [];
+    Array.prototype.forEach.call(marks, function (mark) {
+      var parent = mark.parentNode;
+      if (!parent) return;
+      while (mark.firstChild) {
+        parent.insertBefore(mark.firstChild, mark);
+      }
+      parent.removeChild(mark);
+      parents.push(parent);
+    });
+    parents.forEach(function (parent) {
+      try {
+        parent.normalize();
+      } catch (e) {
+        /* 忽略结构异常节点 */
+      }
+    });
+  }
+
+  function validAnnotationColor(value) {
+    return value === 'green' ||
+      value === 'blue' ||
+      value === 'pink' ||
+      value === 'yellow'
+      ? value
+      : 'yellow';
+  }
+
+  function resolveAnnotationBlock(map, blockPath) {
+    if (!Array.isArray(blockPath) || !blockPath.length) return null;
+    var el = content;
+    for (var i = 0; i < blockPath.length; i++) {
+      var index = parseInt(blockPath[i], 10);
+      if (!(index >= 0) || !el.children || index >= el.children.length) {
+        return null;
+      }
+      el = el.children[index];
+    }
+    if (!el || el === content) return null;
+    var key = blockPath.join('.');
+    var items = [];
+    for (var j = 0; j < map.items.length; j++) {
+      if (map.items[j].blockKey === key) items.push(map.items[j]);
+    }
+    if (!items.length) return null;
+    return {
+      start: items[0].start,
+      end: items[items.length - 1].end,
+      items: items,
+    };
+  }
+
+  function locateAnnotation(annotation, map) {
+    var quote = typeof annotation.quote === 'string' ? annotation.quote : '';
+    var text = map.text;
+    if (!quote || !text) return null;
+    var length = quote.length;
+
+    // 1. 原块路径 + 偏移仍精确命中（正文未变时最稳定）。
+    var hintBlock = resolveAnnotationBlock(map, annotation.blockPath);
+    var hintStart = -1;
+    if (hintBlock) {
+      hintStart = hintBlock.start + (parseInt(annotation.startOffset, 10) || 0);
+      if (
+        hintStart >= 0 &&
+        hintStart + length <= text.length &&
+        text.slice(hintStart, hintStart + length) === quote
+      ) {
+        return { start: hintStart, end: hintStart + length };
+      }
+    }
+
+    // 2. 精确引文全局搜索，用前后缀、块位置与偏移邻近度打分。
+    var prefix = typeof annotation.prefix === 'string' ? annotation.prefix : '';
+    var suffix = typeof annotation.suffix === 'string' ? annotation.suffix : '';
+    var preferred = hintBlock
+      ? hintBlock.start + (parseInt(annotation.startOffset, 10) || 0)
+      : parseInt(annotation.start, 10);
+    if (!isFinite(preferred) || preferred < 0) preferred = -1;
+    var best = null;
+    var bestScore = -1;
+    var at = text.indexOf(quote);
+    while (at !== -1) {
+      var score = 0;
+      if (prefix) {
+        var head = prefix.slice(-Math.min(12, prefix.length));
+        if (at >= head.length && text.slice(at - head.length, at) === head) {
+          score += head.length === prefix.length ? 4 : 2;
+        }
+      }
+      if (suffix) {
+        var tail = suffix.slice(0, Math.min(12, suffix.length));
+        if (
+          tail &&
+          text.slice(at + length, at + length + tail.length) === tail
+        ) {
+          score += tail.length === suffix.length ? 4 : 2;
+        }
+      }
+      if (
+        hintBlock &&
+        at >= hintBlock.start &&
+        at + length <= hintBlock.end
+      ) {
+        score += 1;
+      }
+      if (preferred >= 0) {
+        var delta = Math.abs(at - preferred);
+        if (delta <= 24) score += 2;
+        else if (delta <= 200) score += 1;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = { start: at, end: at + length };
+      }
+      at = text.indexOf(quote, at + Math.max(1, length));
+    }
+    if (best) return best;
+
+    // 3. 正文有轻微改动：用前后缀夹出中间变化段。
+    if (prefix.length >= 6) {
+      var pAt = text.lastIndexOf(prefix);
+      while (pAt !== -1) {
+        var afterPrefix = pAt + prefix.length;
+        if (suffix.length >= 4) {
+          var sAt = text.indexOf(suffix, afterPrefix);
+          if (sAt !== -1 && sAt - afterPrefix <= Math.max(80, length * 2)) {
+            if (sAt > afterPrefix) {
+              return { start: afterPrefix, end: sAt };
+            }
+            break;
+          }
+        }
+        pAt = pAt > 0 ? text.lastIndexOf(prefix, pAt - 1) : -1;
+      }
+    }
+    if (suffix.length >= 6) {
+      var suffixAt = text.indexOf(suffix);
+      if (suffixAt >= 1) {
+        var start = Math.max(0, suffixAt - Math.min(length, suffixAt));
+        if (suffixAt > start) return { start: start, end: suffixAt };
+      }
+    }
+    return null;
+  }
+
+  function wrapAnnotatedTextNode(node, intervals) {
+    var text = node.nodeValue || '';
+    if (!text) return;
+    intervals.sort(function (a, b) {
+      return a.start - b.start || b.end - a.end;
+    });
+    var points = [0, text.length];
+    intervals.forEach(function (interval) {
+      points.push(Math.max(0, Math.min(text.length, interval.start)));
+      points.push(Math.max(0, Math.min(text.length, interval.end)));
+    });
+    points.sort(function (a, b) {
+      return a - b;
+    });
+    var unique = [];
+    points.forEach(function (point) {
+      if (!unique.length || unique[unique.length - 1] !== point) {
+        unique.push(point);
+      }
+    });
+    var fragment = document.createDocumentFragment();
+    for (var i = 0; i + 1 < unique.length; i++) {
+      var from = unique[i];
+      var to = unique[i + 1];
+      if (to <= from) continue;
+      var segment = text.slice(from, to);
+      var owners = intervals.filter(function (interval) {
+        return interval.start <= from && interval.end >= to;
+      });
+      if (!owners.length) {
+        fragment.appendChild(document.createTextNode(segment));
+        continue;
+      }
+      var mark = document.createElement('mark');
+      mark.className =
+        'annotation-hit color-' + validAnnotationColor(owners[0].color);
+      mark.setAttribute(
+        'data-annotation-ids',
+        owners
+          .map(function (owner) {
+            return owner.id;
+          })
+          .join(' ')
+      );
+      mark.setAttribute('data-annotation-id', owners[0].id);
+      mark.textContent = segment;
+      fragment.appendChild(mark);
+    }
+    if (node.parentNode) node.parentNode.replaceChild(fragment, node);
+  }
+
+  function currentAnnotationPath() {
+    if (currentDoc) {
+      return currentDoc.path || currentDoc.notePath || '';
+    }
+    return siteMode ? '' : notePath;
+  }
+
+  function applyAnnotations(report) {
+    clearAnnotationHighlights();
+    if (!annotations.length) {
+      if (report) {
+        post({
+          type: 'annotationsAnchored',
+          anchored: [],
+          missing: [],
+          total: 0,
+        });
+      }
+      return;
+    }
+    var path = currentAnnotationPath();
+    if (annotationsPath && path && annotationsPath !== path) {
+      // 当前 WebView 还在展示上一章/过渡态，等 Flutter 下发对应批注。
+      return;
+    }
+    var map = buildAnnotationTextMap();
+    var located = [];
+    var missing = [];
+    annotations.forEach(function (annotation) {
+      var range = locateAnnotation(annotation, map);
+      if (range) located.push({ ann: annotation, start: range.start, end: range.end });
+      else missing.push(annotation.id);
+    });
+    var intervalsByNode = new Map();
+    located.forEach(function (entry) {
+      for (var i = 0; i < map.items.length; i++) {
+        var item = map.items[i];
+        if (item.end <= entry.start) continue;
+        if (item.start >= entry.end) break;
+        var localStart = Math.max(entry.start, item.start) - item.start;
+        var localEnd = Math.min(entry.end, item.end) - item.start;
+        if (localEnd <= localStart) continue;
+        var list = intervalsByNode.get(item.node);
+        if (!list) {
+          list = [];
+          intervalsByNode.set(item.node, list);
+        }
+        list.push({
+          start: localStart,
+          end: localEnd,
+          id: entry.ann.id,
+          color: validAnnotationColor(entry.ann.color),
+        });
+      }
+    });
+    intervalsByNode.forEach(function (intervals, node) {
+      wrapAnnotatedTextNode(node, intervals);
+    });
+    if (report) {
+      post({
+        type: 'annotationsAnchored',
+        anchored: located.map(function (entry) {
+          return entry.ann.id;
+        }),
+        missing: missing,
+        total: annotations.length,
+      });
+    }
+  }
+
+  function setAnnotations(list, path) {
+    annotations = [];
+    if (Array.isArray(list)) {
+      list.forEach(function (raw) {
+        if (!raw || typeof raw !== 'object') return;
+        if (typeof raw.id !== 'string' || !raw.id) return;
+        if (typeof raw.quote !== 'string' || !raw.quote) return;
+        annotations.push(raw);
+      });
+    }
+    annotationsPath = typeof path === 'string' ? path : '';
+    applyAnnotations(true);
+  }
+
+  function scrollToAnnotation(id) {
+    if (!id) return false;
+    var marks = content.querySelectorAll('mark.annotation-hit');
+    var target = String(id);
+    for (var i = 0; i < marks.length; i++) {
+      var ids = (marks[i].getAttribute('data-annotation-ids') || '')
+        .split(/\s+/);
+      if (ids.indexOf(target) !== -1) {
+        // 批注定位是明确目标，取消首屏自动恢复，避免稍后被冲回旧位置。
+        if (restoreTimer) {
+          clearTimeout(restoreTimer);
+          restoreTimer = null;
+        }
+        userInteracted = true;
+        marks[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function currentVisibleExcerpt(maxLength) {
+    var limit = parseInt(maxLength, 10) || 100;
+    var map = buildAnnotationTextMap();
+    if (!map.items.length) return '';
+    var probeY = Math.min(window.innerHeight * 0.35, 240);
+    var chosen = map.items[map.items.length - 1];
+    for (var i = 0; i < map.items.length; i++) {
+      var item = map.items[i];
+      var range = document.createRange();
+      try {
+        range.selectNodeContents(item.node);
+      } catch (e) {
+        continue;
+      }
+      var rect = range.getBoundingClientRect();
+      if (rect.bottom >= probeY) {
+        chosen = item;
+        break;
+      }
+    }
+    var text = map.text
+      .slice(chosen.start, chosen.start + limit + 24)
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text.length > limit) {
+      text = text.slice(0, limit).trim() + '…';
+    }
+    return text;
+  }
+
+  function requestBookmarkExcerpt(requestId) {
+    post({
+      type: 'bookmarkExcerpt',
+      requestId: requestId == null ? '' : String(requestId),
+      excerpt: currentVisibleExcerpt(100),
+    });
+  }
+
+  function onAnnotationSelectionChange() {
+    scheduleSelectionUpdate(120);
+  }
+
   /* ---------- 点击链接 ---------- */
 
   function decodeHash(hash) {
@@ -861,6 +1601,24 @@
   }
 
   function onDocumentClick(event) {
+    var hit = event.target && event.target.closest
+      ? event.target.closest('mark.annotation-hit')
+      : null;
+    if (hit) {
+      event.preventDefault();
+      event.stopPropagation();
+      var primary = hit.getAttribute('data-annotation-id') || '';
+      var idList = (hit.getAttribute('data-annotation-ids') || primary)
+        .split(/\s+/)
+        .filter(function (id) {
+          return !!id;
+        });
+      if (!primary && idList.length) primary = idList[0];
+      if (primary) {
+        post({ type: 'annotationTap', id: primary, ids: idList });
+      }
+      return;
+    }
     var anchor = event.target && event.target.closest
       ? event.target.closest('a[href]')
       : null;
@@ -1745,9 +2503,28 @@
   });
 
   document.addEventListener('click', onDocumentClick);
+  document.addEventListener('selectionchange', onAnnotationSelectionChange);
+  document.addEventListener(
+    'touchend',
+    function () {
+      scheduleSelectionUpdate(180);
+    },
+    { passive: true }
+  );
+  document.addEventListener('mouseup', function () {
+    scheduleSelectionUpdate(60);
+  });
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener(
+    'scroll',
+    function () {
+      hideSelectionToolbar();
+    },
+    { passive: true }
+  );
   window.addEventListener('resize', function () {
     updateHeadingTops();
+    hideSelectionToolbar();
     sendScroll(false);
   });
 
@@ -1762,6 +2539,9 @@
     find: find,
     findNext: findNext,
     clearFind: clearFind,
+    setAnnotations: setAnnotations,
+    scrollToAnnotation: scrollToAnnotation,
+    requestBookmarkExcerpt: requestBookmarkExcerpt,
     refresh: function () {
       updateHeadingTops();
       sendScroll(true);

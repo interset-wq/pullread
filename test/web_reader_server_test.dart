@@ -107,6 +107,25 @@ void main() {
     expect(css.body, contains('.code-lang'));
   });
 
+  test('批注选区桥、高亮重锚定与选区工具条资源齐全', () async {
+    final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
+    expect(script.status, HttpStatus.ok);
+    expect(script.body, contains("type: 'selectionAction'"));
+    expect(script.body, contains("type: 'annotationTap'"));
+    expect(script.body, contains("type: 'annotationsAnchored'"));
+    expect(script.body, contains('function setAnnotations'));
+    expect(script.body, contains('function applyAnnotations'));
+    expect(script.body, contains('function scrollToAnnotation'));
+    expect(script.body, contains('function requestBookmarkExcerpt'));
+    expect(script.body, contains('annotation-toolbar'));
+
+    final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
+    expect(css.status, HttpStatus.ok);
+    expect(css.body, contains('mark.annotation-hit'));
+    expect(css.body, contains('.annotation-toolbar'));
+    expect(css.body, contains('.annotation-hit.color-green'));
+  });
+
   test('返回当前笔记正文与相对路径基准地址', () async {
     final response = await _get(
       Uri.parse('${server.origin}/api/note?path=docs/note.md'),
