@@ -75,6 +75,34 @@ Hard constraints:
   launcher mipmap source). Never replace them with transparent versions — Android
   launcher icons must not be transparent.
 
+## Background clone notification (Android)
+
+Cloning stays in the Dart background isolate, while a small foreground service keeps
+the process alive while the app is backgrounded and owns the persistent status-bar
+notification. The Dart side uses the `app_clone` MethodChannel (`start` / `update` /
+`finish`); Android implements it in `CloneNotificationService.kt` (`CloneNotifications`
+object, `CloneNotificationService`, `CloneCancelReceiver`) and `MainActivity.kt`.
+
+Hard requirements:
+
+- Manifest permissions: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, and
+  `POST_NOTIFICATIONS`. The service declares `android:foregroundServiceType="dataSync"`
+  and `android:stopWithTask="true"`; the cancel receiver is `exported="false"`.
+- Only one active clone task at a time (`CloneTaskController`); the notification
+  channel `pullread_clone` uses `IMPORTANCE_LOW` with no sound/vibration, shows a
+  progress bar + detail text, and adds a "取消" action only while cancellable.
+- Android 13+ requests `POST_NOTIFICATIONS` at clone start (system dialog); if denied,
+  cloning continues and the in-app banner still shows progress.
+- Starting the foreground service happens from the foreground activity when the user
+  starts cloning. If the Activity/Flutter engine is destroyed, `MainActivity.onDestroy`
+  aborts the service and removes the progress notification because the Dart clone
+  isolate cannot continue; cancellation from the notification broadcasts to
+  `CloneCancelReceiver`, which forwards to Dart's `CloneCancelToken`.
+- Result notifications are posted separately (`RESULT_NOTIFICATION_ID`) and open
+  `MainActivity`; they reuse the low-importance channel so completion is silent.
+- iOS has no equivalent persistent notification channel; `CloneNotificationChannel`
+  treats a missing plugin as a no-op and UI falls back to `CloneProgressBanner`.
+
 ## Android build requirements
 
 - `INTERNET` **must** be declared in `android/app/src/main/AndroidManifest.xml`.

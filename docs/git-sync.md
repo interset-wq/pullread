@@ -56,6 +56,32 @@ bootstrap runs *after* `runApp` (see "Startup") so the first frame is not blocke
   `CloneCancelToken.cancel()` takes effect on the next progress message because the
   transfer itself is a blocking native call. Cancellation reuses the kill + cleanup
   path.
+- **Non-blocking clone UI**: cloning no longer keeps a modal progress dialog open.
+  After the add-repository dialog is confirmed (or a diverged repo is confirmed for
+  re-clone), the dialog closes and `CloneTaskController` (`lib/src/ui/clone_task.dart`)
+  tracks the single active task, updates the in-app `CloneProgressBanner`, and pushes
+  throttled progress (at most every 250 ms; immediately on indeterminate/determinate
+  changes and at 100%) to the native `app_clone` MethodChannel. Native calls are
+  serialized so a late `update` can never arrive after `finish`.
+- **Android notification**: `app_clone` drives `CloneNotifications` /
+  `CloneNotificationService` (foreground service, type `dataSync`). The ongoing
+  notification uses channel `pullread_clone` (`IMPORTANCE_LOW`, no sound/vibration),
+  shows an indeterminate/determinate progress bar with object/byte detail and a
+  "取消" action (`CloneCancelReceiver` → Dart cancel callback → `CloneCancelToken`).
+  Finishing stops the foreground service; success/failure posts a separate
+  auto-cancel result notification that opens `MainActivity`, while cancellation just
+  removes the progress notification. Activity/engine destruction aborts the service
+  and clears the notification (the Dart isolate cannot outlive the engine); partial
+  directories are cleaned by the next clone's `_prepareTarget()`.
+- **Fallback**: platforms without the channel (iOS, widget tests) silently skip
+  native notifications and keep the in-app banner; `POST_NOTIFICATIONS` is requested
+  at clone start on Android 13+ and denial does not block cloning.
+- **Re-clone**: the confirmation dialog still warns that the local repo is deleted
+  first. While re-cloning, the repo page clears its file list (files are temporarily
+  missing), the banner/notification show progress, and a `reposRevision` bump refreshes
+  the home list on success, failure or cancellation. Cancelling a re-clone after
+  deletion leaves the repo removed from the library (reading progress/favorites live
+  outside the repo and are kept) and the snackbar explains how to re-add it.
 - **Never pass `checkoutBranch` to clone.** Guessing the default branch (`main` vs
   `master`) causes libgit2 to wipe and re-clone the whole repository. Let libgit2
   check out the remote HEAD, then store the real branch with `readHeadBranch`.

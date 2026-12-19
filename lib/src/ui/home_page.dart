@@ -15,13 +15,13 @@ import '../platforms/git_platform.dart';
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
 import '../theme/app_prefs.dart';
-import '../utils/dir_size.dart' show formatBytes;
 import 'bookmarks_page.dart';
 import 'brand_splash.dart';
 import 'desktop_shortcuts.dart';
 import 'global_search_page.dart';
 import 'home_feed.dart';
 import 'books/books_home_page.dart';
+import 'clone_task.dart';
 import 'open_note.dart';
 import 'pull_progress.dart';
 import 'reader/reader_tab_controller.dart';
@@ -49,7 +49,8 @@ class _HomePageState extends State<HomePage> {
   /// 本地文件夹的镜像根目录（与 [_localFolders] 同步刷新）。首页聚合、
   /// 全局搜索和续读卡都需要真实目录，提前解析好避免每帧 await。
   List<Directory> _localMirrors = const [];
-  bool _cloning = false;
+  bool _cloneBusy = false;
+  int _seenReposRevision = 0;
   bool _updatingAll = false;
 
   /// 各仓库/镜像里尚未读的「新增/更新」条目总数（更新收件箱的角标）。
@@ -74,6 +75,10 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    final cloneTasks = CloneTaskController.instance;
+    _cloneBusy = cloneTasks.isCloning;
+    _seenReposRevision = cloneTasks.reposRevision;
+    cloneTasks.addListener(_onCloneTaskChanged);
     _loadRepos();
     _loadLocals();
     _silentPullAll();
@@ -87,8 +92,21 @@ class _HomePageState extends State<HomePage> {
     setState(() => _footerTab = _previousFooterTab);
   }
 
+  void _onCloneTaskChanged() {
+    if (!mounted) return;
+    final cloneTasks = CloneTaskController.instance;
+    if (cloneTasks.reposRevision != _seenReposRevision) {
+      _seenReposRevision = cloneTasks.reposRevision;
+      unawaited(_loadRepos());
+    }
+    if (cloneTasks.isCloning != _cloneBusy) {
+      setState(() => _cloneBusy = cloneTasks.isCloning);
+    }
+  }
+
   @override
   void dispose() {
+    CloneTaskController.instance.removeListener(_onCloneTaskChanged);
     ReaderTabController.instance.removeListener(_onTabControllerChanged);
     super.dispose();
   }
@@ -382,8 +400,8 @@ class _HomePageState extends State<HomePage> {
             ? FloatingActionButton(
                 backgroundColor: tokens.green,
                 foregroundColor: tokens.paper,
-                onPressed: _cloning ? null : _showCloneDialog,
-                child: _cloning
+                onPressed: _cloneBusy ? null : _showCloneDialog,
+                child: _cloneBusy
                     ? SizedBox(
                         width: 24,
                         height: 24,
@@ -572,7 +590,7 @@ class _HomePageState extends State<HomePage> {
         ),
         PopupMenuItem(
           value: 'sync',
-          enabled: !(_cloning || _updatingAll || _repos == null),
+          enabled: !(_cloneBusy || _updatingAll || _repos == null),
           child: Row(
             children: [
               const Icon(Icons.cloud_sync_outlined, size: 20),
@@ -618,12 +636,16 @@ class _HomePageState extends State<HomePage> {
           horizontal,
           (constraints.maxWidth - contentWidth) / 2 + horizontal,
         );
-        return RefreshIndicator(
-          onRefresh: _loadRepos,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(sideInset, 6, sideInset, 96),
-            children: [
+        return Column(
+          children: [
+            const CloneProgressBanner(),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _loadRepos,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(sideInset, 6, sideInset, 96),
+                  children: [
               if (resume != null)
                 isTablet
                     ? HomeContinueHero(
@@ -656,8 +678,11 @@ class _HomePageState extends State<HomePage> {
                 isTablet: isTablet,
                 contentWidth: innerWidth,
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -676,15 +701,27 @@ class _HomePageState extends State<HomePage> {
         final rightWidth = constraints.maxWidth - leftWidth - 1;
         return SafeArea(
           top: true,
-          child: Row(
+          child: Column(
             children: [
-              SizedBox(
-                width: leftWidth,
-                child: _buildLeftPane(tokens, repos, locals, resume),
-              ),
-              Container(width: 1, color: tokens.heroDivider),
+              const CloneProgressBanner(),
               Expanded(
-                child: _buildRightPane(tokens, repos, locals, rightWidth - 56),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: leftWidth,
+                      child: _buildLeftPane(tokens, repos, locals, resume),
+                    ),
+                    Container(width: 1, color: tokens.heroDivider),
+                    Expanded(
+                      child: _buildRightPane(
+                        tokens,
+                        repos,
+                        locals,
+                        rightWidth - 56,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1357,70 +1394,41 @@ class _HomePageState extends State<HomePage> {
       name: parsed.name,
       cloneUrl: url,
     );
-    setState(() => _cloning = true);
-    final rootNav = Navigator.of(context, rootNavigator: true);
-    var busyClosed = false;
-    void closeBusy() {
-      if (busyClosed) return;
-      busyClosed = true;
-      rootNav.pop();
+    final cloneTasks = CloneTaskController.instance;
+    if (cloneTasks.isCloning) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')),
+      );
+      return;
     }
-
-    // 进度对话框：对象传输阶段显示百分比与已下载体积，可取消
+    final messenger = ScaffoldMessenger.of(context);
     final cancelToken = CloneCancelToken();
-    final progress = ValueNotifier<CloneProgress?>(null);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          content: ValueListenableBuilder<CloneProgress?>(
-            valueListenable: progress,
-            builder: (dialogContext, p, _) {
-              final fraction = p?.fraction;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('正在克隆仓库…'),
-                  const SizedBox(height: 16),
-                  LinearProgressIndicator(value: fraction),
-                  const SizedBox(height: 8),
-                  Text(
-                    p == null
-                        ? '连接中…'
-                        : fraction == null
-                        ? formatBytes(p.receivedBytes)
-                        : '${p.receivedObjects} / ${p.totalObjects} 个对象 · '
-                              '${formatBytes(p.receivedBytes)}',
-                    style: Theme.of(dialogContext).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: cancelToken.cancel,
-                      child: const Text('取消'),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
+    final task = cloneTasks.begin(
+      repoName: info.name,
+      cancelToken: cancelToken,
+    );
+    // 非阻塞：对话框已关闭，克隆在后台 isolate 继续；进度显示在系统通知
+    // 与首页顶部横幅，用户可继续浏览、阅读或离开应用。
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('已开始后台克隆「${info.name}」，进度显示在通知栏'),
+        duration: const Duration(seconds: 2),
       ),
     );
     try {
+      final root = await _reposRoot;
       await _sync.clone(
         repo: info,
-        parentDir: await _reposRoot,
-        onProgress: (p) {
-          if (!busyClosed) progress.value = p;
-        },
+        parentDir: root,
+        onProgress: task.updateProgress,
         cancelToken: cancelToken,
       );
-      final root = await _reposRoot;
       final clonePath = '${root.path}${Platform.pathSeparator}${info.name}';
+      if (task.isCancelled) {
+        await _sync.deleteRepo(clonePath, reposRoot: root.path);
+        throw const SyncException('已取消克隆');
+      }
+      await task.setStage('正在检出文件…', cancellable: false);
       // 克隆始终先检出远端 HEAD（不传 checkoutBranch）；用户选了别的分支时
       // 再用既有的 switchBranch 切换。切换失败保留已克隆仓库并提示。
       var branch = GitSyncService.readHeadBranch(clonePath);
@@ -1438,9 +1446,9 @@ class _HomePageState extends State<HomePage> {
       }
       RepoMeta.writeClone(clonePath, url: url, branch: branch);
       await _loadRepos();
-      closeBusy();
+      await task.finish(kind: CloneFinishKind.success);
       if (switchError != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               '已克隆，但切换到分支“$branchInput”失败：$switchError'
@@ -1449,11 +1457,21 @@ class _HomePageState extends State<HomePage> {
             duration: const Duration(seconds: 4),
           ),
         );
+      } else if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('已克隆「${info.name}」'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
       }
     } on TimeoutException {
-      closeBusy();
+      await task.finish(
+        kind: CloneFinishKind.failed,
+        message: '克隆超时：请检查手机网络后重试',
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('克隆超时：请检查手机网络（Wi-Fi DNS / 移动数据）后重试'),
             duration: Duration(seconds: 6),
@@ -1461,18 +1479,22 @@ class _HomePageState extends State<HomePage> {
         );
       }
     } on SyncException catch (e) {
-      closeBusy();
+      final cancelled = e.message == '已取消克隆';
+      await task.finish(
+        kind: cancelled ? CloneFinishKind.cancelled : CloneFinishKind.failed,
+        message: cancelled ? null : e.message,
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
-            content: Text(e.message == '已取消克隆' ? '已取消克隆' : '克隆失败: $e'),
+            content: Text(cancelled ? '已取消克隆' : '克隆失败: $e'),
             duration: const Duration(seconds: 2),
           ),
         );
       }
-      if (e.message == '已取消克隆') {
+      if (cancelled) {
         // 孤儿 isolate 会在原生克隆自然返回后退出；在后台等它清理完
-        // 半成品目录再刷新列表，不阻塞 UI（加号按钮由 finally 立即复位，
+        // 半成品目录再刷新列表，不阻塞 UI（加号按钮由任务结束立即复位，
         // 重试克隆前 clone() 也会隐式等待清理完成）
         unawaited(() async {
           final root = await _reposRoot;
@@ -1483,14 +1505,14 @@ class _HomePageState extends State<HomePage> {
         }());
       }
     } on Exception catch (e) {
-      closeBusy();
+      await task.finish(kind: CloneFinishKind.failed, message: '$e');
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('克隆失败: $e')));
+        messenger.showSnackBar(SnackBar(content: Text('克隆失败: $e')));
       }
     } finally {
-      if (mounted) setState(() => _cloning = false);
+      await task.finish(kind: CloneFinishKind.failed, message: '克隆失败');
     }
+
   }
 }
 

@@ -14,7 +14,7 @@ class GitSyncService {
   /// 克隆 [repo] 到 [parentDir] 下的同名目录。
   ///
   /// libgit2 不支持浅克隆，大仓库耗时较长；已在后台 isolate 执行，
-  /// UI 仅展示进度对话框。
+  /// UI 不阻塞（系统通知与首页横幅展示进度，支持取消）。
   ///
   /// 超时/失败必须留下干净状态：早期实现用 `Isolate.run(...).timeout()`，
   /// Future 超时后 isolate 仍在写文件、半成品目录残留，用户重试只会得到

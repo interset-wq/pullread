@@ -1,5 +1,6 @@
 package com.intersetwq.pullread
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -18,6 +19,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val channelName = "app_icon"
     private val feedbackChannelName = "app_feedback"
+    private val cloneChannelName = "app_clone"
     private var soundPool: SoundPool? = null
     private var tapSoundId = 0
     private var vibrator: Vibrator? = null
@@ -45,6 +47,57 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        val cloneChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, cloneChannelName)
+        cloneChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    val repo = call.argument<String>("repo") ?: ""
+                    val detail = call.argument<String>("detail") ?: "连接中…"
+                    val cancellable = call.argument<Boolean>("cancellable") ?: true
+                    if (repo.isEmpty()) {
+                        result.error("bad_args", "repo is required", null)
+                        return@setMethodCallHandler
+                    }
+                    requestNotificationPermissionIfNeeded()
+                    try {
+                        CloneNotifications.start(applicationContext, repo, detail, cancellable)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("failed", e.message, null)
+                    }
+                }
+                "update" -> {
+                    val repo = call.argument<String>("repo") ?: ""
+                    val detail = call.argument<String>("detail") ?: ""
+                    val fraction = call.argument<Double>("fraction") ?: -1.0
+                    val cancellable = call.argument<Boolean>("cancellable") ?: true
+                    CloneNotifications.update(
+                        applicationContext,
+                        repo,
+                        detail,
+                        fraction,
+                        cancellable,
+                    )
+                    result.success(true)
+                }
+                "finish" -> {
+                    val repo = call.argument<String>("repo") ?: ""
+                    val kind = call.argument<String>("kind") ?: "failed"
+                    val message = call.argument<String>("message")
+                    CloneNotifications.finish(applicationContext, repo, kind, message)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        CloneNotifications.onCancel = {
+            try {
+                cloneChannel.invokeMethod("cancel", null)
+            } catch (e: Exception) {
+                // Flutter 引擎/channel 已销毁：忽略
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -79,6 +132,18 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// Android 13+ 需要运行时通知权限才能显示进度/完成通知；拒绝或未授权时
+    /// 克隆照常进行，应用内横幅仍可查看进度。
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4101)
     }
 
     private fun initTapFeedback() {
@@ -129,6 +194,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        // Flutter 引擎随 Activity 销毁，克隆 isolate 无法继续；清掉前台通知，
+        // 避免系统状态栏留下无法结束的克隆进度。
+        CloneNotifications.abort(applicationContext)
         soundPool?.release()
         soundPool = null
         super.onDestroy()
