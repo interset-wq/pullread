@@ -225,9 +225,9 @@ class _BookReaderPageState extends State<BookReaderPage> {
   }
 
   /// 长按拖动排序：把 [oldIndex] 章节移到 [newIndex]。
+  /// onReorderItem 的 newIndex 已为移除项自动校正，无需手动减一。
   void _reorderChapter(int oldIndex, int newIndex) {
     _applyOutlineEdit((chapters) {
-      if (newIndex > oldIndex) newIndex -= 1;
       final chapter = chapters.removeAt(oldIndex);
       chapters.insert(newIndex, chapter);
     });
@@ -657,7 +657,8 @@ class _BookReaderPageState extends State<BookReaderPage> {
                 physics: const NeverScrollableScrollPhysics(),
                 // 关闭默认拖拽柄：长按整行即可拖动排序
                 buildDefaultDragHandles: false,
-                onReorder: _reorderChapter,
+                // onReorderItem 的 newIndex 已按移除项自动调整
+                onReorderItem: _reorderChapter,
                 proxyDecorator: (child, index, animation) => AnimatedBuilder(
                   animation: animation,
                   builder: (context, _) => Material(
