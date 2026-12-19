@@ -175,5 +175,6 @@ Release: **v3.1.0+** per feature.
 3. Commit as an English Conventional Commit (e.g.
    `chore(release): v2.3.0`), push `main`.
 4. Create matching tag `vX.Y.Z` and push it; let the Release workflow build and
-   publish the arm64 APK. Do not push prerelease tags.
+   publish the three required assets: iOS, Android arm64-v8a (`v8a`), and
+   universal Android. Do not push prerelease tags.
 5. Update this plan's checkboxes and note the released version/date.

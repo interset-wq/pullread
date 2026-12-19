@@ -36,6 +36,8 @@ the same commit.
   Push directly without asking for approval.
 - Using the GitHub CLI (`gh`) requires explicit user permission.
 - Releases use strict semantic versions; never publish prerelease versions.
+- Every release **must** publish three assets: iOS, Android arm64-v8a
+  (`v8a`), and universal Android. Missing any of the three blocks the release.
 - No Dart source file may exceed 1500 lines; split before growing. Existing
   oversized files must shrink when touched.
 - The WebView frontend is the only Markdown renderer; the native `ReaderPane` is
@@ -44,4 +46,4 @@ the same commit.
 - Format codes before commit.
 - Temporary files go in `temp/` (git-ignored), not the system tmp directory.
 
-**Never build multiple ABIs, a fat APK, or run two builds concurrently** — it OOMs the local machine. 
+**Never build multiple ABIs, a fat APK, or run two builds concurrently** — it OOMs the local machine. This applies to local development builds; release CI must still build the universal Android APK separately from the arm64-v8a APK, sequentially and never in parallel with another build.
