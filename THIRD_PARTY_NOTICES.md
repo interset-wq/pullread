@@ -1,6 +1,6 @@
 # 第三方许可证与归属声明
 
-PullRead 本体以 [AGPL-3.0](../LICENSE) 发布。本文件列出随应用一起分发或参与构建的
+PullRead 本体以 [AGPL-3.0](LICENSE) 发布。本文件列出随应用一起分发或参与构建的
 第三方组件及其许可证，便于分发、审计和二次开发。
 
 > 本清单由 `pubspec.lock` 生成（Flutter 3.47 / Dart 3）。升级依赖后请同步更新：
@@ -43,9 +43,9 @@ PullRead 本体以 [AGPL-3.0](../LICENSE) 发布。本文件列出随应用一�
 | 组件 | 版本/来源 | 许可证 | 说明 |
 | --- | --- | --- | --- |
 | Flutter SDK / Dart SDK | Flutter 3.47+ | BSD-3-Clause | 应用框架与引擎，构建产物内附 NOTICES |
-| libgit2 | 由 `git2dart_binaries` 1.14.0 提供 | GPL-2.0 **with linking exception** | 本地 Git 实现；例外条款允许与 PullRead 组合分发。全文见 [`LICENSES/libgit2-COPYING.txt`](../LICENSES/libgit2-COPYING.txt)，源码：<https://github.com/libgit2/libgit2> |
+| libgit2 | 由 `git2dart_binaries` 1.14.0 提供 | GPL-2.0 **with linking exception** | 本地 Git 实现；例外条款允许与 PullRead 组合分发。全文见 [`LICENSES/libgit2-COPYING.txt`](LICENSES/libgit2-COPYING.txt)，源码：<https://github.com/libgit2/libgit2> |
 | CA 证书包 | `git2dart_binaries` 内置 `cacert.pem`（源自 curl / Mozilla） | MPL-2.0 | 仅用于 HTTPS 证书校验；未修改 |
-| JetBrains Mono | 2.211 | SIL OFL-1.1 | 代码字体；全文见 [`LICENSES/JetBrainsMono-OFL.txt`](../LICENSES/JetBrainsMono-OFL.txt) |
+| JetBrains Mono | 2.211 | SIL OFL-1.1 | 代码字体；全文见 [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt) |
 | Material Icons | Flutter 内置 | Apache-2.0 | 界面图标 |
 | 应用图标与 Logo | 本项目 | MIT | `assets/icons/`、`assets/icon/`、`design/icons/` |
 | markdown-it | 15.0.3 | MIT | Web 阅读器 Markdown 解析（`assets/reader/vendor/`） |
@@ -55,7 +55,7 @@ PullRead 本体以 [AGPL-3.0](../LICENSE) 发布。本文件列出随应用一�
 | DOMPurify | 3.5.1 | Apache-2.0 | 仓库 HTML 清洗 |
 | KaTeX | 0.19.1 | MIT | Web 阅读器数学公式与本地字体 |
 | highlight.js | 11.12.0 | BSD-3-Clause | Web 阅读器代码高亮与 GitHub 主题 |
-| mermaid | 10.9.8 | MIT | Web 阅读器 Mermaid 图表（按需加载 `assets/reader/vendor/mermaid.min.js`；全文见 [`LICENSES/mermaid-MIT.txt`](../LICENSES/mermaid-MIT.txt)） |
+| mermaid | 10.9.8 | MIT | Web 阅读器 Mermaid 图表（按需加载 `assets/reader/vendor/mermaid.min.js`；全文见 [`LICENSES/mermaid-MIT.txt`](LICENSES/mermaid-MIT.txt)） |
 
 ### 关于 libgit2 的 GPL 例外
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="design/icons/appicon-page-outline.svg" width="128" alt="PullRead logo"/>
+<img src="design/icons/icon_page_transparent.svg" width="128" alt="PullRead logo"/>
 
 # PullRead 拉读
 
@@ -10,9 +10,9 @@
 
 移动端离线笔记仓库阅读器 · Android / iPadOS
 
-[![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)](#-平台支持)
+![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Release](https://img.shields.io/github/v/release/interset-wq/pullread?include_prereleases&sort=semver&label=release&color=f5b301)](https://github.com/interset-wq/pullread/releases)
+[![Release](https://img.shields.io/github/v/release/interset-wq/pullread?sort=semver&label=release&color=f5b301)](https://github.com/interset-wq/pullread/releases)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 </div>
