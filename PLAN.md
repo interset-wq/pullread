@@ -50,15 +50,15 @@ PullRead should be the best mobile reader for Git-backed Markdown knowledge base
 
 ## Phase 0 — Baseline and guardrails
 
-- [ ] Add a CI check that rejects any Dart file above 1500 lines (with an
+- [x] Add a CI check that rejects any Dart file above 1500 lines (with an
       explicit, shrinking allowlist for the existing oversized files).
-- [ ] Clean up remaining stale docs/assets (e.g. README logo path).
-- [ ] Update release workflow to reject prerelease tags and always publish
+- [x] Clean up remaining stale docs/assets (e.g. README logo path).
+- [x] Update release workflow to reject prerelease tags and always publish
       stable Releases.
-- [ ] Add an in-app diagnostics log export (ring buffer + share) for user
+- [x] Add an in-app diagnostics log export (ring buffer + share) for user
       troubleshooting.
 
-Release: **v2.2.0** (infrastructure/docs/diagnostics).
+Release: **v2.2.0** (2026-12-19, infrastructure/docs/diagnostics).
 
 ## Phase 1 — Reading depth: highlights, excerpts, annotations
 
