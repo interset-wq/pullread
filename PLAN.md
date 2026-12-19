@@ -82,7 +82,7 @@ Goal: reading produces lasting, searchable value.
 - [x] Publish all three release assets: iOS, Android arm64-v8a (`v8a`) and
       universal Android.
 
-Release: **v2.3.0**.
+Release: **v2.3.0** (2026-12-19).
 
 ## Phase 2 — Reading comfort and accessibility
 
