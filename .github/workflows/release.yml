@@ -1,8 +1,12 @@
 name: Release
 
-# 推送 v* 标签触发：校验 pubspec 版本号与 tag 一致 → 构建 arm64-only
-# release APK → 创建 GitHub Release 并上传，避免手动上传造成 APK 与
-# 源码构建不一致。发版流程：改 pubspec version → commit → 打同名 tag。
+# 推送 v* 标签触发：校验 pubspec 版本号与 tag 一致 → 构建三个发布资产：
+#   1. iOS 未签名 IPA（macOS runner，供 Sideloadly/AltStore 自签）
+#   2. Android arm64-v8a APK（v8a）
+#   3. 通用 Android APK（universal）
+# Android 两个 APK 在同一个 runner 上按顺序构建（先 v8a 再通用，避免并发/OOM），
+# 等所有 job 完成后统一创建 GitHub Release 并上传全部资产。
+# 发版流程：改 pubspec version → commit → 打同名 tag。
 # 只发布正式语义化版本，tag 必须为 vX.Y.Z，不接受预发布后缀。
 #
 # workflow_dispatch：手动跑一次「构建 + 签名校验」冒烟，不创建 Release
@@ -17,7 +21,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,6 +40,12 @@ jobs:
             echo "::error::tag ${GITHUB_REF_NAME} 与 pubspec.yaml version ${PUBSPEC_VERSION} 不一致——请先提交版本号改动再打 tag"
             exit 1
           fi
+
+  android:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
@@ -56,28 +66,109 @@ jobs:
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Build arm64 release APK
+      - name: Build arm64 (v8a) release APK
         run: flutter build apk --split-per-abi --target-platform android-arm64
 
-      # 构建后断言 APK 签名证书 == keystore 证书，杜绝签名再次漂移
-      - name: Verify APK signature matches keystore
+      - name: Build universal release APK
+        run: flutter build apk --release
+
+      # 构建后断言两个 APK 签名证书都 == keystore 证书，杜绝签名再次漂移
+      - name: Verify APK signatures match keystore
         run: |
           KS_SHA=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass android \
             -alias androiddebugkey | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //; s/://g' | tr 'A-F' 'a-f')
-          APK_SHA=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | \
-            grep 'SHA-256 digest' | head -1 | sed 's/.*digest: //')
           echo "keystore=$KS_SHA"
-          echo "apk    =$APK_SHA"
-          if [ -z "$APK_SHA" ] || [ "$KS_SHA" != "$APK_SHA" ]; then
-            echo "::error::APK 签名与 keystore 不一致——签名配置漂移，禁止发布"
-            exit 1
-          fi
+          for apk in \
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            build/app/outputs/flutter-apk/app-release.apk; do
+            APK_SHA=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+              "$apk" | grep 'SHA-256 digest' | head -1 | sed 's/.*digest: //')
+            echo "$(basename "$apk") = $APK_SHA"
+            if [ -z "$APK_SHA" ] || [ "$KS_SHA" != "$APK_SHA" ]; then
+              echo "::error::$(basename "$apk") 签名与 keystore 不一致——签名配置漂移，禁止发布"
+              exit 1
+            fi
+          done
 
-      - name: Create release and upload APK
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Upload Android release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: |
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    needs: validate
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.4
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # --no-codesign：runner 上没有开发者证书。Flutter 仍会完整编译
+      # Runner.app（arm64），只是不执行 codesign。
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          cd build/ios/iphoneos
+          test -d Runner.app
+          rm -rf Payload PullRead-unsigned.ipa
+          mkdir Payload
+          cp -R Runner.app Payload/Runner.app
+          # IPA 本质是含 Payload/Runner.app 的 zip；未签名包由安装工具重签。
+          zip -rq PullRead-unsigned.ipa Payload
+          shasum -a 256 PullRead-unsigned.ipa
+
+      - name: Upload iOS release IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release
+          path: build/ios/iphoneos/PullRead-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [android, ios]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: dist/android
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-release
+          path: dist/ios
+
+      - name: Check required release assets
+        run: |
+          set -euo pipefail
+          ls -l dist/android dist/ios
+          test -f dist/android/app-arm64-v8a-release.apk
+          test -f dist/android/app-release.apk
+          test -f dist/ios/PullRead-unsigned.ipa
+
+      - name: Create release and upload assets
         uses: softprops/action-gh-release@v3
         with:
-          files: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          files: |
+            dist/android/app-arm64-v8a-release.apk
+            dist/android/app-release.apk
+            dist/ios/PullRead-unsigned.ipa
           generate_release_notes: true
           prerelease: false

@@ -46,4 +46,4 @@ the same commit.
 - Format codes before commit.
 - Temporary files go in `temp/` (git-ignored), not the system tmp directory.
 
-**Never build multiple ABIs, a fat APK, or run two builds concurrently** — it OOMs the local machine. This applies to local development builds; release CI must still build the universal Android APK separately from the arm64-v8a APK, sequentially and never in parallel with another build.
+**Never build multiple ABIs, a fat APK, or run two builds concurrently** — it OOMs the local machine. This applies to local development builds; in release CI the Android job must build the universal APK in a separate sequential step after the arm64-v8a APK (never concurrently).
