@@ -42,7 +42,7 @@ PullRead should be the best mobile reader for Git-backed Markdown knowledge base
 | --- | ---: | --- |
 | `lib/src/ui/reader/reader_pane.dart` | ~2706 | To be deleted with native renderer |
 | `lib/src/ui/reader/reader_pane_blocks.dart` | part file | To be deleted with native renderer |
-| `lib/src/ui/reader/web_reader_page.dart` | ~1500 | Split menu/find/bridge before adding features |
+| `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
 | `lib/src/ui/repo_page.dart` | ~1314 | Keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~1006 | Preview migration target |
@@ -64,21 +64,23 @@ Release: **v2.2.0** (2026-12-19, infrastructure/docs/diagnostics).
 
 Goal: reading produces lasting, searchable value.
 
-- [ ] Annotation data model stored in `.meta/annotations.json` per repository
+- [x] Annotation data model stored in `.meta/annotations.json` per repository
       root (quote, text offsets, heading context, note, color, timestamps,
       schema version).
-- [ ] Robust WebView selection bridge: capture selection range in `reader.js`
+- [x] Robust WebView selection bridge: capture selection range in `reader.js`
       (`Range` → block path + character offsets + exact/prefix/suffix quote),
       re-anchor highlights after DOM re-render, graceful degradation when
       content changes.
-- [ ] Highlight rendering and interaction in WebView (tap highlight → view/edit
+- [x] Highlight rendering and interaction in WebView (tap highlight → view/edit
       note; custom selection action bar for highlight / copy quote / translate
       hook).
-- [ ] Annotation list per note and globally; bookmark entries gain an optional
+- [x] Annotation list per note and globally; bookmark entries gain an optional
       excerpt; search includes annotations.
-- [ ] Export annotations as Markdown/JSON; include in backup.
-- [ ] Split `web_reader_page.dart` first: menu/toolbar, find bar, bridge
+- [x] Export annotations as Markdown/JSON; include in backup.
+- [x] Split `web_reader_page.dart` first: menu/toolbar, find bar, bridge
       protocol, book-mode controller into separate files < 800 lines.
+- [x] Publish all three release assets: iOS, Android arm64-v8a (`v8a`) and
+      universal Android.
 
 Release: **v2.3.0**.
 
