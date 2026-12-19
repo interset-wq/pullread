@@ -69,8 +69,20 @@ jobs:
       - name: Build arm64 (v8a) release APK
         run: flutter build apk --split-per-abi --target-platform android-arm64
 
+      # 先暂存 v8a 产物，再构建通用 APK，避免第二次构建覆盖/清理已生成的 APK。
+      - name: Stage arm64 (v8a) release APK
+        run: |
+          mkdir -p release-assets
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            release-assets/app-arm64-v8a-release.apk
+
       - name: Build universal release APK
         run: flutter build apk --release
+
+      - name: Stage universal release APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            release-assets/app-release.apk
 
       # 构建后断言两个 APK 签名证书都 == keystore 证书，杜绝签名再次漂移
       - name: Verify APK signatures match keystore
@@ -79,8 +91,8 @@ jobs:
             -alias androiddebugkey | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //; s/://g' | tr 'A-F' 'a-f')
           echo "keystore=$KS_SHA"
           for apk in \
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
-            build/app/outputs/flutter-apk/app-release.apk; do
+            release-assets/app-arm64-v8a-release.apk \
+            release-assets/app-release.apk; do
             APK_SHA=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
               "$apk" | grep 'SHA-256 digest' | head -1 | sed 's/.*digest: //')
             echo "$(basename "$apk") = $APK_SHA"
@@ -95,8 +107,8 @@ jobs:
         with:
           name: android-release
           path: |
-            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-            build/app/outputs/flutter-apk/app-release.apk
+            release-assets/app-arm64-v8a-release.apk
+            release-assets/app-release.apk
           if-no-files-found: error
           retention-days: 7
 
