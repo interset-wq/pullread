@@ -11,6 +11,7 @@ import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
 import '../../notes/obsidian_syntax.dart';
 import '../../utils/text_encoding.dart';
+import '../image_prefetch.dart';
 
 /// Web 阅读器的本地只读 HTTP 服务。
 ///
@@ -25,6 +26,8 @@ import '../../utils/text_encoding.dart';
 ///   元数据、按需读取的章节正文与全书检索；
 /// - `/t/<token>/repo/*`：当前仓库内的图片/音视频，带路径边界与扩展名
 ///   白名单，防止通过链接读到仓库外的文件。
+/// - `/t/<token>/img?url=...`：远程图片代理（读/写离线图片缓存，离线时
+///   直接回放已缓存图片；缺失或失败返回 502 让前端展示可重试占位）。
 ///
 /// URL 中的随机 token 阻止同机其他应用/浏览器猜测并读取笔记仓库。
 class LocalReaderServer {
@@ -272,6 +275,13 @@ class LocalReaderServer {
           break;
         case 'repo':
           await _serveRepo(request, segments.sublist(3));
+          break;
+        case 'img':
+          if (segments.length != 3) {
+            await _plain(request, HttpStatus.notFound, 'Not Found');
+            break;
+          }
+          await _serveRemoteImage(request);
           break;
         default:
           await _plain(request, HttpStatus.notFound, 'Not Found');
@@ -558,7 +568,7 @@ class LocalReaderServer {
       response.headers.set(
         'Content-Security-Policy',
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: http: https:; media-src 'self' http: https:; "
+            "img-src 'self' data:; media-src 'self' http: https:; "
             "font-src 'self' data:; connect-src 'self'; frame-src 'none'; "
             "object-src 'none'; base-uri 'none'; form-action 'none'",
       );
@@ -566,6 +576,63 @@ class LocalReaderServer {
     response.contentLength = bytes.length;
     response.add(bytes);
     await response.close();
+  }
+
+  /// 远程图片代理：只接受 http/https URL，优先复用 [ImageDiskCache]。
+  /// 下载失败返回 502（WebView 触发 img error -> 占位与重试）。
+  Future<void> _serveRemoteImage(HttpRequest request) async {
+    final url = (request.uri.queryParameters['url'] ?? '').trim();
+    if (!isRemoteImageUrl(url)) {
+      await _plain(request, HttpStatus.badRequest, 'Bad Request');
+      return;
+    }
+    final force = request.uri.queryParameters['refresh'] == '1';
+    final bytes = await fetchRemoteImageBytes(url, force: force);
+    if (bytes == null || bytes.isEmpty) {
+      await _plain(request, HttpStatus.badGateway, 'Image Unavailable');
+      return;
+    }
+    final response = request.response
+      ..statusCode = HttpStatus.ok
+      ..headers.contentType = ContentType.parse(
+        _sniffImageContentType(bytes, Uri.parse(url).path),
+      )
+      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+      ..headers.set('X-Content-Type-Options', 'nosniff')
+      ..contentLength = bytes.length;
+    response.add(bytes);
+    await response.close();
+  }
+
+  /// 按文件头嗅探图片类型；未知格式回退 URL 扩展名（如 svg/avif）。
+  static String _sniffImageContentType(Uint8List bytes, String urlPath) {
+    bool startsWith(List<int> sig) {
+      if (bytes.length < sig.length) return false;
+      for (var i = 0; i < sig.length; i++) {
+        if (bytes[i] != sig[i]) return false;
+      }
+      return true;
+    }
+
+    if (startsWith(const [0x89, 0x50, 0x4E, 0x47])) return 'image/png';
+    if (startsWith(const [0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+    if (startsWith(const [0x47, 0x49, 0x46, 0x38])) return 'image/gif';
+    if (startsWith(const [0x52, 0x49, 0x46, 0x46]) &&
+        bytes.length >= 12 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    if (startsWith(const [0x42, 0x4D])) return 'image/bmp';
+    if (startsWith(const [0x00, 0x00, 0x01, 0x00])) return 'image/x-icon';
+    final head = String.fromCharCodes(bytes.take(512)).toLowerCase();
+    if (head.contains('<svg') || head.contains('<?xml')) {
+      return 'image/svg+xml';
+    }
+    final ext = p.url.extension(urlPath).toLowerCase();
+    return _mediaTypes[ext] ?? 'application/octet-stream';
   }
 
   Future<void> _serveRepo(HttpRequest request, List<String> parts) async {

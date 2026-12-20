@@ -278,11 +278,42 @@
   var noteBaseUrl = '';
   var repoBaseUrl = '';
 
-  function resolveResource(raw) {
+  // 远程图片统一走本地只读服务代理：服务端按 URL 读写离线图片缓存，
+  // 离线时回放已缓存图片，缺失/失败返回 502 触发可重试占位。
+  function remoteImageUrl(raw) {
+    try {
+      var base = repoBaseUrl || noteBaseUrl || location.href;
+      var proxy = new URL('../img', base);
+      proxy.searchParams.set('url', raw);
+      return proxy.href;
+    } catch (e) {
+      return raw;
+    }
+  }
+
+  function isProxyImageUrl(value) {
+    try {
+      var parsed = new URL(value);
+      var base = new URL(repoBaseUrl || noteBaseUrl || location.href);
+      return (
+        parsed.origin === base.origin &&
+        parsed.pathname.slice(-4) === '/img' &&
+        parsed.searchParams.has('url')
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function resolveResource(raw, proxyRemoteImage) {
     if (!raw) return raw;
     var value = String(raw).trim();
     if (!value) return value;
-    if (/^(?:[a-z][a-z0-9+.-]*:|#|\/\/)/i.test(value)) return value;
+    if (/^https?:\/\//i.test(value)) {
+      if (isProxyImageUrl(value)) return value;
+      return proxyRemoteImage ? remoteImageUrl(value) : value;
+    }
+    if (/^(?:data:|blob:|[a-z][a-z0-9+.-]*:|#|\/\/)/i.test(value)) return value;
     try {
       if (value.charAt(0) === '/') {
         return new URL(value.replace(/^\/+/, ''), repoBaseUrl).href;
@@ -293,6 +324,10 @@
     }
   }
 
+  function resolveImageResource(raw) {
+    return resolveResource(raw, true);
+  }
+
   function resolveSrcset(raw) {
     if (!raw) return raw;
     return raw
@@ -301,7 +336,7 @@
         var item = part.trim();
         if (!item) return item;
         var bits = item.split(/\s+/);
-        bits[0] = resolveResource(bits[0]);
+        bits[0] = resolveImageResource(bits[0]);
         return bits.join(' ');
       })
       .join(', ');
@@ -309,10 +344,13 @@
 
   function rewriteMediaUrls(root) {
     root.querySelectorAll('img[src]').forEach(function (el) {
-      el.setAttribute('src', resolveResource(el.getAttribute('src')));
+      el.setAttribute('src', resolveImageResource(el.getAttribute('src')));
       el.setAttribute('loading', 'lazy');
     });
-    root.querySelectorAll('source[src]').forEach(function (el) {
+    root.querySelectorAll('picture source[src]').forEach(function (el) {
+      el.setAttribute('src', resolveImageResource(el.getAttribute('src')));
+    });
+    root.querySelectorAll('source[src]:not(picture source)').forEach(function (el) {
       el.setAttribute('src', resolveResource(el.getAttribute('src')));
     });
     root.querySelectorAll('source[srcset], img[srcset]').forEach(function (el) {
@@ -322,18 +360,18 @@
       el.setAttribute('src', resolveResource(el.getAttribute('src')));
     });
     root.querySelectorAll('video[poster]').forEach(function (el) {
-      el.setAttribute('poster', resolveResource(el.getAttribute('poster')));
+      el.setAttribute('poster', resolveImageResource(el.getAttribute('poster')));
     });
     root.querySelectorAll('image').forEach(function (el) {
       // SVG 的 xlink:href 是命名空间属性，CSS 的 [xlink\\:href] 选择器
       // 在 Chrome/WebView 里匹配不到，只能先取全部 <image> 再判断。
       if (el.hasAttribute('href')) {
-        el.setAttribute('href', resolveResource(el.getAttribute('href')));
+        el.setAttribute('href', resolveImageResource(el.getAttribute('href')));
       }
       if (el.hasAttribute('xlink:href')) {
         el.setAttribute(
           'xlink:href',
-          resolveResource(el.getAttribute('xlink:href'))
+          resolveImageResource(el.getAttribute('xlink:href'))
         );
       }
     });
@@ -2487,7 +2525,8 @@
     if (cover) {
       var img = document.createElement('img');
       img.className = 'doc-meta-cover';
-      img.src = resolveResource(cover);
+      img.src = resolveImageResource(cover);
+      img.loading = 'lazy';
       img.alt = '封面';
       box.appendChild(img);
     }
@@ -2516,6 +2555,88 @@
       box.appendChild(tagBox);
     }
     return box;
+  }
+
+  function imageRetryUrl(img) {
+    var original =
+      img.getAttribute('data-retry-src') || img.getAttribute('src') || '';
+    if (!original) return '';
+    try {
+      var url = new URL(original, location.href);
+      if (isProxyImageUrl(url.href)) {
+        url.searchParams.set('refresh', '1');
+        url.searchParams.set('_t', String(Date.now()));
+      } else {
+        url.searchParams.set('_t', String(Date.now()));
+      }
+      return url.href;
+    } catch (e) {
+      return original;
+    }
+  }
+
+  function showImagePlaceholder(img) {
+    if (!img || img.dataset.placeholder === '1') return;
+    img.dataset.placeholder = '1';
+    img.classList.add('image-error');
+    if (!img.getAttribute('data-retry-src')) {
+      var retrySrc = img.getAttribute('src') || img.currentSrc || '';
+      if (retrySrc) img.setAttribute('data-retry-src', retrySrc);
+    }
+    img.title = '图片加载失败（可能离线或链接已失效）';
+    var alt = img.getAttribute('alt') || '';
+    var holder = document.createElement('span');
+    holder.className = 'image-offline';
+    holder.setAttribute('role', 'group');
+    holder.setAttribute('aria-label', alt ? '图片未能加载：' + alt : '图片未能加载');
+    var label = document.createElement('span');
+    label.className = 'image-offline-label';
+    label.textContent = alt
+      ? '图片未能加载：' + alt
+      : '图片未能加载（离线或链接已失效）';
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'image-retry';
+    retry.textContent = '重试';
+    retry.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (retry.disabled) return;
+      var next = imageRetryUrl(img);
+      if (!next) return;
+      retry.disabled = true;
+      retry.textContent = '重试中…';
+      label.textContent = '正在重新加载…';
+      holder.classList.add('image-offline-loading');
+      var done = false;
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        holder.classList.remove('image-offline-loading');
+        if (ok) {
+          img.hidden = false;
+          img.removeAttribute('aria-hidden');
+          img.classList.remove('image-error');
+          img.title = '';
+          img.dataset.placeholder = '0';
+          if (holder.parentNode) holder.parentNode.removeChild(holder);
+          updateHeadingTops();
+        } else {
+          retry.disabled = false;
+          retry.textContent = '重试';
+          label.textContent = '仍然无法加载，请检查网络后重试';
+        }
+      }
+      img.addEventListener('load', function () { finish(true); }, { once: true });
+      img.addEventListener('error', function () { finish(false); }, { once: true });
+      img.setAttribute('src', next);
+    });
+    holder.appendChild(label);
+    holder.appendChild(retry);
+    img.insertAdjacentElement('afterend', holder);
+    img.hidden = true;
+    img.setAttribute('aria-hidden', 'true');
+    updateHeadingTops();
   }
 
   function renderDoc(doc) {
@@ -2595,16 +2716,20 @@
       }
     }
 
-    // 图片加载会改变文档高度，重新校准标题位置与进度锚点。
+    // 图片加载会改变文档高度，重新校准标题位置与进度锚点；
+    // 失败的远程图片显示可重试的离线占位，不把破图直接留给读者。
     content.querySelectorAll('img').forEach(function (img) {
-      if (img.complete) return;
-      img.addEventListener('load', function () {
-        updateHeadingTops();
-      });
+      if (!img.complete) {
+        img.addEventListener('load', function () {
+          updateHeadingTops();
+        });
+      }
       img.addEventListener('error', function () {
-        img.classList.add('image-error');
-        img.title = '图片加载失败';
+        showImagePlaceholder(img);
       });
+      if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
+        showImagePlaceholder(img);
+      }
     });
 
     // Mermaid 会异步改变文档高度；等图表/失败回退落定后再发 ready 与恢复进度，

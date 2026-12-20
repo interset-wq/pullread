@@ -50,6 +50,13 @@ class ImageDiskCache {
   static Directory? _dir;
   static int _writtenSinceTrim = 0;
 
+  /// 仅测试用：清掉缓存目录单例，让下一次操作重新解析路径。
+  @visibleForTesting
+  static void resetForTest() {
+    _dir = null;
+    _writtenSinceTrim = 0;
+  }
+
   static Future<Directory> _ensureDir() async {
     final cached = _dir;
     if (cached != null && cached.existsSync()) return cached;
@@ -192,6 +199,13 @@ class ImageDiskCache {
       for (final path in planEvictions(infos)) {
         try {
           File(path).deleteSync();
+        } on Object {
+          // 忽略
+        }
+        // 同步清理校验器 sidecar，避免淘汰后遗留孤立的 .meta 文件。
+        try {
+          final meta = File('$path$_metaExt');
+          if (meta.existsSync()) meta.deleteSync();
         } on Object {
           // 忽略
         }

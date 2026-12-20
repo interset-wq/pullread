@@ -492,12 +492,106 @@ String _convertHtmlTags(String md) {
       );
 }
 
-/// 收集文档中按顺序出现的图片地址（Markdown 图片语法）。
-List<String> collectImageUrls(String body) =>
-    RegExp(r'!\[[^\]]*\]\(([^)\s]+)\)')
-        .allMatches(body)
-        .map((m) => m.group(1)!)
-        .toList();
+/// 收集文档中按顺序出现的图片地址：支持 Markdown 内联/引用图片语法、
+/// HTML `<img src>` 与 `srcset`；围栏/行内代码与 `<pre>` 中的示例不作数。
+///
+/// 失去代码上下文时这里只做保守匹配（不解析标题/转义等完整 CommonMark），
+/// 但同一地址的引用定义在使用前/后都能解析。
+List<String> collectImageUrls(String body) {
+  final masked = _maskCodeForImages(body);
+  // 引用式图片：`[id]: <url> "title"`（大小写与空白不敏感）。
+  final refs = <String, String>{};
+  final defRe = RegExp(
+    r'''^[ \t]{0,3}\[([^\]]+)\]:[ \t]*(?:<([^>\n]+)>|([^\s]+))''',
+    multiLine: true,
+  );
+  for (final m in defRe.allMatches(masked)) {
+    final label = _normalizeImageRef(m.group(1)!);
+    if (label.isEmpty || label.startsWith('^')) continue;
+    final url = (m.group(2) ?? m.group(3) ?? '').trim();
+    if (url.isEmpty || refs.containsKey(label)) continue;
+    refs[label] = url;
+  }
+
+  final events = <({int at, int seq, String url})>[];
+  var seq = 0;
+  void add(int at, String url) {
+    final clean = url.trim();
+    if (clean.isEmpty) return;
+    events.add((at: at, seq: seq++, url: clean));
+  }
+
+  // Markdown 内联图片：![alt](url "title")，url 可带一层括号或尖括号。
+  final inlineRe = RegExp(
+    r'''!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)''',
+  );
+  for (final m in inlineRe.allMatches(masked)) {
+    add(m.start, m.group(1) ?? m.group(2) ?? '');
+  }
+
+  // 引用图片：![alt][id] / ![alt][] / 已定义的快捷引用 ![alt]。
+  final fullRefRe = RegExp(r'!\[([^\]]*)\]\[([^\]]*)\]');
+  for (final m in fullRefRe.allMatches(masked)) {
+    final key = _normalizeImageRef(
+      (m.group(2)?.trim().isNotEmpty ?? false) ? m.group(2)! : m.group(1)!,
+    );
+    if (key.isEmpty) continue;
+    final url = refs[key];
+    if (url != null) add(m.start, url);
+  }
+  final shortcutRefRe = RegExp(r'!\[([^\]]+)\](?![([])');
+  for (final m in shortcutRefRe.allMatches(masked)) {
+    final key = _normalizeImageRef(m.group(1)!);
+    final url = refs[key];
+    if (url != null) add(m.start, url);
+  }
+
+  // HTML <img src> / <img srcset>：WebView 渲染原始 Markdown 时也需覆盖。
+  final imgTagRe = RegExp(r'<img\b[^>]*>', caseSensitive: false);
+  final srcRe = RegExp(
+    r'''\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))''',
+    caseSensitive: false,
+  );
+  final srcsetRe = RegExp(
+    r'''\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))''',
+    caseSensitive: false,
+  );
+  for (final tag in imgTagRe.allMatches(masked)) {
+    final rawTag = tag.group(0)!;
+    final src = srcRe.firstMatch(rawTag);
+    if (src != null) {
+      add(tag.start, src.group(1) ?? src.group(2) ?? src.group(3) ?? '');
+    }
+    final srcset = srcsetRe.firstMatch(rawTag);
+    if (srcset != null) {
+      final value = srcset.group(1) ?? srcset.group(2) ?? srcset.group(3) ?? '';
+      for (final part in value.split(',')) {
+        final candidate = part.trim().split(RegExp(r'\s+')).first;
+        if (candidate.isNotEmpty) add(tag.start, candidate);
+      }
+    }
+  }
+
+  events.sort((a, b) {
+    final byAt = a.at.compareTo(b.at);
+    return byAt != 0 ? byAt : a.seq.compareTo(b.seq);
+  });
+  return [for (final e in events) e.url];
+}
+
+String _normalizeImageRef(String raw) =>
+    raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// 把代码保护段替换成等长空白（保留换行），下标仍与原正文一致。
+String _maskCodeForImages(String body) {
+  final chars = body.split('');
+  for (final m in _codeProtectedRegExp.allMatches(body)) {
+    for (var i = m.start; i < m.end && i < chars.length; i++) {
+      if (chars[i] != '\n' && chars[i] != '\r') chars[i] = ' ';
+    }
+  }
+  return chars.join();
+}
 
 /// 估算阅读分钟数：正文按 300 字/分钟，代码块按 200 字符/分钟折算。
 int estimateReadingMinutes(String body) {
