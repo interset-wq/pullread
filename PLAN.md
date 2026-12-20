@@ -86,17 +86,18 @@ Release: **v2.3.0** (2026-12-19).
 
 ## Phase 2 — Reading comfort and accessibility
 
-- [ ] Typography: body font family, alignment, paragraph spacing, indent,
+- [x] Typography: body font family, alignment, paragraph spacing, indent,
       per-book/per-repo overrides; keep global defaults.
-- [ ] Dynamic type: respect system text scaling with user-adjustable multiplier;
+- [x] Dynamic type: respect system text scaling with user-adjustable multiplier;
       readable font-size range.
-- [ ] Accessibility: `Semantics` labels for reader chrome and critical controls,
+- [x] Accessibility: `Semantics` labels for reader chrome and critical controls,
       focus order, touch target audit.
-- [ ] Image lightbox/gallery, zoom, save/share consistency; footnote return UX.
+- [x] Image lightbox/gallery, zoom, save/share consistency; footnote return UX.
 - [ ] Optional list of interface languages (extract hardcoded strings, add
-      English first).
+      English first). Deferred: optional, not blocking v2.4.0.
 
-Release: **v2.4.0**.
+Release: **v2.4.0** (2026-12-20, typography/dynamic type/accessibility/image &
+footnote UX).
 
 ## Phase 3 — Offline completeness and data safety
 
