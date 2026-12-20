@@ -3,6 +3,13 @@
   --reader-font-size: 16px;
   --reader-line-height: 1.8;
   --reader-margin: 18px;
+  --reader-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", "Source Han Sans SC", Roboto, Helvetica, Arial,
+    sans-serif;
+  --reader-text-align: left;
+  --reader-paragraph-spacing: 0.9em;
+  --reader-paragraph-indent: 0em;
   --bg: #ffffff;
   --surface: #f6f8fa;
   --surface-2: #eef1f4;
@@ -62,9 +69,7 @@ body {
   margin-inline: auto;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC",
-    Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--reader-font-family);
   font-size: var(--reader-font-size);
   line-height: var(--reader-line-height);
   overflow-wrap: break-word;
@@ -145,7 +150,24 @@ h5 { font-size: 1em; }
 h6 { font-size: 0.94em; color: var(--muted); }
 
 p {
-  margin: 0.9em 0;
+  margin: var(--reader-paragraph-spacing) 0;
+  text-align: var(--reader-text-align);
+  text-indent: var(--reader-paragraph-indent);
+}
+
+.markdown-body li {
+  text-align: var(--reader-text-align);
+}
+
+/* 列表内段落、引用、脚注与元信息头不跟随正文首行缩进，避免错位。 */
+.doc-meta p,
+blockquote p,
+.footnotes p,
+li p,
+p[align="center"],
+p[align="right"],
+div[align="center"] p {
+  text-indent: 0;
 }
 
 a {
@@ -310,7 +332,7 @@ pre.mermaid-source::before {
 .code-copy-wrap > pre {
   margin: 0;
   /* 给右上角按钮留出位置，首行代码不会压在按钮下面。 */
-  padding-top: 34px;
+  padding-top: 52px;
 }
 
 .code-copy-wrap > pre.mermaid-source {
@@ -319,13 +341,13 @@ pre.mermaid-source::before {
 
 .code-copy-wrap > .mermaid-diagram {
   margin: 0;
-  padding-top: 40px;
+  padding-top: 54px;
 }
 
 /* 代码块左上角语言标签：不随代码横滚；Mermaid 源码显示提示条时不重复展示。 */
 .code-lang {
   position: absolute;
-  top: 6px;
+  top: 16px;
   left: 12px;
   z-index: 3;
   display: inline-flex;
@@ -356,11 +378,11 @@ pre.mermaid-source::before {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 46px;
-  height: 26px;
-  padding: 0 9px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface-2);
   color: var(--muted);
   font-family: inherit;
@@ -443,6 +465,7 @@ img {
   max-width: 100%;
   height: auto;
   vertical-align: middle;
+  cursor: zoom-in;
 }
 
 /* 徽章/小图标不强行拉满，居中段落里的图片自然居中 */
@@ -552,7 +575,44 @@ li.task-list-item > label {
 }
 
 .footnote-ref a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0 0.15em;
+}
+
+.footnote-target {
+  border-radius: 4px;
+  background: var(--mark);
+  box-shadow: 0 0 0 3px var(--mark);
+}
+
+.footnote-return {
+  position: fixed;
+  right: 16px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 75;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9em;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.footnote-return[hidden] {
+  display: none;
+}
+
+.footnote-return:active {
+  background: var(--surface-2);
 }
 
 /* 媒体与嵌入占位 */
@@ -652,7 +712,8 @@ mark.annotation-hit.color-pink {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 48px;
   padding: 6px 10px;
   border: 0;
   border-radius: 7px;
@@ -787,8 +848,8 @@ body.book-sidebar-open {
 
 .book-sidebar-close {
   flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 8px;
@@ -863,6 +924,7 @@ body.book-sidebar-open {
 }
 
 .book-search-hit {
+  min-height: 44px;
   padding: 8px;
   margin: 2px 0;
 }
@@ -901,9 +963,11 @@ body.book-sidebar-open {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 9px 10px;
   font-size: 13.5px;
   line-height: 1.45;
+  touch-action: manipulation;
 }
 
 .book-toc-num {
@@ -949,6 +1013,18 @@ body.book-sidebar-open {
   color: var(--muted);
   font-size: 14px;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 视觉宽度保持 20px，透明伪元素把可点击区域扩展到 44px 宽。 */
+.book-edge::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: -24px;
 }
 
 .book-sidebar-open .book-edge {

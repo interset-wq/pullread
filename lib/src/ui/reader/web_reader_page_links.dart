@@ -1,6 +1,62 @@
 part of 'web_reader_page.dart';
 
 extension _WebReaderPageLinks on _WebReaderPageState {
+  /// 正文图片点击：映射回仓库相对路径（本地图）后打开图库，
+  /// 复用原生图库的缩放、保存到相册与分享能力。
+  void _openImageTap(Map<dynamic, dynamic> data) {
+    final rawSrc = data['src'];
+    if (rawSrc is! String || rawSrc.isEmpty) return;
+    final sources = <String>[];
+    final seen = <String>{};
+    final rawList = data['sources'];
+    if (rawList is List) {
+      for (final item in rawList) {
+        if (item is! String || item.isEmpty) continue;
+        final mapped = _gallerySource(item);
+        if (seen.add(mapped)) sources.add(mapped);
+      }
+    }
+    final mappedSrc = _gallerySource(rawSrc);
+    var index = sources.indexOf(mappedSrc);
+    if (index < 0) {
+      sources.insert(0, mappedSrc);
+      index = 0;
+    }
+    if (!mounted) return;
+    unawaited(
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => ImageGalleryPage(
+            sources: sources,
+            baseDir: widget.repoRoot,
+            initialIndex: index,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 把本地只读服务 URL 还原为仓库相对路径；外链图片保持原样。
+  String _gallerySource(String url) {
+    final prefix = '${_originPrefix}repo/';
+    if (_originPrefix.isEmpty || !url.startsWith(prefix)) return url;
+    var rest = url.substring(prefix.length);
+    final query = rest.indexOf('?');
+    if (query >= 0) rest = rest.substring(0, query);
+    final hash = rest.indexOf('#');
+    if (hash >= 0) rest = rest.substring(0, hash);
+    try {
+      return rest
+          .split('/')
+          .where((segment) => segment.isNotEmpty)
+          .map(Uri.decodeComponent)
+          .join('/');
+    } on Object {
+      return rest;
+    }
+  }
+
   Future<void> _openLink(String href) async {
     final raw = href.trim();
     if (raw.isEmpty) return;

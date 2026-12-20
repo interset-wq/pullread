@@ -96,6 +96,8 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         break;
       case 'bookmarkExcerpt':
         _handleBookmarkExcerpt(data);
+      case 'imageTap':
+        _openImageTap(data);
       case 'error':
         final text = data['message'];
         _updateUi(() {
@@ -208,9 +210,12 @@ extension _WebReaderPageBridge on _WebReaderPageState {
   void _sendAppearance() {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final scale = _systemTextScale(context);
     _lastDark = dark;
+    _lastTextScale = scale;
     final prefs = AppPrefs.instance;
-    final size = (prefs?.readingFontSize ?? 16).round();
+    final size = _effectiveFontSize().round();
+    final typography = _resolvedTypography();
     unawaited(_evaluate('window.reader && window.reader.setTheme($dark)'));
     unawaited(_evaluate('window.reader && window.reader.setFontSize($size)'));
     unawaited(
@@ -223,6 +228,12 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       _evaluate(
         'window.reader && window.reader.setPageMargin('
         '${(prefs?.pageMargin ?? 16).round()})',
+      ),
+    );
+    unawaited(
+      _evaluate(
+        'window.reader && window.reader.setTypography('
+        '${jsonEncode(typography.toJson())})',
       ),
     );
   }

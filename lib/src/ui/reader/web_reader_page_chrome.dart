@@ -1,6 +1,16 @@
 part of 'web_reader_page.dart';
 
 extension _WebReaderPageChrome on _WebReaderPageState {
+  Future<void> _showReaderTypographySheet() async {
+    await showReaderTypographySheet(
+      context,
+      repoRoot: widget.repoRoot,
+      bookKey: _bookTypographyKey,
+      onChanged: _sendAppearance,
+    );
+    if (mounted) _updateUi(() {});
+  }
+
   void _toggleFind() {
     if (_findOpen) {
       _closeFind();
@@ -127,6 +137,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         _openRawSource();
       case 'font':
         unawaited(_showFontSheet());
+      case 'typography':
+        unawaited(_showReaderTypographySheet());
       case 'bookmark':
         _addBookmark();
       case 'bookmarks':
@@ -177,7 +189,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       String? detail,
     }) => PopupMenuItem<String>(
       value: value,
-      height: 40,
+      height: 48,
       child: Row(
         children: [
           Icon(icon, size: 17),
@@ -205,6 +217,12 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         Icons.format_size,
         '字号',
         detail: '${AppPrefs.instance?.readingFontSize.round() ?? 16} dp',
+      ),
+      tile(
+        'typography',
+        Icons.text_format,
+        '排版',
+        detail: ReaderFontFamily.label(_resolvedTypography().fontFamily),
       ),
       header('导航'),
       tile('top', Icons.vertical_align_top, '从头读'),

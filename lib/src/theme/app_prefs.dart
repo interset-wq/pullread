@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../platforms/git_platform.dart';
+import '../reader/reader_typography.dart';
 import '../ui/code_font.dart' show kCodeFontChoices, kCodeFontJetBrains;
 
 /// 应用级用户偏好：主题模式（跟随系统/浅/暗，持久化 + 应用内即时切换）、
@@ -47,6 +48,11 @@ class AppPrefs extends ChangeNotifier {
   static const _readerEngineKey = 'readerEngine';
   static const _obsidianCompatKey = 'obsidianCompat';
   static const _tapFeedbackKey = 'tapFeedback';
+  static const _bodyFontKey = 'bodyFont';
+  static const _readerTextAlignKey = 'readerTextAlign';
+  static const _paragraphSpacingKey = 'paragraphSpacing';
+  static const _paragraphIndentKey = 'paragraphIndent';
+  static const _textScaleMultiplierKey = 'textScaleMultiplier';
 
   /// 浅色纸色可选值（白纸 / sepia 暖色），深色纸色（柔和暗 / OLED 纯黑）。
   static const kPaperLightKeys = ['white', 'sepia'];
@@ -295,6 +301,11 @@ class AppPrefs extends ChangeNotifier {
     var obsidianCompat = false;
     var tapFeedback = true;
     var readingFontIndex = kDefaultReadingFontIndex;
+    var bodyFont = ReaderFontFamily.system;
+    var readerTextAlign = ReaderTextAlign.left;
+    var paragraphSpacing = 0.9;
+    var paragraphIndent = 0.0;
+    var textScaleMultiplier = 1.0;
     try {
       final sp = await SharedPreferences.getInstance().timeout(
         const Duration(seconds: 3),
@@ -344,6 +355,20 @@ class AppPrefs extends ChangeNotifier {
       tapFeedback =
           sp.getBool(_tapFeedbackKey) ?? sp.getBool('hapticFeedback') ?? true;
       readingFontIndex = sp.getInt(_fontKey) ?? kDefaultReadingFontIndex;
+      bodyFont = ReaderFontFamily.normalize(sp.getString(_bodyFontKey));
+      readerTextAlign = ReaderTextAlign.normalize(
+        sp.getString(_readerTextAlignKey),
+      );
+      paragraphSpacing = (sp.getDouble(_paragraphSpacingKey) ?? 0.9).clamp(
+        0.4,
+        1.8,
+      );
+      paragraphIndent = (sp.getDouble(_paragraphIndentKey) ?? 0.0).clamp(
+        0.0,
+        2.5,
+      );
+      textScaleMultiplier = (sp.getDouble(_textScaleMultiplierKey) ?? 1.0)
+          .clamp(0.8, 1.6);
     } on Object {
       // 保持默认（跟随系统 + GitCode）
     }
@@ -378,6 +403,11 @@ class AppPrefs extends ChangeNotifier {
     prefs._obsidianCompat = obsidianCompat;
     prefs._tapFeedback = tapFeedback;
     prefs._readingFontIndex = readingFontIndex;
+    prefs._bodyFont = bodyFont;
+    prefs._readerTextAlign = readerTextAlign;
+    prefs._paragraphSpacing = paragraphSpacing;
+    prefs._paragraphIndent = paragraphIndent;
+    prefs._textScaleMultiplier = textScaleMultiplier;
     return _instance = prefs;
   }
 
@@ -705,6 +735,91 @@ class AppPrefs extends ChangeNotifier {
   // 由 getter 兜底为 true。
   bool? _tapFeedback;
   bool get tapFeedback => _tapFeedback ?? true;
+
+  // 正文排版（全局默认）：字体族、对齐、段间距与首行缩进。
+  // 仓库/单本书可在阅读页「排版」里局部覆盖，见 ReaderTypographyStore。
+  String? _bodyFont;
+  String get bodyFont => ReaderFontFamily.normalize(_bodyFont);
+
+  String? _readerTextAlign;
+  String get readerTextAlign => ReaderTextAlign.normalize(_readerTextAlign);
+
+  double? _paragraphSpacing;
+  double get paragraphSpacing => (_paragraphSpacing ?? 0.9).clamp(0.4, 1.8);
+
+  double? _paragraphIndent;
+  double get paragraphIndent => (_paragraphIndent ?? 0.0).clamp(0.0, 2.5);
+
+  // 动态字号额外倍率：与系统字体缩放相乘，最终字号再限幅在可读范围。
+  double? _textScaleMultiplier;
+  double get textScaleMultiplier =>
+      (_textScaleMultiplier ?? 1.0).clamp(0.8, 1.6);
+
+  ReaderTypography get globalTypography => ReaderTypography(
+    fontFamily: bodyFont,
+    align: readerTextAlign,
+    paragraphSpacing: paragraphSpacing,
+    paragraphIndent: paragraphIndent,
+  );
+
+  Future<void> setBodyFont(String v) async {
+    if (!ReaderFontFamily.keys.contains(v) || v == bodyFont) return;
+    _bodyFont = v;
+    notifyListeners();
+    await _save(_bodyFontKey, v);
+  }
+
+  Future<void> setReaderTextAlign(String v) async {
+    if (!ReaderTextAlign.keys.contains(v) || v == readerTextAlign) return;
+    _readerTextAlign = v;
+    notifyListeners();
+    await _save(_readerTextAlignKey, v);
+  }
+
+  Future<void> setParagraphSpacing(double v) async {
+    final value = v.clamp(0.4, 1.8);
+    if (value == paragraphSpacing) return;
+    _paragraphSpacing = value;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setDouble(_paragraphSpacingKey, value);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  Future<void> setParagraphIndent(double v) async {
+    final value = v.clamp(0.0, 2.5);
+    if (value == paragraphIndent) return;
+    _paragraphIndent = value;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setDouble(_paragraphIndentKey, value);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  Future<void> setTextScaleMultiplier(double v) async {
+    final value = v.clamp(0.8, 1.6);
+    if (value == textScaleMultiplier) return;
+    _textScaleMultiplier = value;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setDouble(_textScaleMultiplierKey, value);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
 
   Future<void> setTapFeedback(bool v) async {
     if (v == tapFeedback) return;

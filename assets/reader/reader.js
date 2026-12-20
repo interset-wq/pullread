@@ -9,6 +9,7 @@
  *   -> {type:"link", href}
  *   -> {type:"findResult", total, index}
  *   -> {type:"copy", text}  代码块/Mermaid 源码/选区复制（由 Flutter 写系统剪贴板）
+ *   -> {type:"imageTap", src, alt, sources:[...]}  点击正文图片打开图库
  *   -> {type:"selectionAction", action:"highlight"|"annotate"|"translate", selection}
  *      WebView 选区工具条的批注动作（含 blockPath/offsets/quote/prefix/suffix）
  *   -> {type:"annotationTap", id, ids}  点击正文高亮
@@ -18,7 +19,8 @@
  *   -> book 模式按需返回 {type:"pageMarkdown", path, title, markdown}
  * Flutter -> JS：
  *   window.reader.setTheme(bool) / setFontSize(px) / setLineHeight(倍数)
- *   window.reader.setPageMargin(px) / scrollToId(id)
+ *   window.reader.setPageMargin(px) / setTypography({fontFamily, align,
+ *     paragraphSpacing, paragraphIndent}) / scrollToId(id)
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
  *   window.reader.setAnnotations(list, path) / scrollToAnnotation(id)
  *   window.reader.requestBookmarkExcerpt(requestId)
@@ -40,6 +42,11 @@
   var initialFraction = parseFloat(params.get('progress')) || 0;
   var initialHeading = parseInt(params.get('heading') || '-1', 10);
   var initialAnchor = params.get('anchor') || '';
+  var initialFontFamily = params.get('ff') || 'system';
+  var initialAlign = params.get('align') || 'left';
+  var initialParagraphSpacing = parseFloat(params.get('ps')) || 0;
+  var initialParagraphIndent = parseFloat(params.get('pi'));
+  if (isNaN(initialParagraphIndent)) initialParagraphIndent = -1;
 
   var content = document.getElementById('content');
   var loading = document.getElementById('loading');
@@ -61,6 +68,9 @@
   var selectionToolbar = null;
   var selectionTimer = null;
   var lastToolbarTouch = 0;
+  var footnoteReturnId = '';
+  var footnoteReturnButton = null;
+  var footnoteTarget = null;
 
   /* Pages 模式（整本书站点）状态 */
   var site = null;
@@ -138,8 +148,60 @@
   }
 
   function applyFontSize(px) {
-    var size = Math.max(12, Math.min(28, parseFloat(px) || 16));
+    // 允许系统字号缩放与用户倍率叠加；最终限幅在 12–48px，避免极小/失控。
+    var size = Math.max(12, Math.min(48, parseFloat(px) || 16));
     document.documentElement.style.setProperty('--reader-font-size', size + 'px');
+  }
+
+  var BODY_FONTS = {
+    system:
+      '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", ' +
+      '"Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", ' +
+      '"Source Han Sans SC", Roboto, Helvetica, Arial, sans-serif',
+    serif:
+      'Georgia, "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", ' +
+      '"STSong", SimSun, "Times New Roman", serif',
+    sans:
+      '"Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", ' +
+      '"Noto Sans CJK SC", "Source Han Sans SC", Roboto, sans-serif',
+  };
+
+  function applyFontFamily(key) {
+    var family = BODY_FONTS[key] || BODY_FONTS.system;
+    document.documentElement.style.setProperty('--reader-font-family', family);
+  }
+
+  function applyTextAlign(value) {
+    var align = value === 'justify' ? 'justify' : 'left';
+    document.documentElement.style.setProperty('--reader-text-align', align);
+  }
+
+  function applyParagraphSpacing(value) {
+    var spacing = Math.max(0.4, Math.min(1.8, parseFloat(value) || 0.9));
+    document.documentElement.style.setProperty(
+      '--reader-paragraph-spacing',
+      spacing.toFixed(2) + 'em'
+    );
+  }
+
+  function applyParagraphIndent(value) {
+    var indent = Math.max(0, Math.min(2.5, parseFloat(value) || 0));
+    document.documentElement.style.setProperty(
+      '--reader-paragraph-indent',
+      indent.toFixed(2) + 'em'
+    );
+  }
+
+  function applyTypography(options) {
+    if (!options || typeof options !== 'object') return;
+    if (options.fontFamily != null) applyFontFamily(options.fontFamily);
+    if (options.align != null) applyTextAlign(options.align);
+    if (options.paragraphSpacing != null) {
+      applyParagraphSpacing(options.paragraphSpacing);
+    }
+    if (options.paragraphIndent != null) {
+      applyParagraphIndent(options.paragraphIndent);
+    }
   }
 
   /* 行距倍数与页边距来自 AppPrefs，范围与设置页一致；WebView 的 CSS px
@@ -156,6 +218,14 @@
 
   applyTheme(initialTheme);
   applyFontSize(initialFont);
+  applyFontFamily(initialFontFamily);
+  applyTextAlign(initialAlign);
+  if (initialParagraphSpacing > 0) {
+    applyParagraphSpacing(initialParagraphSpacing);
+  }
+  if (initialParagraphIndent >= 0) {
+    applyParagraphIndent(initialParagraphIndent);
+  }
   if (initialLineHeight > 0) applyLineHeight(initialLineHeight);
   if (initialMargin > 0) applyPageMargin(initialMargin);
 
@@ -1600,6 +1670,79 @@
     return true;
   }
 
+  function clearFootnoteHighlight() {
+    if (footnoteTarget && footnoteTarget.classList) {
+      footnoteTarget.classList.remove('footnote-target');
+    }
+    footnoteTarget = null;
+  }
+
+  function hideFootnoteReturn() {
+    footnoteReturnId = '';
+    if (footnoteReturnButton) footnoteReturnButton.hidden = true;
+  }
+
+  function ensureFootnoteReturnButton() {
+    if (footnoteReturnButton) return footnoteReturnButton;
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'footnote-return';
+    button.textContent = '↩ 返回引用';
+    button.setAttribute('aria-label', '返回脚注引用位置');
+    button.hidden = true;
+    button.addEventListener('mousedown', function (event) {
+      event.preventDefault();
+    });
+    button.addEventListener('click', function (event) {
+      event.preventDefault();
+      if (!footnoteReturnId) return;
+      var origin =
+        document.getElementById(footnoteReturnId) ||
+        document.getElementsByName(footnoteReturnId)[0];
+      clearFootnoteHighlight();
+      hideFootnoteReturn();
+      if (origin) {
+        origin.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        origin.classList.add('footnote-target');
+        footnoteTarget = origin;
+        setTimeout(clearFootnoteHighlight, 1800);
+      }
+    });
+    document.body.appendChild(button);
+    footnoteReturnButton = button;
+    return button;
+  }
+
+  function handleFootnoteLink(anchor, href) {
+    var targetId = decodeHash(href.slice(1));
+    var target =
+      document.getElementById(targetId) ||
+      document.getElementsByName(targetId)[0];
+    if (!target) {
+      scrollToId(targetId);
+      return;
+    }
+    clearFootnoteHighlight();
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target.classList.add('footnote-target');
+    footnoteTarget = target;
+    var isBack =
+      anchor.classList &&
+      anchor.classList.contains('footnote-backref');
+    if (isBack) {
+      hideFootnoteReturn();
+      return;
+    }
+    var ref = anchor.closest ? anchor.closest('.footnote-ref') : null;
+    if (!ref) ref = anchor;
+    if (!ref.id) {
+      ref.id = 'fnref-origin-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    }
+    footnoteReturnId = ref.id;
+    var button = ensureFootnoteReturnButton();
+    button.hidden = false;
+  }
+
   function onDocumentClick(event) {
     var hit = event.target && event.target.closest
       ? event.target.closest('mark.annotation-hit')
@@ -1619,6 +1762,34 @@
       }
       return;
     }
+    var image = event.target && event.target.closest
+      ? event.target.closest('img')
+      : null;
+    if (
+      image &&
+      content.contains(image) &&
+      !image.classList.contains('image-error')
+    ) {
+      var imageSrc = image.currentSrc || image.src || '';
+      if (imageSrc) {
+        event.preventDefault();
+        event.stopPropagation();
+        var imageSources = [];
+        content.querySelectorAll('img').forEach(function (el) {
+          if (el.classList.contains('image-error')) return;
+          var s = el.currentSrc || el.src || '';
+          if (s && imageSources.indexOf(s) === -1) imageSources.push(s);
+        });
+        if (imageSources.length === 0) imageSources.push(imageSrc);
+        post({
+          type: 'imageTap',
+          src: imageSrc,
+          alt: image.alt || '',
+          sources: imageSources,
+        });
+      }
+      return;
+    }
     var anchor = event.target && event.target.closest
       ? event.target.closest('a[href]')
       : null;
@@ -1630,6 +1801,13 @@
     if (!href) return;
     if (href.charAt(0) === '#') {
       event.preventDefault();
+      if (
+        anchor.closest &&
+        anchor.closest('.footnote-ref, .footnotes')
+      ) {
+        handleFootnoteLink(anchor, href);
+        return;
+      }
       if (siteMode && href.indexOf('#/') === 0) {
         var parsed = parseBookHash(href);
         if (parsed) navigateTo(parsed.route, parsed.anchor || '');
@@ -2032,16 +2210,14 @@
       if (!entry) return el('span', 'book-pager-spacer');
       var link = el('a', 'book-pager-link book-pager-' + direction);
       link.href = routeHash(entry.route || '', '');
-      link.appendChild(
-        el(
-          'span',
-          'book-pager-dir',
-          direction === 'prev' ? '上一章' : '下一章'
-        )
+      var dirLabel = direction === 'prev' ? '上一章' : '下一章';
+      var titleLabel = entry.title || entry.path || '';
+      link.setAttribute(
+        'aria-label',
+        titleLabel ? dirLabel + '：' + titleLabel : dirLabel
       );
-      link.appendChild(
-        el('span', 'book-pager-title', entry.title || entry.path || '')
-      );
+      link.appendChild(el('span', 'book-pager-dir', dirLabel));
+      link.appendChild(el('span', 'book-pager-title', titleLabel));
       link.addEventListener('click', function (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -2060,10 +2236,13 @@
     document
       .querySelectorAll('.book-toc-item, .book-search-hit')
       .forEach(function (link) {
-        link.classList.toggle(
-          'active',
-          link.getAttribute('data-path') === path
-        );
+        var isActive = link.getAttribute('data-path') === path;
+        link.classList.toggle('active', isActive);
+        if (isActive) {
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('aria-current');
+        }
       });
     renderBookPager(currentDoc);
   }
@@ -2349,6 +2528,8 @@
     findHits = [];
     findIndex = -1;
     if (errorBox) errorBox.hidden = true;
+    clearFootnoteHighlight();
+    hideFootnoteReturn();
 
     var rendered;
     try {
@@ -2533,6 +2714,7 @@
     setFontSize: applyFontSize,
     setLineHeight: applyLineHeight,
     setPageMargin: applyPageMargin,
+    setTypography: applyTypography,
     scrollToId: scrollToId,
     scrollToFraction: scrollToFraction,
     scrollByScreens: scrollByScreens,

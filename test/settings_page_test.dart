@@ -54,10 +54,20 @@ void main() {
     expect(find.byType(Slider), findsAtLeastNWidgets(2));
     expect(find.text('恢复默认'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('字号额外缩放'), 400);
+    await tester.pumpAndSettle();
+    for (final label in ['正文字体', '正文对齐', '段落间距', '首行缩进', '字号额外缩放']) {
+      expect(find.text(label), findsOneWidget);
+    }
+
     await prefs.setLineHeight(2.1);
+    await prefs.setBodyFont('serif');
+    await tester.scrollUntilVisible(find.text('恢复默认'), -400);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('恢复默认'));
     await tester.pumpAndSettle();
     expect(prefs.lineHeight, 1.75);
+    expect(prefs.bodyFont, 'system');
   });
 
   testWidgets('appearance hides desktop icon settings off Android', (
@@ -136,6 +146,11 @@ void main() {
     expect(searchSettings('振动').map((e) => e.title), contains('点击反馈'));
     expect(searchSettings('触感').map((e) => e.title), contains('点击反馈'));
     expect(searchSettings('提示音').map((e) => e.title), contains('点击反馈'));
+    expect(searchSettings('字体').map((e) => e.title), contains('正文字体'));
+    expect(searchSettings('两端对齐').map((e) => e.title), contains('正文对齐'));
+    expect(searchSettings('段落').map((e) => e.title), contains('段落间距'));
+    expect(searchSettings('首行缩进').map((e) => e.title), contains('首行缩进'));
+    expect(searchSettings('动态字体').map((e) => e.title), contains('字号额外缩放'));
     expect(searchSettings('诊断').map((e) => e.title), contains('诊断日志'));
     expect(searchSettings('日志').map((e) => e.title), contains('诊断日志'));
     expect(searchSettings('行距 深色'), isEmpty);

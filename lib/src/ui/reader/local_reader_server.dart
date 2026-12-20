@@ -99,6 +99,10 @@ class LocalReaderServer {
     required double fraction,
     required int heading,
     String? anchor,
+    String? fontFamily,
+    String? textAlign,
+    double? paragraphSpacing,
+    double? paragraphIndent,
   }) {
     return Uri.parse('$origin/reader/index.html').replace(
       queryParameters: {
@@ -107,6 +111,10 @@ class LocalReaderServer {
         'font': '$fontSize',
         'lh': lineHeight.toStringAsFixed(2),
         'margin': pageMargin.round().toString(),
+        if (fontFamily != null && fontFamily.isNotEmpty) 'ff': fontFamily,
+        if (textAlign != null && textAlign.isNotEmpty) 'align': textAlign,
+        if (paragraphSpacing != null) 'ps': paragraphSpacing.toStringAsFixed(2),
+        if (paragraphIndent != null) 'pi': paragraphIndent.toStringAsFixed(2),
         'progress': fraction.clamp(0.0, 1.0).toStringAsFixed(4),
         'heading': '$heading',
         if (anchor != null && anchor.isNotEmpty) 'anchor': anchor,
@@ -128,6 +136,10 @@ class LocalReaderServer {
     double fraction = 0,
     int heading = -1,
     String? anchor,
+    String? fontFamily,
+    String? textAlign,
+    double? paragraphSpacing,
+    double? paragraphIndent,
   }) {
     return Uri.parse('$origin/reader/index.html').replace(
       queryParameters: {
@@ -137,6 +149,10 @@ class LocalReaderServer {
         'font': '$fontSize',
         'lh': lineHeight.toStringAsFixed(2),
         'margin': pageMargin.round().toString(),
+        if (fontFamily != null && fontFamily.isNotEmpty) 'ff': fontFamily,
+        if (textAlign != null && textAlign.isNotEmpty) 'align': textAlign,
+        if (paragraphSpacing != null) 'ps': paragraphSpacing.toStringAsFixed(2),
+        if (paragraphIndent != null) 'pi': paragraphIndent.toStringAsFixed(2),
         'progress': fraction.clamp(0.0, 1.0).toStringAsFixed(4),
         'heading': '$heading',
         if (anchor != null && anchor.isNotEmpty) 'anchor': anchor,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../reader/reader_typography.dart';
 import '../../theme/app_prefs.dart';
 import '../code_font.dart';
 import 'settings_components.dart';
@@ -23,6 +24,9 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
   late double _pageMargin;
   late double _codeFoldThreshold;
   late int _fontIndex;
+  late double _paragraphSpacing;
+  late double _paragraphIndent;
+  late double _textScaleMultiplier;
 
   AppPrefs get _prefs => widget.prefs;
 
@@ -33,6 +37,9 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     _pageMargin = _prefs.pageMargin;
     _codeFoldThreshold = _prefs.codeFoldThreshold.toDouble();
     _fontIndex = _prefs.readingFontIndex;
+    _paragraphSpacing = _prefs.paragraphSpacing;
+    _paragraphIndent = _prefs.paragraphIndent;
+    _textScaleMultiplier = _prefs.textScaleMultiplier;
   }
 
   Future<void> _reset() async {
@@ -49,12 +56,20 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     await _prefs.setCodeFoldThreshold(30);
     await _prefs.setReaderEngine(AppPrefs.kReaderEngineWeb);
     await _prefs.setObsidianCompat(false);
+    await _prefs.setBodyFont(ReaderFontFamily.system);
+    await _prefs.setReaderTextAlign(ReaderTextAlign.left);
+    await _prefs.setParagraphSpacing(0.9);
+    await _prefs.setParagraphIndent(0);
+    await _prefs.setTextScaleMultiplier(1.0);
     if (!mounted) return;
     setState(() {
       _lineHeight = 1.75;
       _pageMargin = 16;
       _codeFoldThreshold = 30;
       _fontIndex = AppPrefs.kDefaultReadingFontIndex;
+      _paragraphSpacing = 0.9;
+      _paragraphIndent = 0;
+      _textScaleMultiplier = 1.0;
     });
   }
 
@@ -76,6 +91,10 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 fontSize: AppPrefs.kReadingFontSizes[_fontIndex],
                 lineHeight: _lineHeight,
                 pageMargin: _pageMargin,
+                fontFamily: _prefs.bodyFont,
+                align: _prefs.readerTextAlign,
+                paragraphSpacing: _paragraphSpacing,
+                paragraphIndent: _paragraphIndent,
               ),
               SettingsSliderTile(
                 anchor: 'readingFontSize',
@@ -121,6 +140,136 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 onChanged: (v) => setState(() => _pageMargin = v),
                 onChangeEnd: (v) => unawaited(_prefs.setPageMargin(v)),
                 help: '默认 16 dp。小屏可适当减小，宽屏可适当增大。',
+              ),
+              SettingsAnchor(
+                id: 'bodyFont',
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.font_download_outlined,
+                            size: 20,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(child: Text('正文字体')),
+                          SettingsHelpButton(
+                            title: '正文字体',
+                            message:
+                                '系统默认跟随平台无衬线字体；衬线适合长篇阅读，'
+                                '无衬线更接近网页正文。阅读页「排版」里可按仓库或本书覆盖。',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final key in ReaderFontFamily.keys)
+                              ButtonSegment(
+                                value: key,
+                                label: Text(ReaderFontFamily.label(key)),
+                              ),
+                          ],
+                          selected: {_prefs.bodyFont},
+                          onSelectionChanged: (s) =>
+                              unawaited(_prefs.setBodyFont(s.first)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SettingsAnchor(
+                id: 'readerTextAlign',
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.format_align_left_outlined,
+                            size: 20,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(child: Text('正文对齐')),
+                          SettingsHelpButton(
+                            title: '正文对齐',
+                            message: '左对齐不调整字距；两端对齐让每行左右边缘更整齐，适合纯文字长文。',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final key in ReaderTextAlign.keys)
+                              ButtonSegment(
+                                value: key,
+                                label: Text(ReaderTextAlign.label(key)),
+                              ),
+                          ],
+                          selected: {_prefs.readerTextAlign},
+                          onSelectionChanged: (s) =>
+                              unawaited(_prefs.setReaderTextAlign(s.first)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SettingsSliderTile(
+                anchor: 'paragraphSpacing',
+                icon: Icons.format_line_spacing_outlined,
+                title: '段落间距',
+                subtitle: '正文段落之间的留白',
+                valueLabel: '${_paragraphSpacing.toStringAsFixed(2)} em',
+                value: _paragraphSpacing,
+                min: 0.4,
+                max: 1.8,
+                divisions: 14,
+                onChanged: (v) => setState(() => _paragraphSpacing = v),
+                onChangeEnd: (v) => unawaited(_prefs.setParagraphSpacing(v)),
+                help: '默认 0.90 em。数值越大，段落之间越疏朗。',
+              ),
+              SettingsSliderTile(
+                anchor: 'paragraphIndent',
+                icon: Icons.format_indent_increase_outlined,
+                title: '首行缩进',
+                subtitle: '正文段落首行缩进量',
+                valueLabel: '${_paragraphIndent.toStringAsFixed(2)} em',
+                value: _paragraphIndent,
+                min: 0,
+                max: 2.5,
+                divisions: 10,
+                onChanged: (v) => setState(() => _paragraphIndent = v),
+                onChangeEnd: (v) => unawaited(_prefs.setParagraphIndent(v)),
+                help: '默认 0 em（不缩进）；中文排版常用 2 em。列表、引用、脚注不缩进。',
+              ),
+              SettingsSliderTile(
+                anchor: 'textScaleMultiplier',
+                icon: Icons.zoom_in_outlined,
+                title: '字号额外缩放',
+                subtitle: '在系统字体缩放基础上再放大/缩小正文',
+                valueLabel: '${_textScaleMultiplier.toStringAsFixed(2)}×',
+                value: _textScaleMultiplier,
+                min: 0.8,
+                max: 1.6,
+                divisions: 8,
+                onChanged: (v) => setState(() => _textScaleMultiplier = v),
+                onChangeEnd: (v) => unawaited(_prefs.setTextScaleMultiplier(v)),
+                help: '系统字体缩放始终生效，本项再乘一个 0.8–1.6 倍率；最终字号限幅 12–48 px，避免过大或过小。',
               ),
             ],
           ),
@@ -338,11 +487,19 @@ class _TypographyPreview extends StatelessWidget {
     required this.fontSize,
     required this.lineHeight,
     required this.pageMargin,
+    required this.fontFamily,
+    required this.align,
+    required this.paragraphSpacing,
+    required this.paragraphIndent,
   });
 
   final double fontSize;
   final double lineHeight;
   final double pageMargin;
+  final String fontFamily;
+  final String align;
+  final double paragraphSpacing;
+  final double paragraphIndent;
 
   @override
   Widget build(BuildContext context) {
@@ -368,12 +525,40 @@ class _TypographyPreview extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '这是一段示例正文。字号、行距与页边距会在这里实时生效，'
+            '这是一段示例正文。字号、行距、边距、字体与对齐会在这里实时生效，'
             '实际阅读效果与此一致。',
+            textAlign: align == ReaderTextAlign.justify
+                ? TextAlign.justify
+                : TextAlign.left,
             style: TextStyle(
               fontSize: fontSize,
               height: lineHeight,
+              fontFamily: switch (fontFamily) {
+                ReaderFontFamily.serif => 'Georgia',
+                ReaderFontFamily.sans => 'Helvetica',
+                _ => null,
+              },
               color: theme.colorScheme.onSurface,
+            ),
+          ),
+          SizedBox(height: fontSize * paragraphSpacing),
+          Padding(
+            padding: EdgeInsets.only(left: fontSize * paragraphIndent),
+            child: Text(
+              '第二段用于预览段落间距与首行缩进，拖动上面的滑杆即可看到变化。',
+              textAlign: align == ReaderTextAlign.justify
+                  ? TextAlign.justify
+                  : TextAlign.left,
+              style: TextStyle(
+                fontSize: fontSize,
+                height: lineHeight,
+                fontFamily: switch (fontFamily) {
+                  ReaderFontFamily.serif => 'Georgia',
+                  ReaderFontFamily.sans => 'Helvetica',
+                  _ => null,
+                },
+                color: theme.colorScheme.onSurface,
+              ),
             ),
           ),
         ],

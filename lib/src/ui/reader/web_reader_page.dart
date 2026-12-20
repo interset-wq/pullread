@@ -15,9 +15,11 @@ import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
+import '../../reader/reader_typography.dart';
 import '../../theme/app_prefs.dart';
 import '../../utils/uri_text.dart';
 import '../code_viewer.dart';
+import '../image_gallery.dart';
 import '../markdown_editor.dart';
 import '../markdown_viewer.dart';
 import '../open_note.dart';
@@ -31,6 +33,7 @@ import 'reader_copy_full_text.dart';
 import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'reader_pane.dart';
+import 'reader_typography_sheet.dart';
 import 'reading_wakelock.dart';
 import 'share_card.dart';
 
@@ -105,6 +108,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   final FocusNode _findFocus = FocusNode();
 
   bool? _lastDark;
+  double? _lastTextScale;
 
   /// 同目录的 Markdown 笔记（上一篇/下一篇）与当前位置。
   List<NoteFile> _siblings = const [];
@@ -128,6 +132,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool _bookInitialReady = false;
 
   bool get _bookMode => widget.book != null;
+
+  /// 单本书排版覆盖的存储键；非书模式为 null。
+  String? get _bookTypographyKey =>
+      _bookMode ? 'root:${widget.book!.rootPath}' : null;
 
   String get _absolutePath => _bookMode
       ? p.joinAll([widget.repoRoot, ..._activePath.split('/')])
@@ -174,10 +182,40 @@ class _WebReaderPageState extends State<WebReaderPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final dark = Theme.of(context).brightness == Brightness.dark;
-    if (_lastDark != null && _lastDark != dark && _web != null) {
-      unawaited(_evaluate('window.reader && window.reader.setTheme($dark)'));
+    final scale = _systemTextScale(context);
+    final changed =
+        (_lastDark != null && _lastDark != dark) ||
+        (_lastTextScale != null && (_lastTextScale! - scale).abs() > 0.01);
+    if (changed && _web != null) {
+      _sendAppearance();
     }
     _lastDark = dark;
+    _lastTextScale = scale;
+  }
+
+  /// 系统字体缩放（含非线性缩放时以 16px 为基准折算倍率）。
+  double _systemTextScale(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final ratio = scaler.scale(16) / 16;
+    return ratio.clamp(0.5, 3.0);
+  }
+
+  /// 阅读字号 = 基础档位 × 系统缩放 × 用户倍率，并限幅在 12–48 px。
+  double _effectiveFontSize() {
+    final prefs = AppPrefs.instance;
+    final base = prefs?.readingFontSize ?? 16;
+    final multiplier = prefs?.textScaleMultiplier ?? 1.0;
+    final scale = _systemTextScale(context);
+    return (base * scale * multiplier).clamp(12.0, 48.0);
+  }
+
+  ReaderTypography _resolvedTypography() {
+    final prefs = AppPrefs.instance;
+    return ReaderTypographyStore.resolve(
+      global: prefs?.globalTypography ?? ReaderTypography.defaults,
+      repoRoot: widget.repoRoot,
+      bookKey: _bookTypographyKey,
+    );
   }
 
   Future<void> _boot() async {
@@ -223,14 +261,19 @@ class _WebReaderPageState extends State<WebReaderPage> {
         return;
       }
       final theme = Theme.of(context);
+      final typography = _resolvedTypography();
       final uri = server.documentUri(
         dark: theme.brightness == Brightness.dark,
-        fontSize: (AppPrefs.instance?.readingFontSize ?? 16).round(),
+        fontSize: _effectiveFontSize().round(),
         lineHeight: AppPrefs.instance?.lineHeight ?? 1.75,
         pageMargin: AppPrefs.instance?.pageMargin ?? 16,
         fraction: fraction,
         heading: heading,
         anchor: widget.initialAnchor,
+        fontFamily: typography.fontFamily,
+        textAlign: typography.align,
+        paragraphSpacing: typography.paragraphSpacing,
+        paragraphIndent: typography.paragraphIndent,
       );
       _title = controller.displayTitle;
       await _attachWeb(server, uri);
@@ -274,15 +317,20 @@ class _WebReaderPageState extends State<WebReaderPage> {
         return;
       }
       final theme = Theme.of(context);
+      final typography = _resolvedTypography();
       final uri = server.bookUri(
         dark: theme.brightness == Brightness.dark,
-        fontSize: (AppPrefs.instance?.readingFontSize ?? 16).round(),
+        fontSize: _effectiveFontSize().round(),
         lineHeight: AppPrefs.instance?.lineHeight ?? 1.75,
         pageMargin: AppPrefs.instance?.pageMargin ?? 16,
         route: page.route,
         fraction: _fraction,
         heading: _heading,
         anchor: widget.initialAnchor,
+        fontFamily: typography.fontFamily,
+        textAlign: typography.align,
+        paragraphSpacing: typography.paragraphSpacing,
+        paragraphIndent: typography.paragraphIndent,
       );
       await _attachWeb(server, uri);
     } on Object catch (e) {
@@ -409,11 +457,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
   Future<void> _showFontSheet() async {
     await showReadingFontSheet(
       context,
-      onSelected: (selected) async {
-        await _evaluate(
-          'window.reader && window.reader.setFontSize('
-          '${AppPrefs.kReadingFontSizes[selected].round()})',
-        );
+      onSelected: (_) {
+        _sendAppearance();
         if (mounted) setState(() {});
       },
     );

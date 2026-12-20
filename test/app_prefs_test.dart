@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/platforms/git_platform.dart';
+import 'package:pullread/src/reader/reader_typography.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -100,6 +101,56 @@ void main() {
     final prefs = await AppPrefs.load();
     // getDouble/getInt 抛类型异常后整体回退默认值，但不影响启动
     expect(prefs.lineHeight, 1.75);
+  });
+
+  test('typography prefs default, persist and clamp', () async {
+    final prefs = await AppPrefs.load();
+    expect(prefs.bodyFont, ReaderFontFamily.system);
+    expect(prefs.readerTextAlign, ReaderTextAlign.left);
+    expect(prefs.paragraphSpacing, 0.9);
+    expect(prefs.paragraphIndent, 0);
+    expect(prefs.textScaleMultiplier, 1.0);
+
+    await prefs.setBodyFont(ReaderFontFamily.serif);
+    await prefs.setReaderTextAlign(ReaderTextAlign.justify);
+    await prefs.setParagraphSpacing(1.3);
+    await prefs.setParagraphIndent(2);
+    await prefs.setTextScaleMultiplier(1.4);
+
+    AppPrefs.resetForTest();
+    final reloaded = await AppPrefs.load();
+    expect(reloaded.bodyFont, ReaderFontFamily.serif);
+    expect(reloaded.readerTextAlign, ReaderTextAlign.justify);
+    expect(reloaded.paragraphSpacing, 1.3);
+    expect(reloaded.paragraphIndent, 2);
+    expect(reloaded.textScaleMultiplier, 1.4);
+
+    await reloaded.setBodyFont('bad');
+    expect(reloaded.bodyFont, ReaderFontFamily.serif);
+    await reloaded.setReaderTextAlign('bad');
+    expect(reloaded.readerTextAlign, ReaderTextAlign.justify);
+    await reloaded.setParagraphSpacing(99);
+    expect(reloaded.paragraphSpacing, 1.8);
+    await reloaded.setParagraphIndent(-3);
+    expect(reloaded.paragraphIndent, 0);
+    await reloaded.setTextScaleMultiplier(9);
+    expect(reloaded.textScaleMultiplier, 1.6);
+  });
+
+  test('invalid persisted typography values fall back safely', () async {
+    SharedPreferences.setMockInitialValues({
+      'bodyFont': 'nope',
+      'readerTextAlign': 'nope',
+      'paragraphSpacing': 99.0,
+      'paragraphIndent': -1.0,
+      'textScaleMultiplier': 0.1,
+    });
+    final prefs = await AppPrefs.load();
+    expect(prefs.bodyFont, ReaderFontFamily.system);
+    expect(prefs.readerTextAlign, ReaderTextAlign.left);
+    expect(prefs.paragraphSpacing, 1.8);
+    expect(prefs.paragraphIndent, 0);
+    expect(prefs.textScaleMultiplier, 0.8);
   });
 
   test('reader engine defaults to web and persists both values', () async {

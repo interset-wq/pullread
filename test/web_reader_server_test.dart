@@ -126,6 +126,30 @@ void main() {
     expect(css.body, contains('.annotation-hit.color-green'));
   });
 
+  test('排版、图片与脚注交互资源齐全', () async {
+    final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
+    expect(script.status, HttpStatus.ok);
+    expect(script.body, contains('setTypography: applyTypography'));
+    expect(script.body, contains('BODY_FONTS'));
+    expect(script.body, contains("var initialFontFamily = params.get('ff')"));
+    expect(script.body, contains("type: 'imageTap'"));
+    expect(script.body, contains('handleFootnoteLink'));
+    expect(script.body, contains('footnote-return'));
+    expect(script.body, contains('aria-label'));
+    expect(script.body, contains('aria-current'));
+
+    final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
+    expect(css.status, HttpStatus.ok);
+    expect(css.body, contains('--reader-font-family'));
+    expect(css.body, contains('--reader-text-align'));
+    expect(css.body, contains('--reader-paragraph-spacing'));
+    expect(css.body, contains('--reader-paragraph-indent'));
+    expect(css.body, contains('.footnote-return'));
+    expect(css.body, contains('.footnote-target'));
+    expect(css.body, contains('.book-edge::before'));
+    expect(css.body, contains('cursor: zoom-in'));
+  });
+
   test('返回当前笔记正文与相对路径基准地址', () async {
     final response = await _get(
       Uri.parse('${server.origin}/api/note?path=docs/note.md'),
@@ -277,6 +301,10 @@ void main() {
       fraction: 0.5,
       heading: 2,
       anchor: 'intro',
+      fontFamily: 'serif',
+      textAlign: 'justify',
+      paragraphSpacing: 1.2,
+      paragraphIndent: 1.5,
     );
     expect(uri.path, endsWith('/reader/index.html'));
     final query = uri.queryParameters;
@@ -288,6 +316,10 @@ void main() {
     expect(query['progress'], '0.5000');
     expect(query['heading'], '2');
     expect(query['anchor'], 'intro');
+    expect(query['ff'], 'serif');
+    expect(query['align'], 'justify');
+    expect(query['ps'], '1.20');
+    expect(query['pi'], '1.50');
   });
 
   test('样式表用变量承接行距与页边距', () async {
@@ -496,6 +528,10 @@ void main() {
           fraction: 0.25,
           heading: 3,
           anchor: 'intro',
+          fontFamily: 'sans',
+          textAlign: 'justify',
+          paragraphSpacing: 0.8,
+          paragraphIndent: 2,
         );
         expect(uri.path, endsWith('/reader/index.html'));
         final query = uri.queryParameters;
@@ -508,6 +544,10 @@ void main() {
         expect(query['progress'], '0.2500');
         expect(query['heading'], '3');
         expect(query['anchor'], 'intro');
+        expect(query['ff'], 'sans');
+        expect(query['align'], 'justify');
+        expect(query['ps'], '0.80');
+        expect(query['pi'], '2.00');
       } finally {
         await bookServer.close();
       }
