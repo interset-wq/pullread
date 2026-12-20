@@ -53,6 +53,7 @@ void main() {
     expect(notice, contains('Git LFS 指针文件'));
     expect(notice, contains('12345 字节'));
     expect(notice, contains('sha256:'));
+    expect(notice, contains('git lfs install && git lfs pull'));
   });
 
   test('ReaderController replaces pointer body with a notice', () async {
@@ -107,5 +108,9 @@ void main() {
     expect(find.byKey(const ValueKey('lfs-pointer-banner')), findsOneWidget);
     expect(find.textContaining('Git LFS 指针文件'), findsOneWidget);
     expect(find.textContaining('12345 字节'), findsOneWidget);
+    expect(
+      find.textContaining('git lfs install && git lfs pull'),
+      findsOneWidget,
+    );
   });
 }

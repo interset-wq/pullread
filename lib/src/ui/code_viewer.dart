@@ -306,8 +306,8 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                     ),
                     child: Text(
                       lfs.size != null
-                          ? '这是 Git LFS 指针文件：实际内容（${lfs.size} 字节）未随仓库下载，离线无法获取；下方显示的是指针原文'
-                          : '这是 Git LFS 指针文件：实际内容未随仓库下载，离线无法获取；下方显示的是指针原文',
+                          ? '这是 Git LFS 指针文件：实际内容（${lfs.size} 字节）未随仓库下载，离线无法获取；下方显示的是指针原文。在电脑上执行 git lfs install && git lfs pull 可获取真实文件'
+                          : '这是 Git LFS 指针文件：实际内容未随仓库下载，离线无法获取；下方显示的是指针原文。在电脑上执行 git lfs install && git lfs pull 可获取真实文件',
                       style: theme.textTheme.bodySmall,
                     ),
                   ),

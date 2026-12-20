@@ -296,6 +296,17 @@ extension _RepoPageGitOps on _RepoPageState {
     );
   }
 
+  /// 预缓存笔记中的远程图片到本地磁盘缓存（离线可读）。
+  Future<void> _precacheImages() async {
+    final scanner = _scanner;
+    await showImagePrefetchDialog(
+      context,
+      repoRoot: widget.repoDir.path,
+      useDefaults: scanner.useDefaults,
+      customRules: scanner.customRules,
+    );
+  }
+
   Future<void> _pull() async {
     // 本地文件夹镜像：没有 git 远端，「同步」= 重新镜像授权文件夹的最新内容
     if (LocalFolderService.isLocalMirror(widget.repoDir.path)) {
@@ -333,7 +344,8 @@ extension _RepoPageGitOps on _RepoPageState {
         action: (onProgress) => GitSyncService().pull(
           repoDir: widget.repoDir,
           onProgress: (p) => onProgress(
-            widget.repoDir.path.split(Platform.pathSeparator).last,
+            '正在拉取 ${widget.repoDir.path.split(Platform.pathSeparator).last}'
+            '（不可中途取消）',
             p,
           ),
         ),
@@ -434,9 +446,8 @@ extension _RepoPageGitOps on _RepoPageState {
     }
     final cloneTasks = CloneTaskController.instance;
     if (cloneTasks.isCloning) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')));
       return;
     }
     final name = repoPath.split(Platform.pathSeparator).last;
@@ -530,12 +541,7 @@ extension _RepoPageGitOps on _RepoPageState {
         cloneTasks.markReposChanged();
       }());
     } on Exception catch (e, st) {
-      AppLog.instance.error(
-        'clone',
-        '重新克隆异常: $name',
-        error: e,
-        stackTrace: st,
-      );
+      AppLog.instance.error('clone', '重新克隆异常: $name', error: e, stackTrace: st);
       await task.finish(kind: CloneFinishKind.failed, message: '$e');
       messenger.showSnackBar(SnackBar(content: Text('重新克隆失败: $e')));
       unawaited(() async {

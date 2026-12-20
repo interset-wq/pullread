@@ -463,7 +463,11 @@ class _HomePageState extends State<HomePage> {
                   ? SettingsPage(prefs: AppPrefs.instance!)
                   : const SizedBox.shrink()
             : _footerTab == 2
-            ? ReaderTabsPage(sources: [...repos, ..._localMirrors], embedded: true): _footerTab == 1
+            ? ReaderTabsPage(
+                sources: [...repos, ..._localMirrors],
+                embedded: true,
+              )
+            : _footerTab == 1
             ? BooksHomePage(sources: [...repos, ..._localMirrors])
             : isLandscape
             ? _buildLandscape(context, tokens, repos, locals, resume)
@@ -473,36 +477,36 @@ class _HomePageState extends State<HomePage> {
         bottomNavigationBar: _footerTab == 2
             ? null
             : NavigationBar(
-          selectedIndex: _footerTab,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book),
-              label: '仓库',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.auto_stories_outlined),
-              selectedIcon: Icon(Icons.auto_stories),
-              label: '书架',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.tab_outlined),
-              selectedIcon: Icon(Icons.tab),
-              label: '多开',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: '设置',
-            ),
-          ],
-          onDestinationSelected: (index) => setState(() {
-            if (index == 2 && _footerTab != 2) {
-              _previousFooterTab = _footerTab;
-            }
-            _footerTab = index;
-          }),
-        ),
+                selectedIndex: _footerTab,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.menu_book_outlined),
+                    selectedIcon: Icon(Icons.menu_book),
+                    label: '仓库',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.auto_stories_outlined),
+                    selectedIcon: Icon(Icons.auto_stories),
+                    label: '书架',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.tab_outlined),
+                    selectedIcon: Icon(Icons.tab),
+                    label: '多开',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings),
+                    label: '设置',
+                  ),
+                ],
+                onDestinationSelected: (index) => setState(() {
+                  if (index == 2 && _footerTab != 2) {
+                    _previousFooterTab = _footerTab;
+                  }
+                  _footerTab = index;
+                }),
+              ),
       ),
     );
   }
@@ -538,38 +542,38 @@ class _HomePageState extends State<HomePage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(sideInset, 6, sideInset, 96),
                   children: [
-              if (resume != null)
-                isTablet
-                    ? HomeContinueHero(
-                        title: resume.entry.fileName,
-                        repo: _sourceLabel(resume.entry),
-                        fraction: resume.fraction,
-                        headingIndex: resume.headingIndex,
-                        remainingMinutes: resume.remainingMinutes,
-                        onTap: () => _openRecentEntry(resume.entry),
-                      )
-                    : HomeContinueRow(
-                        title: resume.entry.fileName,
-                        repo: _sourceLabel(resume.entry),
-                        fraction: resume.fraction,
-                        onTap: () => _openRecentEntry(resume.entry),
+                    if (resume != null)
+                      isTablet
+                          ? HomeContinueHero(
+                              title: resume.entry.fileName,
+                              repo: _sourceLabel(resume.entry),
+                              fraction: resume.fraction,
+                              headingIndex: resume.headingIndex,
+                              remainingMinutes: resume.remainingMinutes,
+                              onTap: () => _openRecentEntry(resume.entry),
+                            )
+                          : HomeContinueRow(
+                              title: resume.entry.fileName,
+                              repo: _sourceLabel(resume.entry),
+                              fraction: resume.fraction,
+                              onTap: () => _openRecentEntry(resume.entry),
+                            ),
+                    const SizedBox(height: 16),
+                    HomeSegmentedTabs(
+                      repoCount: repos.length,
+                      localCount: locals.length,
+                      localSelected: _tab == _HomeTab.locals,
+                      onChanged: (local) => setState(
+                        () => _tab = local ? _HomeTab.locals : _HomeTab.repos,
                       ),
-              const SizedBox(height: 16),
-              HomeSegmentedTabs(
-                repoCount: repos.length,
-                localCount: locals.length,
-                localSelected: _tab == _HomeTab.locals,
-                onChanged: (local) => setState(
-                  () => _tab = local ? _HomeTab.locals : _HomeTab.repos,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ..._tabContent(
-                repos,
-                locals,
-                isTablet: isTablet,
-                contentWidth: innerWidth,
-              ),
+                    ),
+                    const SizedBox(height: 12),
+                    ..._tabContent(
+                      repos,
+                      locals,
+                      isTablet: isTablet,
+                      contentWidth: innerWidth,
+                    ),
                   ],
                 ),
               ),
@@ -580,7 +584,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-Future<void> _openHotDirectory(Directory repo, String subPath) async {
+  Future<void> _openHotDirectory(Directory repo, String subPath) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
@@ -673,6 +677,7 @@ Future<void> _openHotDirectory(Directory repo, String subPath) async {
     setState(() => _updatingAll = true);
     var updated = 0;
     var failed = 0;
+    String? firstFailure;
     final sync = GitSyncService();
     try {
       await runWithPullProgress<void>(
@@ -687,15 +692,16 @@ Future<void> _openHotDirectory(Directory repo, String subPath) async {
             try {
               final outcome = await sync.pull(
                 repoDir: repo,
-                onProgress: (p) => onProgress(label, p),
+                onProgress: (p) => onProgress('$label · 正在拉取（不可取消）', p),
               );
               RepoMeta.touchSynced(repo.path);
               if (outcome.result != PullResult.upToDate) {
                 RepoMeta.setRecentChanges(repo.path, outcome.changes);
                 updated++;
               }
-            } on Exception {
+            } on Object catch (e) {
               failed++;
+              firstFailure ??= '$name：$e';
             }
           }
         },
@@ -704,8 +710,9 @@ Future<void> _openHotDirectory(Directory repo, String subPath) async {
     } finally {
       if (mounted) {
         setState(() => _updatingAll = false);
+        final detail = firstFailure == null ? '' : '（$firstFailure）';
         final msg = failed > 0
-            ? '更新完成：$updated 个有更新，$failed 个失败'
+            ? '更新完成：$updated 个有更新，$failed 个失败$detail'
             : updated > 0
             ? '已更新 $updated 个仓库'
             : '所有仓库均已是最新';
@@ -715,4 +722,3 @@ Future<void> _openHotDirectory(Directory repo, String subPath) async {
     }
   }
 }
-

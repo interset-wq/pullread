@@ -12,7 +12,7 @@ import '../utils/dir_size.dart';
 /// - `repos/`  克隆的 git 仓库（删除请在首页管理，这里只读展示）
 /// - `local/`  本地文件夹镜像（删除请解除授权，这里只读展示）
 /// - `imgcache/` 远程图片磁盘缓存（可整体清理，会重新下载）
-/// - `.meta/`  元数据（阅读进度/收藏/索引等；清理阅读历史/收藏另有入口）
+/// - `repos/.meta/`、`local/.meta/`  来源根元数据（阅读进度/收藏/索引等；清理阅读历史/收藏另有入口）
 class StoragePage extends StatefulWidget {
   const StoragePage({super.key});
 
@@ -41,21 +41,26 @@ class _StoragePageState extends State<StoragePage> {
     final reposRoot = '${docs.path}${sep}repos';
     final localRoot = '${docs.path}${sep}local';
     final imgRoot = '${docs.path}${sep}imgcache';
-    final metaRoot = '${docs.path}$sep.meta';
+    final metaRoots = ['${reposRoot}${sep}.meta', '${localRoot}${sep}.meta'];
     final sizes = await Future.wait([
       dirSizeInBackground(reposRoot),
       dirSizeInBackground(localRoot),
       dirSizeInBackground(imgRoot),
-      dirSizeInBackground(metaRoot),
+      dirSizeInBackground(metaRoots[0]),
+      dirSizeInBackground(metaRoots[1]),
     ]);
     if (!mounted) return;
     setState(() {
       _reposRoot = reposRoot;
       _localRoot = localRoot;
-      _reposBytes = sizes[0];
-      _localBytes = sizes[1];
+      // `.meta` 位于 repos/local 根目录内，单独统计元数据时从内容体积里扣掉，
+      // 避免总占用重复计算。
+      final reposContent = sizes[0] - sizes[3];
+      final localContent = sizes[1] - sizes[4];
+      _reposBytes = reposContent < 0 ? 0 : reposContent;
+      _localBytes = localContent < 0 ? 0 : localContent;
       _imgCacheBytes = sizes[2];
-      _metaBytes = sizes[3];
+      _metaBytes = sizes[3] + sizes[4];
       _loading = false;
     });
   }

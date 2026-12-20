@@ -22,9 +22,11 @@ import '../theme/app_prefs.dart';
 import 'clone_task.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editor.dart';
+import 'image_prefetch_dialog.dart';
 import 'open_note.dart';
 import 'reader/book_reader_page.dart';
 import 'pull_progress.dart';
+import 'repo_capability_dialogs.dart';
 import 'search_snippet_text.dart';
 
 part 'repo_page_blocks.dart';
@@ -182,7 +184,9 @@ class _RepoPageState extends State<RepoPage> {
           key: const ValueKey('repo-submodule-hint'),
           theme: theme,
           icon: Icons.account_tree_outlined,
-          text: '包含 ${subs.length} 个未初始化的子模块（$shown$more）：子模块内容未下载，离线仅显示主仓库文件',
+          text:
+              '包含 ${subs.length} 个未初始化的子模块（$shown$more）：子模块内容未下载，离线仅显示主仓库文件（点击查看处理方式）',
+          onTap: () => showSubmoduleGuidanceDialog(context, caps),
         ),
       );
     }
@@ -192,7 +196,8 @@ class _RepoPageState extends State<RepoPage> {
           key: const ValueKey('repo-lfs-hint'),
           theme: theme,
           icon: Icons.cloud_off_outlined,
-          text: '仓库使用 Git LFS：大文件可能只包含指针，离线无法获取实际内容',
+          text: '仓库使用 Git LFS：大文件可能只包含指针，离线无法获取实际内容（点击查看处理方式）',
+          onTap: () => showLfsGuidanceDialog(context),
         ),
       );
     }
@@ -208,34 +213,48 @@ class _RepoPageState extends State<RepoPage> {
     required ThemeData theme,
     required IconData icon,
     required String text,
+    VoidCallback? onTap,
   }) {
-    return Container(
+    return Padding(
       key: key,
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
         color: theme.colorScheme.secondaryContainer.withAlpha(140),
         borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            size: 18,
-            color: theme.colorScheme.onSecondaryContainer,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSecondaryContainer,
-              ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -401,20 +420,32 @@ class _RepoPageState extends State<RepoPage> {
 
   /// 检查远端是否有新提交：先告知数量，再决定是否 pull（不改本地分支）。
   Future<void> _checkUpdates() async {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('正在检查远端…'), duration: Duration(seconds: 1)),
-    );
+    if (!mounted) return;
     final RemoteStatus status;
     try {
-      status = await GitSyncService().checkRemote(repoDir: widget.repoDir);
+      status = await runWithPullProgress<RemoteStatus>(
+        context,
+        title: '正在检查远端更新',
+        action: (onProgress) async {
+          onProgress('正在连接远端并获取引用…', null);
+          return GitSyncService().checkRemote(repoDir: widget.repoDir);
+        },
+      );
+    } on SyncException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('检查失败：${e.message}')));
+      }
+      return;
     } on Object catch (e) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('检查失败：$e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('检查失败：$e')));
       }
       return;
     }
     if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     if (status.upToDate) {
       messenger.showSnackBar(const SnackBar(content: Text('已是最新')));
       return;
@@ -456,10 +487,8 @@ class _RepoPageState extends State<RepoPage> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => BookCreateFromTreePage(
-          repoRoot: widget.repoDir,
-          files: files,
-        ),
+        builder: (_) =>
+            BookCreateFromTreePage(repoRoot: widget.repoDir, files: files),
       ),
     );
     _refresh();
@@ -672,6 +701,8 @@ class _RepoPageState extends State<RepoPage> {
                     _checkLinks();
                   case 'create-book':
                     _createBookFromTree();
+                  case 'precache':
+                    _precacheImages();
                 }
               },
               itemBuilder: (_) => [
@@ -693,6 +724,16 @@ class _RepoPageState extends State<RepoPage> {
                       Icon(Icons.menu_book_outlined, size: 20),
                       SizedBox(width: 12),
                       Text('创建电子书'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'precache',
+                  child: Row(
+                    children: [
+                      Icon(Icons.download_for_offline_outlined, size: 20),
+                      SizedBox(width: 12),
+                      Text('预缓存网络图片'),
                     ],
                   ),
                 ),
@@ -858,7 +899,8 @@ class _RepoPageState extends State<RepoPage> {
                                         ),
                                         trailing: _fileTrailing(note, theme),
                                         onTap: () => _openFile(note),
-                                        onLongPress: () => _onNoteLongPress(note),
+                                        onLongPress: () =>
+                                            _onNoteLongPress(note),
                                       ),
                                   ],
                                 )
@@ -959,9 +1001,8 @@ class _RepoPageState extends State<RepoPage> {
                                             theme,
                                           ),
                                           onTap: () => _openFile(entry.note!),
-                                          onLongPress: () => _onNoteLongPress(
-                                            entry.note!,
-                                          ),
+                                          onLongPress: () =>
+                                              _onNoteLongPress(entry.note!),
                                         ),
                                   ],
                                 )
@@ -1024,7 +1065,8 @@ class _RepoPageState extends State<RepoPage> {
                                         ),
                                         trailing: _fileTrailing(note, theme),
                                         onTap: () => _openFile(note),
-                                        onLongPress: () => _onNoteLongPress(note),
+                                        onLongPress: () =>
+                                            _onNoteLongPress(note),
                                       ),
                                   ],
                                 ),
@@ -1204,10 +1246,7 @@ class _RepoPageState extends State<RepoPage> {
   Future<void> _createLocalNote() async {
     final raw = await showDialog<String>(
       context: context,
-      builder: (_) => const _NoteNameDialog(
-        title: '新建笔记',
-        confirmLabel: '创建',
-      ),
+      builder: (_) => const _NoteNameDialog(title: '新建笔记', confirmLabel: '创建'),
     );
     if (!mounted || raw == null) return;
     final name = LocalFolderService.normalizeNoteFileName(raw);
@@ -1229,17 +1268,15 @@ class _RepoPageState extends State<RepoPage> {
     );
     if (!mounted) return;
     if (!result.mirrorOk) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.error ?? '新建笔记失败')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error ?? '新建笔记失败')));
       return;
     }
     await _refresh();
     if (!mounted) return;
     if (result.error != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(result.error!)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error!)));
     }
     final file = File(
       '${widget.repoDir.path}${Platform.pathSeparator}'
@@ -1285,9 +1322,8 @@ class _RepoPageState extends State<RepoPage> {
     );
     if (!mounted) return;
     if (!result.ok) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(result.error ?? '重命名失败')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error ?? '重命名失败')));
       return;
     }
     await _refresh();

@@ -56,7 +56,8 @@ String lfsPointerNoticeMarkdown(LfsPointer pointer) {
     ..writeln('> **Git LFS 指针文件**')
     ..writeln('>')
     ..writeln('> 这个文件只保存了 Git LFS 指针，实际文件内容没有随仓库克隆到本地，')
-    ..writeln('> 离线状态下无法读取真实内容。');
+    ..writeln('> 离线状态下无法读取真实内容。')
+    ..writeln('> 在电脑上执行 `git lfs install && git lfs pull` 可获取真实文件。');
   if (pointer.size != null && pointer.size! >= 0) {
     buffer.writeln('>');
     buffer.writeln('> 原始文件大小：${pointer.size} 字节');

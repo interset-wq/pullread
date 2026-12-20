@@ -27,6 +27,13 @@ class GitSyncService {
   /// 原生侧把克隆跑完，目录要等 isolate 退出才能删。
   static final Map<String, Future<void>> _gracefulCleanups = {};
 
+  /// 大仓库在慢网络下仍可能持续传输：进度消息按事件重置的闲置超时放宽到
+  /// 10 分钟，只要仍在推进就不会被误判超时。
+  static const idleTimeout = Duration(minutes: 10);
+
+  /// 仅 fetch 的远端检查没有进度事件，使用独立的 5 分钟上限。
+  static const remoteCheckTimeout = Duration(minutes: 5);
+
   Future<String> clone({
     required RepoInfo repo,
     required Directory parentDir,
@@ -58,7 +65,7 @@ class GitSyncService {
     var inNative = false;
     try {
       // 进度消息为 [0, received, total, bytes]；最终消息 true / 错误字符串
-      await for (final msg in port.timeout(const Duration(minutes: 5))) {
+      await for (final msg in port.timeout(idleTimeout)) {
         if (msg is List && msg.isNotEmpty && msg[0] == 0) {
           onProgress?.call(
             CloneProgress(
@@ -84,7 +91,7 @@ class GitSyncService {
     } on TimeoutException {
       // 超时同样发生在原生克隆阻塞期间，走优雅终止
       inNative = true;
-      throw const SyncException('克隆超时（5 分钟）：网络过慢或仓库过大，请重试');
+      throw const SyncException('克隆超时（10 分钟无进展）：网络过慢或仓库过大，请检查网络后重试');
     } on SyncException {
       rethrow;
     } on Object catch (e) {
@@ -152,23 +159,77 @@ class GitSyncService {
       _cloneAt(url, path, send);
       send.send(true);
     } on Object catch (e) {
-      send.send(_friendlyCloneError('$e'));
+      send.send(friendlyErrorMessage('$e'));
     }
   }
 
-  /// 把 libgit2 的英文错误换成用户能看懂的提示。
+  /// 把 libgit2 的英文错误换成用户能看懂、可行动的中文提示。
   ///
-  /// 空仓库是常见情况：远端 HEAD 指向尚未存在的分支，libgit2 报
-  /// `reference 'refs/heads/master' not found`，直接抛原文会让用户以为是
-  /// 网络 / 地址问题。
-  static String _friendlyCloneError(String raw) {
-    if (raw.contains("reference 'refs/heads/") && raw.contains('not found')) {
+  /// 常见情况：空仓库（远端 HEAD 指向尚未存在的分支）、私有仓库/认证失败、
+  /// 地址不受支持、DNS/网络/证书错误、设备空间不足。无法识别时保留原文并
+  /// 限制长度，避免原始堆栈刷屏。
+  static String friendlyErrorMessage(String raw) {
+    var text = raw.trim();
+    text = text.replaceFirst(RegExp(r'^(?:Exception: |Bad state: )'), '');
+    if (text.isEmpty) return '同步失败：未知错误，请重试';
+    final lower = text.toLowerCase();
+    if (lower.contains("reference 'refs/heads/") &&
+        lower.contains('not found')) {
       return '仓库是空的：远端还没有任何提交，暂时没有内容可阅读';
     }
-    if (raw.contains('could not read refs')) {
+    if (lower.contains('no space left on device') ||
+        lower.contains('disk full') ||
+        lower.contains('not enough space')) {
+      return '设备存储空间不足，无法完成同步；请清理空间后重试';
+    }
+    if (lower.contains('unsupported url') ||
+        lower.contains('unsupported protocol') ||
+        lower.contains('invalid url') ||
+        lower.contains('invalid repository')) {
+      return '仓库地址格式不受支持：请使用 https:// 或 http:// 开头的公开仓库地址';
+    }
+    if (lower.contains('authentication') ||
+        lower.contains('authorization') ||
+        lower.contains('could not read username') ||
+        lower.contains('could not read password') ||
+        lower.contains('permission denied') ||
+        lower.contains('access denied') ||
+        lower.contains('401') ||
+        lower.contains('403')) {
+      return '无法访问仓库：该仓库可能需要登录或没有权限（当前仅支持公开仓库）';
+    }
+    if (lower.contains('repository not found') ||
+        lower.contains('does not exist') ||
+        lower.contains('404')) {
+      return '远端仓库不存在或为私有仓库：请检查仓库地址（当前仅支持公开仓库）';
+    }
+    if (lower.contains('could not read refs')) {
       return '无法读取远端仓库引用：请确认地址正确、远端仓库可匿名访问';
     }
-    return raw;
+    if (lower.contains('failed to resolve address') ||
+        lower.contains('could not resolve') ||
+        lower.contains('unable to connect') ||
+        lower.contains('failed to connect') ||
+        lower.contains('connection refused') ||
+        lower.contains('connection reset') ||
+        lower.contains('connection timed out') ||
+        lower.contains('operation timed out') ||
+        lower.contains('timed out') ||
+        lower.contains('early eof') ||
+        lower.contains('broken pipe') ||
+        lower.contains('ssl') ||
+        lower.contains('tls') ||
+        lower.contains('certificate') ||
+        lower.contains('git_error_net') ||
+        lower.contains('network')) {
+      return '网络连接失败：请检查网络、DNS 或代理设置后重试';
+    }
+    if (lower.contains('could not find repository') ||
+        lower.contains('not a git repository') ||
+        lower.contains('failed to resolve path')) {
+      return '无法打开本地仓库：路径不存在或不是有效的 Git 仓库，请重新添加';
+    }
+    return text.length > 300 ? '${text.substring(0, 300)}…' : text;
   }
 
   /// 克隆到本地并检出远端 HEAD。
@@ -207,7 +268,7 @@ class GitSyncService {
     } on SyncException {
       rethrow;
     } on Object catch (e) {
-      final message = '$e'.replaceFirst(RegExp(r'^Exception: '), '');
+      final message = friendlyErrorMessage('$e');
       throw SyncException('读取远端分支失败：$message');
     }
   }
@@ -269,16 +330,24 @@ class GitSyncService {
   ///
   /// 返回的 [RepoBranches.current] 是当前 HEAD 分支；切换分支不会联网，
   /// 只是检出对应提交——需要新提交时再点同步。
-  Future<RepoBranches> listBranches({required Directory repoDir}) {
+  Future<RepoBranches> listBranches({required Directory repoDir}) async {
     final path = repoDir.path;
-    return Isolate.run(() {
-      try {
-        return _listBranchesAt(path);
-      } catch (e) {
-        // 原生错误对象不能跨 isolate 发送，统一转普通异常
-        throw Exception('$e');
-      }
-    }).timeout(const Duration(minutes: 2));
+    try {
+      return await Isolate.run(() {
+        try {
+          return _listBranchesAt(path);
+        } catch (e) {
+          // 原生错误对象不能跨 isolate 发送，统一转普通异常
+          throw Exception('$e');
+        }
+      }).timeout(const Duration(minutes: 2));
+    } on TimeoutException {
+      throw const SyncException('读取本地分支列表超时，请稍后重试');
+    } on SyncException {
+      rethrow;
+    } on Object catch (e) {
+      throw SyncException(friendlyErrorMessage('$e'));
+    }
   }
 
   static RepoBranches _listBranchesAt(String path) {
@@ -340,7 +409,7 @@ class GitSyncService {
     } on TimeoutException {
       throw const SyncException('切换分支超时，请稍后重试');
     } on Object catch (e) {
-      final message = '$e'.replaceFirst(RegExp(r'^Exception: '), '');
+      final message = friendlyErrorMessage('$e');
       throw SyncException('切换分支失败：$message');
     }
   }
@@ -454,16 +523,24 @@ class GitSyncService {
   /// 远端状态：fetch 之后统计本地落后多少个提交，**不移动本地分支**。
   ///
   /// 供仓库页「检查远端更新」使用：先告诉用户有多少新内容，再决定是否 pull。
-  Future<RemoteStatus> checkRemote({required Directory repoDir}) {
+  Future<RemoteStatus> checkRemote({required Directory repoDir}) async {
     final path = repoDir.path;
-    return Isolate.run(() {
-      try {
-        return _checkAt(path);
-      } catch (e) {
-        // 原生错误对象不能跨 isolate 发送，统一转普通异常
-        throw Exception('$e');
-      }
-    }).timeout(const Duration(minutes: 2));
+    try {
+      return await Isolate.run(() {
+        try {
+          return _checkAt(path);
+        } catch (e) {
+          // 原生错误对象不能跨 isolate 发送，统一转普通异常
+          throw Exception('$e');
+        }
+      }).timeout(remoteCheckTimeout);
+    } on TimeoutException {
+      throw const SyncException('检查远端更新超时（5 分钟无进展）：请检查网络后重试');
+    } on SyncException {
+      rethrow;
+    } on Object catch (e) {
+      throw SyncException(friendlyErrorMessage('$e'));
+    }
   }
 
   static RemoteStatus _checkAt(String path) {
@@ -526,7 +603,7 @@ class GitSyncService {
       // 消息协议：进度 [0, received, total, bytes]；
       // 成功 [1, 'ff'|'same', [[路径, 新增?], …]]；
       // 失败 [2, 文案, 是否分叉]
-      await for (final msg in port.timeout(const Duration(minutes: 5))) {
+      await for (final msg in port.timeout(idleTimeout)) {
         if (msg is! List || msg.isEmpty) continue;
         switch (msg[0]) {
           case 0:
@@ -555,7 +632,7 @@ class GitSyncService {
       }
       throw const SyncException('拉取失败：连接中断');
     } on TimeoutException {
-      throw const SyncException('拉取超时（5 分钟）：网络过慢或仓库过大，请重试');
+      throw const SyncException('拉取超时（10 分钟无进展）：网络过慢或仓库过大，请稍后重试');
     } finally {
       port.close();
       // 超时/异常不 kill：打断正在写的 packfile 风险大于收益，
@@ -578,7 +655,7 @@ class GitSyncService {
     } on SyncException catch (e) {
       send.send(<Object?>[2, e.message, e.diverged]);
     } on Object catch (e) {
-      send.send(<Object?>[2, '$e', false]);
+      send.send(<Object?>[2, friendlyErrorMessage('$e'), false]);
     }
   }
 
