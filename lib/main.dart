@@ -10,7 +10,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:git2dart/git2dart.dart';
 import 'package:git2dart_binaries/git2dart_binaries.dart' show AndroidSSLHelper;
+import 'package:path_provider/path_provider.dart';
 
+import 'src/backup/meta_backup.dart';
 import 'src/diagnostics/app_log.dart';
 import 'src/theme/app_prefs.dart';
 import 'src/ui/brand_splash.dart';
@@ -129,11 +131,32 @@ Future<AppPrefs> _bootstrap() async {
       Libgit2.setSSLCertLocations(file: certPath);
     }
     final prefs = await AppPrefs.load();
+    unawaited(_scheduleAutoBackup(prefs));
     AppLog.instance.info('app', '启动初始化完成');
     return prefs;
   } on Object catch (e, st) {
     AppLog.instance.error('startup', '启动初始化失败', error: e, stackTrace: st);
     rethrow;
+  }
+}
+
+/// 启动完成后按需生成每周本地备份（不阻塞首屏，失败只记诊断日志）。
+Future<void> _scheduleAutoBackup(AppPrefs prefs) async {
+  if (!prefs.autoBackupEnabled) return;
+  try {
+    final docs = await getApplicationDocumentsDirectory();
+    final result = await MetaBackup.maybeRunAutoBackup(
+      docsRoot: docs.path,
+      prefs: prefs,
+    );
+    if (result != null) {
+      AppLog.instance.info(
+        'backup',
+        '自动本地备份完成: ${result.fileName}（${result.metaFileCount} 个元数据文件）',
+      );
+    }
+  } on Object catch (e, st) {
+    AppLog.instance.warn('backup', '自动本地备份失败', details: '$e\n$st');
   }
 }
 

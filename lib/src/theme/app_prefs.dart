@@ -53,6 +53,45 @@ class AppPrefs extends ChangeNotifier {
   static const _paragraphSpacingKey = 'paragraphSpacing';
   static const _paragraphIndentKey = 'paragraphIndent';
   static const _textScaleMultiplierKey = 'textScaleMultiplier';
+  static const _autoBackupKey = 'autoBackupEnabled';
+
+  /// 备份包中导出的设置白名单（不含本地文件夹授权等设备绑定信息）。
+  static const kBackupPreferenceKeys = <String>{
+    _modeKey,
+    _fontKey,
+    _platformKey,
+    _ownerKey,
+    _codeFontKey,
+    _keepScreenOnKey,
+    _codeLineNumbersKey,
+    _codeFoldThresholdKey,
+    _lineHeightKey,
+    _pageMarginKey,
+    _codeFoldEnabledKey,
+    _appIconKey,
+    _swipePagingKey,
+    _wideTableKey,
+    _ignoreDefaultsKey,
+    _ignoreRulesKey,
+    _detailsExpandedKey,
+    _silentPullKey,
+    _treeModeKey,
+    _searchHistoryKey,
+    _dirTagsKey,
+    _tocNumberingKey,
+    _paperLightKey,
+    _paperDarkKey,
+    _readerEngineKey,
+    _obsidianCompatKey,
+    _tapFeedbackKey,
+    'hapticFeedback',
+    _bodyFontKey,
+    _readerTextAlignKey,
+    _paragraphSpacingKey,
+    _paragraphIndentKey,
+    _textScaleMultiplierKey,
+    _autoBackupKey,
+  };
 
   /// 浅色纸色可选值（白纸 / sepia 暖色），深色纸色（柔和暗 / OLED 纯黑）。
   static const kPaperLightKeys = ['white', 'sepia'];
@@ -131,6 +170,10 @@ class AppPrefs extends ChangeNotifier {
   // 即可手动同步，自动 pull 意义不大
   bool? _silentPull;
   bool get silentPull => _silentPull ?? false;
+
+  // 每周自动把 `.meta` 与设置备份到本地（保留最近 5 份）。
+  bool? _autoBackupEnabled;
+  bool get autoBackupEnabled => _autoBackupEnabled ?? false;
 
   List<String> _searchHistory = const [];
   List<String> get searchHistory => _searchHistory;
@@ -274,6 +317,10 @@ class AppPrefs extends ChangeNotifier {
   /// 偏好只是"锦上添花"：读取失败或超时一律回退默认值，绝不阻塞启动。
   static Future<AppPrefs> load() async {
     if (_instance != null) return _instance!;
+    return _instance = await _readFromPreferences();
+  }
+
+  static Future<AppPrefs> _readFromPreferences() async {
     ThemeMode mode = ThemeMode.system;
     var platform = GitPlatform.gitcode;
     var owner = '';
@@ -291,6 +338,7 @@ class AppPrefs extends ChangeNotifier {
     var ignoreRules = const <String>[];
     var detailsExpanded = true;
     var silentPull = false;
+    var autoBackupEnabled = false;
     var treeMode = false;
     var searchHistory = const <String>[];
     var dirTags = true;
@@ -342,12 +390,11 @@ class AppPrefs extends ChangeNotifier {
       ignoreRules = sp.getStringList(_ignoreRulesKey) ?? const <String>[];
       detailsExpanded = sp.getBool(_detailsExpandedKey) ?? true;
       silentPull = sp.getBool(_silentPullKey) ?? false;
+      autoBackupEnabled = sp.getBool(_autoBackupKey) ?? false;
       treeMode = sp.getBool(_treeModeKey) ?? false;
       searchHistory = sp.getStringList(_searchHistoryKey) ?? const <String>[];
       dirTags = sp.getBool(_dirTagsKey) ?? true;
       tocNumbering = sp.getBool(_tocNumberingKey) ?? true;
-      paperLight = sp.getString(_paperLightKey) ?? 'white';
-      paperDark = sp.getString(_paperDarkKey) ?? 'soft';
       paperLight = sp.getString(_paperLightKey) ?? 'white';
       paperDark = sp.getString(_paperDarkKey) ?? 'soft';
       readerEngine = sp.getString(_readerEngineKey) ?? kReaderEngineWeb;
@@ -391,6 +438,7 @@ class AppPrefs extends ChangeNotifier {
     prefs._ignoreRules = ignoreRules;
     prefs._detailsExpanded = detailsExpanded;
     prefs._silentPull = silentPull;
+    prefs._autoBackupEnabled = autoBackupEnabled;
     prefs._treeMode = treeMode;
     prefs._searchHistory = searchHistory;
     prefs._dirTags = dirTags;
@@ -408,7 +456,46 @@ class AppPrefs extends ChangeNotifier {
     prefs._paragraphSpacing = paragraphSpacing;
     prefs._paragraphIndent = paragraphIndent;
     prefs._textScaleMultiplier = textScaleMultiplier;
-    return _instance = prefs;
+    return prefs;
+  }
+
+  /// 从 SharedPreferences 重新读取并原位更新（备份导入后刷新界面与内存态）。
+  Future<void> reloadFromPreferences() async {
+    final fresh = await _readFromPreferences();
+    _mode = fresh._mode;
+    _platform = fresh._platform;
+    _defaultOwner = fresh._defaultOwner;
+    _codeFont = fresh._codeFont;
+    _keepScreenOn = fresh._keepScreenOn;
+    _codeLineNumbers = fresh._codeLineNumbers;
+    _codeFoldThreshold = fresh._codeFoldThreshold;
+    _lineHeight = fresh._lineHeight;
+    _pageMargin = fresh._pageMargin;
+    _codeFoldEnabled = fresh._codeFoldEnabled;
+    _swipePaging = fresh._swipePaging;
+    _wideTable = fresh._wideTable;
+    _ignoreDefaults = fresh._ignoreDefaults;
+    _ignoreRules = fresh._ignoreRules;
+    _detailsExpanded = fresh._detailsExpanded;
+    _silentPull = fresh._silentPull;
+    _autoBackupEnabled = fresh._autoBackupEnabled;
+    _treeMode = fresh._treeMode;
+    _searchHistory = fresh._searchHistory;
+    _dirTags = fresh._dirTags;
+    _tocNumbering = fresh._tocNumbering;
+    _paperLight = fresh._paperLight;
+    _paperDark = fresh._paperDark;
+    _appIcon = fresh._appIcon;
+    _readerEngine = fresh._readerEngine;
+    _obsidianCompat = fresh._obsidianCompat;
+    _tapFeedback = fresh._tapFeedback;
+    _bodyFont = fresh._bodyFont;
+    _readerTextAlign = fresh._readerTextAlign;
+    _paragraphSpacing = fresh._paragraphSpacing;
+    _paragraphIndent = fresh._paragraphIndent;
+    _textScaleMultiplier = fresh._textScaleMultiplier;
+    _readingFontIndex = fresh._readingFontIndex;
+    notifyListeners();
   }
 
   Future<void> setMode(ThemeMode m) async {
@@ -621,6 +708,20 @@ class AppPrefs extends ChangeNotifier {
         const Duration(seconds: 3),
       );
       await sp.setBool(_silentPullKey, v);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  Future<void> setAutoBackupEnabled(bool v) async {
+    if (v == autoBackupEnabled) return;
+    _autoBackupEnabled = v;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setBool(_autoBackupKey, v);
     } on Object {
       // 保存失败不影响本次会话
     }
