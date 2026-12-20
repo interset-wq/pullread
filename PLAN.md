@@ -12,6 +12,9 @@ PullRead should be the best mobile reader for Git-backed Markdown knowledge base
   removed.
 - **A real reading experience**: highlights, excerpts, annotations, typography,
   accessibility and long-form comfort — not just file browsing.
+- **First-class ebook mode**: book-shaped repos (docsify, mdBook/GitBook,
+  documentation sites, open-source books) work out of the box with a modern
+  bookshelf and a comfortable chapter reader.
 - **Complete offline usage**: cached remote images, reliable large-repo sync and
   exportable/backupable reading metadata.
 - **Fast, precise retrieval**: search syntax, filtering, ranking and annotation
@@ -142,7 +145,143 @@ footnote UX).
 Release: **v2.5.0** (2026-12-20, offline images, backup/restore, sync UX and
 capability guidance).
 
-## Phase 4 — Search and organization
+## Phase 4 — Ebook mode: bookshelf, docsify and reading experience
+
+**Current highest-priority subsystem.** Many cloned repositories are actually
+books or documentation sites (for example datawhalechina open-source books,
+GitBook/mdBook repositories, docsify/docusaurus projects and project docs
+folders). Ebook mode must stop feeling like a side feature bolted onto notes and
+become a first-class shelf + book reader comparable to mainstream ebook apps.
+Existing note reading and user-created chapter lists must keep working.
+
+### 4.1 Repo-as-book detection and onboarding
+
+- [ ] Auto-discover book candidates in every cloned repo and local mirror
+      instead of only showing manually created `UserBook`s. Persist an index in
+      `.meta` and refresh incrementally after clone, pull, local re-mirror and
+      note rescan; remove stale entries without touching repo files.
+- [ ] Recognize common book/documentation layouts with low false positives:
+      docsify (`index.html` with `$docsify`, including nested site roots such as
+      `docs/index.html`), mdBook (`book.toml` + `SUMMARY.md`), GitBook
+      (`SUMMARY.md`), MkDocs (`mkdocs.yml` `nav`), Docusaurus
+      (`docusaurus.config.*` + `sidebars.*`), VuePress/VitePress config, and
+      heuristic books (README linking sequential chapters, many nested Markdown
+      docs under `docs/` or `chapters/` with ordered names). Exclude `.git`,
+      `.meta`, vendor/build/dependency directories and media-only folders.
+- [ ] Extract book metadata into the index: title (config/manifest/README H1/
+      repo name fallback), author/description if present, cover image if the
+      repo ships one (otherwise synthesize a cover in the bookshelf).
+- [ ] Support multiple books in one repository (`rootPath` per book) and merge
+      detected candidates with user-created books without duplicates. Detect the
+      user's existing book on the same `rootPath` first and keep its chapter
+      order authoritative.
+- [ ] Surface detected books: repository page shows a book card/banner (format,
+      chapter count, "加入书架 / 开始阅读"); bookshelf shows a discoverable
+      section or direct add flow; opening a strongly detected book offers a
+      one-tap add. Handle missing chapters (file deleted/renamed by pull) with
+      clear refresh/removal actions.
+- [ ] Tests use synthetic fixtures modelled on real repos (datawhalechina-style
+      docsify books, mdBook/mkdocs/docusaurus fixtures, monorepo with multiple
+      book roots) covering detection, dedupe, cache refresh and stale removal.
+
+### 4.2 Docsify compatibility (known weak spot)
+
+- [ ] Replace regex-only `$docsify` parsing with a small safe JS-object-literal
+      parser (no `eval`): quoted/unquoted keys, single/double/backtick strings,
+      trailing commas, comments, booleans, arrays/maps, `window.$docsify`
+      assignments anywhere in `index.html` scripts. Support configs at both the
+      repository root and nested site roots (e.g. `docs/index.html`).
+- [ ] Read and honour the config fields that affect navigation and paths:
+      `loadSidebar` (`true`/custom relative path), `basePath`, `alias`
+      string/map with wildcards, `homepage`, `ext`, `relativePath`,
+      `loadNavbar`, `coverpage`, `subMaxLevel`, `maxLevel`, `notFoundPage`,
+      `auto2top`.
+- [ ] Implement docsify routing correctly across chapters, internal links and
+      assets: `#/route`, extensionless routes, `route.md`, `route/README.md`,
+      `route/index.md`, percent-encoded and mixed Chinese paths, `basePath`
+      joining, `alias` substitution, sidebar links relative to the sidebar/
+      base directory, and `#anchor` fragments. `homepage` selects the initial
+      page; `_sidebar.md`, `_coverpage.md` and `_navbar.md` never become normal
+      chapters (use `_coverpage.md` as optional cover metadata if useful).
+- [ ] Make every in-book link navigate inside the Pages site: sidebar entries,
+      rendered relative `.md` links, docsify `#/` links, alias links and links
+      from README/index all resolve to `BookPage`s; external links open in the
+      browser; unknown/missing routes show an actionable placeholder instead of
+      exiting or 404ing. Images/resources under `basePath` resolve through
+      `/repo/` and the offline image proxy.
+- [ ] Preserve real sidebar structure: nested lists, group headings/non-link
+      labels, duplicate or encoded links, section depth (`subMaxLevel`/indent),
+      external entries (open externally or show disabled), and custom sidebar
+      file names. Do not silently drop an entire section because one link fails.
+- [ ] Fixture tests for custom `loadSidebar`, nested `docs/` site roots,
+      `basePath` + `alias` + `homepage`, Chinese/percent-encoded paths, relative
+      and `#/` links, anchors, coverpage/navbar exclusion and missing routes;
+      verify a datawhalechina-style repository opens as a complete book.
+
+### 4.3 Bookshelf tab redesign (mainstream ebook layout)
+
+- [ ] Replace the plain card list in `BooksHomePage` with a mainstream shelf:
+      top "继续阅读" hero card (cover, title, last-read chapter, overall
+      progress, one tap resumes exact chapter/position), recent/reading row, and
+      a responsive cover grid (2–3 columns on phones, more on tablets/landscape)
+      with progress bars and reading status badges.
+- [ ] Cover presentation: deterministic generative covers (title typography +
+      theme-aware gradients) when the repo has no cover, real detected cover
+      images when available, consistent aspect ratio, text truncation and
+      long-title handling.
+- [ ] Shelf controls: in-shelf search, group/filter by source repo/format/
+      reading status (在读/未读/已读完), sort by recent reading/title/added,
+      pinned books, book detail sheet/page (cover, metadata, chapter list with
+      progress, continue/restart/mark finished, edit chapters, remove) and a
+      clear entry point for creating a book from a repo tree or adding a
+      detected book.
+- [ ] Persist shelf metadata (last opened, reading status, per-book progress,
+      pin, format) in `.meta` so it survives pulls, restarts and backup/restore;
+      auto-refresh when repos/mirrors change (new clone, local sync, returning
+      from reader/repo page); keep large shelves smooth with cached indexing and
+      lazy rendering.
+- [ ] Keep all existing capabilities reachable (reorder/indent/remove chapters,
+      root switching, numbering toggle, generated sidebar files) and add
+      sensible empty/loading/error states that point users to detected books.
+- [ ] Interaction/accessibility polish: touch targets, semantics labels, dynamic
+      type, phone/tablet layout tests and widget tests for resume, filtering,
+      sorting and status transitions.
+
+### 4.4 Ebook reading experience (Pages mode)
+
+- [ ] Bring book reading chrome to mainstream ebook level: persistent/book
+      header (book title + chapter title + chapter x/y + overall progress),
+      TOC drawer with current-chapter highlight and auto-scroll to current,
+      prev/next chapter pager and end-of-chapter next-chapter action, book-level
+      search with jump-to-hit, bookmarks/annotations scoped to the book, and
+      quick access to reading appearance (theme/font/line height/margin shared
+      with note reader).
+- [ ] Reliable progress: save per-chapter scroll position/heading and overall
+      book progress with debounce on scroll, chapter change and exit; restore
+      exact position on reopen; update shelf progress and "继续阅读" immediately;
+      handle missing/moved chapters and pull updates without corrupting saved
+      position.
+- [ ] Navigation comfort: Android back returns to the previous chapter/book
+      context instead of losing place (with sensible exit behaviour at book
+      home), in-book links/anchors/docsify routes switch smoothly without white
+      flashes or losing scroll containers, preload the next chapter, and show
+      loading skeletons/progress for slow renders.
+- [ ] Reader integration: bookmarks, highlights/notes, copy/share chapter,
+      image viewer/page proxy, typography overrides and keep-screen-on all work
+      identically in book mode; mobile gestures do not conflict with selection,
+      drawer or pager.
+- [ ] Offline/media: book covers, relative images and remote images use the
+      local server/cache and offline retry placeholder; pre-cache images for a
+      whole book; verify math, Mermaid, details blocks, notebooks referenced as
+      chapters and code highlighting inside book chapters.
+- [ ] Tests: bridge/widget tests for chapter switching, deep links, progress
+      save/restore, back navigation, TOC current highlight, book search
+      navigation, missing-chapter fallback and large-book performance.
+
+Release: **v2.6.0** (ebook mode, bookshelf redesign, docsify support and reading
+experience).
+
+## Phase 5 — Search and organization
 
 - [ ] Search syntax: quoted phrases, AND/OR, field filters (`title:`, `path:`,
       `tag:`), regex mode; relevance ranking and better snippets.
@@ -153,41 +292,41 @@ capability guidance).
       render them (sanitized HTML/table), keep placeholders for unsupported
       types.
 
-Release: **v2.6.0**.
+Release: **v2.7.0**.
 
-## Phase 5 — WebView-only rendering (native renderer removal)
+## Phase 6 — WebView-only rendering (native renderer removal)
 
 Native renderer removal is a continuous track interleaved with the phases
 above; it must be complete before 3.0.
 
-- [ ] **5.1 Freeze and hide**: no new features in `ReaderPane`; remove the
+- [ ] **6.1 Freeze and hide**: no new features in `ReaderPane`; remove the
       reading setting entry for choosing the native engine and the reader menu
       entry; make WebView the only normal path except explicit compatibility
       call sites.
-- [ ] **5.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
+- [ ] **6.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
       (with notebook-specific sanitization and side-store images); verify math,
       images, ANSI cleanup and placeholders.
-- [ ] **5.3 Migrate split-view / book cases**: replace every remaining
+- [ ] **6.3 Migrate split-view / book cases**: replace every remaining
       `ReaderPane` call site in `markdown_viewer.dart`, `web_reader_page.dart`
       and book pages with `WebReaderPage` instances or a shared WebView host.
-- [ ] **5.4 Migrate editor preview**: replace `markdown_widget` /
+- [ ] **6.4 Migrate editor preview**: replace `markdown_widget` /
       `mermaid_flutter` preview in `markdown_editor.dart` with WebView preview
       (reuse `assets/reader/` frontend).
-- [ ] **5.5 Delete native rendering code**: remove `reader_pane.dart`,
+- [ ] **6.5 Delete native rendering code**: remove `reader_pane.dart`,
       `reader_pane_blocks.dart`, `reader_mermaid.dart` and renderer-only
       helpers/parsers; remove engine preference migration (force WebView);
       remove native-only tests.
-- [ ] **5.6 Remove dependencies**: drop `markdown_widget`, `mermaid_flutter`,
+- [ ] **6.6 Remove dependencies**: drop `markdown_widget`, `mermaid_flutter`,
       `flutter_math_fork`, `scroll_to_index` (and evaluate `flutter_highlight`
       for code viewer/editor) once no references remain; update
       `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`.
-- [ ] **5.7 Frontend hardening**: WebView frame/performance baseline tests,
+- [ ] **6.7 Frontend hardening**: WebView frame/performance baseline tests,
       Mermaid large-diagram limits, cold-start and memory checks.
 
 Release for deletion complete: **v3.0.0** (breaking internal cleanup; public
 behavior preserved).
 
-## Phase 6 — Content sources, sync and distribution
+## Phase 7 — Content sources, sync and distribution
 
 - [ ] Private repositories: token/basic auth (GitHub/GitLab/Gitee/self-hosted),
       secure credential storage, clear auth error UX.
