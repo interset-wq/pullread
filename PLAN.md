@@ -44,7 +44,7 @@ PullRead should be the best mobile reader for Git-backed Markdown knowledge base
 | `lib/src/ui/reader/reader_pane_blocks.dart` | part file | To be deleted with native renderer |
 | `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
-| `lib/src/ui/repo_page.dart` | ~1314 | Keep under limit |
+| `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~1006 | Preview migration target |
 | `lib/src/local/local_folder_service.dart` | ~1034 | Keep under limit |
 
@@ -101,17 +101,46 @@ footnote UX).
 
 ## Phase 3 — Offline completeness and data safety
 
-- [ ] Pre-cache remote images for a repository (progress, cancel, retry,
+- [x] Pre-cache remote images for a repository (progress, cancel, retry,
       size budget reuse); offline-missing-image placeholder with retry.
-- [ ] Export/import a backup bundle of `.meta/` (progress, bookmarks,
+      Implemented with a per-repo scan/plan dialog, sequential prefetch with
+      cancel/reuse/failed list, conditional validators (ETag/Last-Modified),
+      shared 200MB LRU disk cache and a same-origin `/img?url=` proxy in the
+      local reader server. External images are rewritten to the proxy with a
+      retryable offline placeholder; CSP restricts `img-src` to `'self' data:`.
+- [x] Export/import a backup bundle of `.meta/` (progress, bookmarks,
       annotations, stars, settings); optional periodic local backup.
-- [ ] Large-repository UX: progress and cancellation improvements, actionable
+      Backup zip contains `manifest.json`, allowlisted `settings.json` (never
+      local-folder authorization) and `meta/repos` + `meta/local`. Import is
+      validated (size, path traversal, symlinks, entry count, duplicate/conflict
+      preflight), merges files (overwrite present, keep extra local files),
+      takes a rotating safety snapshot before applying, then reloads prefs in
+      place. Weekly local auto-backup (enabled in settings) keeps the latest 5.
+- [x] Large-repository UX: progress and cancellation improvements, actionable
       error messages, relaxed/timeout strategy, investigate shallow/partial
       fetch options in `git2dart` or alternatives.
-- [ ] LFS/submodule handling decision: either real fetch with explicit action or
+      Clone cancellation uses a cooperative cancel token with graceful isolate
+      shutdown before cleanup; pull has progress but intentionally no cancel
+      (killing the native fetch risks a truncated packfile). Check remote and
+      branch listing have dedicated timeouts; sync errors are mapped to
+      actionable Chinese messages (empty repo, auth/private repo, bad URL,
+      missing network, disk full, invalid local repo).
+      Shallow/partial clone investigation: `git2dart` 0.5.6 exposes no shallow
+      depth or partial-clone filter option on clone/fetch, and the bundled
+      libgit2 bindings do not expose a safe config hook for it. Rather than
+      patching the native layer, this release relies on progress, idle-based
+      timeouts, cancellation on clone and clearer error guidance; revisit if a
+      future dependency exposes shallow/partial fetch.
+- [x] LFS/submodule handling decision: either real fetch with explicit action or
       clear user guidance; never silently break.
+      PullRead stays offline/read-only and does not execute git commands. LFS
+      pointers are detected and replaced with a visible notice (never treated
+      as real content), and both LFS and uninitialized submodule banners on the
+      repository page are tappable to open guidance dialogs with copyable
+      commands and offline alternatives.
 
-Release: **v2.5.0**.
+Release: **v2.5.0** (2026-12-20, offline images, backup/restore, sync UX and
+capability guidance).
 
 ## Phase 4 — Search and organization
 
@@ -174,10 +203,14 @@ Release: **v3.1.0+** per feature.
 
 1. Ensure `flutter analyze --fatal-infos` and `flutter test` pass locally; CI
    must be green on `main`.
-2. Update `pubspec.yaml` version to the next strict SemVer `X.Y.Z+N`.
+2. Update `pubspec.yaml` version to the next strict SemVer `X.Y.Z+N` and add a
+   user-facing section `## vX.Y.Z (YYYY-MM-DD)` to `CHANGELOG.md`. The release
+   workflow extracts that section as the GitHub Release body and fails if it is
+   missing or empty, so never rely on auto-generated commit notes.
 3. Commit as an English Conventional Commit (e.g.
    `chore(release): v2.3.0`), push `main`.
 4. Create matching tag `vX.Y.Z` and push it; let the Release workflow build and
    publish the three required assets: iOS, Android arm64-v8a (`v8a`), and
    universal Android. Do not push prerelease tags.
-5. Update this plan's checkboxes and note the released version/date.
+5. Check the published Release includes the `CHANGELOG.md` notes and all three
+   assets, then update this plan's checkboxes and note the released version/date.
