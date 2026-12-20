@@ -36,6 +36,10 @@ the same commit.
   Push directly without asking for approval.
 - Using the GitHub CLI (`gh`) requires explicit user permission.
 - Releases use strict semantic versions; never publish prerelease versions.
+- Every release **must** include a `CHANGELOG.md` section headed
+  `## vX.Y.Z (YYYY-MM-DD)` with user-facing release notes. The release workflow
+  extracts that section for the GitHub Release body and fails if it is missing;
+  do not rely on GitHub's auto-generated "Full Changelog" link.
 - Every release **must** publish three assets: iOS, Android arm64-v8a
   (`v8a`), and universal Android. Missing any of the three blocks the release.
 - No Dart source file may exceed 1500 lines; split before growing. Existing

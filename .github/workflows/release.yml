@@ -157,6 +157,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v4
         with:
           name: android-release
@@ -175,6 +177,21 @@ jobs:
           test -f dist/android/app-release.apk
           test -f dist/ios/PullRead-unsigned.ipa
 
+      # 发行说明来自仓库根 CHANGELOG.md 对应 vX.Y.Z 小节；缺失时拒绝发布，
+      # 避免 GitHub 因直接推送提交而只生成一条 Full Changelog 链接。
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          set -euo pipefail
+          awk -v tag="${GITHUB_REF_NAME}" '
+            $0 ~ "^## " tag "([[:space:]]|$)" { inside = 1; next }
+            inside && /^## / { exit }
+            inside { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md 缺少 ${GITHUB_REF_NAME} 的发行说明小节（## ${GITHUB_REF_NAME} (YYYY-MM-DD)）"
+            exit 1
+          fi
+
       - name: Create release and upload assets
         uses: softprops/action-gh-release@v3
         with:
@@ -182,5 +199,5 @@ jobs:
             dist/android/app-arm64-v8a-release.apk
             dist/android/app-release.apk
             dist/ios/PullRead-unsigned.ipa
-          generate_release_notes: true
+          body_path: release-notes.md
           prerelease: false
