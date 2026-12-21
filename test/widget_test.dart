@@ -61,7 +61,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_vert));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('设置'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('标签'), findsOneWidget);
   });
 
@@ -71,15 +71,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    await tester.tap(find.text('书架'));
+    await tester.tap(find.text('Bookshelf'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.widgetWithText(AppBar, '书架'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Bookshelf'), findsOneWidget);
 
-    await tester.tap(find.text('多开'));
+    await tester.tap(find.text('Tabs'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.widgetWithText(AppBar, '多开'), findsOneWidget);
-    expect(find.byTooltip('退出多开'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Tabs'), findsOneWidget);
+    expect(find.byTooltip('Exit tabs'), findsOneWidget);
   });
 }

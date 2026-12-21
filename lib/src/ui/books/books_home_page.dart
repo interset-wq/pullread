@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../books/user_books.dart';
+import '../../i18n/app_strings.dart';
 import '../home_feed.dart';
 import '../reader/book_reader_page.dart';
 import 'book_create_from_tree_page.dart';
@@ -28,7 +29,7 @@ class _BooksHomePageState extends State<BooksHomePage> {
     ];
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: const Text('书架')),
+      appBar: AppBar(title: Text(context.s('books.title'))),
       floatingActionButton: widget.sources.isEmpty
           ? null
           : FloatingActionButton(
@@ -36,13 +37,13 @@ class _BooksHomePageState extends State<BooksHomePage> {
               backgroundColor: HomeTokens.of(context).green,
               foregroundColor: HomeTokens.of(context).paper,
               onPressed: () => _create(),
-              tooltip: '创建电子书',
+              tooltip: context.s('books.createTooltip'),
               child: const Icon(Icons.add),
             ),
       body: SafeArea(
         bottom: false,
         child: widget.sources.isEmpty
-            ? const Center(child: Text('还没有可用的仓库或本地文件夹'))
+            ? Center(child: Text(context.s('books.noSources')))
             : books.isEmpty
             ? Center(
                 child: Column(
@@ -54,10 +55,10 @@ class _BooksHomePageState extends State<BooksHomePage> {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: 12),
-                    const Text('还没有电子书'),
+                    Text(context.s('books.emptyTitle')),
                     const SizedBox(height: 4),
                     Text(
-                      '点 + 从仓库目录树勾选文章创建电子书',
+                      context.s('books.emptyHint'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -80,13 +81,13 @@ class _BooksHomePageState extends State<BooksHomePage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '${book.chapters.length} 章 · '
+                        '${book.chapters.length == 1 ? context.s('books.chapterCountOne') : context.s('books.chapterCount', args: {'count': book.chapters.length})} · '
                         '${source.path.split(RegExp(r'[\\/]')).last}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       trailing: IconButton(
-                        tooltip: '编辑',
+                        tooltip: context.s('books.editTooltip'),
                         icon: const Icon(Icons.edit_outlined),
                         onPressed: () => _edit(source, book),
                       ),
@@ -108,7 +109,7 @@ class _BooksHomePageState extends State<BooksHomePage> {
       source = await showDialog<Directory>(
         context: context,
         builder: (dialogContext) => SimpleDialog(
-          title: const Text('选择仓库'),
+          title: Text(context.s('books.selectRepo')),
           children: [
             for (final candidate in widget.sources)
               SimpleDialogOption(
@@ -128,10 +129,7 @@ class _BooksHomePageState extends State<BooksHomePage> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => BookCreateFromTreePage(
-          repoRoot: repo,
-          files: const [],
-        ),
+        builder: (_) => BookCreateFromTreePage(repoRoot: repo, files: const []),
       ),
     );
     if (mounted) setState(() {});

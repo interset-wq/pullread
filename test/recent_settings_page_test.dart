@@ -173,9 +173,9 @@ void main() {
     final prefs = await AppPrefs.load();
     await tester.pumpWidget(MaterialApp(home: SettingsPage(prefs: prefs)));
     await tester.pump(const Duration(seconds: 4));
-    expect(find.text('最近阅读'), findsOneWidget);
+    expect(find.text('Recent Reading'), findsOneWidget);
 
-    await tester.tap(find.text('最近阅读'));
+    await tester.tap(find.text('Recent Reading'));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsNothing);
     expect(find.text('02-笔记2.md'), findsOneWidget);

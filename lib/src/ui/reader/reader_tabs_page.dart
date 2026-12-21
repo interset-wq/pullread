@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'reader_tab_controller.dart';
+import '../../i18n/app_strings.dart';
 import '../repo_page.dart';
 
 /// 仓库级标签多开：一个标签 = 一个仓库，承载完整功能的仓库页。
@@ -86,13 +87,13 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
     // 同仓库允许多开：所有来源都可再次选择。
     if (widget.sources.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('还没有可用的仓库或本地文件夹')));
+          .showSnackBar(SnackBar(content: Text(context.s('tabs.noSources'))));
       return;
     }
     final picked = await showDialog<Directory>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: const Text('新建标签'),
+        title: Text(context.s('tabs.new')),
         children: [
           for (final source in widget.sources)
             ListTile(
@@ -132,7 +133,7 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
               top: 8,
               right: 8,
               child: IconButton(
-                tooltip: '退出多开',
+                tooltip: context.s('tabs.exit'),
                 icon: const Icon(Icons.home_outlined),
                 onPressed: () => _controller.requestExit(),
               ),
@@ -154,7 +155,7 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
           bottom: 24,
           child: FloatingActionButton(
             heroTag: 'reader-tabs-overview',
-            tooltip: '全部标签',
+            tooltip: context.s('tabs.allTooltip'),
             onPressed: _showOverview,
             child: _TabCountBadge(count: tabs.length),
           ),
@@ -177,10 +178,10 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
       if (_controller.tabs.isEmpty) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('多开'),
+            title: Text(context.s('tabs.title')),
             actions: [
               IconButton(
-                tooltip: '退出多开',
+                tooltip: context.s('tabs.exit'),
                 icon: const Icon(Icons.home_outlined),
                 onPressed: () => _controller.requestExit(),
               ),
@@ -192,7 +193,7 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
       return _buildBody();
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('标签阅读')),
+      appBar: AppBar(title: Text(context.s('tabs.readerTitle'))),
       body: _buildBody(),
     );
   }
@@ -212,10 +213,7 @@ class _TabCountBadge extends StatelessWidget {
       height: 24,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        border: Border.all(
-          color: theme.colorScheme.onSurfaceVariant,
-          width: 2,
-        ),
+        border: Border.all(color: theme.colorScheme.onSurfaceVariant, width: 2),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -238,15 +236,17 @@ class _TabOverviewPage extends StatelessWidget {
     final controller = ReaderTabController.instance;
     return Scaffold(
       appBar: AppBar(
-        title: Text('全部标签（${controller.tabs.length}）'),
+        title: Text(
+          context.s('tabs.allTitle', args: {'count': controller.tabs.length}),
+        ),
         actions: [
           IconButton(
-            tooltip: '新建标签',
+            tooltip: context.s('tabs.new'),
             icon: const Icon(Icons.add),
             onPressed: () => Navigator.pop(context, _OverviewAction.add),
           ),
           IconButton(
-            tooltip: '退出多开',
+            tooltip: context.s('tabs.exit'),
             icon: const Icon(Icons.home_outlined),
             onPressed: () => Navigator.pop(context, _OverviewAction.exit),
           ),
@@ -352,7 +352,7 @@ class _TabCard extends StatelessWidget {
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       iconSize: 16,
-                      tooltip: '关闭此标签',
+                      tooltip: context.s('tabs.closeTooltip'),
                       icon: const Icon(Icons.close),
                       onPressed: onClose,
                     ),
@@ -401,7 +401,7 @@ class _NewTabCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(height: 6),
-              Text('新建标签', style: theme.textTheme.bodyMedium),
+              Text(context.s('tabs.new'), style: theme.textTheme.bodyMedium),
             ],
           ),
         ),

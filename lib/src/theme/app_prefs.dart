@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/app_locale.dart';
 import '../platforms/git_platform.dart';
 import '../reader/reader_typography.dart';
 import '../ui/code_font.dart' show kCodeFontChoices, kCodeFontJetBrains;
@@ -22,6 +23,7 @@ class AppPrefs extends ChangeNotifier {
   );
 
   static const _modeKey = 'themeMode';
+  static const _appLanguageKey = 'appLanguage';
   static const _fontKey = 'fontIndex';
   static const _platformKey = 'gitPlatform';
   static const _ownerKey = 'defaultOwner';
@@ -58,6 +60,7 @@ class AppPrefs extends ChangeNotifier {
   /// 备份包中导出的设置白名单（不含本地文件夹授权等设备绑定信息）。
   static const kBackupPreferenceKeys = <String>{
     _modeKey,
+    _appLanguageKey,
     _fontKey,
     _platformKey,
     _ownerKey,
@@ -108,6 +111,17 @@ class AppPrefs extends ChangeNotifier {
 
   ThemeMode _mode;
   ThemeMode get mode => _mode;
+
+  /// Interface language. Defaults to English; set through Settings → Language.
+  AppLanguage _appLanguage = defaultAppLanguage;
+  AppLanguage get appLanguage => _appLanguage;
+
+  Future<void> setAppLanguage(AppLanguage v) async {
+    if (v == _appLanguage) return;
+    _appLanguage = v;
+    notifyListeners();
+    await _save(_appLanguageKey, v.name);
+  }
 
   GitPlatform _platform;
   GitPlatform get platform => _platform;
@@ -322,6 +336,7 @@ class AppPrefs extends ChangeNotifier {
 
   static Future<AppPrefs> _readFromPreferences() async {
     ThemeMode mode = ThemeMode.system;
+    var appLanguage = defaultAppLanguage;
     var platform = GitPlatform.gitcode;
     var owner = '';
     var codeFont = kCodeFontJetBrains;
@@ -363,6 +378,7 @@ class AppPrefs extends ChangeNotifier {
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       };
+      appLanguage = parseAppLanguage(sp.getString(_appLanguageKey));
       platform = GitPlatform.values.firstWhere(
         (p) => p.name == sp.getString(_platformKey),
         orElse: () => GitPlatform.gitcode,
@@ -430,6 +446,7 @@ class AppPrefs extends ChangeNotifier {
       codeFoldEnabled,
     );
     prefs._appIcon = appIcon;
+    prefs._appLanguage = appLanguage;
     prefs._lineHeight = lineHeight;
     prefs._pageMargin = pageMargin;
     prefs._swipePaging = swipePaging;
@@ -463,6 +480,7 @@ class AppPrefs extends ChangeNotifier {
   Future<void> reloadFromPreferences() async {
     final fresh = await _readFromPreferences();
     _mode = fresh._mode;
+    _appLanguage = fresh._appLanguage;
     _platform = fresh._platform;
     _defaultOwner = fresh._defaultOwner;
     _codeFont = fresh._codeFont;

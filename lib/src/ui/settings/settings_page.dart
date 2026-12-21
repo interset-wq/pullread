@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
 import '../../theme/app_prefs.dart';
 import 'about_page.dart';
 import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
 import 'file_display_settings_page.dart';
+import 'language_settings_page.dart';
 import 'reading_settings_page.dart';
 import 'recent_settings_page.dart';
 import 'repo_settings_page.dart';
@@ -85,8 +87,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final categories = <_SettingsCategory>[
       _SettingsCategory(
         icon: Icons.menu_book_outlined,
-        title: '阅读与显示',
-        subtitle: '行距、边距与代码块',
+        title: context.s('settings.readingDisplay.title'),
+        subtitle: context.s('settings.readingDisplay.subtitle'),
         tone: SettingsTone.pine,
         value:
             '${prefs.lineHeight.toStringAsFixed(2)} / ${prefs.pageMargin.round()} dp',
@@ -94,47 +96,61 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       _SettingsCategory(
         icon: Icons.history,
-        title: '最近阅读',
-        subtitle: '最近打开的文章',
+        title: context.s('settings.recent.title'),
+        subtitle: context.s('settings.recent.subtitle'),
         tone: SettingsTone.pine,
         page: const RecentSettingsPage(),
       ),
       _SettingsCategory(
         icon: Icons.palette_outlined,
-        title: '外观与图标',
-        subtitle: isAndroid ? '主题、图标与交互' : '主题与交互',
+        title: context.s('settings.appearance.title'),
+        subtitle: context.s(
+          isAndroid
+              ? 'settings.appearance.subtitleAndroid'
+              : 'settings.appearance.subtitleIos',
+        ),
         tone: SettingsTone.pine,
-        value: themeModeLabel(prefs.mode),
+        value: themeModeLabel(context, prefs.mode),
         page: AppearanceSettingsPage(prefs: prefs),
       ),
       _SettingsCategory(
         icon: Icons.cloud_sync_outlined,
-        title: '仓库与同步',
-        subtitle: '平台、用户名与同步',
+        title: context.s('settings.repo.title'),
+        subtitle: context.s('settings.repo.subtitle'),
         tone: SettingsTone.pine,
         value: prefs.platform.displayName,
         page: RepoSettingsPage(prefs: prefs),
       ),
       _SettingsCategory(
         icon: Icons.visibility_off_outlined,
-        title: '文件显示',
-        subtitle: '隐藏默认项与自定义规则',
+        title: context.s('settings.fileDisplay.title'),
+        subtitle: context.s('settings.fileDisplay.subtitle'),
         tone: SettingsTone.pine,
-        value: '${prefs.ignoreRules.length} 条规则',
+        value: context.s(
+          'settings.fileDisplay.value',
+          args: {'count': prefs.ignoreRules.length},
+        ),
         page: FileDisplaySettingsPage(prefs: prefs),
       ),
       _SettingsCategory(
+        icon: Icons.translate_outlined,
+        title: context.s('settings.language.title'),
+        subtitle: context.s('settings.language.subtitle'),
+        tone: SettingsTone.pine,
+        page: LanguageSettingsPage(prefs: prefs),
+      ),
+      _SettingsCategory(
         icon: Icons.storage_outlined,
-        title: '存储与数据',
-        subtitle: '占用、待写回、历史与收藏',
+        title: context.s('settings.data.title'),
+        subtitle: context.s('settings.data.subtitle'),
         tone: SettingsTone.pine,
         badgeCount: _pendingCount,
         page: DataSettingsPage(prefs: prefs),
       ),
       _SettingsCategory(
         icon: Icons.info_outline,
-        title: '关于 PullRead',
-        subtitle: '版本、许可证与项目主页',
+        title: context.s('settings.about.title'),
+        subtitle: context.s('settings.about.subtitle'),
         tone: SettingsTone.pine,
         value: _version == null ? null : 'v$_version',
         page: const AboutPage(),
@@ -166,7 +182,7 @@ class _SettingsPageState extends State<SettingsPage> {
                           onSearch: () =>
                               _push(SettingsSearchPage(prefs: widget.prefs)),
                           footer: Text(
-                            'PullRead · 克隆一次，常读常新',
+                            context.s('settings.tagline'),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -194,10 +210,10 @@ class _SettingsPageState extends State<SettingsPage> {
             }
             return Scaffold(
               appBar: AppBar(
-                title: const Text('设置'),
+                title: Text(context.s('settings.title')),
                 actions: [
                   IconButton(
-                    tooltip: '搜索设置',
+                    tooltip: context.s('settings.searchTooltip'),
                     icon: const Icon(Icons.search),
                     onPressed: () =>
                         _push(SettingsSearchPage(prefs: widget.prefs)),
@@ -237,7 +253,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   Padding(
                     padding: EdgeInsets.zero,
                     child: Text(
-                      'PullRead · 克隆一次，常读常新',
+                      context.s('settings.tagline'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -306,19 +322,19 @@ class _CategoryPane extends StatelessWidget {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: '返回',
+                  tooltip: context.s('settings.backTooltip'),
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    '设置',
+                    context.s('settings.title'),
                     style: Theme.of(context).appBarTheme.titleTextStyle,
                   ),
                 ),
                 IconButton(
-                  tooltip: '搜索设置',
+                  tooltip: context.s('settings.searchTooltip'),
                   icon: const Icon(Icons.search),
                   onPressed: onSearch,
                 ),

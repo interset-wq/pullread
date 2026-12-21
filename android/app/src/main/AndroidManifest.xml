@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
                  android:maxSdkVersion="29" />
     <application
-        android:label="PullRead 拉读"
+        android:label="PullRead"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config">
@@ -43,7 +43,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_book"
-            android:label="PullRead 拉读"
+            android:label="PullRead"
             android:targetActivity=".MainActivity"
             android:theme="@style/LaunchTheme">
             <intent-filter>
@@ -56,7 +56,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_page"
-            android:label="PullRead 拉读"
+            android:label="PullRead"
             android:targetActivity=".MainActivity"
             android:theme="@style/LaunchTheme">
             <intent-filter>
@@ -69,7 +69,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_arrow"
-            android:label="PullRead 拉读"
+            android:label="PullRead"
             android:targetActivity=".MainActivity"
             android:theme="@style/LaunchTheme">
             <intent-filter>
@@ -82,7 +82,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_converge"
-            android:label="PullRead 拉读"
+            android:label="PullRead"
             android:targetActivity=".MainActivity"
             android:theme="@style/LaunchTheme">
             <intent-filter>
@@ -95,7 +95,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_tray"
-            android:label="PullRead 拉读"
+            android:label="PullRead"
             android:targetActivity=".MainActivity"
             android:theme="@style/LaunchTheme">
             <intent-filter>

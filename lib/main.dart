@@ -14,6 +14,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'src/backup/meta_backup.dart';
 import 'src/diagnostics/app_log.dart';
+import 'src/i18n/app_locale.dart';
+import 'src/i18n/app_strings.dart';
 import 'src/theme/app_prefs.dart';
 import 'src/ui/brand_splash.dart';
 import 'src/ui/home_page.dart';
@@ -207,7 +209,10 @@ class _ReaderAppState extends State<ReaderApp> {
         return ListenableBuilder(
           listenable: prefs,
           builder: (context, _) => MaterialApp(
-            title: 'PullRead 拉读',
+            onGenerateTitle: (context) => context.s('app.title'),
+            locale: prefs.appLanguage.locale,
+            supportedLocales: AppStrings.supportedLocales,
+            localizationsDelegates: AppStrings.localizationsDelegates,
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(seedColor: brandPine),
               // 页面底色统一为纯白（手机应用最常见），M3 种子默认的
@@ -277,6 +282,7 @@ class _StartupError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppStrings.forLocale(PlatformDispatcher.instance.locale);
     return Directionality(
       textDirection: TextDirection.ltr,
       child: ColoredBox(
@@ -292,9 +298,9 @@ class _StartupError extends StatelessWidget {
                   width: 96,
                 ),
                 const SizedBox(height: 24),
-                const Text(
-                  '初始化失败',
-                  style: TextStyle(
+                Text(
+                  strings.get('startup.failed'),
+                  style: const TextStyle(
                     fontSize: 18,
                     color: Color(0xFF1F2937),
                     decoration: TextDecoration.none,
@@ -311,7 +317,10 @@ class _StartupError extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                TextButton(onPressed: onRetry, child: const Text('重试')),
+                TextButton(
+                  onPressed: onRetry,
+                  child: Text(strings.get('startup.retry')),
+                ),
               ],
             ),
           ),

@@ -1,5 +1,5 @@
 name: pullread
-description: "移动端原生阅读器：克隆 Git 笔记仓库到设备，离线阅读 Markdown、Jupyter Notebook 与代码。"
+description: "Mobile offline reader: clone Git note repositories onto your device and read Markdown, Jupyter notebooks and code offline."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -29,6 +29,8 @@ environment:
 # versions available, run `flutter pub outdated`.
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
 
   git2dart: ^0.5.6

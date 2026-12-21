@@ -27,13 +27,14 @@ void main() {
     final prefs = await pumpSettings(tester);
 
     for (final title in [
-      '阅读与显示',
-      '最近阅读',
-      '外观与图标',
-      '仓库与同步',
-      '文件显示',
-      '存储与数据',
-      '关于 PullRead',
+      'Reading & Display',
+      'Recent Reading',
+      'Appearance & Icons',
+      'Repositories & Sync',
+      'Language',
+      'File Display',
+      'Storage & Data',
+      'About PullRead',
     ]) {
       expect(find.text(title), findsOneWidget);
     }
@@ -47,7 +48,7 @@ void main() {
     tester,
   ) async {
     final prefs = await pumpSettings(tester);
-    await tester.tap(find.text('阅读与显示'));
+    await tester.tap(find.text('Reading & Display'));
     await tester.pumpAndSettle();
 
     expect(find.text('正文行距'), findsOneWidget);
@@ -74,7 +75,7 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester);
-    await tester.tap(find.text('外观与图标'));
+    await tester.tap(find.text('Appearance & Icons'));
     await tester.pumpAndSettle();
 
     expect(find.text('主题'), findsWidgets);
@@ -86,7 +87,7 @@ void main() {
     tester,
   ) async {
     final prefs = await pumpSettings(tester);
-    await tester.tap(find.text('外观与图标'));
+    await tester.tap(find.text('Appearance & Icons'));
     await tester.pumpAndSettle();
 
     expect(prefs.tapFeedback, isTrue);
@@ -103,7 +104,7 @@ void main() {
 
   testWidgets('sliders persist only after the drag ends', (tester) async {
     final prefs = await pumpSettings(tester);
-    await tester.tap(find.text('阅读与显示'));
+    await tester.tap(find.text('Reading & Display'));
     await tester.pumpAndSettle();
 
     // 排版组第一个滑杆是阅读字号（5 档分档滑杆），拖动跨档才改变值
@@ -126,7 +127,7 @@ void main() {
     tester,
   ) async {
     final prefs = await pumpSettings(tester);
-    await tester.tap(find.text('仓库与同步'));
+    await tester.tap(find.text('Repositories & Sync'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'new-owner');
@@ -160,7 +161,7 @@ void main() {
 
   testWidgets('search result jumps to the matching setting', (tester) async {
     await pumpSettings(tester);
-    await tester.tap(find.byTooltip('搜索设置'));
+    await tester.tap(find.byTooltip('Search settings'));
     await tester.pumpAndSettle();
 
     expect(find.text('可直接搜索设置名或别名，例如：'), findsOneWidget);
@@ -199,7 +200,7 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('阅读与显示'));
+    await tester.tap(find.text('Reading & Display'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 

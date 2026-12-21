@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
 
-String themeModeLabel(ThemeMode mode) => switch (mode) {
-  ThemeMode.system => '跟随系统',
-  ThemeMode.light => '浅色',
-  ThemeMode.dark => '深色',
+String themeModeLabel(BuildContext context, ThemeMode mode) => switch (mode) {
+  ThemeMode.system => context.s('theme.system'),
+  ThemeMode.light => context.s('theme.light'),
+  ThemeMode.dark => context.s('theme.dark'),
 };
 
 class ThemeModeSelector extends StatelessWidget {
@@ -38,10 +39,14 @@ class ThemeModeSelector extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final entry in const [
-              (ThemeMode.system, '跟随系统', Icons.brightness_auto),
-              (ThemeMode.light, '浅色', Icons.light_mode),
-              (ThemeMode.dark, '深色', Icons.dark_mode),
+            for (final entry in [
+              (
+                ThemeMode.system,
+                context.s('theme.system'),
+                Icons.brightness_auto,
+              ),
+              (ThemeMode.light, context.s('theme.light'), Icons.light_mode),
+              (ThemeMode.dark, context.s('theme.dark'), Icons.dark_mode),
             ])
               RadioListTile<ThemeMode>(
                 value: entry.$1,
@@ -69,7 +74,10 @@ Future<void> showThemeModeSheet(BuildContext context, AppPrefs prefs) {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(padding: EdgeInsets.all(16), child: Text('主题')),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(context.s('theme.title')),
+          ),
           ThemeModeSelector(
             prefs: prefs,
             tilePadding: const EdgeInsets.symmetric(horizontal: 16),

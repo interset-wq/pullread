@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../diagnostics/app_log.dart';
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 import '../git/sync_service.dart';
 import '../local/local_folder_service.dart';
 import '../notes/note_index.dart';
@@ -478,26 +479,26 @@ class _HomePageState extends State<HomePage> {
             ? null
             : NavigationBar(
                 selectedIndex: _footerTab,
-                destinations: const [
+                destinations: [
                   NavigationDestination(
-                    icon: Icon(Icons.menu_book_outlined),
-                    selectedIcon: Icon(Icons.menu_book),
-                    label: '仓库',
+                    icon: const Icon(Icons.menu_book_outlined),
+                    selectedIcon: const Icon(Icons.menu_book),
+                    label: context.s('nav.repos'),
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.auto_stories_outlined),
-                    selectedIcon: Icon(Icons.auto_stories),
-                    label: '书架',
+                    icon: const Icon(Icons.auto_stories_outlined),
+                    selectedIcon: const Icon(Icons.auto_stories),
+                    label: context.s('nav.books'),
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.tab_outlined),
-                    selectedIcon: Icon(Icons.tab),
-                    label: '多开',
+                    icon: const Icon(Icons.tab_outlined),
+                    selectedIcon: const Icon(Icons.tab),
+                    label: context.s('nav.tabs'),
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings),
-                    label: '设置',
+                    icon: const Icon(Icons.settings_outlined),
+                    selectedIcon: const Icon(Icons.settings),
+                    label: context.s('nav.settings'),
                   ),
                 ],
                 onDestinationSelected: (index) => setState(() {
