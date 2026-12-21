@@ -24,6 +24,13 @@ Markdown, Jupyter notebooks and source code offline. The repository stays the
 single source of truth: run `pull`, the content keeps growing, and the reading
 experience stays the same.
 
+General-purpose mobile clients such as GitHub Mobile are built primarily for
+multi-factor authentication, issues and pull requests, so repository reading is
+an incidental, network-bound feature with limited Markdown rendering. PullRead
+focuses exclusively on reading repository content well: offline-first, with
+browser-grade Markdown rendering and structure-aware navigation. Issue/PR
+management and account workflows are intentionally out of scope.
+
 The body is rendered by default with the **offline WebView frontend bundled in
 the app** (markdown-it + DOMPurify + KaTeX + highlight.js, no CDN), so arbitrary
 HTML, complex tables, math and code look the way a browser renders them. Books

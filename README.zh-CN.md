@@ -24,6 +24,11 @@
 PullRead 把任意 Git 笔记仓库克隆到设备，离线阅读 Markdown、Jupyter Notebook
 和代码。仓库是唯一数据源，`pull` 一下，内容继续增长，阅读体验不变。
 
+GitHub Mobile 等通用移动应用主要围绕多因素认证、Issue 和 PR 工作流设计，仓库
+内容阅读只是附带功能，依赖网络且 Markdown 渲染能力有限。PullRead 专注把仓库
+内容阅读做好：离线优先、浏览器级 Markdown 渲染与贴合仓库结构的导航；Issue/PR
+处理和账号工作流不在范围内。
+
 界面默认英文，可在「设置 → 语言」切换为简体中文或跟随系统。
 
 正文默认由**随包内置的 WebView 前端**渲染（markdown-it + DOMPurify + KaTeX +

@@ -5,7 +5,14 @@ document: update the checkboxes and dates as work lands.
 
 ## Vision
 
-PullRead should be the best mobile reader for Git-backed Markdown knowledge bases:
+PullRead should be the best mobile reader for Git-backed Markdown knowledge bases.
+**Product gap:** general-purpose mobile clients such as GitHub Mobile are designed
+primarily around multi-factor authentication, issues and pull requests; repository
+content reading is incidental, heavily network-dependent and has limited Markdown
+rendering. PullRead targets that gap with offline-first cloning/sync, browser-grade
+Markdown/HTML rendering, and dedicated note/docs/ebook/code reading workflows.
+Issue/PR management, account MFA and social workflows are intentionally out of
+scope.
 
 - **One rendering stack**: offline WebView frontend is the only Markdown renderer.
   Markdown rendering by hand-written Flutter widgets is too fragile and is being
