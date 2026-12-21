@@ -192,28 +192,38 @@ repositories that clearly look like books or docs sites, and Tabs is
 intentionally a browser-style multi-open view over Repositories. Keep the
 four-tab layout and refine boundaries within the existing ebook work:
 
-- [ ] **Repositories** remains the primary home for cloned repositories and
+- [x] **Repositories** remains the primary home for cloned repositories and
       local mirrors: repository management, pull/sync, update inbox, file-tree
       browsing, source-code viewing, note reading and general reading entries
       (continue/recent reading, starred, tags, global search). Do not strip
       those entry points out of this tab for non-book repositories.
-- [ ] **Bookshelf** is a scoped enhancement, not a second generic home: it
+- [x] **Bookshelf** is a scoped enhancement, not a second generic home: it
       aggregates detected repo-as-book candidates and user-created ebook
       collections with shelf UX (covers, reading progress, resume, filters,
       metadata). It complements Repositories, links back to the source
       repository, and must never be required to use ordinary note or
       source-code repositories.
-- [ ] **Tabs** keeps its intentional browser-style model: one tab per opened
+- [x] **Tabs** keeps its intentional browser-style model: one tab per opened
       repository with its own navigation stack, plus new-tab, overview,
       switching, closing and an explicit exit back to the previous bottom tab.
       Polish discoverability, empty state and session preservation instead of
       reducing it to a library or changing the navigation structure.
-- [ ] Where books/reading surfaces appear in both Repositories and Bookshelf,
+- [x] Where books/reading surfaces appear in both Repositories and Bookshelf,
       make the distinction explicit in placement and labels and cross-link them
       rather than moving general note features into the shelf.
-- [ ] Add navigation/widget tests for tab switching, browser-style tab sessions
+- [x] Add navigation/widget tests for tab switching, browser-style tab sessions
       (open/switch/close/exit with per-tab state), bookshelf-as-enhancement
       discovery/add flow, empty states and English/Chinese tab labels.
+
+Implemented boundaries: Repositories (`home_page.dart` + `repo_page.dart`) keeps
+repository management, file-tree browsing, note reading and general reading
+entries; Bookshelf (`books_home_page.dart`) aggregates detected/user books with
+cross-links to their source repository; Tabs (`reader_tabs_page.dart`) hosts
+browser-style sessions with an overview, live tab switching/closing, stable
+per-tab navigation stacks and an explicit exit affordance. Covered by
+`reader_tabs_test.dart`, `reader_tabs_ui_test.dart`,
+`bookshelf_discovery_ui_test.dart`, `bookshelf_redesign_ui_test.dart` and
+`i18n_test.dart`.
 
 ### 4.1 Repo-as-book detection and onboarding
 

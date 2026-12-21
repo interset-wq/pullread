@@ -6,13 +6,14 @@ import 'reader_tab_controller.dart';
 import '../../i18n/app_strings.dart';
 import '../repo_page.dart';
 
-/// 仓库级标签多开：一个标签 = 一个仓库，承载完整功能的仓库页。
+/// Repository-level multi-open tabs: one tab = one repository with a full
+/// [RepoPage].
 ///
-/// 作为首页底部导航的一级 tab（[embedded] 为 true 时不自带
-/// Scaffold/AppBar）。标签会话由全局 [ReaderTabController] 持有：
-/// 每个标签是一间完整的 [RepoPage]（目录树、搜索、pull 等全部功能），
-/// 懒加载并由 [IndexedStack] 保活，各标签状态互不影响；同一仓库
-/// 不重复开标签。会话在内存中，不落盘。
+/// Used as a first-level bottom-navigation tab ([embedded] true omits the
+/// Scaffold/AppBar). Tab sessions live in the global [ReaderTabController]:
+/// each tab is a complete [RepoPage] (file tree, search, pull, ...), lazily
+/// built and kept alive by [IndexedStack] so each tab keeps its own state.
+/// The same repository may be opened in several tabs. Sessions are in-memory.
 class ReaderTabsPage extends StatefulWidget {
   const ReaderTabsPage({
     required this.sources,
@@ -20,10 +21,10 @@ class ReaderTabsPage extends StatefulWidget {
     super.key,
   });
 
-  /// 可供新建标签的来源根（仓库 + 本地镜像）。
+  /// Source roots available for new tabs (repositories + local mirrors).
   final List<Directory> sources;
 
-  /// 嵌入底部导航时为 true：不创建 Scaffold/AppBar。
+  /// True when embedded in bottom navigation: do not create Scaffold/AppBar.
   final bool embedded;
 
   @override
@@ -33,7 +34,7 @@ class ReaderTabsPage extends StatefulWidget {
 class _ReaderTabsPageState extends State<ReaderTabsPage> {
   final ReaderTabController _controller = ReaderTabController.instance;
 
-  /// 已构建标签的页面缓存：懒加载 + 保活（键为稳定的标签 id）。
+  /// Built tab panes: lazy + kept alive, keyed by stable tab id.
   final Map<int, Widget> _panes = {};
 
   @override
@@ -60,9 +61,10 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
 
   Widget _paneFor(int id, String repoRoot) {
     return _panes.putIfAbsent(id, () {
-      // 每标签独立 Navigator：在仓库页里继续打开的笔记推进本标签
-      // 内部，标签栏始终可见，可在任意深度切换/新建标签。Key 绑定稳定
-      // id，关闭中间标签时其他标签的导航栈不会串位。
+      // Each tab owns a Navigator so opening notes from the repository page
+      // pushes inside that tab while the tab strip stays reachable at any
+      // depth. The key is the stable tab id, so closing a middle tab does not
+      // shift another tab's navigation stack.
       return KeyedSubtree(
         key: ValueKey<int>(id),
         child: Navigator(
@@ -76,25 +78,25 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
 
   Future<void> _showOverview() async {
     if (_controller.tabs.isEmpty) return;
-    final action = await Navigator.push<_OverviewAction>(
+    final result = await Navigator.push<Object>(
       context,
-      MaterialPageRoute<_OverviewAction>(
-        builder: (_) => const _TabOverviewPage(),
-      ),
+      MaterialPageRoute<Object>(builder: (_) => const _TabOverviewPage()),
     );
-    // 从总览返回后清掉已关闭标签的缓存页面（按稳定 id 清理）
+    // Drop cached panes of closed tabs after returning from the overview.
     _prunePanes();
     if (!mounted) return;
     setState(() {});
-    if (action == _OverviewAction.add) {
+    if (result is int) {
+      _controller.select(result);
+    } else if (result == _OverviewAction.add) {
       await _addTab();
-    } else if (action == _OverviewAction.exit) {
+    } else if (result == _OverviewAction.exit) {
       _controller.requestExit();
     }
   }
 
   Future<void> _addTab() async {
-    // 同仓库允许多开：所有来源都可再次选择。
+    // The same repository can be opened again: list every source each time.
     if (widget.sources.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.s('tabs.noSources'))));
@@ -133,12 +135,12 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
   Widget _buildBody() {
     final tabs = _controller.tabs;
     final active = _controller.activeIndex;
-    // 没有标签时直接进入 Edge 式标签总览：＋ 新建、🏠 回首页。
+    // With no tabs, show an Edge-style tab overview: + to add, home to exit.
     if (tabs.isEmpty) {
       return SafeArea(
         child: Stack(
           children: [
-            _TabOverviewGrid(onAction: _onOverviewAction),
+            _TabOverviewGrid(onAdd: _addTab),
             Positioned(
               top: 8,
               right: 8,
@@ -161,8 +163,8 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
               _paneFor(_controller.tabIds[i], tabs[i]),
           ],
         ),
-        // 常驻 FAB：无论在标签内浏览到哪一层，都能一键进入标签
-        // 总览（切换 / 新建标签），类似 Edge 的方框按钮。
+        // Persistent FAB: open the tab overview (switch / add tabs) from any
+        // navigation depth, like Edge's tab-square button.
         Positioned(
           right: 16,
           bottom: 24,
@@ -175,14 +177,6 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
         ),
       ],
     );
-  }
-
-  void _onOverviewAction(_OverviewAction action) {
-    if (action == _OverviewAction.add) {
-      _addTab();
-    } else if (action == _OverviewAction.exit) {
-      _controller.requestExit();
-    }
   }
 
   @override
@@ -200,7 +194,7 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
               ),
             ],
           ),
-          body: _TabOverviewGrid(onAction: _onOverviewAction),
+          body: _TabOverviewGrid(onAdd: _addTab),
         );
       }
       return _buildBody();
@@ -212,7 +206,7 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
   }
 }
 
-/// Edge 风格的「方框 + 数字」按钮：点击进入标签总览。
+/// Edge-style square + count button that opens the tab overview.
 class _TabCountBadge extends StatelessWidget {
   const _TabCountBadge({required this.count});
 
@@ -239,89 +233,103 @@ class _TabCountBadge extends StatelessWidget {
   }
 }
 
-/// 标签总览：网格卡片展示所有已打开的仓库标签，点卡片切换，
-/// 卡片右上角 ✕ 关闭，末尾的「＋」卡片新建。
+/// Tab overview: a grid of open repository tabs; tap a card to switch,
+/// tap its close button to close it, or use the trailing + card to add one.
 class _TabOverviewPage extends StatelessWidget {
   const _TabOverviewPage();
 
   @override
   Widget build(BuildContext context) {
     final controller = ReaderTabController.instance;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          context.s('tabs.allTitle', args: {'count': controller.tabs.length}),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(
+          title: Text(
+            context.s('tabs.allTitle', args: {'count': controller.tabs.length}),
+          ),
+          actions: [
+            IconButton(
+              tooltip: context.s('tabs.new'),
+              icon: const Icon(Icons.add),
+              onPressed: () => Navigator.pop(context, _OverviewAction.add),
+            ),
+            IconButton(
+              tooltip: context.s('tabs.exit'),
+              icon: const Icon(Icons.home_outlined),
+              onPressed: () => Navigator.pop(context, _OverviewAction.exit),
+            ),
+          ],
         ),
-        actions: [
-          IconButton(
-            tooltip: context.s('tabs.new'),
-            icon: const Icon(Icons.add),
-            onPressed: () => Navigator.pop(context, _OverviewAction.add),
-          ),
-          IconButton(
-            tooltip: context.s('tabs.exit'),
-            icon: const Icon(Icons.home_outlined),
-            onPressed: () => Navigator.pop(context, _OverviewAction.exit),
-          ),
-        ],
-      ),
-      body: _TabOverviewGrid(
-        onAction: (action) => Navigator.pop(context, action),
+        body: _TabOverviewGrid(
+          onAdd: () => Navigator.pop(context, _OverviewAction.add),
+          onSelect: (index) => Navigator.pop(context, index),
+        ),
       ),
     );
   }
 }
 
-enum _OverviewAction { select, add, exit }
+enum _OverviewAction { add, exit }
 
-/// 标签总览网格：所有已打开仓库标签的卡片 + 末尾「＋」新建卡片。
-/// 空态（没有标签）与总览页共用，动作通过 [onAction] 上报。
+/// Tab overview grid: cards for every open repository tab plus a trailing
+/// new-tab card. Shared by the empty state and overview; listens to the
+/// controller so closing a tab updates the grid immediately.
 class _TabOverviewGrid extends StatelessWidget {
-  const _TabOverviewGrid({required this.onAction});
+  const _TabOverviewGrid({required this.onAdd, this.onSelect});
 
-  final ValueChanged<_OverviewAction> onAction;
+  final VoidCallback onAdd;
+
+  /// Reports the tapped tab index; null in the empty state (no cards).
+  final ValueChanged<int>? onSelect;
 
   @override
   Widget build(BuildContext context) {
     final controller = ReaderTabController.instance;
-    return GridView.builder(
-      padding: const EdgeInsets.all(12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.86,
-      ),
-      itemCount: controller.tabs.length + 1,
-      itemBuilder: (context, i) {
-        if (i == controller.tabs.length) {
-          return _NewTabCard(onTap: () => onAction(_OverviewAction.add));
-        }
-        final repoRoot = controller.tabs[i];
-        final name = repoRoot
-            .split(RegExp(r'[\\/]'))
-            .lastWhere((segment) => segment.isNotEmpty);
-        // 同仓库多开时按出现顺序加序号，便于区分各实例
-        final duplicates = controller.tabs
-            .asMap()
-            .entries
-            .where((entry) => entry.value == repoRoot)
-            .toList();
-        final displayName = duplicates.length > 1
-            ? '$name #${duplicates.indexWhere((entry) => entry.key == i) + 1}'
-            : name;
-        return _TabCard(
-          name: displayName,
-          selected: i == controller.activeIndex,
-          onTap: () => onAction(_OverviewAction.select),
-          onClose: () => controller.close(i),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final tabs = controller.tabs;
+        return GridView.builder(
+          padding: const EdgeInsets.all(12),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.86,
+          ),
+          itemCount: tabs.length + 1,
+          itemBuilder: (context, i) {
+            if (i == tabs.length) {
+              return _NewTabCard(onTap: onAdd);
+            }
+            final repoRoot = tabs[i];
+            final name = repoRoot
+                .split(RegExp(r'[\\/]'))
+                .lastWhere((segment) => segment.isNotEmpty);
+            // Number duplicate tabs in opening order to tell instances apart.
+            final duplicates = tabs
+                .asMap()
+                .entries
+                .where((entry) => entry.value == repoRoot)
+                .toList();
+            final displayName = duplicates.length > 1
+                ? '$name #${duplicates.indexWhere((entry) => entry.key == i) + 1}'
+                : name;
+            return _TabCard(
+              name: displayName,
+              selected: i == controller.activeIndex,
+              onTap: () => onSelect?.call(i),
+              onClose: () => controller.close(i),
+            );
+          },
         );
       },
     );
   }
 }
 
-/// 总览页的单张标签卡片。
+/// A single tab card in the overview grid.
 class _TabCard extends StatelessWidget {
   const _TabCard({
     required this.name,
@@ -389,7 +397,7 @@ class _TabCard extends StatelessWidget {
   }
 }
 
-/// 总览页末尾的「新建标签」卡片。
+/// Trailing "new tab" card in the overview grid.
 class _NewTabCard extends StatelessWidget {
   const _NewTabCard({required this.onTap});
 
