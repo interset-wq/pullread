@@ -358,6 +358,7 @@ void main() {
 
     Future<(LocalReaderServer, BookSite)> startSite({
       bool obsidianCompat = false,
+      Map<String, String> ui = const {},
     }) async {
       final site = BookSite.fromOutline(
         outline: const BookOutline(
@@ -377,6 +378,7 @@ void main() {
         repoRoot: bookRepo.path,
         site: site,
         obsidianCompat: obsidianCompat,
+        ui: ui,
       );
       return (bookServer, site);
     }
@@ -551,6 +553,144 @@ void main() {
         );
         final emptyJson = jsonDecode(emptyRes.body) as Map<String, dynamic>;
         expect(emptyJson['results'], isEmpty);
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('site 返回本地化标签、章节文件缺失时返回结构化占位', () async {
+      final (bookServer, _) = await startSite(
+        ui: const {'loadingChapter': 'Loading chapter…', 'retry': 'Retry'},
+      );
+      try {
+        final siteRes = await _get(Uri.parse('${bookServer.origin}/api/site'));
+        final siteJson = jsonDecode(siteRes.body) as Map<String, dynamic>;
+        expect(siteJson['homeTargetPath'], 'README.md');
+        expect(siteJson['ui'], {
+          'loadingChapter': 'Loading chapter…',
+          'retry': 'Retry',
+        });
+
+        await File(p.join(bookRepo.path, 'docs', 'ch2.mdx')).delete();
+        final missingRes = await _get(
+          Uri.parse('${bookServer.origin}/api/page?path=docs/ch2.mdx'),
+        );
+        expect(missingRes.status, HttpStatus.ok);
+        final missing = jsonDecode(missingRes.body) as Map<String, dynamic>;
+        expect(missing['missing'], isTrue);
+        expect(missing['path'], 'docs/ch2.mdx');
+        expect(missing['markdown'], '');
+        expect((missing['prev'] as Map)['path'], 'docs/ch1.md');
+        expect(missing['next'], isNull);
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('全书检索给出首个命中位置比例，供跨章跳转', () async {
+      final (bookServer, _) = await startSite();
+      try {
+        final res = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/search?q='
+            '${Uri.encodeComponent('关键词')}',
+          ),
+        );
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final results = json['results'] as List<dynamic>;
+        final first = results.first as Map<String, dynamic>;
+        final fraction = first['hitFraction'] as num;
+        expect(fraction, greaterThan(0));
+        expect(fraction, lessThan(1));
+
+        final titleRes = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/search?q='
+            '${Uri.encodeComponent('第二章')}',
+          ),
+        );
+        final titleJson = jsonDecode(titleRes.body) as Map<String, dynamic>;
+        final titleHit =
+            (titleJson['results'] as List<dynamic>).first
+                as Map<String, dynamic>;
+        expect(titleHit['route'], 'docs/ch2');
+        if ((titleHit['count'] as int) > 0) {
+          expect(titleHit['hitFraction'], isA<num>());
+        }
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('notebook 章节按 Markdown 转换后返回', () async {
+      await File(p.join(bookRepo.path, 'docs', 'nb.ipynb')).writeAsString(
+        jsonEncode({
+          'cells': [
+            {
+              'cell_type': 'markdown',
+              'source': ['# Notebook 章节\n', r'公式 $a^2+b^2$'],
+            },
+            {
+              'cell_type': 'code',
+              'source': ['print(1)'],
+              'outputs': [
+                {
+                  'output_type': 'stream',
+                  'text': ['1\n'],
+                },
+              ],
+            },
+          ],
+          'metadata': {
+            'language_info': {'name': 'python'},
+          },
+          'nbformat': 4,
+        }),
+      );
+      final site = BookSite.fromOutline(
+        outline: const BookOutline(
+          rootPath: '',
+          title: '测试书站',
+          source: BookOutlineSource.summary,
+          chapters: [BookChapter(title: 'Notebook', path: 'docs/nb.ipynb')],
+        ),
+      );
+      final bookServer = await LocalReaderServer.startBook(
+        repoRoot: bookRepo.path,
+        site: site,
+      );
+      try {
+        final res = await _get(
+          Uri.parse('${bookServer.origin}/api/page?path=docs/nb.ipynb'),
+        );
+        expect(res.status, HttpStatus.ok);
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final markdown = json['markdown'] as String;
+        expect(markdown, contains('# Notebook 章节'));
+        expect(markdown, contains('```python\nprint(1)\n```'));
+        expect(markdown, contains('```\n1\n```'));
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('Pages 模式资源包含预加载、目录定位、缺失占位与搜索跳转', () async {
+      final (bookServer, _) = await startSite();
+      try {
+        final script = await _get(
+          Uri.parse('${bookServer.origin}/reader/reader.js'),
+        );
+        expect(script.body, contains('function preloadNextChapter'));
+        expect(script.body, contains('function ensureActiveTocVisible'));
+        expect(script.body, contains('renderMissingChapter'));
+        expect(script.body, contains('pendingFindQuery'));
+        expect(script.body, contains("ready.search = searchQuery"));
+        final css = await _get(
+          Uri.parse('${bookServer.origin}/reader/reader.css'),
+        );
+        expect(css.body, contains('.book-missing'));
+        expect(css.body, contains('.book-page-loading'));
+        expect(css.body, contains('@keyframes pullread-loading'));
       } finally {
         await bookServer.close();
       }

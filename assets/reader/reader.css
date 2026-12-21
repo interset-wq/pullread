@@ -779,8 +779,39 @@ mark.annotation-hit.color-pink {
   font-size: 0.95em;
 }
 
+.loading::after {
+  content: "";
+  display: block;
+  width: 148px;
+  height: 4px;
+  margin: 14px auto 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    var(--border) 50%,
+    var(--surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: pullread-loading 1.2s linear infinite;
+}
+
+@keyframes pullread-loading {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 .loading[hidden] {
   display: none;
+}
+
+.book-page-loading {
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
 }
 
 .error {
@@ -963,6 +994,11 @@ body.book-sidebar-open {
   color: var(--link);
 }
 
+.book-toc-item.active {
+  box-shadow: inset 3px 0 0 var(--link);
+  font-weight: 600;
+}
+
 .book-search-hit {
   min-height: 44px;
   padding: 8px;
@@ -1114,6 +1150,65 @@ body.book-sidebar-open {
   color: var(--link);
   font-size: 13.5px;
   font-weight: 600;
+}
+
+/* Missing / unknown chapter placeholder in Pages mode */
+.book-missing {
+  margin: 10vh auto 0;
+  max-width: 560px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.book-missing-title {
+  margin: 0 0 8px;
+  font-size: 1.2em;
+  line-height: 1.4;
+}
+
+.book-missing-body {
+  margin: 0 0 8px;
+  color: var(--muted);
+  line-height: 1.65;
+  text-indent: 0;
+}
+
+.book-missing-path {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82em;
+  overflow-wrap: anywhere;
+  text-indent: 0;
+}
+
+.book-missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.book-missing-action {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.book-missing-action:hover {
+  border-color: var(--link);
+  color: var(--link);
 }
 
 /* Mermaid 图表：成功后隐藏源码块，失败/加载中仍显示带提示条的源码。 */

@@ -58,17 +58,19 @@ extension _WebReaderPageChrome on _WebReaderPageState {
   }
 
   Future<void> _showToc() async {
+    final strings = context.s;
     if (_toc.isEmpty) {
-      _hint('这篇文档没有标题');
+      _hint(strings('reader.noHeadings'));
       return;
     }
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) {
-        final theme = Theme.of(context);
-        final height = MediaQuery.sizeOf(context).height * 0.72;
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final sheetStrings = sheetContext.s;
+        final height = MediaQuery.sizeOf(sheetContext).height * 0.72;
         return SafeArea(
           child: SizedBox(
             height: height,
@@ -78,7 +80,10 @@ extension _WebReaderPageChrome on _WebReaderPageState {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: Text(
-                    '目录 · ${_toc.length} 项',
+                    sheetStrings(
+                      'reader.tocTitle',
+                      args: {'count': _toc.length},
+                    ),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -95,7 +100,9 @@ extension _WebReaderPageChrome on _WebReaderPageState {
                           right: 16,
                         ),
                         title: Text(
-                          item.text.isEmpty ? '未命名标题' : item.text,
+                          item.text.isEmpty
+                              ? sheetStrings('reader.untitledHeading')
+                              : item.text,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -129,6 +136,10 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_evaluate('window.reader && window.reader.toggleSidebar()'));
       case 'bookSearch':
         unawaited(_evaluate('window.reader && window.reader.openSearch()'));
+      case 'appearance':
+        unawaited(_showAppearanceSheet());
+      case 'precacheImages':
+        unawaited(_precacheBookImages());
       case 'find':
         _toggleFind();
       case 'star':
@@ -166,6 +177,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
 
   List<PopupMenuEntry<String>> _menuItems(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     final detailStyle = TextStyle(
       fontSize: 12.5,
       color: theme.colorScheme.onSurfaceVariant,
@@ -199,57 +211,96 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         ],
       ),
     );
+    final bookmarkCount = _bookMode
+        ? _bookBookmarkCount
+        : _noteBookmarks.length;
+    final annotationCount = _bookMode
+        ? _bookAnnotationCount
+        : _noteAnnotationCount;
     return [
-      header('阅读'),
+      header(strings('reader.sectionReading')),
       if (_bookMode) ...[
-        tile('bookToc', Icons.library_books_outlined, '书目录'),
-        tile('bookSearch', Icons.manage_search, '全书搜索'),
+        tile(
+          'bookToc',
+          Icons.library_books_outlined,
+          strings('reader.bookToc'),
+        ),
+        tile('bookSearch', Icons.manage_search, strings('reader.bookSearch')),
       ],
-      tile('find', Icons.search, '查找'),
+      tile(
+        'appearance',
+        Icons.brightness_6_outlined,
+        strings('reader.appearance'),
+      ),
+      tile('find', Icons.search, strings('reader.find')),
       tile(
         'star',
         _starred ? Icons.star_rounded : Icons.star_outline_rounded,
-        _starred ? '取消收藏' : '收藏',
+        _starred ? strings('reader.unstar') : strings('reader.star'),
       ),
-      tile('raw', Icons.code, '原文源码'),
+      tile('raw', Icons.code, strings('reader.rawSource')),
       tile(
         'font',
         Icons.format_size,
-        '字号',
+        strings('reader.fontSize'),
         detail: '${AppPrefs.instance?.readingFontSize.round() ?? 16} dp',
       ),
       tile(
         'typography',
         Icons.text_format,
-        '排版',
+        strings('reader.typography'),
         detail: ReaderFontFamily.label(_resolvedTypography().fontFamily),
       ),
-      header('导航'),
-      tile('top', Icons.vertical_align_top, '从头读'),
-      tile('dir', Icons.folder_outlined, '所在目录'),
-      header('书签'),
-      tile('bookmark', Icons.bookmark_add_outlined, '在此处加书签'),
+      header(strings('reader.sectionNavigation')),
+      tile('top', Icons.vertical_align_top, strings('reader.top')),
+      tile('dir', Icons.folder_outlined, strings('reader.openFolder')),
+      header(strings('reader.sectionBookmarks')),
+      tile(
+        'bookmark',
+        Icons.bookmark_add_outlined,
+        strings('reader.addBookmark'),
+      ),
       tile(
         'bookmarks',
         Icons.bookmark_outline,
-        '书签列表',
-        detail: '${_noteBookmarks.length}',
+        strings('reader.bookmarkList'),
+        detail: '$bookmarkCount',
       ),
-      header('批注'),
+      header(strings('reader.sectionAnnotations')),
       tile(
         'annotations',
         Icons.highlight_alt,
-        '本文批注',
-        detail: '$_noteAnnotationCount',
+        _bookMode
+            ? strings('reader.annotations')
+            : strings('reader.noteAnnotations'),
+        detail: '$annotationCount',
       ),
-      header('导出与分享'),
-      tile('copy', Icons.copy_outlined, '复制全文', detail: 'MD / 纯文本'),
-      if (_isLocalMirrorMd) tile('edit', Icons.edit_outlined, '编辑'),
-      tile('card', Icons.ios_share_outlined, '分享卡片'),
-      header('渲染'),
-      if (!_bookMode) tile('native', Icons.memory, '原生渲染', detail: '分屏 / 回退'),
-      tile('reload', Icons.refresh, '重新加载'),
-      tile('close', Icons.arrow_back, '返回'),
+      header(strings('reader.sectionExport')),
+      tile(
+        'copy',
+        Icons.copy_outlined,
+        strings('reader.copyFull'),
+        detail: 'MD / Text',
+      ),
+      if (_isLocalMirrorMd)
+        tile('edit', Icons.edit_outlined, strings('reader.edit')),
+      tile('card', Icons.ios_share_outlined, strings('reader.shareCard')),
+      header(strings('reader.sectionRendering')),
+      if (_bookMode)
+        tile(
+          'precacheImages',
+          Icons.download_for_offline_outlined,
+          strings('reader.preCacheImages'),
+        ),
+      if (!_bookMode)
+        tile(
+          'native',
+          Icons.memory,
+          strings('reader.nativeRender'),
+          detail: strings('reader.webRender'),
+        ),
+      tile('reload', Icons.refresh, strings('reader.reload')),
+      tile('close', Icons.arrow_back, strings('reader.back')),
     ];
   }
 }

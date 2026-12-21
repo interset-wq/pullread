@@ -12,6 +12,7 @@ Future<void> showImagePrefetchDialog(
   required String repoRoot,
   required bool useDefaults,
   required List<String> customRules,
+  Set<String>? onlyPaths,
 }) {
   return showDialog<void>(
     context: context,
@@ -19,6 +20,7 @@ Future<void> showImagePrefetchDialog(
       repoRoot: repoRoot,
       useDefaults: useDefaults,
       customRules: customRules,
+      onlyPaths: onlyPaths,
     ),
   );
 }
@@ -28,12 +30,16 @@ class ImagePrefetchDialog extends StatefulWidget {
     required this.repoRoot,
     required this.useDefaults,
     required this.customRules,
+    this.onlyPaths,
     super.key,
   });
 
   final String repoRoot;
   final bool useDefaults;
   final List<String> customRules;
+
+  /// When set, only these repository-relative chapter paths are scanned.
+  final Set<String>? onlyPaths;
 
   @override
   State<ImagePrefetchDialog> createState() => _ImagePrefetchDialogState();
@@ -77,6 +83,7 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
         widget.repoRoot,
         useDefaults: widget.useDefaults,
         customRules: widget.customRules,
+        onlyPaths: widget.onlyPaths,
       );
       if (_disposed || !mounted) return;
       setState(() {

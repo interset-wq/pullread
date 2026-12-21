@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../books/book_site.dart';
+import '../../notes/ipynb.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
 import '../../notes/obsidian_syntax.dart';
@@ -37,7 +38,8 @@ class LocalReaderServer {
     this._repoRoot,
     this._document,
     this._site,
-    this._obsidianCompat, {
+    this._obsidianCompat,
+    this._siteUi, {
     required String noteRelativePath,
   }) : _noteRelativePath = noteRelativePath,
        _noteDir = p.url.dirname(noteRelativePath) == '.'
@@ -50,6 +52,7 @@ class LocalReaderServer {
   final _WebDocument? _document;
   final BookSite? _site;
   final bool _obsidianCompat;
+  final Map<String, String> _siteUi;
   final String _noteRelativePath;
   final String _noteDir;
 
@@ -184,12 +187,14 @@ class LocalReaderServer {
     required String repoRoot,
     required BookSite site,
     bool obsidianCompat = false,
+    Map<String, String> ui = const {},
   }) async {
     return _bind(
       repoRoot: repoRoot,
       site: site,
       noteRelativePath: site.initialPath,
       obsidianCompat: obsidianCompat,
+      siteUi: ui,
     );
   }
 
@@ -199,6 +204,7 @@ class LocalReaderServer {
     _WebDocument? document,
     BookSite? site,
     bool obsidianCompat = false,
+    Map<String, String> siteUi = const {},
   }) async {
     final token = _randomToken();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -215,6 +221,7 @@ class LocalReaderServer {
       document,
       site,
       obsidianCompat,
+      Map<String, String>.unmodifiable(siteUi),
       noteRelativePath: noteRelativePath.replaceAll('\\', '/'),
     );
     server.listen(
@@ -334,10 +341,12 @@ class LocalReaderServer {
       'homepageRoute': site.homepageRoute,
       'numbering': site.numbering,
       'initialPath': site.initialPath,
+      'homeTargetPath': site.homeTargetPath,
       'aliases': site.aliases,
       'repoBaseUrl': repoBase,
       'bookBaseUrl': bookBase,
       'pages': [for (final page in site.pages) page.toJson()],
+      if (_siteUi.isNotEmpty) 'ui': _siteUi,
     });
   }
 
@@ -360,10 +369,6 @@ class LocalReaderServer {
       return;
     }
     final text = await _readBookText(page);
-    if (text == null) {
-      await _plain(request, HttpStatus.notFound, 'Page not found');
-      return;
-    }
     final index = site.pages.indexOf(page);
     final previous = index > 0 ? site.pages[index - 1] : null;
     final next = index >= 0 && index < site.pages.length - 1
@@ -376,6 +381,29 @@ class LocalReaderServer {
     final noteBase = encodedDir.isEmpty ? repoBase : '$repoBase$encodedDir/';
     final encodedRoot = _encodePath(site.contentBasePath);
     final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
+    if (text == null) {
+      // The chapter is still part of the book list (for example a file was
+      // deleted by a pull). Return a structured placeholder instead of a
+      // bare 404 so Pages mode can show recovery actions and keep progress.
+      await _json(request, {
+        'mode': 'book',
+        'missing': true,
+        'markdown': '',
+        'title': page.title,
+        'meta': const <String, Object?>{},
+        'chapterTitle': page.title,
+        'path': page.path,
+        'route': page.route,
+        'index': index,
+        'prev': previous?.toJson(),
+        'next': next?.toJson(),
+        'noteBaseUrl': noteBase,
+        'repoBaseUrl': repoBase,
+        'bookBaseUrl': bookBase,
+        'homePath': site.homePath,
+      });
+      return;
+    }
     await _json(request, {
       'mode': 'book',
       'markdown': text.markdown,
@@ -424,11 +452,16 @@ class LocalReaderServer {
       }
       final titleHit = page.title.toLowerCase().contains(needle);
       if (count == 0 && !titleHit) continue;
+      final firstHit = count == 0 ? -1 : lower.indexOf(needle);
       results.add({
         'path': page.path,
         'route': page.route,
         'title': page.title,
         'count': count,
+        if (firstHit >= 0)
+          'hitFraction': markdown.isEmpty
+              ? 0.0
+              : (firstHit / markdown.length).clamp(0.0, 1.0),
         'snippet': count == 0 ? '' : _searchSnippet(markdown, needle),
       });
     }
@@ -466,12 +499,17 @@ class LocalReaderServer {
     }
     try {
       String raw = decodeTextBytes(await file.readAsBytes());
-      final frontMatter = FrontMatter.parse(raw);
-      var body = frontMatter.body;
+      final isNotebook = page.path.toLowerCase().endsWith('.ipynb');
+      final frontMatter = isNotebook
+          ? const FrontMatter(body: '')
+          : FrontMatter.parse(raw);
+      var body = isNotebook
+          ? IpynbConverter.toMarkdown(raw, includeImages: false)
+          : frontMatter.body;
       if (page.path.toLowerCase().endsWith('.mdx')) {
         body = stripMdxModuleSyntax(body);
       }
-      if (_obsidianCompat) {
+      if (_obsidianCompat && !isNotebook) {
         body = transformObsidianSyntax(body);
       }
       final text = _CachedBookText(

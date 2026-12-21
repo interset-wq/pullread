@@ -88,6 +88,8 @@
   var swipeStartX = null;
   var swipeStartY = null;
   var firstBookPage = true;
+  var pageCache = Object.create(null);
+  var pendingFindQuery = '';
 
   /* Mermaid：按需加载 vendor/mermaid.min.js，渲染失败或未加载时保留源码。 */
   var docRenderSeq = 0;
@@ -106,11 +108,33 @@
     }
   }
 
+  function uiLabel(key, fallback) {
+    try {
+      if (site && site.ui && typeof site.ui[key] === 'string' && site.ui[key]) {
+        return site.ui[key];
+      }
+    } catch (e) {
+      /* ignore unavailable site labels */
+    }
+    return fallback;
+  }
+
+  function uiFormat(key, fallback, params) {
+    var text = uiLabel(key, fallback);
+    if (params) {
+      Object.keys(params).forEach(function (name) {
+        text = text.split('{' + name + '}').join(String(params[name]));
+      });
+    }
+    return text;
+  }
+
   function fail(message) {
     if (loading) loading.hidden = true;
     if (errorBox) {
       errorBox.hidden = false;
-      errorBox.textContent = '渲染失败\n\n' + message;
+      errorBox.textContent =
+        uiLabel('renderFailed', '渲染失败') + '\n\n' + message;
     }
     post({ type: 'error', message: String(message) });
   }
@@ -2129,12 +2153,16 @@
     var titleBox = el('div', 'book-sidebar-title');
     titleBox.appendChild(el('div', 'book-sidebar-name', site.title || ''));
     titleBox.appendChild(
-      el('div', 'book-sidebar-meta', bookPages.length + ' 页')
+      el(
+        'div',
+        'book-sidebar-meta',
+        uiFormat('bookPages', '{count} 页', { count: bookPages.length })
+      )
     );
     head.appendChild(titleBox);
     var close = el('button', 'book-sidebar-close', '×');
     close.type = 'button';
-    close.setAttribute('aria-label', '关闭目录');
+    close.setAttribute('aria-label', uiLabel('closeContents', '关闭目录'));
     close.addEventListener('click', closeSidebar);
     head.appendChild(close);
     sidebar.appendChild(head);
@@ -2142,13 +2170,13 @@
     var searchBox = el('div', 'book-search');
     var input = document.createElement('input');
     input.type = 'search';
-    input.placeholder = '搜索全书';
-    input.setAttribute('aria-label', '搜索全书');
+    input.placeholder = uiLabel('searchPlaceholder', '搜索全书');
+    input.setAttribute('aria-label', uiLabel('searchPlaceholder', '搜索全书'));
     input.autocomplete = 'off';
     var status = el('div', 'book-search-status');
     status.hidden = true;
     var results = el('nav', 'book-search-results');
-    results.setAttribute('aria-label', '搜索结果');
+    results.setAttribute('aria-label', uiLabel('searchResultsLabel', '搜索结果'));
     results.hidden = true;
     searchBox.appendChild(input);
     searchBox.appendChild(status);
@@ -2156,7 +2184,7 @@
     sidebar.appendChild(searchBox);
 
     var toc = el('nav', 'book-toc');
-    toc.setAttribute('aria-label', '书目录');
+    toc.setAttribute('aria-label', uiLabel('tocLabel', '书目录'));
     bookPages.forEach(function (page) {
       var link = el('a', 'book-toc-item');
       link.href = routeHash(page.route || '', '');
@@ -2204,7 +2232,7 @@
     results.hidden = false;
     results.innerHTML = '';
     status.hidden = false;
-    status.textContent = '搜索中…';
+    status.textContent = uiLabel('searching', '搜索中…');
     var url = new URL('../api/search', location.href);
     url.searchParams.set('q', query);
     fetch(url.toString(), { cache: 'no-store' })
@@ -2216,8 +2244,8 @@
         if (seq !== searchSeq) return;
         var items = Array.isArray(data.results) ? data.results : [];
         status.textContent = items.length
-          ? '找到 ' + items.length + ' 个页面'
-          : '没有匹配的章节';
+          ? uiFormat('searchFound', '找到 {count} 个页面', { count: items.length })
+          : uiLabel('searchNoResults', '没有匹配的章节');
         items.forEach(function (item) {
           var link = el('a', 'book-search-hit');
           link.href = routeHash(item.route || '', '');
@@ -2229,7 +2257,9 @@
             el(
               'span',
               'book-search-hit-meta',
-              item.count ? item.count + ' 处' : '标题匹配'
+              item.count
+                ? uiFormat('searchHits', '{count} 处', { count: item.count })
+                : uiLabel('searchTitleMatch', '标题匹配')
             )
           );
           if (item.snippet) {
@@ -2244,14 +2274,24 @@
             event.preventDefault();
             event.stopPropagation();
             closeSidebar();
-            navigateTo(item.route || '', '');
+            if (currentDoc && item.path === currentDoc.path) {
+              if (item.count && query) find(query);
+              else scrollToFraction(0);
+              return;
+            }
+            navigateTo(
+              item.route || '',
+              '',
+              false,
+              item.count ? query : ''
+            );
           });
           results.appendChild(link);
         });
       })
       .catch(function () {
         if (seq !== searchSeq) return;
-        status.textContent = '搜索失败';
+        status.textContent = uiLabel('searchFailed', '搜索失败');
       });
   }
 
@@ -2267,6 +2307,7 @@
       backdrop.classList.add('open');
     }
     document.body.classList.add('book-sidebar-open');
+    ensureActiveTocVisible();
     if (focusSearch) {
       var input = sidebar.querySelector('input[type="search"]');
       if (input) {
@@ -2305,7 +2346,10 @@
       if (!entry) return el('span', 'book-pager-spacer');
       var link = el('a', 'book-pager-link book-pager-' + direction);
       link.href = routeHash(entry.route || '', '');
-      var dirLabel = direction === 'prev' ? '上一章' : '下一章';
+      var dirLabel =
+        direction === 'prev'
+          ? uiLabel('previousChapter', '上一章')
+          : uiLabel('nextChapter', '下一章');
       var titleLabel = entry.title || entry.path || '';
       link.setAttribute(
         'aria-label',
@@ -2324,6 +2368,24 @@
     pager.appendChild(linkFor(doc.next, 'next'));
   }
 
+  function ensureActiveTocVisible() {
+    var tocEl = document.querySelector('#book-sidebar .book-toc');
+    if (!tocEl) return;
+    var active = tocEl.querySelector('.book-toc-item.active');
+    if (!active) return;
+    var top = active.offsetTop - tocEl.offsetTop;
+    var bottom = top + active.offsetHeight;
+    if (
+      top < tocEl.scrollTop + 8 ||
+      bottom > tocEl.scrollTop + tocEl.clientHeight - 8
+    ) {
+      tocEl.scrollTop = Math.max(
+        0,
+        top - Math.max(0, (tocEl.clientHeight - active.offsetHeight) / 3)
+      );
+    }
+  }
+
   function updateBookUi() {
     if (!siteMode) return;
     document.body.classList.add('book-mode');
@@ -2340,6 +2402,7 @@
         }
       });
     renderBookPager(currentDoc);
+    ensureActiveTocVisible();
   }
 
   function scheduleAnchor(anchor) {
@@ -2367,12 +2430,69 @@
     setTimeout(restore, 1200);
   }
 
+  function fetchBookPage(page) {
+    var key = String(page.path || '');
+    if (pageCache[key]) return Promise.resolve(pageCache[key]);
+    var url = new URL('../api/page', location.href);
+    url.searchParams.set('path', page.path || '');
+    return fetch(url.toString(), { cache: 'no-store' })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error(
+            uiFormat('loadChapterFailed', '读取章节失败（HTTP {status}）', {
+              status: response.status,
+            })
+          );
+        }
+        return response.json();
+      })
+      .then(function (doc) {
+        if (doc && !doc.missing) pageCache[key] = doc;
+        return doc;
+      });
+  }
+
+  function preloadNextChapter(doc) {
+    if (!siteMode || !doc || !doc.next) return;
+    var nextPage = findPageByRoute(doc.next.route || '');
+    if (!nextPage) return;
+    var key = String(nextPage.path || '');
+    if (pageCache[key]) return;
+    fetchBookPage(nextPage).catch(function () {
+      /* Preloading is best-effort; reading continues on demand. */
+    });
+  }
+
+  function makeMissingRouteDoc(route) {
+    return {
+      mode: 'book',
+      missing: true,
+      missingRoute: true,
+      markdown: '',
+      title: uiLabel('missingRouteTitle', '章节不存在'),
+      chapterTitle: route || '',
+      path: '',
+      route: route || '',
+      index: -1,
+      prev: null,
+      next: null,
+    };
+  }
+
   function loadPage(route, options) {
     if (!siteMode || !site) return;
     options = options || {};
     var page = findPageByRoute(route);
     if (!page) {
-      fail('章节不存在：' + (route || ''));
+      ++siteLoadSeq;
+      siteLoading = false;
+      pendingAnchor = '';
+      pendingFindQuery = '';
+      userInteracted = false;
+      lastFraction = -1;
+      if (loading) loading.hidden = true;
+      renderDoc(makeMissingRouteDoc(route));
+      reflowAfterMath();
       return;
     }
     var targetRoute = page.route || '';
@@ -2386,22 +2506,18 @@
     var seq = ++siteLoadSeq;
     siteLoading = true;
     pendingAnchor = options.anchor || '';
+    pendingFindQuery = options.find || '';
     userInteracted = false;
     lastFraction = -1;
     if (loading) {
       loading.hidden = false;
-      loading.textContent = siteMode ? '正在加载章节…' : '正在渲染…';
+      loading.textContent = siteMode
+        ? uiLabel('loadingChapter', '正在加载章节…')
+        : uiLabel('loading', '正在渲染…');
     }
     content.setAttribute('aria-busy', 'true');
-    var url = new URL('../api/page', location.href);
-    url.searchParams.set('path', page.path || '');
-    fetch(url.toString(), { cache: 'no-store' })
-      .then(function (response) {
-        if (!response.ok) {
-          throw new Error('读取章节失败（HTTP ' + response.status + '）');
-        }
-        return response.json();
-      })
+    content.classList.add('book-page-loading');
+    fetchBookPage(page)
       .then(function (doc) {
         if (seq !== siteLoadSeq) return;
         siteLoading = false;
@@ -2411,12 +2527,14 @@
       .catch(function (e) {
         if (seq !== siteLoadSeq) return;
         siteLoading = false;
+        content.classList.remove('book-page-loading');
         if (loading) loading.hidden = true;
+        content.setAttribute('aria-busy', 'false');
         fail(e && e.message ? e.message : e);
       });
   }
 
-  function navigateTo(route, anchor, replace) {
+  function navigateTo(route, anchor, replace, findQuery) {
     if (!siteMode) return;
     var page = findPageByRoute(route);
     var targetRoute = page ? page.route || '' : route || '';
@@ -2430,7 +2548,7 @@
         location.hash = hash;
       }
     }
-    loadPage(targetRoute, { anchor: anchor });
+    loadPage(targetRoute, { anchor: anchor, find: findQuery || '' });
   }
 
   function initBookGestures() {
@@ -2483,7 +2601,11 @@
     fetch(siteUrl.toString(), { cache: 'no-store' })
       .then(function (response) {
         if (!response.ok) {
-          throw new Error('读取书单失败（HTTP ' + response.status + '）');
+          throw new Error(
+            uiFormat('loadBookFailed', '读取书单失败（HTTP {status}）', {
+              status: response.status,
+            })
+          );
         }
         return response.json();
       })
@@ -2511,17 +2633,17 @@
           anchor = parsed.anchor || '';
         }
         if (!anchor && initialAnchor) anchor = initialAnchor;
+        if (!startPage && parsed && parsed.route) {
+          loadPage(parsed.route, { anchor: anchor });
+          return;
+        }
         if (!startPage) startPage = findPageByRoute(initialRoute);
         if (!startPage && site.initialPath) {
           startPage = pageByPath[String(site.initialPath)] || null;
         }
-        if (!startPage && parsed && parsed.route) {
-          fail('章节不存在：' + parsed.route);
-          return;
-        }
         if (!startPage) startPage = bookPages.length ? bookPages[0] : null;
         if (!startPage) {
-          fail('书单没有可读章节');
+          fail(uiLabel('noChapters', '书单没有可读章节'));
           return;
         }
         var targetRoute = startPage.route || '';
@@ -2696,6 +2818,60 @@
     updateHeadingTops();
   }
 
+  function renderMissingChapter(doc) {
+    var box = el('section', 'book-missing');
+    box.setAttribute('role', 'alert');
+    var title = doc.missingRoute
+      ? uiLabel('missingRouteTitle', '章节不存在')
+      : uiLabel('missingChapterTitle', '章节文件缺失');
+    box.appendChild(el('h2', 'book-missing-title', title));
+    var body = doc.missingRoute
+      ? uiLabel('missingRouteBody', '该地址没有对应的章节。')
+      : uiLabel(
+          'missingChapterBody',
+          '该章节文件缺失或已被移动。请刷新书单或选择其他章节。'
+        );
+    box.appendChild(el('p', 'book-missing-body', body));
+    if (doc.path) {
+      box.appendChild(
+        el(
+          'p',
+          'book-missing-path',
+          uiFormat('missingPathLabel', '缺失文件：{path}', { path: doc.path })
+        )
+      );
+    }
+    var actions = el('div', 'book-missing-actions');
+    function actionButton(label, handler) {
+      var button = el('button', 'book-missing-action', label);
+      button.type = 'button';
+      button.addEventListener('click', handler);
+      actions.appendChild(button);
+      return button;
+    }
+    actionButton(uiLabel('openContents', '打开目录'), function () {
+      openSidebar(false);
+    });
+    if (!doc.missingRoute) {
+      actionButton(uiLabel('retry', '重试'), function () {
+        if (doc.path) delete pageCache[String(doc.path)];
+        loadPage(doc.route || '', { replace: true });
+      });
+    }
+    if (doc.prev) {
+      actionButton(uiLabel('previousChapter', '上一章'), function () {
+        navigateTo(doc.prev.route || '', '');
+      });
+    }
+    if (doc.next) {
+      actionButton(uiLabel('nextChapter', '下一章'), function () {
+        navigateTo(doc.next.route || '', '');
+      });
+    }
+    box.appendChild(actions);
+    content.appendChild(box);
+  }
+
   function renderDoc(doc) {
     var renderSeq = ++docRenderSeq;
     renderSettled = false;
@@ -2705,9 +2881,23 @@
     var hadFindHits = findHits.length > 0;
     findHits = [];
     findIndex = -1;
+    var searchQuery = pendingFindQuery;
+    pendingFindQuery = '';
     if (errorBox) errorBox.hidden = true;
     clearFootnoteHighlight();
     hideFootnoteReturn();
+
+    if (doc.missing) {
+      content.innerHTML = '';
+      content.classList.remove('book-page-loading');
+      content.setAttribute('aria-busy', 'false');
+      toc = [];
+      headingTops = [];
+      renderMissingChapter(doc);
+      renderSettled = true;
+      finishRender(doc, hadFindHits, searchQuery);
+      return;
+    }
 
     var rendered;
     try {
@@ -2732,6 +2922,7 @@
     });
 
     content.innerHTML = clean.split(MATH_PIPE_PLACEHOLDER).join('|');
+    content.classList.remove('book-page-loading');
     content.setAttribute('aria-busy', 'false');
 
     var metaBox = buildDocMeta(doc.meta);
@@ -2795,12 +2986,13 @@
       if (renderSeq !== docRenderSeq) return;
       reflowAfterMath();
       renderSettled = true;
-      finishRender(doc, hadFindHits);
+      finishRender(doc, hadFindHits, searchQuery);
     });
   }
 
-  function finishRender(doc, hadFindHits) {
+  function finishRender(doc, hadFindHits, searchQuery) {
     if (loading) loading.hidden = true;
+    content.classList.remove('book-page-loading');
     if (hadFindHits) post({ type: 'findResult', total: 0, index: 0 });
 
     var ready = { type: 'ready', title: doc.title || '', toc: toc };
@@ -2813,6 +3005,8 @@
       ready.bookTitle = site ? site.title || '' : '';
       ready.total = bookPages.length;
       ready.anchor = pendingAnchor || '';
+      if (doc.missing) ready.missing = true;
+      if (searchQuery) ready.search = searchQuery;
       document.title = (doc.title || doc.chapterTitle || '') +
         (site && site.title ? ' · ' + site.title : ' · PullRead');
       updateBookUi();
@@ -2822,6 +3016,8 @@
       firstBookPage = false;
       if (anchor) {
         scheduleAnchor(anchor);
+      } else if (searchQuery) {
+        window.scrollTo(0, 0);
       } else if (isFirstBookPage &&
           (initialHeading >= 0 || initialFraction > 0.001)) {
         scheduleBookInitialRestore();
@@ -2829,6 +3025,12 @@
         window.scrollTo(0, 0);
       }
       post(ready);
+      if (searchQuery) {
+        setTimeout(function () {
+          if (siteMode) find(searchQuery);
+        }, 60);
+      }
+      preloadNextChapter(doc);
       setTimeout(function () { sendScroll(true); }, 200);
       return;
     }

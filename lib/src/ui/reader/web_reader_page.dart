@@ -11,8 +11,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../annotations/annotation.dart';
 import '../../annotations/annotation_store.dart';
 import '../../books/book_index.dart';
+import '../../books/book_navigation.dart';
 import '../../books/book_site.dart';
 import '../../git/repo_meta.dart';
+import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
@@ -21,13 +23,17 @@ import '../../theme/app_prefs.dart';
 import '../../utils/uri_text.dart';
 import '../code_viewer.dart';
 import '../image_gallery.dart';
+import '../image_prefetch_dialog.dart';
 import '../markdown_editor.dart';
 import '../markdown_viewer.dart';
 import '../open_note.dart';
 import '../repo_page.dart';
 import '../tag_page.dart';
 import 'annotation_widgets.dart';
+import 'book_reader_sheets.dart';
 import 'local_reader_server.dart';
+import 'reader_appearance_sheet.dart';
+import 'reader_book_header.dart';
 import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
 import 'reader_copy_full_text.dart';
@@ -39,6 +45,7 @@ import 'reading_wakelock.dart';
 import 'share_card.dart';
 
 part 'web_reader_page_annotations.dart';
+part 'web_reader_page_book.dart';
 part 'web_reader_page_bridge.dart';
 part 'web_reader_page_chrome.dart';
 part 'web_reader_page_links.dart';
@@ -131,6 +138,12 @@ class _WebReaderPageState extends State<WebReaderPage> {
   int _currentIndex = -1;
   String _chapterTitle = '';
   bool _bookInitialReady = false;
+  bool _bootStarted = false;
+  bool _chapterMissing = false;
+  bool _allowBookPop = false;
+  bool _suppressHistoryPush = false;
+  final BookChapterHistory _chapterHistory = BookChapterHistory();
+  _BookJump? _pendingBookJump;
 
   bool get _bookMode => widget.book != null;
 
@@ -168,8 +181,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     if (AppPrefs.instance?.keepScreenOn ?? false) {
       unawaited(ReadingWakelock.acquire());
     }
-    unawaited(_boot());
     if (_bookMode) return;
+    unawaited(_boot());
     // 先同步读文件索引缓存（有缓存时翻页条首帧就在），缺失再后台扫描。
     final cached = NoteIndexCache.read(widget.repoRoot);
     if (cached != null) {
@@ -192,6 +205,11 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
     _lastDark = dark;
     _lastTextScale = scale;
+    if (_bookMode && !_bootStarted) {
+      // Book mode needs AppStrings from the widget tree for WebView labels.
+      _bootStarted = true;
+      unawaited(_boot());
+    }
   }
 
   /// 系统字体缩放（含非线性缩放时以 16px 为基准折算倍率）。
@@ -312,6 +330,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         repoRoot: widget.repoRoot,
         site: site,
         obsidianCompat: AppPrefs.instance?.obsidianCompat ?? false,
+        ui: _bookUiLabels(),
       );
       if (!mounted) {
         await server.close();
@@ -338,7 +357,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '无法打开 Pages 阅读器：$e';
+        _error = context.s('reader.pagesOpenFailed', args: {'message': e});
       });
     }
   }
@@ -366,7 +385,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
             final message = error.description;
             setState(() {
               _loading = false;
-              _error = '页面加载失败：$message';
+              _error = context.s(
+                'reader.pageLoadFailed',
+                args: {'message': message},
+              );
             });
           }
         },
@@ -378,7 +400,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       if (mounted && _loading) {
         setState(() {
           _loading = false;
-          _error = '页面加载超时，请重试。';
+          _error = context.s('reader.pageLoadTimeout');
         });
       }
     });
@@ -409,6 +431,11 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _closeOldServer();
     _server = null;
     _web = null;
+    _bootStarted = true;
+    _chapterHistory.clear();
+    _pendingBookJump = null;
+    _allowBookPop = false;
+    _suppressHistoryPush = false;
     setState(() {
       _loading = true;
       _error = null;
@@ -452,7 +479,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   void _toggleStar() {
     final starred = RepoMeta.toggleStar(widget.repoRoot, _activePath);
     setState(() => _starred = starred);
-    _hint(starred ? '已收藏' : '已取消收藏');
+    _hint(context.s(starred ? 'reader.starred' : 'reader.unstarred'));
   }
 
   Future<void> _showFontSheet() async {
@@ -504,11 +531,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('已加书签：${bookmark.title}'),
+          content: Text(
+            context.s('reader.bookmarkAdded', args: {'title': bookmark.title}),
+          ),
           duration: const Duration(seconds: 2),
           persist: false,
           action: SnackBarAction(
-            label: '查看',
+            label: context.s('reader.view'),
             onPressed: () => unawaited(_showBookmarksSheet()),
           ),
         ),
@@ -516,8 +545,18 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Future<void> _showBookmarksSheet() async {
+    if (_bookMode) {
+      await showBookBookmarksSheet(
+        context,
+        repoRoot: widget.repoRoot,
+        chapterPaths: _bookChapterPaths,
+        chapterTitles: _bookChapterTitles,
+        onGo: (bookmark) => unawaited(_jumpToBookmark(bookmark)),
+      );
+      return;
+    }
     if (_noteBookmarks.isEmpty) {
-      _hint('这篇还没有书签');
+      _hint(context.s('reader.noBookmarks'));
       return;
     }
     await showNoteBookmarksSheet(
@@ -553,13 +592,14 @@ class _WebReaderPageState extends State<WebReaderPage> {
     if (_exporting) return;
     final raw = _rawMarkdown;
     if (raw == null || raw.isEmpty) {
-      _hint('内容尚未加载完成');
+      _hint(context.s('reader.contentNotReady'));
       return;
     }
     setState(() => _exporting = true);
     final messenger = ScaffoldMessenger.of(context);
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final theme = Theme.of(context);
+    final strings = context.s;
     try {
       final png = await ShareCard.render(
         markdown: raw,
@@ -576,7 +616,11 @@ class _WebReaderPageState extends State<WebReaderPage> {
         text: _title,
       );
     } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('卡片生成失败：$e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings('reader.cardFailed', args: {'message': e})),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -625,7 +669,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   /// 相邻的 `.ipynb` 仍会按规则回退到原生引擎。
   void _openSibling(NoteFile note) {
     if (!File(note.absolutePath).existsSync()) {
-      _hint('文件不存在：${note.relativePath}');
+      _hint(context.s('reader.fileMissing', args: {'path': note.relativePath}));
       unawaited(_rescanSiblings());
       return;
     }
@@ -679,11 +723,19 @@ class _WebReaderPageState extends State<WebReaderPage> {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        content: Text('已回到上次位置（约 ${(fraction * 100).round()}%）'),
+        content: Text(
+          context.s(
+            'reader.restoredHint',
+            args: {'percent': (fraction * 100).round()},
+          ),
+        ),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
         persist: false,
-        action: SnackBarAction(label: '从头读', onPressed: _scrollToTop),
+        action: SnackBarAction(
+          label: context.s('reader.readFromTop'),
+          onPressed: _scrollToTop,
+        ),
       ),
     );
   }
@@ -719,7 +771,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       if (mounted && _loading) {
         setState(() {
           _loading = false;
-          _error = '页面加载超时，请重试。';
+          _error = context.s('reader.pageLoadTimeout');
         });
       }
     });
@@ -730,116 +782,189 @@ class _WebReaderPageState extends State<WebReaderPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final book = widget.book;
-    final displayTitle = _bookMode
-        ? (_chapterTitle.isEmpty ? _activeFileName : _chapterTitle)
-        : (_title.isEmpty ? widget.note.fileName : _title);
-    final subtitle = _bookMode
-        ? '${book!.title} · '
-              '${(_currentIndex < 0 ? 0 : _currentIndex) + 1}/'
-              '${book.pages.length}'
-        : '网页渲染';
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    final noteSubtitle = context.s('reader.webRender');
+    final titleWidget = _bookMode
+        ? ReaderBookHeader(
+            bookTitle: book!.title,
+            chapterTitle: _chapterTitle.isEmpty
+                ? (_site!.pageForPath(_activePath)?.title ?? _activeFileName)
+                : _chapterTitle,
+            currentIndex: _currentIndex,
+            pageCount: book.pages.length,
+            overallProgress: _overallBookProgress,
+          )
+        : Text(
+            _title.isEmpty ? widget.note.fileName : _title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          );
+    final subtitle = _bookMode ? null : noteSubtitle;
+    final bottomHeight = (_findOpen ? 52.0 : 0.0) + (_bookMode ? 3.0 : 0.0);
+    return PopScope(
+      canPop: _canPopBook,
+      onPopInvokedWithResult: (didPop, _) => _handleSystemBack(didPop),
+      child: Scaffold(
+        backgroundColor: theme.colorScheme.surface,
+        appBar: AppBar(
+          title: subtitle == null
+              ? titleWidget
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleWidget,
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+          actions: [
+            if (_bookMode) ...[
+              IconButton(
+                tooltip: context.s('reader.bookToc'),
+                icon: const Icon(Icons.menu_book_outlined),
+                onPressed: () => unawaited(
+                  _evaluate('window.reader && window.reader.toggleSidebar()'),
+                ),
               ),
+              IconButton(
+                tooltip: context.s('reader.bookSearch'),
+                icon: const Icon(Icons.manage_search),
+                onPressed: () => unawaited(
+                  _evaluate('window.reader && window.reader.openSearch()'),
+                ),
+              ),
+              IconButton(
+                tooltip: context.s('reader.appearance'),
+                icon: const Icon(Icons.format_size),
+                onPressed: () => unawaited(_showAppearanceSheet()),
+              ),
+            ] else
+              IconButton(
+                tooltip: context.s('reader.tocTooltip'),
+                onPressed: _toc.isEmpty ? null : _showToc,
+                icon: const Icon(Icons.toc),
+              ),
+            PopupMenuButton<String>(
+              tooltip: context.s('reader.more'),
+              onSelected: _onMenu,
+              itemBuilder: (context) => _menuItems(context),
             ),
           ],
-        ),
-        actions: [
-          if (_bookMode)
-            IconButton(
-              tooltip: '书目录',
-              icon: const Icon(Icons.menu_book_outlined),
-              onPressed: () => unawaited(
-                _evaluate('window.reader && window.reader.toggleSidebar()'),
-              ),
-            ),
-          IconButton(
-            tooltip: '目录',
-            onPressed: _toc.isEmpty ? null : _showToc,
-            icon: const Icon(Icons.toc),
-          ),
-          PopupMenuButton<String>(
-            tooltip: '更多',
-            onSelected: _onMenu,
-            itemBuilder: (context) => _menuItems(context),
-          ),
-        ],
-        bottom: _findOpen
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(52),
-                child: _FindBar(
-                  controller: _findController,
-                  focusNode: _findFocus,
-                  total: _findTotal,
-                  index: _findIndex,
-                  onChanged: _onFindChanged,
-                  onNext: () => _findNext(1),
-                  onPrevious: () => _findNext(-1),
-                  onClose: _closeFind,
+          bottom: bottomHeight <= 0
+              ? null
+              : PreferredSize(
+                  preferredSize: Size.fromHeight(bottomHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_findOpen)
+                        _FindBar(
+                          controller: _findController,
+                          focusNode: _findFocus,
+                          total: _findTotal,
+                          index: _findIndex,
+                          onChanged: _onFindChanged,
+                          onNext: () => _findNext(1),
+                          onPrevious: () => _findNext(-1),
+                          onClose: _closeFind,
+                        ),
+                      if (_bookMode)
+                        LinearProgressIndicator(
+                          value: _overallBookProgress,
+                          minHeight: 3,
+                        ),
+                    ],
+                  ),
                 ),
-              )
-            : null,
-      ),
-      bottomNavigationBar: _buildFooterNav(),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: _web == null
-                ? const SizedBox.shrink()
-                : WebViewWidget(controller: _web!),
-          ),
-          if (_loading)
-            const Positioned.fill(
-              child: ColoredBox(
-                color: Color(0x66000000),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ),
-          if (_error != null)
+        ),
+        bottomNavigationBar: _buildFooterNav(),
+        body: Stack(
+          children: [
             Positioned.fill(
-              child: ColoredBox(
-                color: theme.colorScheme.surface,
-                child: Center(
+              child: _web == null
+                  ? const SizedBox.shrink()
+                  : WebViewWidget(controller: _web!),
+            ),
+            if (_loading)
+              const Positioned.fill(
+                child: ColoredBox(
+                  color: Color(0x66000000),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ),
+            if (_error != null)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: theme.colorScheme.surface,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 36,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(height: 12),
+                          SelectableText(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: _retry,
+                            icon: const Icon(Icons.refresh),
+                            label: Text(context.s('reader.retry')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (_bookMode && _chapterMissing)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: Material(
+                  color: theme.colorScheme.errorContainer,
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    child: Row(
                       children: [
                         Icon(
-                          Icons.error_outline,
-                          size: 36,
-                          color: theme.colorScheme.error,
+                          Icons.warning_amber_rounded,
+                          size: 16,
+                          color: theme.colorScheme.onErrorContainer,
                         ),
-                        const SizedBox(height: 12),
-                        SelectableText(
-                          _error!,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: _retry,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('重试'),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.s('reader.chapterMissing'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
