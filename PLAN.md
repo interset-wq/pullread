@@ -166,6 +166,35 @@ folders). Ebook mode must stop feeling like a side feature bolted onto notes and
 become a first-class shelf + book reader comparable to mainstream ebook apps.
 Existing note reading and user-created chapter lists must keep working.
 
+### Bottom-tab information architecture (woven into 4.1–4.4)
+
+The first three bottom tabs currently overlap. Repositories mixes repository
+management with the reading feed (continue/recent reading, starred, tags),
+Bookshelf only lists manually created books, and Tabs is a full-screen
+multi-open repository browser that hides the bottom bar. Clarify their
+responsibilities as part of the existing ebook work below without adding new
+navigation chrome or changing the four-tab layout:
+
+- [ ] **Repositories** = sources and repository management: add/clone
+      repositories and local folders, pull/sync, update inbox, and browse
+      repository files/trees. Detected-book cards here are actions ("Add to
+      shelf" / "Start reading"), not a second reading feed; move the general
+      continue/recent/starred/tags reading entries out of this tab.
+- [ ] **Bookshelf** = reading home: continue reading, recent reading, all
+      detected and user-created books, and shelf search/filter/sort. Reading
+      progress, cover/metadata and resume actions live here (aligns with 4.1
+      and 4.3).
+- [ ] **Tabs** = active reading sessions only: open repository/reading tabs and
+      their overview, with an obvious way back to the previous tab; it must not
+      duplicate the library or act as a second home page. Keep the bottom bar
+      visible or provide an equally clear exit (reviewed in 4.4).
+- [ ] Keep global search, bookmarks, tags, annotations and updates reachable
+      from one predictable place each; when an entry point moves, update its
+      widget tests and localized labels in the same change.
+- [ ] Add navigation/widget tests for tab switching, continue/resume entry
+      points, empty states and returning from a reading session; keep tab labels
+      localized in English and Simplified Chinese.
+
 ### 4.1 Repo-as-book detection and onboarding
 
 - [ ] Auto-discover book candidates in every cloned repo and local mirror
@@ -195,6 +224,9 @@ Existing note reading and user-created chapter lists must keep working.
 - [ ] Tests use synthetic fixtures modelled on real repos (datawhalechina-style
       docsify books, mdBook/mkdocs/docusaurus fixtures, monorepo with multiple
       book roots) covering detection, dedupe, cache refresh and stale removal.
+- [ ] Keep Repositories focused on sources and management: repo-level detected
+      book cards are "Add to shelf" / "Start reading" actions rather than
+      another reading feed (see bottom-tab IA above).
 
 ### 4.2 Docsify compatibility (known weak spot)
 
@@ -258,6 +290,10 @@ Existing note reading and user-created chapter lists must keep working.
 - [ ] Interaction/accessibility polish: touch targets, semantics labels, dynamic
       type, phone/tablet layout tests and widget tests for resume, filtering,
       sorting and status transitions.
+- [ ] While redesigning the shelf, absorb the reading-home responsibilities:
+      move continue/recent reading, starred, tags and global-search entry points
+      out of the Repositories tab into the shelf (or one agreed entry point each)
+      and remove duplicated feed widgets so the two tabs stop competing.
 
 ### 4.4 Ebook reading experience (Pages mode)
 
@@ -289,6 +325,10 @@ Existing note reading and user-created chapter lists must keep working.
 - [ ] Tests: bridge/widget tests for chapter switching, deep links, progress
       save/restore, back navigation, TOC current highlight, book search
       navigation, missing-chapter fallback and large-book performance.
+- [ ] Clarify the Tabs tab as active session management: consistent bottom-bar
+      visibility or an equally clear exit, an explicit empty state explaining
+      how to open tabs, and no duplicate library/home behavior; switching tabs
+      preserves open reading sessions and their saved position.
 
 ### 4.5 English-first localization foundation
 
