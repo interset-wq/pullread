@@ -13,7 +13,7 @@
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Release](https://img.shields.io/github/v/release/interset-wq/pullread?sort=semver&label=release&color=f5b301)](https://github.com/interset-wq/pullread/releases)
-[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [English](README.md) · 简体中文
 
@@ -199,9 +199,16 @@ lib/
 assets/reader/              # 离线 Web 前端（index.html / reader.js / vendor/）
 ```
 
+## 🤝 参与贡献
+
+欢迎提交贡献、问题反馈和功能建议。在提交 Issue 或 Pull Request 前请先阅读
+[`CONTRIBUTING.md`](CONTRIBUTING.md)，并遵守
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)；安全问题请按
+[`SECURITY.md`](SECURITY.md) 私下报告。
+
 ## 📄 许可证
 
-[AGPL-3.0](LICENSE)
+[MIT](LICENSE)
 
 - **pub 依赖**：以 BSD-3-Clause、MIT、Apache-2.0 为主；完整清单见
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

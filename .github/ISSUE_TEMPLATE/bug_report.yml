@@ -1,0 +1,79 @@
+name: Bug report
+description: Report a reproducible problem in PullRead.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please search existing issues first, and do
+        not include secrets, private repository URLs or personal file paths.
+        Security vulnerabilities must be reported privately via SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: PullRead version
+      description: Shown in Settings → About PullRead (for example v2.5.0+48).
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android
+        - iOS / iPadOS
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS version
+      placeholder: "For example: Pixel 8, Android 15"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Clone ...
+        2. Open ...
+        3. Scroll to ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Content source
+      options:
+        - Git repository
+        - Local folder mirror
+        - Both
+        - Not related to a specific repository
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots or screen recording
+      description: Redact tokens, repository URLs and personal paths before posting.
+      render: shell
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Does it happen offline, after a pull, with a specific file type, or with body rendering set to Native vs Web?

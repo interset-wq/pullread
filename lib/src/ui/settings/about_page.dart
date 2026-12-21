@@ -126,8 +126,7 @@ class _AboutPageState extends State<AboutPage> {
                           applicationVersion: version == null
                               ? null
                               : 'v$version',
-                          applicationLegalese:
-                              '© 2026 interset-wq · AGPL-3.0',
+                          applicationLegalese: '© 2026 interset-wq · MIT',
                           applicationIcon: Padding(
                             padding: const EdgeInsets.all(8),
                             child: SvgPicture.asset(
@@ -146,7 +145,7 @@ class _AboutPageState extends State<AboutPage> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.description_outlined),
                 title: const Text('项目许可证'),
-                subtitle: const Text('AGPL-3.0'),
+                subtitle: const Text('MIT'),
                 trailing: const Icon(Icons.open_in_new, size: 18),
                 onTap: () => _open(Uri.parse(_licenseUrl)),
               ),

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/interset-wq/pullread/security/advisories/new
+    about: Report security issues privately, never as public issues.
+  - name: Contributing guide
+    url: https://github.com/interset-wq/pullread/blob/main/CONTRIBUTING.md
+    about: Development setup, coding conventions and pull request expectations.
+  - name: Code of Conduct
+    url: https://github.com/interset-wq/pullread/blob/main/CODE_OF_CONDUCT.md
+    about: Community expectations and how to report unacceptable behaviour.

@@ -1,0 +1,57 @@
+name: Feature request
+description: Suggest an improvement for PullRead.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        PullRead focuses exclusively on offline-first reading of repository
+        content (Markdown, notebooks, books and source code). Issue/PR
+        management, MFA and social/account workflows are out of scope.
+        Please check PLAN.md and existing issues before submitting.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour or UI you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have tried.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Reading / Markdown rendering
+        - Ebooks / Pages / docsify
+        - Repositories / Git sync
+        - Local folder mirror
+        - Search / annotations / bookmarks
+        - Settings / accessibility / localization
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Fits project scope
+      options:
+        - label: This keeps reading repository content useful offline.
+        - label: This does not require an account, issue/PR workflow or MFA.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Mockups, example repositories or related issues.

@@ -1,6 +1,6 @@
 # Third-Party Licenses and Attribution
 
-PullRead itself is released under [AGPL-3.0](LICENSE). This file lists the
+PullRead itself is released under [MIT](LICENSE). This file lists the
 third-party components distributed with the app or used to build it, together
 with their licenses, to make distribution, auditing and downstream development
 straightforward.

@@ -11,7 +11,7 @@ Mobile offline reader for note repositories · Android / iPadOS
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Release](https://img.shields.io/github/v/release/interset-wq/pullread?sort=semver&label=release&color=f5b301)](https://github.com/interset-wq/pullread/releases)
-[![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 English · [简体中文](README.zh-CN.md)
 
@@ -265,9 +265,16 @@ lib/
 assets/reader/              # offline web frontend (index.html / reader.js / vendor/)
 ```
 
+## 🤝 Contributing
+
+Contributions, bug reports and feature ideas are welcome. Please read
+[`CONTRIBUTING.md`](CONTRIBUTING.md) before opening an issue or pull request,
+follow the [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and report security
+issues privately as described in [`SECURITY.md`](SECURITY.md).
+
 ## 📄 License
 
-[AGPL-3.0](LICENSE)
+[MIT](LICENSE)
 
 - **pub dependencies**: mostly BSD-3-Clause, MIT and Apache-2.0; see
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full inventory.
