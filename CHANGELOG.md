@@ -4,6 +4,55 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## v2.6.0 (2026-12-21)
+
+### Ebook mode
+
+- Added automatic repo-as-book discovery for cloned repositories and local
+  mirrors: recognizes docsify sites, mdBook/GitBook layouts, `SUMMARY.md` books
+  and documentation folders, persists the index in `.meta`, refreshes it
+  incrementally and surfaces detected books with one-tap "Add to shelf"
+  onboarding while keeping manual chapter lists and the book editor.
+- Improved docsify compatibility with a safe JS-literal config parser (no
+  `eval`), supporting root and nested site roots plus `loadSidebar`,
+  `basePath`, `alias`, `homepage`, `ext`, `relativePath`, `loadNavbar`,
+  `coverpage`, `subMaxLevel`, `maxLevel`, `notFoundPage` and `auto2top`.
+  Sidebar entries, relative `.md` links, `#/` routes, aliases and anchors stay
+  inside Pages mode; missing or unknown routes show an actionable placeholder.
+- Redesigned the Bookshelf with a "Continue reading" hero card, recent row,
+  responsive cover grid, generative/real covers, progress and status badges,
+  in-shelf search, filters, sorting, pinning and a book detail sheet with
+  chapter progress and actions. Shelf metadata is persisted in `.meta` and
+  cross-links to the source repository; Repositories remains the primary
+  library and Tabs keeps its browser-style session model.
+- Reworked ebook Pages reading: persistent header with book title, chapter
+  position and overall progress; TOC highlighting and auto-scroll; book-wide
+  search with jump-to-hit; previous/next chapter pager and next-chapter preload;
+  loading shimmer; missing-chapter and unknown-route placeholders; notebook
+  chapters rendered in Pages mode; shared reading appearance controls; and
+  Android back that returns through chapter history, book home, then exits.
+- Book progress now tracks per-chapter scroll positions and overall book
+  progress without regressing on reopen, pull updates or moved chapters, and
+  updates shelf/Continue-reading state immediately. Bookmarks, highlights and
+  annotations can be browsed scoped to the book, and covers/remote images can
+  be pre-cached for the whole book.
+- Browser-style Tabs overview now switches tabs when tapping cards, updates
+  live as tabs close, preserves each tab's navigation stack with stable session
+  ids and keeps an explicit exit affordance and Simplified Chinese labels.
+
+### Reading experience and localization foundation
+
+- Added the English-first localization layer (`AppStrings` with English and
+  Simplified Chinese tables, locale resolution, delegate and `context.s`),
+  defaulted the app to English with an in-app language selector, and migrated
+  the app shell, navigation, settings index, bookshelf/tabs titles and reader
+  chrome to localized strings.
+- Added whole-book image prefetch scoped to the selected book's chapters,
+  reusing the existing offline image cache and progress/retry flow.
+- Switched repository documentation and release notes to English (keeping
+  `README.zh-CN.md` in sync), relicensed PullRead under the MIT License, and
+  documented the topic-branch/PR workflow and community guidelines.
+
 ## v2.5.0 (2026-12-20)
 
 ### Offline reading and data safety
