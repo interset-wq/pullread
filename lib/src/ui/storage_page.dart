@@ -38,9 +38,9 @@ class _StoragePageState extends State<StoragePage> {
   Future<void> _load() async {
     final docs = await getApplicationDocumentsDirectory();
     final sep = Platform.pathSeparator;
-    final reposRoot = '$docs.path${sep}repos';
-    final localRoot = '$docs.path${sep}local';
-    final imgRoot = '$docs.path${sep}imgcache';
+    final reposRoot = '${docs.path}${sep}repos';
+    final localRoot = '${docs.path}${sep}local';
+    final imgRoot = '${docs.path}${sep}imgcache';
     final metaRoots = ['$reposRoot$sep.meta', '$localRoot$sep.meta'];
     final sizes = await Future.wait([
       dirSizeInBackground(reposRoot),
