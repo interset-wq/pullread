@@ -341,39 +341,52 @@ switching reachable.
 
 ### 4.4 Ebook reading experience (Pages mode)
 
-- [ ] Bring book reading chrome to mainstream ebook level: persistent/book
+- [x] Bring book reading chrome to mainstream ebook level: persistent/book
       header (book title + chapter title + chapter x/y + overall progress),
       TOC drawer with current-chapter highlight and auto-scroll to current,
       prev/next chapter pager and end-of-chapter next-chapter action, book-level
       search with jump-to-hit, bookmarks/annotations scoped to the book, and
       quick access to reading appearance (theme/font/line height/margin shared
       with note reader).
-- [ ] Reliable progress: save per-chapter scroll position/heading and overall
+- [x] Reliable progress: save per-chapter scroll position/heading and overall
       book progress with debounce on scroll, chapter change and exit; restore
       exact position on reopen; update shelf progress and "Continue reading" immediately;
       handle missing/moved chapters and pull updates without corrupting saved
       position.
-- [ ] Navigation comfort: Android back returns to the previous chapter/book
+- [x] Navigation comfort: Android back returns to the previous chapter/book
       context instead of losing place (with sensible exit behaviour at book
       home), in-book links/anchors/docsify routes switch smoothly without white
       flashes or losing scroll containers, preload the next chapter, and show
       loading skeletons/progress for slow renders.
-- [ ] Reader integration: bookmarks, highlights/notes, copy/share chapter,
+- [x] Reader integration: bookmarks, highlights/notes, copy/share chapter,
       image viewer/page proxy, typography overrides and keep-screen-on all work
       identically in book mode; mobile gestures do not conflict with selection,
       drawer or pager.
-- [ ] Offline/media: book covers, relative images and remote images use the
+- [x] Offline/media: book covers, relative images and remote images use the
       local server/cache and offline retry placeholder; pre-cache images for a
       whole book; verify math, Mermaid, details blocks, notebooks referenced as
       chapters and code highlighting inside book chapters.
-- [ ] Tests: bridge/widget tests for chapter switching, deep links, progress
+- [x] Tests: bridge/widget tests for chapter switching, deep links, progress
       save/restore, back navigation, TOC current highlight, book search
       navigation, missing-chapter fallback and large-book performance.
-- [ ] Preserve the browser-style Tabs model (one tab per opened repository with
+- [x] Preserve the browser-style Tabs model (one tab per opened repository with
       independent navigation stack, overview, new/close tab and exit back to the
       previous bottom tab): polish session preservation across tab switches,
       empty state and exit affordance, and let book reading integrate with the
       tab context instead of fighting it.
+
+Implemented in `lib/src/books/book_site.dart` (overall progress and home target),
+`lib/src/books/book_navigation.dart` (chapter back-history), `lib/src/ui/reader/`
+(`reader_book_header.dart`, `reader_appearance_sheet.dart`,
+`book_reader_sheets.dart`, `web_reader_page_book.dart`, localized chrome and
+find bar), `local_reader_server.dart` (missing-chapter
+placeholder JSON, search hit fractions, notebook chapters, localized site UI
+labels), `assets/reader/reader.js`/`reader.css` (TOC auto-scroll, jump-to-hit
+chapter search, next-chapter preload, missing/unknown route placeholders,
+loading shimmer), and stable-id tab sessions in `reader_tab_controller.dart` /
+`reader_tabs_page.dart`. Book chrome strings and JS labels are supplied through
+`AppStrings` in both English and Simplified Chinese; whole-book image pre-cache
+reuses the offline image prefetch dialog restricted to the book's chapter paths.
 
 ### 4.5 English-first localization foundation
 

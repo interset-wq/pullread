@@ -13,9 +13,22 @@ class ReaderTabController extends ChangeNotifier {
   /// 已打开标签的仓库根路径（允许重复：同仓库多标签）。
   final List<String> tabs = [];
 
+  /// Stable per-tab ids, parallel to [tabs]. Closing a tab shifts list
+  /// indexes; widget caches keyed by these ids keep the right navigator
+  /// state attached to each remaining session.
+  final List<int> _tabIds = [];
+  int _nextId = 1;
+
   int activeIndex = 0;
 
   bool get isEmpty => tabs.isEmpty;
+
+  List<int> get tabIds => List<int>.unmodifiable(_tabIds);
+
+  int get activeId {
+    if (_tabIds.isEmpty) return 0;
+    return _tabIds[activeIndex.clamp(0, _tabIds.length - 1)];
+  }
 
   String get activeRepo =>
       tabs.isEmpty ? '' : tabs[activeIndex.clamp(0, tabs.length - 1)];
@@ -23,14 +36,25 @@ class ReaderTabController extends ChangeNotifier {
   /// 新开一个仓库标签（同仓库可多开），并激活它。
   void open(String repoRoot) {
     tabs.add(repoRoot);
+    _tabIds.add(_nextId++);
     activeIndex = tabs.length - 1;
     notifyListeners();
   }
 
   void close(int index) {
     if (index < 0 || index >= tabs.length) return;
+    final activeIdBefore = _tabIds.isEmpty
+        ? null
+        : _tabIds[activeIndex.clamp(0, _tabIds.length - 1)];
+    final wasActive = index == activeIndex;
     tabs.removeAt(index);
-    if (tabs.isNotEmpty) {
+    _tabIds.removeAt(index);
+    if (tabs.isEmpty) {
+      activeIndex = 0;
+    } else if (!wasActive && activeIdBefore != null) {
+      final kept = _tabIds.indexOf(activeIdBefore);
+      activeIndex = kept >= 0 ? kept : 0;
+    } else {
       activeIndex = (index > 0 ? index - 1 : 0).clamp(0, tabs.length - 1);
     }
     notifyListeners();

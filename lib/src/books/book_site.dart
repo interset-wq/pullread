@@ -182,6 +182,42 @@ class BookSite {
   /// homepage 对应的实际路由（可能不是 ''）。
   final String? homepageRoute;
 
+  /// Number of pages in the book (including an optional home page).
+  int get pageCount => pages.length;
+
+  /// Path of the page that represents the book's home context for back
+  /// navigation: the home page when present, otherwise the first chapter.
+  String get homeTargetPath {
+    for (final page in pages) {
+      if (page.isHome) return page.path;
+    }
+    return pages.isEmpty ? '' : pages.first.path;
+  }
+
+  /// Overall reading progress in `0..1` for [index] and a scroll fraction
+  /// within that chapter. Out-of-range indexes are clamped so a stale state
+  /// can never produce NaN or a negative progress bar.
+  double overallProgress(int index, {double chapterFraction = 0}) {
+    final count = pages.length;
+    if (count == 0) return 0;
+    final safeIndex = index.clamp(0, count - 1);
+    final safeFraction = chapterFraction.isFinite
+        ? chapterFraction.clamp(0.0, 1.0)
+        : 0.0;
+    return ((safeIndex + safeFraction) / count).clamp(0.0, 1.0).toDouble();
+  }
+
+  /// Overall reading progress for [path] (clamped to the first page when the
+  /// path is no longer in the book, e.g. after a pull deleted a chapter).
+  double progressAtPath(String path, {double chapterFraction = 0}) {
+    final normalized = path.replaceAll('\\', '/');
+    final index = pages.indexWhere((page) => page.path == normalized);
+    return overallProgress(
+      index < 0 ? 0 : index,
+      chapterFraction: chapterFraction,
+    );
+  }
+
   /// 对路由应用 docsify alias 后返回规范化路由。
   String aliasRoute(String route) {
     final normalized = _normalizeRoute(decodeUriPathLenient(route));

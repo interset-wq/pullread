@@ -85,6 +85,7 @@ ImagePrefetchPlan buildImagePrefetchPlanSync(
   String repoRoot, {
   bool useDefaults = true,
   List<String> customRules = const [],
+  Set<String>? onlyPaths,
 }) {
   final scanner = NoteScanner(
     useDefaults: useDefaults,
@@ -92,6 +93,10 @@ ImagePrefetchPlan buildImagePrefetchPlanSync(
   );
   final files = scanner.scan(repoRoot).where((file) {
     if (!file.isMarkdown) return false;
+    if (onlyPaths != null &&
+        !onlyPaths.contains(file.relativePath.replaceAll('\\', '/'))) {
+      return false;
+    }
     // notebook 正文是 JSON 且图片多为内嵌 data，远程图片较少；不解析 JSON
     return file.extension != '.ipynb';
   }).toList();
@@ -129,12 +134,14 @@ Future<ImagePrefetchPlan> buildImagePrefetchPlanInBackground(
   String repoRoot, {
   bool useDefaults = true,
   List<String> customRules = const [],
+  Set<String>? onlyPaths,
 }) {
   return Isolate.run(
     () => buildImagePrefetchPlanSync(
       repoRoot,
       useDefaults: useDefaults,
       customRules: customRules,
+      onlyPaths: onlyPaths,
     ),
   );
 }

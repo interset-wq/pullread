@@ -187,6 +187,20 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
   }
 
   Future<void> _showNoteAnnotationsSheet() async {
+    if (_bookMode) {
+      await showBookAnnotationsSheet(
+        context,
+        repoRoot: widget.repoRoot,
+        chapterPaths: _bookChapterPaths,
+        chapterTitles: _bookChapterTitles,
+        onGo: (annotation) => unawaited(_jumpToBookAnnotation(annotation)),
+        onChanged: () {
+          unawaited(_sendAnnotations());
+          if (mounted) _updateUi(() {});
+        },
+      );
+      return;
+    }
     final path = _activePath;
     await showNoteAnnotationsSheet(
       context,

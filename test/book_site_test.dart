@@ -139,6 +139,57 @@ void main() {
       expect(site.pageForRoute('README')?.path, 'docs/README.md');
       expect(site.pageForRoute('missing'), isNull);
     });
+
+    test('overallProgress combines page index and chapter scroll fraction', () {
+      final site = BookSite.fromOutline(
+        outline: _outline(
+          chapters: const [
+            BookChapter(title: 'One', path: 'one.md'),
+            BookChapter(title: 'Two', path: 'two.md'),
+            BookChapter(title: 'Three', path: 'three.md'),
+            BookChapter(title: 'Four', path: 'four.md'),
+          ],
+        ),
+        homePath: 'README.md',
+      );
+      expect(site.pageCount, 5);
+      expect(site.homeTargetPath, 'README.md');
+      expect(site.overallProgress(0), 0);
+      expect(site.overallProgress(0, chapterFraction: 0.5), closeTo(0.1, 1e-9));
+      expect(site.overallProgress(4, chapterFraction: 1), 1);
+      expect(
+        site.overallProgress(99, chapterFraction: 2),
+        1,
+        reason: 'stale indexes/fractions must be clamped',
+      );
+      expect(site.overallProgress(-1), 0);
+      expect(site.overallProgress(0, chapterFraction: double.nan), 0);
+      expect(site.progressAtPath('two.md', chapterFraction: 0.5), 0.5);
+      expect(site.progressAtPath('deleted.md'), 0);
+    });
+
+    test(
+      'homeTargetPath prefers the home page and falls back to first page',
+      () {
+        final withHome = BookSite.fromOutline(
+          outline: _outline(
+            chapters: const [
+              BookChapter(title: 'One', path: 'one.md'),
+              BookChapter(title: 'Two', path: 'two.md'),
+            ],
+          ),
+          homePath: 'README.md',
+        );
+        expect(withHome.homeTargetPath, 'README.md');
+
+        final noHome = BookSite.fromOutline(
+          outline: _outline(
+            chapters: const [BookChapter(title: 'One', path: 'one.md')],
+          ),
+        );
+        expect(noHome.homeTargetPath, 'one.md');
+      },
+    );
   });
 
   group('BookSite.findHomePath', () {

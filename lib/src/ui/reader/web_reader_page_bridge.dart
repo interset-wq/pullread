@@ -139,7 +139,21 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     final requested = rawPath is String && rawPath.isNotEmpty
         ? rawPath
         : _activePath;
-    final page = site.pageForPath(requested) ?? site.initialPage;
+    final rawRoute = data['route'];
+    final page =
+        site.pageForPath(requested) ??
+        (rawRoute is String && rawRoute.isNotEmpty
+            ? site.pageForRoute(rawRoute)
+            : null);
+    if (page == null) {
+      // Unknown route placeholder: the WebView keeps the previous chapter in
+      // the app bar; just clear the loading state.
+      _updateUi(() {
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
     final changed = page.path != _activePath;
     final rawChapterTitle = data['chapterTitle'];
     final chapterTitle =
@@ -152,9 +166,23 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         : chapterTitle;
     final rawIndex = data['index'];
     final index = rawIndex is num ? rawIndex.toInt() : site.pages.indexOf(page);
+    final missing = data['missing'] == true;
+    final pendingJump = _pendingBookJump;
+    final applicableJump = pendingJump != null && pendingJump.path == page.path
+        ? pendingJump
+        : null;
+    if (applicableJump != null) _pendingBookJump = null;
+    if (changed && _bookInitialReady && _activePath.isNotEmpty) {
+      if (_suppressHistoryPush) {
+        _suppressHistoryPush = false;
+      } else {
+        _chapterHistory.recordDeparture(_activePath);
+      }
+    }
     _updateUi(() {
       _loading = false;
       _error = null;
+      _chapterMissing = missing;
       _toc = toc;
       _activePath = page.path;
       _currentIndex = index;
@@ -170,8 +198,12 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       }
     });
     try {
-      final pageCount = site.pages.isEmpty ? 1 : site.pages.length;
-      final overall = ((index < 0 ? 0 : index) / pageCount).clamp(0.0, 1.0);
+      // Keep the restored chapter fraction when reopening the initial page so
+      // the shelf does not regress to the start of the chapter.
+      final overall = site.overallProgress(
+        index,
+        chapterFraction: changed ? 0 : _fraction,
+      );
       RepoMeta.saveBookProgress(
         widget.repoRoot,
         site.rootPath,
@@ -180,6 +212,9 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       );
     } on Object {
       // 仓库被删除/切走时静默失败，不打断阅读。
+    }
+    if (applicableJump?.annotationId != null) {
+      _pendingInitialAnnotationId = applicableJump!.annotationId;
     }
     _sendAppearance();
     _applyReadyAnnotations();
@@ -197,14 +232,63 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       _applyInitialFindQuery();
       return;
     }
-    // 显式锚点或正在查找时落点已确定，不再按章节旧进度跳回去。
+    if (applicableJump != null) {
+      final fraction = applicableJump.fraction;
+      final heading = applicableJump.heading;
+      if (applicableJump.annotationId == null && fraction != null) {
+        _fraction = fraction.clamp(0.0, 1.0);
+        try {
+          RepoMeta.saveBookProgress(
+            widget.repoRoot,
+            site.rootPath,
+            page.path,
+            fraction: site.overallProgress(
+              index < 0 ? 0 : index,
+              chapterFraction: _fraction,
+            ),
+          );
+        } on Object {
+          // Silent: metadata failures must not break reading.
+        }
+        if (fraction > 0.001 || (heading ?? -1) >= 0) {
+          unawaited(
+            _evaluate(
+              'window.reader && window.reader.restoreProgress('
+              '${fraction.toStringAsFixed(4)}, ${heading ?? -1})',
+            ),
+          );
+        }
+      }
+      return;
+    }
+    // 显式锚点、查找或全书搜索落点已确定，不再按章节旧进度跳回去。
     final rawAnchor = data['anchor'];
-    if ((rawAnchor is String && rawAnchor.isNotEmpty) || searching) return;
+    final rawSearch = data['search'];
+    final jumpSearch = rawSearch is String && rawSearch.trim().isNotEmpty;
+    if ((rawAnchor is String && rawAnchor.isNotEmpty) ||
+        searching ||
+        jumpSearch) {
+      return;
+    }
     final (fraction, heading) = RepoMeta.readProgressInfo(
       widget.repoRoot,
       page.path,
     );
     if (fraction > 0.001 || (heading ?? -1) >= 0) {
+      _fraction = fraction;
+      try {
+        RepoMeta.saveBookProgress(
+          widget.repoRoot,
+          site.rootPath,
+          page.path,
+          fraction: site.overallProgress(
+            index < 0 ? 0 : index,
+            chapterFraction: fraction,
+          ),
+        );
+      } on Object {
+        // Silent: metadata failures must not break reading.
+      }
       unawaited(
         _evaluate(
           'window.reader && window.reader.restoreProgress('
@@ -271,9 +355,10 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       );
       if (_bookMode) {
         final site = widget.book!;
-        final pageCount = site.pages.isEmpty ? 1 : site.pages.length;
-        final index = _currentIndex < 0 ? 0 : _currentIndex;
-        final overall = ((index + _fraction) / pageCount).clamp(0.0, 1.0);
+        final overall = site.overallProgress(
+          _currentIndex < 0 ? 0 : _currentIndex,
+          chapterFraction: _fraction,
+        );
         RepoMeta.saveBookProgress(
           widget.repoRoot,
           site.rootPath,

@@ -33,7 +33,7 @@ class ReaderTabsPage extends StatefulWidget {
 class _ReaderTabsPageState extends State<ReaderTabsPage> {
   final ReaderTabController _controller = ReaderTabController.instance;
 
-  /// 已构建标签的页面缓存：懒加载 + 保活（键为标签下标）。
+  /// 已构建标签的页面缓存：懒加载 + 保活（键为稳定的标签 id）。
   final Map<int, Widget> _panes = {};
 
   @override
@@ -49,16 +49,26 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
   }
 
   void _onControllerChanged() {
+    _prunePanes();
     if (mounted) setState(() {});
   }
 
-  Widget _paneFor(int index) {
-    return _panes.putIfAbsent(index, () {
+  void _prunePanes() {
+    final alive = _controller.tabIds.toSet();
+    _panes.removeWhere((id, _) => !alive.contains(id));
+  }
+
+  Widget _paneFor(int id, String repoRoot) {
+    return _panes.putIfAbsent(id, () {
       // 每标签独立 Navigator：在仓库页里继续打开的笔记推进本标签
-      // 内部，标签栏始终可见，可在任意深度切换/新建标签。
-      return Navigator(
-        onGenerateRoute: (_) => MaterialPageRoute<void>(
-          builder: (_) => RepoPage(repoDir: Directory(_controller.tabs[index])),
+      // 内部，标签栏始终可见，可在任意深度切换/新建标签。Key 绑定稳定
+      // id，关闭中间标签时其他标签的导航栈不会串位。
+      return KeyedSubtree(
+        key: ValueKey<int>(id),
+        child: Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => RepoPage(repoDir: Directory(repoRoot)),
+          ),
         ),
       );
     });
@@ -72,8 +82,8 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
         builder: (_) => const _TabOverviewPage(),
       ),
     );
-    // 从总览返回后清掉已关闭标签的缓存页面（下标整体收缩）
-    _panes.removeWhere((index, _) => index >= _controller.tabs.length);
+    // 从总览返回后清掉已关闭标签的缓存页面（按稳定 id 清理）
+    _prunePanes();
     if (!mounted) return;
     setState(() {});
     if (action == _OverviewAction.add) {
@@ -146,7 +156,10 @@ class _ReaderTabsPageState extends State<ReaderTabsPage> {
       children: [
         IndexedStack(
           index: active,
-          children: [for (var i = 0; i < tabs.length; i++) _paneFor(i)],
+          children: [
+            for (var i = 0; i < tabs.length; i++)
+              _paneFor(_controller.tabIds[i], tabs[i]),
+          ],
         ),
         // 常驻 FAB：无论在标签内浏览到哪一层，都能一键进入标签
         // 总览（切换 / 新建标签），类似 Edge 的方框按钮。

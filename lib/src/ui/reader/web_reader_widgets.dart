@@ -24,6 +24,7 @@ class _FindBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
       child: Padding(
@@ -38,16 +39,19 @@ class _FindBar extends StatelessWidget {
                 textInputAction: TextInputAction.search,
                 onChanged: onChanged,
                 onSubmitted: (_) => onNext(),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  hintText: '在正文中查找',
+                  hintText: strings('reader.findHint'),
                 ),
               ),
             ),
             if (total > 0)
               Semantics(
-                label: '第 $index 处，共 $total 处',
+                label: strings(
+                  'reader.findMatchLabel',
+                  args: {'index': index, 'total': total},
+                ),
                 liveRegion: true,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -60,19 +64,19 @@ class _FindBar extends StatelessWidget {
                 ),
               ),
             IconButton(
-              tooltip: '上一处',
+              tooltip: strings('reader.previousMatch'),
               visualDensity: VisualDensity.compact,
               onPressed: total > 0 ? onPrevious : null,
               icon: const Icon(Icons.keyboard_arrow_up),
             ),
             IconButton(
-              tooltip: '下一处',
+              tooltip: strings('reader.nextMatch'),
               visualDensity: VisualDensity.compact,
               onPressed: total > 0 ? onNext : null,
               icon: const Icon(Icons.keyboard_arrow_down),
             ),
             IconButton(
-              tooltip: '关闭查找',
+              tooltip: strings('reader.closeFind'),
               visualDensity: VisualDensity.compact,
               onPressed: onClose,
               icon: const Icon(Icons.close),

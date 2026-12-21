@@ -160,6 +160,24 @@ void main() {
       expect(plan.isEmpty, isTrue);
       expect(plan.fileCount, 1);
     });
+
+    test('onlyPaths limits the plan to the chapters of a book', () {
+      final repo = Directory(p.join(docs.path, 'book'))..createSync();
+      Directory(p.join(repo.path, 'docs')).createSync();
+      File(p.join(repo.path, 'docs', 'ch1.md'))
+          .writeAsStringSync('![one](https://example.com/ch1.png)');
+      File(p.join(repo.path, 'docs', 'ch2.md'))
+          .writeAsStringSync('![two](https://example.com/ch2.png)');
+      File(p.join(repo.path, 'appendices.md'))
+          .writeAsStringSync('![three](https://example.com/extra.png)');
+
+      final plan = buildImagePrefetchPlanSync(
+        repo.path,
+        onlyPaths: {'docs/ch1.md'},
+      );
+      expect(plan.fileCount, 1);
+      expect(plan.urls, ['https://example.com/ch1.png']);
+    });
   });
 
   group('ImageDiskCache + fetchRemoteImageBytes', () {

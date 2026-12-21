@@ -78,9 +78,14 @@ surface.
   special-casing.
 - **Ebook Pages mode**: the book root `README.md` (falling back to `readme.md` /
   `index.md`) becomes the `#/` home page; the whole book is lazily loaded chapter
-  by chapter in the WebView, with a sidebar table of contents, book-wide search,
-  previous/next chapter and cross-chapter links all handled in-site. Per-chapter
-  progress and the book-level "last read" position are stored in `.meta`.
+  by chapter in the WebView, with a persistent book header (title, chapter
+  position and overall progress), a sidebar table of contents that highlights and
+  scrolls to the current chapter, book-wide search with jump-to-hit, previous/next
+  chapter pager, book-scoped bookmarks/annotations, and shared reading appearance
+  controls. Cross-chapter links and Android back stay inside the book, the next
+  chapter is preloaded, and book covers/remote images can be cached for offline
+  reading. Per-chapter scroll positions and the book-level "last read" progress
+  are stored in `.meta` without losing place on pull updates or missing chapters.
 - **Native fallback**: switch back with Settings → Reading & Display → Body
   rendering → Native; split view and `.ipynb` still use the native renderer.
 - **Math**: KaTeX inline `$...$` and block `$$...$$`; `|` inside table cells does
