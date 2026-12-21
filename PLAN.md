@@ -166,34 +166,36 @@ folders). Ebook mode must stop feeling like a side feature bolted onto notes and
 become a first-class shelf + book reader comparable to mainstream ebook apps.
 Existing note reading and user-created chapter lists must keep working.
 
-### Bottom-tab information architecture (woven into 4.1–4.4)
+### Bottom-tab responsibilities (woven into 4.1–4.4)
 
-The first three bottom tabs currently overlap. Repositories mixes repository
-management with the reading feed (continue/recent reading, starred, tags),
-Bookshelf only lists manually created books, and Tabs is a full-screen
-multi-open repository browser that hides the bottom bar. Clarify their
-responsibilities as part of the existing ebook work below without adding new
-navigation chrome or changing the four-tab layout:
+The intended model is clear even though some surfaces overlap today:
+Repositories is the primary library for repositories and local mirrors (most
+repositories are note repositories, not books); Bookshelf is an enhancement
+layer for repositories that clearly look like books or docs sites; and Tabs is
+intentionally a browser-style multi-open view over Repositories. Keep the
+four-tab layout and refine boundaries within the existing ebook work:
 
-- [ ] **Repositories** = sources and repository management: add/clone
-      repositories and local folders, pull/sync, update inbox, and browse
-      repository files/trees. Detected-book cards here are actions ("Add to
-      shelf" / "Start reading"), not a second reading feed; move the general
-      continue/recent/starred/tags reading entries out of this tab.
-- [ ] **Bookshelf** = reading home: continue reading, recent reading, all
-      detected and user-created books, and shelf search/filter/sort. Reading
-      progress, cover/metadata and resume actions live here (aligns with 4.1
-      and 4.3).
-- [ ] **Tabs** = active reading sessions only: open repository/reading tabs and
-      their overview, with an obvious way back to the previous tab; it must not
-      duplicate the library or act as a second home page. Keep the bottom bar
-      visible or provide an equally clear exit (reviewed in 4.4).
-- [ ] Keep global search, bookmarks, tags, annotations and updates reachable
-      from one predictable place each; when an entry point moves, update its
-      widget tests and localized labels in the same change.
-- [ ] Add navigation/widget tests for tab switching, continue/resume entry
-      points, empty states and returning from a reading session; keep tab labels
-      localized in English and Simplified Chinese.
+- [ ] **Repositories** remains the primary home for cloned repositories and
+      local mirrors: repository management, pull/sync, update inbox, note
+      browsing and general reading entries (continue/recent reading, starred,
+      tags, global search). Do not strip those entry points out of this tab for
+      non-book repositories.
+- [ ] **Bookshelf** is a scoped enhancement, not a second generic home: it
+      aggregates detected repo-as-book candidates and user-created ebook
+      collections with shelf UX (covers, reading progress, resume, filters,
+      metadata). It complements Repositories, links back to the source
+      repository, and must never be required to use ordinary note repositories.
+- [ ] **Tabs** keeps its intentional browser-style model: one tab per opened
+      repository with its own navigation stack, plus new-tab, overview,
+      switching, closing and an explicit exit back to the previous bottom tab.
+      Polish discoverability, empty state and session preservation instead of
+      reducing it to a library or changing the navigation structure.
+- [ ] Where books/reading surfaces appear in both Repositories and Bookshelf,
+      make the distinction explicit in placement and labels and cross-link them
+      rather than moving general note features into the shelf.
+- [ ] Add navigation/widget tests for tab switching, browser-style tab sessions
+      (open/switch/close/exit with per-tab state), bookshelf-as-enhancement
+      discovery/add flow, empty states and English/Chinese tab labels.
 
 ### 4.1 Repo-as-book detection and onboarding
 
@@ -224,9 +226,9 @@ navigation chrome or changing the four-tab layout:
 - [ ] Tests use synthetic fixtures modelled on real repos (datawhalechina-style
       docsify books, mdBook/mkdocs/docusaurus fixtures, monorepo with multiple
       book roots) covering detection, dedupe, cache refresh and stale removal.
-- [ ] Keep Repositories focused on sources and management: repo-level detected
-      book cards are "Add to shelf" / "Start reading" actions rather than
-      another reading feed (see bottom-tab IA above).
+- [ ] Keep Repositories the primary home for every repository: detected book
+      cards are an enhancement ("Add to shelf" / "Start reading") alongside the
+      normal note/repository features, never a replacement for them.
 
 ### 4.2 Docsify compatibility (known weak spot)
 
@@ -290,10 +292,11 @@ navigation chrome or changing the four-tab layout:
 - [ ] Interaction/accessibility polish: touch targets, semantics labels, dynamic
       type, phone/tablet layout tests and widget tests for resume, filtering,
       sorting and status transitions.
-- [ ] While redesigning the shelf, absorb the reading-home responsibilities:
-      move continue/recent reading, starred, tags and global-search entry points
-      out of the Repositories tab into the shelf (or one agreed entry point each)
-      and remove duplicated feed widgets so the two tabs stop competing.
+- [ ] Keep Bookshelf scoped as a repository enhancement rather than a second
+      home: present detected/user books with shelf UI while Repositories keeps
+      repository/note management and general reading entries; provide clear
+      cross-links between a book and its source repository and avoid duplicating
+      non-book note feeds on the shelf.
 
 ### 4.4 Ebook reading experience (Pages mode)
 
@@ -325,10 +328,11 @@ navigation chrome or changing the four-tab layout:
 - [ ] Tests: bridge/widget tests for chapter switching, deep links, progress
       save/restore, back navigation, TOC current highlight, book search
       navigation, missing-chapter fallback and large-book performance.
-- [ ] Clarify the Tabs tab as active session management: consistent bottom-bar
-      visibility or an equally clear exit, an explicit empty state explaining
-      how to open tabs, and no duplicate library/home behavior; switching tabs
-      preserves open reading sessions and their saved position.
+- [ ] Preserve the browser-style Tabs model (one tab per opened repository with
+      independent navigation stack, overview, new/close tab and exit back to the
+      previous bottom tab): polish session preservation across tab switches,
+      empty state and exit affordance, and let book reading integrate with the
+      tab context instead of fighting it.
 
 ### 4.5 English-first localization foundation
 
