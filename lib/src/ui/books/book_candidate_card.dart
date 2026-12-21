@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../books/book.dart';
 import '../../i18n/app_strings.dart';
-import '../repo_image.dart';
+import 'book_cover.dart';
 
 /// Compact card for a detected book candidate on the repository page and
 /// bookshelf discovery section.
@@ -53,7 +53,16 @@ class BookCandidateCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _BookCover(book: book, repoRoot: repoRoot, theme: theme),
+                  BookCover(
+                    title: book.title,
+                    repoRoot: repoRoot,
+                    coverPath: book.coverPath,
+                    author: book.author,
+                    width: 42,
+                    height: 56,
+                    borderRadius: 8,
+                    showShadow: false,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -139,72 +148,6 @@ class BookCandidateCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Small cover thumbnail: uses the shipped cover image when present, otherwise
-/// a deterministic title-based gradient placeholder.
-class _BookCover extends StatelessWidget {
-  const _BookCover({
-    required this.book,
-    required this.repoRoot,
-    required this.theme,
-  });
-
-  final BookRoot book;
-  final String repoRoot;
-  final ThemeData theme;
-
-  @override
-  Widget build(BuildContext context) {
-    final coverPath = book.coverPath;
-    final Widget child;
-    if (coverPath != null) {
-      child = buildRepoImage(
-        coverPath,
-        baseDir: repoRoot,
-        fit: BoxFit.cover,
-        maxWidth: 160,
-      );
-    } else {
-      final title = book.title.trim();
-      final seed = title.runes.fold<int>(
-        0,
-        (acc, rune) => (acc * 31 + rune) & 0x7fffffff,
-      );
-      final color = HSLColor.fromAHSL(
-        1,
-        (seed % 360).toDouble(),
-        0.35,
-        theme.brightness == Brightness.dark ? 0.35 : 0.6,
-      ).toColor();
-      final initial = title.isEmpty
-          ? '?'
-          : String.fromCharCode(title.runes.first).toUpperCase();
-      child = DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [color, Color.lerp(color, Colors.black, 0.25)!],
-          ),
-        ),
-        child: Center(
-          child: Text(
-            initial,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: SizedBox(width: 42, height: 56, child: child),
     );
   }
 }

@@ -170,7 +170,14 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       }
     });
     try {
-      RepoMeta.saveBookProgress(widget.repoRoot, site.rootPath, page.path);
+      final pageCount = site.pages.isEmpty ? 1 : site.pages.length;
+      final overall = ((index < 0 ? 0 : index) / pageCount).clamp(0.0, 1.0);
+      RepoMeta.saveBookProgress(
+        widget.repoRoot,
+        site.rootPath,
+        page.path,
+        fraction: overall,
+      );
     } on Object {
       // 仓库被删除/切走时静默失败，不打断阅读。
     }
@@ -263,7 +270,16 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         _heading >= 0 ? _heading : null,
       );
       if (_bookMode) {
-        RepoMeta.saveBookProgress(widget.repoRoot, widget.book!.rootPath, path);
+        final site = widget.book!;
+        final pageCount = site.pages.isEmpty ? 1 : site.pages.length;
+        final index = _currentIndex < 0 ? 0 : _currentIndex;
+        final overall = ((index + _fraction) / pageCount).clamp(0.0, 1.0);
+        RepoMeta.saveBookProgress(
+          widget.repoRoot,
+          site.rootPath,
+          path,
+          fraction: overall,
+        );
       }
     } on Object {
       // 仓库被删除/切走时静默失败，不打断阅读。

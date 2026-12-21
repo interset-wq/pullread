@@ -1,55 +1,317 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../../books/book.dart';
 import '../../books/book_index.dart';
+import '../../books/book_outline.dart';
 import '../../books/book_shelf.dart';
-import '../../books/user_books.dart';
+import '../../books/book_site.dart';
+import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
+import '../../notes/note_index.dart';
+import '../../theme/app_prefs.dart';
 import '../home_feed.dart';
+import '../reader/book_pages_page.dart';
 import '../reader/book_reader_page.dart';
 import 'book_candidate_card.dart';
 import 'book_create_from_tree_page.dart';
+import 'book_detail_sheet.dart';
 import 'book_editor_page.dart';
+import 'bookshelf_controls.dart';
+import 'bookshelf_widgets.dart';
 
-/// Bookshelf tab: lists user books and auto-detected book candidates from
-/// every repository and local mirror, with one-tap add and creation flows.
+enum _ShelfSort { recent, title, added }
+
+/// Bookshelf tab: mainstream shelf layout for user books with continue-reading
+/// hero, recent row, responsive cover grid, search/filter/sort controls and a
+/// discovery section for auto-detected book candidates.
 class BooksHomePage extends StatefulWidget {
-  const BooksHomePage({required this.sources, super.key});
+  const BooksHomePage({
+    required this.sources,
+    this.onOpenRepository,
+    this.onOpenChapter,
+    super.key,
+  });
 
   final List<Directory> sources;
+
+  /// Optional cross-link used by book details to open the source repository.
+  final Future<void> Function(Directory repo)? onOpenRepository;
+
+  /// Optional hook that opens a chapter; defaults to pushing Pages mode.
+  final Future<void> Function(
+    String repoRoot,
+    String rootPath,
+    String chapterPath,
+  )?
+  onOpenChapter;
 
   @override
   State<BooksHomePage> createState() => _BooksHomePageState();
 }
 
-class _BooksHomePageState extends State<BooksHomePage> {
+class _BooksHomePageState extends State<BooksHomePage>
+    with WidgetsBindingObserver {
+  final TextEditingController _searchController = TextEditingController();
+  List<ShelfBook> _items = const [];
+  String? _error;
+  bool _refreshing = false;
+  String _query = '';
+  String _statusFilter = 'all';
+  String _repoFilter = 'all';
+  String _formatFilter = 'all';
+  _ShelfSort _sort = _ShelfSort.recent;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _reloadFromDisk();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant BooksHomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_sameSources(oldWidget.sources, widget.sources)) {
+      _reloadFromDisk();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _reloadFromDisk();
+    }
+  }
+
+  static bool _sameSources(List<Directory> a, List<Directory> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].path != b[i].path) return false;
+    }
+    return true;
+  }
+
+  List<ShelfBook> _collect() {
+    final out = <ShelfBook>[];
+    for (final source in widget.sources) {
+      out.addAll(BookShelf.shelfBooks(source.path));
+    }
+    return out;
+  }
+
+  void _reloadFromDisk() {
+    try {
+      final items = _collect();
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _error = null;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() => _error = 'load');
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      for (final source in widget.sources) {
+        await BookIndex.refresh(source.path);
+      }
+    } on Object {
+      // Index refresh failures leave the shelf usable with cached data.
+    }
+    if (!mounted) return;
+    try {
+      final items = _collect();
+      setState(() {
+        _items = items;
+        _error = null;
+        _refreshing = false;
+      });
+    } on Object {
+      setState(() {
+        _error = 'load';
+        _refreshing = false;
+      });
+    }
+  }
+
+  bool _matchesQuery(ShelfBook book) {
+    if (_query.isEmpty) return true;
+    final q = _query.toLowerCase();
+    final haystack = [
+      book.title,
+      book.author,
+      book.repoName,
+      book.description,
+      book.lastReadChapterTitle ?? '',
+      book.format?.label ?? '',
+    ].join(' ').toLowerCase();
+    return haystack.contains(q);
+  }
+
+  bool _matchesRepo(ShelfBook book) =>
+      _repoFilter == 'all' || book.repoRoot == _repoFilter;
+
+  bool _matchesFormat(ShelfBook book) =>
+      _formatFilter == 'all' || shelfFormatKey(book) == _formatFilter;
+
+  List<ShelfBook> _filteredShelf(List<ShelfBook> shelf) {
+    final status = switch (_statusFilter) {
+      'reading' => BookReadingStatus.reading,
+      'unread' => BookReadingStatus.unread,
+      'finished' => BookReadingStatus.finished,
+      _ => null,
+    };
+    return shelf.where((book) {
+      if (!_matchesQuery(book)) return false;
+      if (!_matchesRepo(book)) return false;
+      if (!_matchesFormat(book)) return false;
+      if (status != null && book.status != status) return false;
+      return true;
+    }).toList();
+  }
+
+  List<ShelfBook> _filteredDetected(List<ShelfBook> detected) {
+    return detected.where((book) {
+      if (!_matchesQuery(book)) return false;
+      if (!_matchesRepo(book)) return false;
+      if (!_matchesFormat(book)) return false;
+      if (_statusFilter != 'all') {
+        final status = switch (_statusFilter) {
+          'reading' => BookReadingStatus.reading,
+          'unread' => BookReadingStatus.unread,
+          'finished' => BookReadingStatus.finished,
+          _ => null,
+        };
+        if (status != null && book.status != status) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  static int _compareRecent(ShelfBook a, ShelfBook b) {
+    final ao = a.lastOpenedAt;
+    final bo = b.lastOpenedAt;
+    if (ao != null && bo != null) {
+      final cmp = bo.compareTo(ao);
+      if (cmp != 0) return cmp;
+    } else if (ao != null) {
+      return -1;
+    } else if (bo != null) {
+      return 1;
+    }
+    final aa = a.addedAt;
+    final ba = b.addedAt;
+    if (aa != null && ba != null) {
+      final cmp = ba.compareTo(aa);
+      if (cmp != 0) return cmp;
+    }
+    return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+  }
+
+  List<ShelfBook> _sortedShelf(List<ShelfBook> shelf) {
+    final out = [...shelf];
+    out.sort((a, b) {
+      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+      switch (_sort) {
+        case _ShelfSort.recent:
+          return _compareRecent(a, b);
+        case _ShelfSort.title:
+          final cmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+          if (cmp != 0) return cmp;
+          return _compareRecent(a, b);
+        case _ShelfSort.added:
+          final aa = a.addedAt;
+          final ba = b.addedAt;
+          if (aa != null && ba != null) {
+            final cmp = ba.compareTo(aa);
+            if (cmp != 0) return cmp;
+          } else if (aa != null) {
+            return -1;
+          } else if (ba != null) {
+            return 1;
+          }
+          return _compareRecent(a, b);
+      }
+    });
+    return out;
+  }
+
+  bool get _hasActiveFilters =>
+      _query.isNotEmpty ||
+      _statusFilter != 'all' ||
+      _repoFilter != 'all' ||
+      _formatFilter != 'all';
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _statusFilter = 'all';
+      _repoFilter = 'all';
+      _formatFilter = 'all';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final userEntries = <(Directory, ShelfEntry)>[];
-    final detectedEntries = <(Directory, ShelfEntry)>[];
-    for (final source in widget.sources) {
-      for (final entry in BookShelf.entriesFor(source.path)) {
-        final item = (source, entry);
-        if (entry.isUser) {
-          userEntries.add(item);
-        } else {
-          detectedEntries.add(item);
-        }
-      }
-    }
-    final empty = userEntries.isEmpty && detectedEntries.isEmpty;
+    final tokens = HomeTokens.of(context);
+    final shelf = _items.where((book) => book.isUser).toList();
+    final detected = _items.where((book) => !book.isUser).toList();
+    final filteredShelf = _sortedShelf(_filteredShelf(shelf));
+    final filteredDetected = _filteredDetected(detected);
+    final empty = _items.isEmpty;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(context.s('books.title'))),
+      appBar: AppBar(
+        title: Text(context.s('books.title')),
+        actions: [
+          if (shelf.isNotEmpty)
+            PopupMenuButton<_ShelfSort>(
+              tooltip: context.s('books.sort'),
+              icon: const Icon(Icons.sort),
+              initialValue: _sort,
+              onSelected: (value) => setState(() => _sort = value),
+              itemBuilder: (menuContext) => [
+                _sortItem(
+                  menuContext,
+                  _ShelfSort.recent,
+                  context.s('books.sortRecent'),
+                ),
+                _sortItem(
+                  menuContext,
+                  _ShelfSort.title,
+                  context.s('books.sortTitle'),
+                ),
+                _sortItem(
+                  menuContext,
+                  _ShelfSort.added,
+                  context.s('books.sortAdded'),
+                ),
+              ],
+            ),
+        ],
+      ),
       floatingActionButton: widget.sources.isEmpty
           ? null
           : FloatingActionButton(
               // Same green/paper accent as the repository tab's + button.
-              backgroundColor: HomeTokens.of(context).green,
-              foregroundColor: HomeTokens.of(context).paper,
+              backgroundColor: tokens.green,
+              foregroundColor: tokens.paper,
               onPressed: () => _create(),
               tooltip: context.s('books.createTooltip'),
               child: const Icon(Icons.add),
@@ -58,116 +320,294 @@ class _BooksHomePageState extends State<BooksHomePage> {
         bottom: false,
         child: widget.sources.isEmpty
             ? Center(child: Text(context.s('books.noSources')))
-            : empty
-            ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.auto_stories_outlined,
-                      size: 44,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(context.s('books.emptyTitle')),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.s('books.emptyHint'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-                  children: [
-                    if (userEntries.isNotEmpty) ...[
-                      if (detectedEntries.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-                          child: Text(
-                            context.s('books.onShelf'),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      for (final (source, entry) in userEntries)
-                        _userBookCard(source, entry),
-                    ],
-                    if (detectedEntries.isNotEmpty) ...[
-                      if (userEntries.isNotEmpty) const SizedBox(height: 14),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
-                        child: Text(
-                          context.s('books.detectedSection'),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                        child: Text(
-                          context.s('books.detectedHint'),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      for (final (source, entry) in detectedEntries)
-                        BookCandidateCard(
-                          book: entry.detected!,
-                          repoRoot: source.path,
-                          repoName: source.path.split(RegExp(r'[\\/]')).last,
-                          openLabelKey: 'books.openBook',
-                          onTap: () => _openDetected(source, entry.detected!),
-                          onAdd: () => _addDetected(source, entry.detected!),
-                        ),
-                    ],
-                  ],
-                ),
+            : _buildBody(
+                context,
+                theme,
+                tokens,
+                shelf,
+                detected,
+                filteredShelf,
+                filteredDetected,
+                empty,
               ),
       ),
     );
   }
 
-  Widget _userBookCard(Directory source, ShelfEntry entry) {
-    final book = entry.userBook!;
-    final chapterLabel = entry.chapterCount == 1
-        ? context.s('books.chapterCountOne')
-        : context.s('books.chapterCount', args: {'count': entry.chapterCount});
-    final sourceName = source.path.split(RegExp(r'[\\/]')).last;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        leading: const Icon(Icons.menu_book_outlined),
-        title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '$chapterLabel · $sourceName',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: IconButton(
-          tooltip: context.s('books.editTooltip'),
-          icon: const Icon(Icons.edit_outlined),
-          onPressed: () => _edit(source, book),
-        ),
-        onTap: () => _open(source, book),
+  PopupMenuItem<_ShelfSort> _sortItem(
+    BuildContext menuContext,
+    _ShelfSort value,
+    String label,
+  ) {
+    final selected = _sort == value;
+    return PopupMenuItem<_ShelfSort>(
+      value: value,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            child: selected
+                ? Icon(
+                    Icons.check,
+                    size: 18,
+                    color: Theme.of(menuContext).colorScheme.primary,
+                  )
+                : null,
+          ),
+          Expanded(child: Text(label)),
+        ],
       ),
     );
   }
 
-  Future<void> _refresh() async {
-    for (final source in widget.sources) {
-      await BookIndex.refresh(source.path);
+  Widget _buildBody(
+    BuildContext context,
+    ThemeData theme,
+    HomeTokens tokens,
+    List<ShelfBook> shelf,
+    List<ShelfBook> detected,
+    List<ShelfBook> filteredShelf,
+    List<ShelfBook> filteredDetected,
+    bool empty,
+  ) {
+    if (_error != null) {
+      return ShelfErrorState(onRetry: _reloadFromDisk);
     }
-    if (mounted) setState(() {});
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (_refreshing)
+            const SliverToBoxAdapter(
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+          if (empty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: ShelfEmptyState(),
+            )
+          else ...[
+            if (shelf.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: ShelfSearchField(
+                    controller: _searchController,
+                    query: _query,
+                    onChanged: (value) => setState(() => _query = value),
+                  ),
+                ),
+              ),
+            if (shelf.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: ShelfFilterBar(
+                    shelf: shelf,
+                    statusFilter: _statusFilter,
+                    repoFilter: _repoFilter,
+                    formatFilter: _formatFilter,
+                    hasActiveFilters: _hasActiveFilters,
+                    onStatusChanged: (value) =>
+                        setState(() => _statusFilter = value),
+                    onRepoChanged: (value) =>
+                        setState(() => _repoFilter = value),
+                    onFormatChanged: (value) =>
+                        setState(() => _formatFilter = value),
+                    onClear: _clearFilters,
+                  ),
+                ),
+              ),
+            ..._shelfSlivers(context, theme, tokens, shelf, filteredShelf),
+            if (!_hasActiveFilters && filteredDetected.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 22, 16, 2),
+                  child: Text(
+                    context.s('books.detectedSection'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                  child: Text(
+                    context.s('books.detectedHint'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: tokens.meta,
+                    ),
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                sliver: SliverList.builder(
+                  itemCount: filteredDetected.length,
+                  itemBuilder: (context, index) {
+                    final book = filteredDetected[index];
+                    return BookCandidateCard(
+                      book: book.entry.detected!,
+                      repoRoot: book.repoRoot,
+                      repoName: book.repoName,
+                      openLabelKey: 'books.openBook',
+                      onTap: () => _openDetected(book),
+                      onAdd: () => _addDetected(book),
+                    );
+                  },
+                ),
+              ),
+            ],
+            const SliverToBoxAdapter(child: SizedBox(height: 96)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _shelfSlivers(
+    BuildContext context,
+    ThemeData theme,
+    HomeTokens tokens,
+    List<ShelfBook> shelf,
+    List<ShelfBook> filteredShelf,
+  ) {
+    if (shelf.isEmpty) return const [];
+    final active = _hasActiveFilters;
+    final recentCandidates = [...shelf]..sort(_compareRecent);
+    ShelfBook? hero;
+    if (!active) {
+      for (final book in recentCandidates) {
+        if (book.status == BookReadingStatus.reading ||
+            book.lastReadChapterPath != null ||
+            book.progress > 0) {
+          hero = book;
+          break;
+        }
+      }
+    }
+    final recent = !active
+        ? recentCandidates
+              .where(
+                (book) =>
+                    book.id != hero?.id &&
+                    (book.lastOpenedAt != null ||
+                        book.status == BookReadingStatus.reading ||
+                        book.progress > 0),
+              )
+              .take(8)
+              .toList()
+        : const <ShelfBook>[];
+    final featured = hero;
+    return [
+      if (!active && featured != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: ShelfHeroCard(
+              book: featured,
+              onTap: () => _openChapter(
+                featured,
+                chapterPath: featured.lastReadChapterPath,
+              ),
+            ),
+          ),
+        ),
+      if (recent.isNotEmpty) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+            child: Text(
+              context.s('books.recentSection'),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: recent.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final book = recent[index];
+                return ShelfRecentCard(
+                  book: book,
+                  onTap: () =>
+                      _openChapter(book, chapterPath: book.lastReadChapterPath),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+          child: Text(
+            context.s(
+              'books.shelfSection',
+              args: {'count': filteredShelf.length},
+            ),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+      if (filteredShelf.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: ShelfNoMatchCard(onClear: _clearFilters),
+          ),
+        )
+      else
+        ShelfBookGridSliver(
+          books: filteredShelf,
+          onTap: _openDetail,
+          onLongPress: _togglePin,
+        ),
+    ];
+  }
+
+  Future<void> _openDetail(ShelfBook book) async {
+    if (!book.isUser) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.9,
+        child: BookDetailSheet(
+          book: book,
+          onOpenChapter: (path) => _openChapter(book, chapterPath: path),
+          onOpenContents: () => _openContents(book),
+          onEdit: () => _edit(book),
+          onChanged: _reloadFromDisk,
+          onOpenRepository: widget.onOpenRepository == null
+              ? null
+              : () => _openRepository(book),
+        ),
+      ),
+    );
+    if (mounted) _reloadFromDisk();
+  }
+
+  Future<void> _togglePin(ShelfBook book) async {
+    RepoMeta.toggleBookPinned(book.repoRoot, book.rootPath);
+    _reloadFromDisk();
   }
 
   Future<void> _create() async {
@@ -202,11 +642,12 @@ class _BooksHomePageState extends State<BooksHomePage> {
         builder: (_) => BookCreateFromTreePage(repoRoot: repo, files: const []),
       ),
     );
-    if (mounted) setState(() {});
+    if (mounted) _reloadFromDisk();
   }
 
-  Future<void> _addDetected(Directory source, BookRoot candidate) async {
-    final added = BookShelf.addDetected(source.path, candidate);
+  Future<void> _addDetected(ShelfBook book) async {
+    final candidate = book.entry.detected!;
+    final added = BookShelf.addDetected(book.repoRoot, candidate);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     if (added == null) {
@@ -223,42 +664,141 @@ class _BooksHomePageState extends State<BooksHomePage> {
         ),
       );
     }
-    setState(() {});
+    _reloadFromDisk();
   }
 
-  Future<void> _openDetected(Directory source, BookRoot candidate) async {
+  Future<void> _openDetected(ShelfBook book) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
         builder: (_) =>
-            BookReaderPage(repoRoot: source.path, rootPath: candidate.path),
+            BookReaderPage(repoRoot: book.repoRoot, rootPath: book.rootPath),
       ),
     );
-    if (mounted) setState(() {});
+    if (mounted) _reloadFromDisk();
   }
 
-  Future<void> _open(Directory source, UserBook book) async {
+  Future<void> _openContents(ShelfBook book) async {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
         builder: (_) =>
-            BookReaderPage(repoRoot: source.path, rootPath: book.rootPath),
+            BookReaderPage(repoRoot: book.repoRoot, rootPath: book.rootPath),
       ),
     );
-    if (mounted) setState(() {});
+    if (mounted) _reloadFromDisk();
   }
 
-  Future<void> _edit(Directory source, UserBook book) async {
+  Future<void> _edit(ShelfBook book) async {
+    final userBook = book.entry.userBook;
+    if (userBook == null) return;
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
         builder: (_) => BookEditorPage(
           sources: widget.sources,
-          initialSource: source,
-          book: book,
+          initialSource: Directory(book.repoRoot),
+          book: userBook,
         ),
       ),
     );
-    if (mounted) setState(() {});
+    if (mounted) _reloadFromDisk();
+  }
+
+  Future<void> _openRepository(ShelfBook book) async {
+    final callback = widget.onOpenRepository;
+    if (callback == null) return;
+    await callback(Directory(book.repoRoot));
+    if (mounted) _reloadFromDisk();
+  }
+
+  /// Opens the book directly in Pages mode at [chapterPath] (or the saved
+  /// chapter), restoring the chapter's exact scroll position and bookmarks.
+  Future<void> _openChapter(ShelfBook book, {String? chapterPath}) async {
+    final repoRoot = book.repoRoot;
+    final rootPath = book.rootPath;
+    try {
+      var files = NoteIndexCache.read(repoRoot);
+      if (files == null) {
+        files = await scanNotesInBackground(repoRoot);
+        await NoteIndexCache.write(repoRoot, files);
+      }
+      final outline = BookOutlineReader.read(repoRoot, rootPath, files);
+      if (outline == null || outline.chapters.isEmpty) {
+        if (mounted) await _openContents(book);
+        return;
+      }
+      final sep = Platform.pathSeparator;
+      bool exists(String path) =>
+          File('$repoRoot$sep${path.replaceAll('/', sep)}').existsSync();
+      var target = chapterPath ?? RepoMeta.readBookProgress(repoRoot, rootPath);
+      if (target == null || outline.indexOfPath(target) < 0) {
+        target = outline.chapters.first.path;
+      }
+      if (!exists(target)) {
+        final from = outline.indexOfPath(target);
+        String? next;
+        for (var i = (from < 0 ? 0 : from); i < outline.chapters.length; i++) {
+          final candidate = outline.chapters[i];
+          if (exists(candidate.path)) {
+            next = candidate.path;
+            break;
+          }
+        }
+        for (var i = 0; next == null && i < from; i++) {
+          final candidate = outline.chapters[i];
+          if (exists(candidate.path)) next = candidate.path;
+        }
+        target = next;
+      }
+      if (target == null) {
+        if (mounted) await _openContents(book);
+        return;
+      }
+      final index = outline.indexOfPath(target);
+      final fraction = outline.chapters.isEmpty
+          ? 0.0
+          : (index < 0 ? 0 : index) / outline.chapters.length;
+      RepoMeta.saveBookProgress(
+        repoRoot,
+        outline.rootPath,
+        target,
+        fraction: fraction,
+      );
+      final opener = widget.onOpenChapter;
+      if (opener != null) {
+        await opener(repoRoot, outline.rootPath, target);
+        if (mounted) _reloadFromDisk();
+        return;
+      }
+      final numbering =
+          RepoMeta.readBookNumbering(repoRoot, outline.rootPath) ??
+          AppPrefs.instance?.tocNumbering ??
+          true;
+      final homePath = BookSite.findHomePath(
+        outline.rootPath,
+        files.map((file) => file.relativePath),
+      );
+      final site = BookSite.fromOutline(
+        outline: outline,
+        homePath: homePath,
+        numbering: numbering,
+        initialPath: target,
+      );
+      if (!mounted) return;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => BookPagesPage(repoRoot: repoRoot, site: site),
+        ),
+      );
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.s('books.openBookFailed'))),
+        );
+      }
+    }
+    if (mounted) _reloadFromDisk();
   }
 }
