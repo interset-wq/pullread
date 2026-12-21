@@ -7,8 +7,8 @@ import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
 import 'settings_components.dart';
 
-/// Settings → Language: switch the interface between English (default),
-/// Simplified Chinese and following the system locale.
+/// Settings → Language: follow the system locale (default) or choose
+/// English / Simplified Chinese.
 class LanguageSettingsPage extends StatelessWidget {
   const LanguageSettingsPage({required this.prefs, super.key});
 

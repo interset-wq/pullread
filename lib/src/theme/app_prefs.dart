@@ -112,7 +112,7 @@ class AppPrefs extends ChangeNotifier {
   ThemeMode _mode;
   ThemeMode get mode => _mode;
 
-  /// Interface language. Defaults to English; set through Settings → Language.
+  /// Interface language. Follows the system by default; set in Settings → Language.
   AppLanguage _appLanguage = defaultAppLanguage;
   AppLanguage get appLanguage => _appLanguage;
 

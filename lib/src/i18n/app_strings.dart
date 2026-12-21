@@ -5,7 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 /// In-app localization layer.
 ///
 /// Every user-facing string must come from this layer so the interface can be
-/// switched between English (default) and Simplified Chinese at runtime. Keys
+/// shown in English or Simplified Chinese at runtime. Keys
 /// must exist in both tables; `AppStrings` falls back to English if a
 /// translation is missing and asserts in debug builds.
 class AppStrings {
@@ -238,10 +238,12 @@ const _enValues = <String, String>{
   'language.system': 'Follow system',
   'language.english': 'English',
   'language.simplifiedChinese': '简体中文',
-  'language.note': 'English is the default. Changes apply immediately.',
+  'language.note':
+      'Follows the system language by default. Changes apply immediately.',
   'reader.tocTooltip': 'Contents',
   'reader.bookToc': 'Book contents',
   'reader.bookSearch': 'Search book',
+  'reader.pageToc': 'Page contents',
   'reader.find': 'Find',
   'reader.star': 'Add to favorites',
   'reader.unstar': 'Remove from favorites',
@@ -499,10 +501,11 @@ const _zhValues = <String, String>{
   'language.system': '跟随系统',
   'language.english': 'English',
   'language.simplifiedChinese': '简体中文',
-  'language.note': '默认使用英文，切换后立即生效。',
+  'language.note': '默认跟随系统语言，切换后立即生效。',
   'reader.tocTooltip': '目录',
   'reader.bookToc': '书目录',
   'reader.bookSearch': '全书搜索',
+  'reader.pageToc': '本页目录',
   'reader.find': '查找',
   'reader.star': '收藏',
   'reader.unstar': '取消收藏',
