@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="design/icons/splash_animated.gif" width="128" alt="PullRead logo"/>
+<img src="design/icons/splash_animated.svg" width="128" alt="PullRead logo"/>
 
 # PullRead
 
