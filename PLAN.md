@@ -10,6 +10,10 @@ PullRead should be the best mobile reader for Git-backed Markdown knowledge base
 - **One rendering stack**: offline WebView frontend is the only Markdown renderer.
   Markdown rendering by hand-written Flutter widgets is too fragile and is being
   removed.
+- **Markdown-centric repository reader**: the core job is reading Markdown
+  notes, docs, ebooks and documentation sites, while still browsing repository
+  trees and viewing source code/other text files offline; a repository does not
+  have to be a book to be useful.
 - **A real reading experience**: highlights, excerpts, annotations, typography,
   accessibility and long-form comfort — not just file browsing.
 - **First-class ebook mode**: book-shaped repos (docsify, mdBook/GitBook,
@@ -159,32 +163,39 @@ capability guidance).
 
 ## Phase 4 — Ebook mode: bookshelf, docsify and reading experience
 
-**Current highest-priority subsystem.** Many cloned repositories are actually
-books or documentation sites (for example datawhalechina open-source books,
-GitBook/mdBook repositories, docsify/docusaurus projects and project docs
-folders). Ebook mode must stop feeling like a side feature bolted onto notes and
-become a first-class shelf + book reader comparable to mainstream ebook apps.
-Existing note reading and user-created chapter lists must keep working.
+**Current highest-priority subsystem.** PullRead reads all kinds of repositories
+— Markdown notes/docs, book-shaped docs sites (for example datawhalechina
+open-source books, GitBook/mdBook repositories, docsify/docusaurus projects and
+project docs folders) and source-code repositories — with Markdown-centric
+reading as the core job. Ebook mode is an enhancement for repositories that
+clearly look like books: it must stop feeling like a side feature bolted onto
+notes and become a first-class shelf + book reader comparable to mainstream
+ebook apps, while ordinary note and code repositories keep their existing
+browsing and reading support. Existing note reading and user-created chapter
+lists must keep working.
 
 ### Bottom-tab responsibilities (woven into 4.1–4.4)
 
 The intended model is clear even though some surfaces overlap today:
-Repositories is the primary library for repositories and local mirrors (most
-repositories are note repositories, not books); Bookshelf is an enhancement
-layer for repositories that clearly look like books or docs sites; and Tabs is
+Repositories is the primary library for every cloned repository and local mirror
+— Markdown notes/docs, book-shaped repositories and source-code repositories
+alike, since most repositories are not books. File-tree browsing and source-code
+viewing stay core capabilities there. Bookshelf is an enhancement layer for
+repositories that clearly look like books or docs sites, and Tabs is
 intentionally a browser-style multi-open view over Repositories. Keep the
 four-tab layout and refine boundaries within the existing ebook work:
 
 - [ ] **Repositories** remains the primary home for cloned repositories and
-      local mirrors: repository management, pull/sync, update inbox, note
-      browsing and general reading entries (continue/recent reading, starred,
-      tags, global search). Do not strip those entry points out of this tab for
-      non-book repositories.
+      local mirrors: repository management, pull/sync, update inbox, file-tree
+      browsing, source-code viewing, note reading and general reading entries
+      (continue/recent reading, starred, tags, global search). Do not strip
+      those entry points out of this tab for non-book repositories.
 - [ ] **Bookshelf** is a scoped enhancement, not a second generic home: it
       aggregates detected repo-as-book candidates and user-created ebook
       collections with shelf UX (covers, reading progress, resume, filters,
       metadata). It complements Repositories, links back to the source
-      repository, and must never be required to use ordinary note repositories.
+      repository, and must never be required to use ordinary note or
+      source-code repositories.
 - [ ] **Tabs** keeps its intentional browser-style model: one tab per opened
       repository with its own navigation stack, plus new-tab, overview,
       switching, closing and an explicit exit back to the previous bottom tab.
@@ -228,7 +239,8 @@ four-tab layout and refine boundaries within the existing ebook work:
       book roots) covering detection, dedupe, cache refresh and stale removal.
 - [ ] Keep Repositories the primary home for every repository: detected book
       cards are an enhancement ("Add to shelf" / "Start reading") alongside the
-      normal note/repository features, never a replacement for them.
+      normal file-tree/code-viewing, note and repository features, never a
+      replacement for them.
 
 ### 4.2 Docsify compatibility (known weak spot)
 
@@ -294,9 +306,9 @@ four-tab layout and refine boundaries within the existing ebook work:
       sorting and status transitions.
 - [ ] Keep Bookshelf scoped as a repository enhancement rather than a second
       home: present detected/user books with shelf UI while Repositories keeps
-      repository/note management and general reading entries; provide clear
-      cross-links between a book and its source repository and avoid duplicating
-      non-book note feeds on the shelf.
+      repository/note management, file-tree browsing and code viewing; provide
+      clear cross-links between a book and its source repository and avoid
+      duplicating non-book note feeds on the shelf.
 
 ### 4.4 Ebook reading experience (Pages mode)
 
