@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../books/book_index.dart';
 import '../diagnostics/app_log.dart';
 import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
@@ -129,6 +130,21 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  /// Refreshes persisted book indexes from existing note-index caches after
+  /// repository or mirror lists reload, without rescanning large repositories.
+  Future<void> _refreshBookIndexesFromCache(Iterable<Directory> dirs) async {
+    for (final dir in dirs) {
+      await Future<void>.delayed(Duration.zero);
+      final cached = NoteIndexCache.read(dir.path);
+      if (cached == null) continue;
+      try {
+        BookIndex.refreshFromFiles(dir.path, cached);
+      } on Object {
+        // Index refresh is best-effort.
+      }
+    }
+  }
+
   Future<void> _loadLocals() async {
     final folders = await LocalFolderService.listFolders();
     final mirrors = <Directory>[];
@@ -145,6 +161,7 @@ class _HomePageState extends State<HomePage> {
       _localMirrors = mirrors;
     });
     unawaited(_refreshUpdateCount());
+    unawaited(_refreshBookIndexesFromCache([...?_repos, ...mirrors]));
   }
 
   /// 重新统计更新收件箱的未读数（仓库 + 本地镜像的 recentChanges）。
@@ -283,6 +300,7 @@ class _HomePageState extends State<HomePage> {
         RepoMeta.touchSynced(repo.path);
         if (outcome.result != PullResult.upToDate) {
           RepoMeta.setRecentChanges(repo.path, outcome.changes);
+          await BookIndex.refresh(repo.path);
         }
       } on Exception {
         // 静默失败：离线时保持本地内容可用
@@ -411,6 +429,7 @@ class _HomePageState extends State<HomePage> {
     });
     setState(() => _repos = dirs);
     unawaited(_refreshUpdateCount());
+    unawaited(_refreshBookIndexesFromCache(dirs));
   }
 
   void _showThemeSheet(AppPrefs prefs) {
@@ -662,6 +681,7 @@ class _HomePageState extends State<HomePage> {
       await _sync.deleteRepo(repo.path, reposRoot: root.path);
       RepoMeta.remove(repo.path);
       NoteIndexCache.remove(repo.path);
+      BookIndex.remove(repo.path);
       await _loadRepos();
     } on Exception catch (e) {
       if (mounted) {
@@ -698,6 +718,7 @@ class _HomePageState extends State<HomePage> {
               RepoMeta.touchSynced(repo.path);
               if (outcome.result != PullResult.upToDate) {
                 RepoMeta.setRecentChanges(repo.path, outcome.changes);
+                await BookIndex.refresh(repo.path);
                 updated++;
               }
             } on Object catch (e) {

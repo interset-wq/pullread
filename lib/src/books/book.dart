@@ -22,8 +22,9 @@ class BookChapter {
   String toString() => 'BookChapter($path, depth: $depth)';
 }
 
-/// 章节来源：用户创建 > 显式清单 > SUMMARY.md > _sidebar.md > 自动推断。
-enum BookOutlineSource { user, manifest, summary, sidebar, inferred }
+/// Where the chapter list came from: user book list > explicit manifest >
+/// SUMMARY.md > _sidebar.md > site config > inferred directory order.
+enum BookOutlineSource { user, manifest, summary, sidebar, inferred, config }
 
 /// 书籍格式/来源识别结果。
 enum BookFormat {
@@ -46,9 +47,9 @@ enum BookFormat {
     BookFormat.docusaurus => 'Docusaurus',
     BookFormat.vuepress => 'VuePress',
     BookFormat.vitepress => 'VitePress',
-    BookFormat.manifest => '书单',
+    BookFormat.manifest => 'Manifest',
     BookFormat.markdown => 'Markdown',
-    BookFormat.inferred => '书籍',
+    BookFormat.inferred => 'Book',
   };
 }
 
@@ -122,17 +123,100 @@ class BookOutline {
       chapters.indexWhere((chapter) => chapter.path == path);
 }
 
-/// 可切换的书根候选。
+/// A detected or user-created book root candidate.
 class BookRoot {
   const BookRoot({
     required this.path,
     required this.title,
     required this.source,
     required this.chapterCount,
+    this.format,
+    this.author = '',
+    this.description = '',
+    this.coverPath,
   });
 
+  /// Root directory relative to the repository root; empty string is the root.
   final String path;
   final String title;
   final BookOutlineSource source;
   final int chapterCount;
+
+  /// Detected book format (docsify, mdBook, MkDocs, ...), when known.
+  final BookFormat? format;
+
+  /// Optional metadata extracted from config, manifest, or README front matter.
+  final String author;
+  final String description;
+
+  /// Repository-relative path of a shipped cover image, when available.
+  final String? coverPath;
+
+  Map<String, Object?> toJson() => {
+    'path': path,
+    'title': title,
+    'source': source.name,
+    'chapterCount': chapterCount,
+    if (format != null) 'format': format!.name,
+    if (author.isNotEmpty) 'author': author,
+    if (description.isNotEmpty) 'description': description,
+    if (coverPath != null) 'coverPath': coverPath,
+  };
+
+  static BookRoot? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final path = raw['path'];
+    if (path is! String) return null;
+    final source = _sourceFromJson(raw['source']);
+    if (source == null) return null;
+    final format = _formatFromJson(raw['format']);
+    final rawChapterCount = raw['chapterCount'];
+    final chapterCount = rawChapterCount is int
+        ? rawChapterCount
+        : rawChapterCount is num
+        ? rawChapterCount.toInt()
+        : 0;
+    final rawTitle = raw['title'];
+    return BookRoot(
+      path: path.replaceAll('\\', '/'),
+      title: rawTitle is String && rawTitle.isNotEmpty ? rawTitle : path,
+      source: source,
+      chapterCount: chapterCount < 0 ? 0 : chapterCount,
+      format: format,
+      author: raw['author'] is String ? raw['author'] as String : '',
+      description: raw['description'] is String
+          ? raw['description'] as String
+          : '',
+      coverPath:
+          raw['coverPath'] is String && (raw['coverPath'] as String).isNotEmpty
+          ? (raw['coverPath'] as String).replaceAll('\\', '/')
+          : null,
+    );
+  }
+
+  static BookOutlineSource? _sourceFromJson(Object? raw) {
+    if (raw is String) {
+      for (final value in BookOutlineSource.values) {
+        if (value.name == raw) return value;
+      }
+      return null;
+    }
+    if (raw is int && raw >= 0 && raw < BookOutlineSource.values.length) {
+      return BookOutlineSource.values[raw];
+    }
+    return null;
+  }
+
+  static BookFormat? _formatFromJson(Object? raw) {
+    if (raw is String) {
+      for (final value in BookFormat.values) {
+        if (value.name == raw) return value;
+      }
+      return null;
+    }
+    if (raw is int && raw >= 0 && raw < BookFormat.values.length) {
+      return BookFormat.values[raw];
+    }
+    return null;
+  }
 }

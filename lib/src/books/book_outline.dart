@@ -5,6 +5,7 @@ import '../git/repo_meta.dart';
 import '../notes/note_scanner.dart';
 import '../utils/uri_text.dart';
 import 'book.dart';
+import 'book_formats.dart';
 import 'docsify_config.dart';
 import 'user_books.dart';
 
@@ -74,14 +75,54 @@ class BookOutlineReader {
     }
 
     final docsify = readDocsify(repoRoot, root);
-    final contentBase = docsify == null
-        ? root
-        : docsifyContentRoot(repoRoot, root, docsify);
+    final config = BookFormats.read(
+      repoRoot,
+      root,
+      hasDocsify: docsify != null,
+    );
+    final contentBase = docsify != null
+        ? docsifyContentRoot(repoRoot, root, docsify)
+        : config != null
+        ? normalizeRoot(config.contentRoot)
+        : root;
     final special = _specialDocPaths(contentBase, root, docsify);
+    final metadata = _readBookMetadata(
+      repoRoot,
+      root,
+      contentBase,
+      files,
+      docsify: docsify,
+      existing: existing,
+    );
+    final configCover = config == null || config.coverRaw.trim().isEmpty
+        ? null
+        : _resolveDeclaredCover(
+            config.coverRaw,
+            basePath: contentBase,
+            existing: existing,
+          );
+    final coverPath = configCover ?? metadata.coverPath;
+    final author = config != null && config.author.trim().isNotEmpty
+        ? config.author.trim()
+        : metadata.author;
+    final description = config != null && config.description.trim().isNotEmpty
+        ? config.description.trim()
+        : metadata.description;
 
-    // docsify 仓库允许 index.html 放在嵌套目录（如 docs/index.html），
-    // SUMMARY 也可能在内容根。先查书根，再查 docsify 内容根。
-    final summaryDirs = <String>[root, if (contentBase != root) contentBase];
+    String resolveTitle({String? preferred}) {
+      final configTitle = config?.title.trim() ?? '';
+      if (configTitle.isNotEmpty) return configTitle;
+      final docsifyName = docsify?.name?.trim() ?? '';
+      if (docsifyName.isNotEmpty) return docsifyName;
+      final preferredTitle = preferred?.trim() ?? '';
+      if (preferredTitle.isNotEmpty) return preferredTitle;
+      if (metadata.title.isNotEmpty) return metadata.title;
+      return _fallbackTitle(repoRoot, root);
+    }
+
+    // docsify repos may keep index.html in a nested directory (docs/index.html)
+    // and SUMMARY.md may live in the content root. Check both.
+    final summaryDirs = <String>{root, contentBase};
     for (final dir in summaryDirs) {
       final summary = _readFile(repoRoot, dir, summaryFileName);
       if (summary == null) continue;
@@ -92,21 +133,50 @@ class BookOutlineReader {
         excludePaths: special,
       );
       if (chapters.isNotEmpty) {
+        final format = docsify != null
+            ? BookFormat.docsify
+            : config?.format ?? BookFormat.gitbook;
+        final homepage = docsify == null
+            ? null
+            : resolveDocsifyHomepage(repoRoot, contentBase, docsify, existing);
         return BookOutline(
           rootPath: root,
-          title:
-              _headingTitle(summary) ??
-              docsify?.name ??
-              _fallbackTitle(repoRoot, root),
-          chapters: chapters,
+          title: resolveTitle(preferred: _headingTitle(summary)),
+          chapters: _ensureHomepageFirst(chapters, homepage),
           source: BookOutlineSource.summary,
-          format: docsify == null ? null : BookFormat.gitbook,
+          author: author,
+          description: description,
+          coverPath: coverPath,
+          format: format,
+          docsify: docsify,
+          homepagePath: homepage,
         );
       }
     }
 
-    // docsify：默认 `_sidebar.md`，`$docsify.loadSidebar` 可指向自定义
-    // 文件名。自定义文件仅在默认侧边栏不存在或解析为空时生效。
+    if (config != null && config.nav.isNotEmpty) {
+      final chapters = _parseConfigNav(
+        config,
+        contentBase: contentBase,
+        existing: existing,
+        excludePaths: special,
+      );
+      if (chapters.isNotEmpty) {
+        return BookOutline(
+          rootPath: root,
+          title: resolveTitle(),
+          chapters: chapters,
+          source: BookOutlineSource.config,
+          author: author,
+          description: description,
+          coverPath: coverPath,
+          format: config.format,
+        );
+      }
+    }
+
+    // Docsify defaults to `_sidebar.md`; `$docsify.loadSidebar` may point at a
+    // custom file. Custom files only apply when the default is absent/empty.
     final sidebarNames = <String>[
       if (docsify != null) docsify.sidebarFile,
       sidebarFileName,
@@ -116,7 +186,7 @@ class BookOutlineReader {
     final seenNames = <String>{};
     for (final name in sidebarNames) {
       if (!seenNames.add(name)) continue;
-      final dirs = <String>[if (docsify != null) contentBase, root];
+      final dirs = <String>[contentBase, root];
       for (final dir in dirs.toSet()) {
         final resolvedSidebar = _resolveSidebarFile(repoRoot, dir, name);
         if (resolvedSidebar == null) continue;
@@ -137,24 +207,52 @@ class BookOutlineReader {
         final withHome = _ensureHomepageFirst(chapters, homepage);
         return BookOutline(
           rootPath: root,
-          title:
-              docsify?.name ??
-              _headingTitle(sidebar) ??
-              _fallbackTitle(repoRoot, root),
+          title: resolveTitle(preferred: _headingTitle(sidebar)),
           chapters: withHome,
           source: BookOutlineSource.sidebar,
-          format: docsify == null ? null : BookFormat.docsify,
+          author: author,
+          description: description,
+          coverPath: coverPath,
+          format: docsify != null ? BookFormat.docsify : config?.format,
           docsify: docsify,
           homepagePath: homepage,
         );
       }
     }
 
-    final inferred = infer(
+    // Heuristic books: a README/index that links to ordered chapter files.
+    final linked = _readLinkedChapters(
       repoRoot,
-      docsify == null ? root : contentBase,
+      contentBase,
       files,
+      existing,
+      docsify: docsify,
+      docsifyBasePath: docsify == null ? null : contentBase,
+      excludePaths: special,
+      fallbackRoot: root,
     );
+    final linkedThreshold = root.isEmpty ? 3 : 2;
+    if (linked.length >= linkedThreshold) {
+      final homepage = docsify == null
+          ? null
+          : resolveDocsifyHomepage(repoRoot, contentBase, docsify, existing);
+      return BookOutline(
+        rootPath: root,
+        title: resolveTitle(),
+        chapters: _ensureHomepageFirst(linked, homepage),
+        source: BookOutlineSource.inferred,
+        author: author,
+        description: description,
+        coverPath: coverPath,
+        format: docsify != null
+            ? BookFormat.docsify
+            : config?.format ?? BookFormat.markdown,
+        docsify: docsify,
+        homepagePath: homepage,
+      );
+    }
+
+    final inferred = infer(repoRoot, contentBase, files);
     if (inferred.isEmpty) return null;
     final homepage = docsify == null
         ? null
@@ -162,13 +260,258 @@ class BookOutlineReader {
     final withHome = _ensureHomepageFirst(inferred.chapters, homepage);
     return BookOutline(
       rootPath: root,
-      title: docsify?.name ?? inferred.title,
+      title: resolveTitle(),
       chapters: withHome,
       source: inferred.source,
-      format: docsify == null ? null : BookFormat.docsify,
+      author: author,
+      description: description,
+      coverPath: coverPath,
+      format: docsify != null
+          ? BookFormat.docsify
+          : config?.format ?? BookFormat.inferred,
       docsify: docsify,
       homepagePath: homepage,
     );
+  }
+
+  static List<BookChapter> _parseConfigNav(
+    BookConfigInfo config, {
+    required String contentBase,
+    required Set<String> existing,
+    required Set<String> excludePaths,
+  }) {
+    final chapters = <BookChapter>[];
+    final seen = <String>{};
+    for (final entry in config.nav) {
+      var href = entry.path.trim();
+      while (href.startsWith('/')) {
+        href = href.substring(1);
+      }
+      final path = normalizeChapterPath(
+        href,
+        basePath: contentBase,
+        existing: existing,
+      );
+      if (path == null || !seen.add(path)) continue;
+      if (excludePaths.contains(path) || _isSpecialDocName(path)) continue;
+      final title = entry.title.trim().isEmpty
+          ? _fileNameTitle(path.split('/').last)
+          : _cleanTitle(entry.title);
+      chapters.add(BookChapter(title: title, path: path, depth: entry.depth));
+    }
+    return chapters;
+  }
+
+  static _BookMetadata _readBookMetadata(
+    String repoRoot,
+    String root,
+    String contentBase,
+    List<NoteFile> files, {
+    required DocsifyConfig? docsify,
+    required Set<String> existing,
+  }) {
+    var title = '';
+    var author = '';
+    var description = '';
+    String? coverPath;
+    final dirs = <String>[contentBase, if (root != contentBase) root];
+    var readReadme = false;
+    for (final dir in dirs) {
+      for (final name in const ['README.md', 'readme.md', 'index.md']) {
+        final text = _readFile(repoRoot, dir, name);
+        if (text == null) continue;
+        final fm = FrontMatter.parse(text);
+        if (title.isEmpty) title = fm.title ?? _headingTitle(fm.body) ?? '';
+        if (author.isEmpty) author = fm.author ?? '';
+        if (description.isEmpty) description = fm.description ?? '';
+        final cover = fm.cover;
+        if (coverPath == null && cover != null && cover.isNotEmpty) {
+          coverPath = _resolveDeclaredCover(
+            cover,
+            basePath: dir,
+            existing: existing,
+          );
+        }
+        readReadme = true;
+        break;
+      }
+      if (readReadme && coverPath != null) break;
+    }
+
+    if (coverPath == null && docsify != null) {
+      final coverName =
+          docsify.coverpageFile ?? (docsify.coverpage ? '_coverpage.md' : null);
+      if (coverName != null) {
+        for (final dir in dirs) {
+          final resolved = _resolveSidebarFile(repoRoot, dir, coverName);
+          if (resolved == null) continue;
+          final text = _readTextFile(resolved.file);
+          if (text == null) continue;
+          coverPath = _coverFromMarkdown(text, resolved.dir, existing);
+          if (coverPath != null) break;
+        }
+      }
+    }
+    coverPath ??= _findShippedCover(files, root, contentBase);
+    return _BookMetadata(
+      title: title,
+      author: author,
+      description: description,
+      coverPath: coverPath,
+    );
+  }
+
+  static String? _coverFromMarkdown(
+    String text,
+    String baseDir,
+    Set<String> existing,
+  ) {
+    final markdown = RegExp(r'!\[[^\]]*\]\(\s*([^)\s]+)')
+        .firstMatch(text)
+        ?.group(1);
+    final html = RegExp(
+      r'''<img[^>]+src=["']([^"']+)["']''',
+      caseSensitive: false,
+    ).firstMatch(text)?.group(1);
+    final raw = markdown ?? html;
+    if (raw == null) return null;
+    return _resolveDeclaredCover(raw, basePath: baseDir, existing: existing);
+  }
+
+  static String? _resolveDeclaredCover(
+    String raw, {
+    required String basePath,
+    required Set<String> existing,
+  }) {
+    final path = resolveRepoRelativePath(raw, basePath: basePath);
+    if (path == null) return null;
+    if (existing.isEmpty || existing.contains(path)) return path;
+    final decoded = decodeUriPathLenient(path);
+    return existing.contains(decoded) ? decoded : null;
+  }
+
+  static String? _findShippedCover(
+    List<NoteFile> files,
+    String root,
+    String contentBase,
+  ) {
+    final prefix = root.isEmpty ? '' : '$root/';
+    final candidates = <String>[];
+    for (final file in files) {
+      final path = file.relativePath.replaceAll('\\', '/');
+      if (prefix.isNotEmpty && !path.startsWith(prefix)) continue;
+      if (isIgnoredBookPath(path)) continue;
+      final lower = path.toLowerCase();
+      if (!(lower.endsWith('.png') ||
+          lower.endsWith('.jpg') ||
+          lower.endsWith('.jpeg') ||
+          lower.endsWith('.webp') ||
+          lower.endsWith('.svg'))) {
+        continue;
+      }
+      final name = lower.split('/').last;
+      final dot = name.lastIndexOf('.');
+      final base = dot > 0 ? name.substring(0, dot) : name;
+      if (base != 'cover' &&
+          base != 'book-cover' &&
+          base != 'book_cover' &&
+          base != 'bookcover') {
+        continue;
+      }
+      candidates.add(path);
+    }
+    if (candidates.isEmpty) return null;
+    int depth(String path) => path.split('/').length;
+    int distance(String path) {
+      if (contentBase.isNotEmpty && path.startsWith('$contentBase/')) {
+        return depth(path.substring(contentBase.length + 1));
+      }
+      return depth(path);
+    }
+
+    candidates.sort((a, b) {
+      final byDistance = distance(a).compareTo(distance(b));
+      if (byDistance != 0) return byDistance;
+      return compareNatural(a, b);
+    });
+    return candidates.first;
+  }
+
+  static List<BookChapter> _readLinkedChapters(
+    String repoRoot,
+    String contentBase,
+    List<NoteFile> files,
+    Set<String> existing, {
+    DocsifyConfig? docsify,
+    String? docsifyBasePath,
+    Set<String> excludePaths = const {},
+    String fallbackRoot = '',
+  }) {
+    String? readmeDir;
+    String? readmePath;
+    String? source;
+    final dirs = <String>[
+      contentBase,
+      if (fallbackRoot != contentBase) fallbackRoot,
+    ];
+    for (final dir in dirs) {
+      for (final name in const ['README.md', 'readme.md', 'index.md']) {
+        final text = _readFile(repoRoot, dir, name);
+        if (text == null) continue;
+        readmeDir = dir;
+        readmePath = dir.isEmpty ? name : '$dir/$name';
+        source = text;
+        break;
+      }
+      if (source != null) break;
+    }
+    if (source == null) return const [];
+    final chapters = <BookChapter>[];
+    final seen = <String>{};
+    final pattern = RegExp(
+      r'''(!?)\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)''',
+    );
+    for (final match in pattern.allMatches(source)) {
+      if (match.group(1) == '!') continue;
+      final href = match.group(3) ?? '';
+      if (href.isEmpty) continue;
+      final path = normalizeChapterPath(
+        href,
+        basePath: readmeDir ?? '',
+        existing: existing,
+        docsify: docsify,
+        docsifyBasePath: docsifyBasePath,
+      );
+      if (path == null || path == readmePath || !seen.add(path)) continue;
+      if (excludePaths.contains(path) || _isSpecialDocName(path)) continue;
+      final label = _cleanTitle(match.group(2) ?? '');
+      chapters.add(
+        BookChapter(
+          title: label.isEmpty ? _fileNameTitle(path.split('/').last) : label,
+          path: path,
+        ),
+      );
+    }
+    return chapters;
+  }
+
+  static bool _isStructuredInferred(BookOutline outline) {
+    if (outline.chapters.length < 3) return false;
+    final prefix = outline.rootPath.isEmpty ? '' : '${outline.rootPath}/';
+    var nested = false;
+    var ordered = 0;
+    for (final chapter in outline.chapters) {
+      final relative = prefix.isNotEmpty && chapter.path.startsWith(prefix)
+          ? chapter.path.substring(prefix.length)
+          : chapter.path;
+      if (relative.contains('/')) nested = true;
+      final name = relative.split('/').last;
+      if (RegExp(r'^\d+[._\-\s]+').hasMatch(name) ||
+          RegExp(r'^chapter[\s_-]*\d+', caseSensitive: false).hasMatch(name)) {
+        ordered += 1;
+      }
+    }
+    return nested || ordered >= 2;
   }
 
   static List<BookChapter> _ensureHomepageFirst(
@@ -383,6 +726,7 @@ class BookOutlineReader {
       final path = file.relativePath.replaceAll('\\', '/');
       if (!path.startsWith(prefix)) continue;
       if (!isBookDocument(path)) continue;
+      if (isIgnoredBookPath(path)) continue;
       final name = path.split('/').last;
       if (name == manifestFileName ||
           name == summaryFileName ||
@@ -418,50 +762,97 @@ class BookOutlineReader {
       title: _fallbackTitle(repoRoot, root),
       chapters: chapters,
       source: BookOutlineSource.inferred,
+      format: BookFormat.inferred,
     );
   }
 
-  /// 发现所有可切换的书根（含仓库根与用户创建的书单）。
+  /// Discovers every switchable book root, including detected candidates and
+  /// user-created books.
   static List<BookRoot> discover(String repoRoot, List<NoteFile> files) {
+    final existing = <String>{
+      for (final file in files) file.relativePath.replaceAll('\\', '/'),
+    };
     final candidates = <String>{''};
-    // 用户创建的书单永远可见，即使书根下没有任何清单/目录文件
+    // User-created books always stay visible, even without any book files.
     for (final userBook in UserBookStore.read(repoRoot)) {
       candidates.add(normalizeRoot(userBook.rootPath));
     }
-    for (final file in files) {
-      final path = file.relativePath.replaceAll('\\', '/');
-      final name = path.split('/').last;
-      if (name != manifestFileName &&
-          name != summaryFileName &&
-          name != sidebarFileName) {
-        continue;
-      }
-      final slash = path.lastIndexOf('/');
-      candidates.add(slash <= 0 ? '' : path.substring(0, slash));
-    }
-    // docsify 站点可以放在仓库根，也可以放在嵌套目录（如 docs/index.html）。
-    // 把每个带 `$docsify` 配置的 index.html 所在目录纳入候选；再兼容
-    // 只有根 docsify、但章节按一级目录分组的仓库。
+    candidates.addAll(BookFormats.markerRoots(existing));
+
+    // Docsify sites may live at the repo root or in nested directories.
     for (final file in files) {
       final path = file.relativePath.replaceAll('\\', '/');
       if (!path.toLowerCase().endsWith('index.html')) continue;
+      if (isIgnoredBookPath(path)) continue;
       final slash = path.lastIndexOf('/');
       final dir = slash <= 0 ? '' : path.substring(0, slash);
       if (readDocsify(repoRoot, dir) != null) candidates.add(dir);
     }
-    if (readDocsify(repoRoot, '') != null) {
-      for (final file in files) {
-        final path = file.relativePath.replaceAll('\\', '/');
-        if (!isBookDocument(path)) continue;
-        final slash = path.indexOf('/');
-        if (slash <= 0) continue;
-        candidates.add(path.substring(0, slash));
+
+    // Heuristic roots: documentation/chapter directories with structured docs,
+    // and nested folders whose README links to local chapter files.
+    final counts = <String, int>{};
+    final orderedCounts = <String, int>{};
+    final nestedDirs = <String>{};
+    final readmeDirs = <String>{};
+    for (final file in files) {
+      final path = file.relativePath.replaceAll('\\', '/');
+      if (!isBookDocument(path) || isIgnoredBookPath(path)) continue;
+      final lower = path.toLowerCase();
+      final name = lower.split('/').last;
+      if (name == manifestFileName.toLowerCase() ||
+          name == summaryFileName.toLowerCase() ||
+          _isSpecialDocName(path)) {
+        continue;
+      }
+      final parts = path.split('/');
+      final parent = parts.length <= 1
+          ? ''
+          : parts.sublist(0, parts.length - 1).join('/');
+      if (name == 'readme.md' || name == 'index.md') readmeDirs.add(parent);
+      final ordered =
+          RegExp(r'^\d+[._\-\s]+').hasMatch(parts.last) ||
+          RegExp(
+            r'^chapter[\s_-]*\d+',
+            caseSensitive: false,
+          ).hasMatch(parts.last);
+      for (var i = 1; i < parts.length; i++) {
+        final dir = parts.sublist(0, i).join('/');
+        counts[dir] = (counts[dir] ?? 0) + 1;
+        if (ordered) {
+          orderedCounts[dir] = (orderedCounts[dir] ?? 0) + 1;
+        }
+        if (i < parts.length - 1) nestedDirs.add(dir);
       }
     }
+    const docDirNames = {'docs', 'doc', 'book', 'books', 'chapters', 'chapter'};
+    for (final entry in counts.entries) {
+      final dir = entry.key;
+      if (entry.value < 3) continue;
+      final base = dir.split('/').last.toLowerCase();
+      if (!docDirNames.contains(base)) continue;
+      if ((orderedCounts[dir] ?? 0) < 2 && !nestedDirs.contains(dir)) continue;
+      candidates.add(dir);
+    }
+    for (final dir in readmeDirs) {
+      if (dir.isEmpty) continue;
+      if (dir.split('/').length > 3) continue;
+      final dirMdCount = counts[dir] ?? 0;
+      if (dirMdCount < 3) continue;
+      candidates.add(dir);
+    }
+    // Hidden VuePress/VitePress config directories are skipped by NoteScanner;
+    // probe the ancestor directories of Markdown files for them.
+    for (final dir in <String>{'', ...counts.keys}) {
+      if (BookFormats.hasVuePressConfig(repoRoot, dir)) candidates.add(dir);
+    }
+
     final found = <({BookRoot root, BookOutline outline})>[];
     for (final root in candidates) {
+      if (isIgnoredBookPath(root)) continue;
       final outline = read(repoRoot, root, files);
       if (outline == null || outline.isEmpty) continue;
+      if (!_isBookLikeCandidate(outline)) continue;
       found.add((
         outline: outline,
         root: BookRoot(
@@ -469,30 +860,61 @@ class BookOutlineReader {
           title: outline.title,
           source: outline.source,
           chapterCount: outline.chapters.length,
+          format: outline.format,
+          author: outline.author,
+          description: outline.description,
+          coverPath: outline.coverPath,
         ),
       ));
     }
-    // 嵌套 book root（如 docs/ 下的 docsify 站点）已识别时，父目录的
-    // 纯推断书单只是把同一批章节再列一遍；去掉重复的祖先候选。
+
+    // Drop inferred entries whose chapters are already covered by a stronger
+    // book root (a detected format, explicit chapter list, or README-linked
+    // book). This removes both ancestor duplicates and nested folder copies.
+    bool isStrong(({BookRoot root, BookOutline outline}) entry) =>
+        entry.root.source != BookOutlineSource.inferred ||
+        (entry.root.format != null && entry.root.format != BookFormat.inferred);
+    bool covers(
+      ({BookRoot root, BookOutline outline}) other,
+      BookChapter chapter,
+    ) {
+      final otherPath = other.root.path;
+      if (otherPath.isNotEmpty) {
+        return chapter.path == otherPath ||
+            chapter.path.startsWith('$otherPath/');
+      }
+      return other.outline.chapters.any((c) => c.path == chapter.path);
+    }
+
+    final strong = found.where(isStrong).toList();
+    bool explicitOwner(({BookRoot root, BookOutline outline}) entry) {
+      if (entry.root.source == BookOutlineSource.user) return true;
+      final format = entry.root.format;
+      return format == BookFormat.docsify ||
+          format == BookFormat.gitbook ||
+          format == BookFormat.mdbook ||
+          format == BookFormat.mkdocs ||
+          format == BookFormat.docusaurus ||
+          format == BookFormat.vuepress ||
+          format == BookFormat.vitepress ||
+          format == BookFormat.manifest;
+    }
+
     found.removeWhere((entry) {
       if (entry.root.source != BookOutlineSource.inferred) return false;
-      for (final other in found) {
-        if (identical(other, entry)) continue;
-        if (other.root.source == BookOutlineSource.inferred) continue;
+      final rootPath = entry.root.path;
+      final ancestors = strong.where((other) {
+        if (other.root.path == rootPath) return false;
+        if (!explicitOwner(other)) return false;
         final otherPath = other.root.path;
-        if (otherPath.isEmpty) continue;
-        if (entry.root.path.isNotEmpty &&
-            (entry.root.path == otherPath ||
-                entry.root.path.startsWith('$otherPath/'))) {
-          continue;
-        }
-        if (entry.outline.chapters.every(
-          (chapter) => chapter.path.startsWith('$otherPath/'),
-        )) {
-          return true;
-        }
-      }
-      return false;
+        return otherPath.isEmpty || rootPath.startsWith('$otherPath/');
+      });
+      if (ancestors.isNotEmpty) return true;
+      final candidates = strong.where((other) => other.root.path != rootPath);
+      if (candidates.isEmpty) return false;
+      return entry.outline.chapters.every(
+        (chapter) => candidates.any((other) => covers(other, chapter)),
+      );
     });
     final roots = [for (final entry in found) entry.root];
     roots.sort((a, b) {
@@ -508,47 +930,33 @@ class BookOutlineReader {
     return roots;
   }
 
-  /// 读取 `.meta` 里缓存的书根列表；无缓存返回空列表。
-  /// 仅作打开电子书页时的即时初值，真实发现结果随后重算覆盖。
+  static bool _isBookLikeCandidate(BookOutline outline) {
+    if (outline.source != BookOutlineSource.inferred) return true;
+    if (outline.format == BookFormat.markdown) {
+      return outline.chapters.length >= (outline.rootPath.isEmpty ? 3 : 2);
+    }
+    if (outline.format != null && outline.format != BookFormat.inferred) {
+      return true;
+    }
+    return _isStructuredInferred(outline);
+  }
+
+  /// Reads the cached roots from `.meta`; returns an empty list when missing.
+  /// Used only as an immediate initial value; live discovery overwrites it.
   static List<BookRoot> readCachedRoots(String repoRoot) {
     final cached = RepoMeta.readBookRootsCache(repoRoot);
     if (cached == null) return const [];
-    final roots = <BookRoot>[];
-    for (final entry in cached) {
-      final path = entry['path'];
-      final sourceIndex = entry['source'];
-      if (path is! String || sourceIndex is! int) continue;
-      if (sourceIndex < 0 || sourceIndex >= BookOutlineSource.values.length) {
-        continue;
-      }
-      roots.add(
-        BookRoot(
-          path: path,
-          title: entry['title'] is String ? entry['title'] as String : path,
-          source: BookOutlineSource.values[sourceIndex],
-          chapterCount: entry['chapterCount'] is int
-              ? entry['chapterCount'] as int
-              : 0,
-        ),
-      );
-    }
-    return roots;
+    return [for (final entry in cached) ?BookRoot.fromJson(entry)];
   }
 
-  /// 把发现结果写回 `.meta` 书单缓存；写失败不影响功能。
+  /// Writes discovered roots back to the `.meta` root cache.
   static void cacheRoots(String repoRoot, List<BookRoot> roots) {
     try {
       RepoMeta.saveBookRootsCache(repoRoot, [
-        for (final root in roots)
-          {
-            'path': root.path,
-            'title': root.title,
-            'source': root.source.index,
-            'chapterCount': root.chapterCount,
-          },
+        for (final root in roots) root.toJson(),
       ]);
     } on Object {
-      // 缓存仅用于展示加速
+      // Cache is only a display accelerator.
     }
   }
 
@@ -926,4 +1334,18 @@ class BookOutlineReader {
     }
     return name;
   }
+}
+
+class _BookMetadata {
+  const _BookMetadata({
+    required this.title,
+    required this.author,
+    required this.description,
+    required this.coverPath,
+  });
+
+  final String title;
+  final String author;
+  final String description;
+  final String? coverPath;
 }
