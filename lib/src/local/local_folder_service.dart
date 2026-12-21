@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:saf/saf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../books/book_index.dart';
 import '../notes/note_index.dart';
 import '../notes/note_scanner.dart';
 import '../git/repo_meta.dart';
@@ -195,6 +196,7 @@ class LocalFolderService {
       if (mirror.existsSync()) mirror.deleteSync(recursive: true);
       RepoMeta.remove(mirror.path);
       NoteIndexCache.remove(mirror.path);
+      BookIndex.remove(mirror.path);
     } on Object {
       // 镜像清理失败无碍
     }
@@ -217,10 +219,17 @@ class LocalFolderService {
   /// 单独暴露镜像目录是为了让测试能直接指定临时目录（不经过 path_provider）。
   @visibleForTesting
   static Future<int> syncInto(LocalFolder folder, Directory target) async {
-    if (Platform.isIOS) return _syncIos(folder, target);
-    return Platform.isAndroid
-        ? _syncSaf(folder, target)
-        : _syncFromPath(folder, target);
+    final copied = Platform.isIOS
+        ? await _syncIos(folder, target)
+        : Platform.isAndroid
+        ? await _syncSaf(folder, target)
+        : await _syncFromPath(folder, target);
+    try {
+      await BookIndex.refresh(target.path);
+    } on Object {
+      // Book index refresh is best-effort.
+    }
+    return copied;
   }
 
   /// iOS：先拿安全作用域授权，再按真实路径镜像。

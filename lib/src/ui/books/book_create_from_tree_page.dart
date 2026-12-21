@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../books/book_index.dart';
 import '../../books/user_books.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
@@ -54,6 +55,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
     try {
       final files = await scanNotesInBackground(widget.repoRoot.path);
       await NoteIndexCache.write(widget.repoRoot.path, files);
+      BookIndex.refreshFromFiles(widget.repoRoot.path, files);
       if (!mounted) return;
       setState(() {
         _supported = _fromFiles(files);
@@ -199,9 +201,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
 
   Widget _buildTree(HomeTokens tokens) {
     if (_supported.isEmpty) {
-      return Center(
-        child: Text(_scanning ? '正在扫描仓库文档…' : '仓库里没有受支持的文档'),
-      );
+      return Center(child: Text(_scanning ? '正在扫描仓库文档…' : '仓库里没有受支持的文档'));
     }
     final rows = <({String? dir, String? name, String? path, int depth})>[];
     void walk(String dirRel, int depth) {
@@ -270,7 +270,9 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
               child: Icon(Icons.expand_more, size: 20, color: tokens.chevron),
             ),
             onTap: () => setState(() {
-              open ? _expandedDirs.remove(row.dir) : _expandedDirs.add(row.dir!);
+              open
+                  ? _expandedDirs.remove(row.dir)
+                  : _expandedDirs.add(row.dir!);
             }),
           );
         } else {

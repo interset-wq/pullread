@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../books/book.dart';
+import '../../books/book_index.dart';
 import '../../books/book_outline.dart';
 import '../../books/user_books.dart';
 import '../../notes/note_index.dart';
@@ -159,6 +160,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
         files = const [];
       }
     }
+    BookIndex.refreshFromFiles(source.path, files);
     // 切换来源时旧请求可能晚于新请求返回；必须丢弃，否则会把上一个
     // 来源的章节路径塞进新书单（保存后全部被当缺失章节过滤）。
     if (!mounted || _source != source) return;
@@ -349,68 +351,70 @@ class _BookEditorPageState extends State<BookEditorPage> {
             rows.clear();
             walk('', 0);
             return AlertDialog(
-          title: const Text('添加章节'),
-          content: SizedBox(
-            width: 480,
-            height: 460,
-            child: ListView.builder(
-              itemCount: rows.length,
-              itemBuilder: (context, i) {
-                final row = rows[i];
-                final indent = row.depth * 20.0;
-                if (row.dir != null) {
-                  final open = expanded.contains(row.dir);
-                  return ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.only(left: indent),
-                    leading: Icon(
-                      open ? Icons.folder_open : Icons.folder,
-                      size: 20,
-                      color: Theme.of(dialogContext).colorScheme.primary,
-                    ),
-                    title: Text(row.name!),
-                    onTap: () => setDialogState(() {
-                      open ? expanded.remove(row.dir) : expanded.add(row.dir!);
-                    }),
-                  );
-                }
-                final path = row.path!;
-                final added = inBook.contains(path);
-                return CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.only(left: indent),
-                  value: selected.contains(path) || added,
-                  // 已在书里的文件不能再选（避免重复章节）
-                  onChanged: added
-                      ? null
-                      : (checked) => setDialogState(() {
-                          checked == true
-                              ? selected.add(path)
-                              : selected.remove(path);
+              title: const Text('添加章节'),
+              content: SizedBox(
+                width: 480,
+                height: 460,
+                child: ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, i) {
+                    final row = rows[i];
+                    final indent = row.depth * 20.0;
+                    if (row.dir != null) {
+                      final open = expanded.contains(row.dir);
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.only(left: indent),
+                        leading: Icon(
+                          open ? Icons.folder_open : Icons.folder,
+                          size: 20,
+                          color: Theme.of(dialogContext).colorScheme.primary,
+                        ),
+                        title: Text(row.name!),
+                        onTap: () => setDialogState(() {
+                          open
+                              ? expanded.remove(row.dir)
+                              : expanded.add(row.dir!);
                         }),
-                  title: Text(
-                    BookEditorPage.baseTitleForPath(path),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: added ? const Text('已入书') : null,
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: selected.isEmpty
-                  ? null
-                  : () => Navigator.pop(dialogContext, selected),
-              child: Text('添加 ${selected.length} 章'),
-            ),
-          ],
-        );
+                      );
+                    }
+                    final path = row.path!;
+                    final added = inBook.contains(path);
+                    return CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.only(left: indent),
+                      value: selected.contains(path) || added,
+                      // 已在书里的文件不能再选（避免重复章节）
+                      onChanged: added
+                          ? null
+                          : (checked) => setDialogState(() {
+                              checked == true
+                                  ? selected.add(path)
+                                  : selected.remove(path);
+                            }),
+                      title: Text(
+                        BookEditorPage.baseTitleForPath(path),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: added ? const Text('已入书') : null,
+                    );
+                  },
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('取消'),
+                ),
+                FilledButton(
+                  onPressed: selected.isEmpty
+                      ? null
+                      : () => Navigator.pop(dialogContext, selected),
+                  child: Text('添加 ${selected.length} 章'),
+                ),
+              ],
+            );
           },
         );
       },
@@ -654,7 +658,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
                           : null,
                       child: ListTile(
                         dense: true,
-                        contentPadding: EdgeInsets.only(left: 8 + chapter.depth * 20.0),
+                        contentPadding: EdgeInsets.only(
+                          left: 8 + chapter.depth * 20.0,
+                        ),
                         title: Text(
                           chapter.title,
                           maxLines: 1,
@@ -686,14 +692,8 @@ class _BookEditorPageState extends State<BookEditorPage> {
                             }
                           },
                           itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'up',
-                              child: Text('上移'),
-                            ),
-                            PopupMenuItem(
-                              value: 'down',
-                              child: Text('下移'),
-                            ),
+                            PopupMenuItem(value: 'up', child: Text('上移')),
+                            PopupMenuItem(value: 'down', child: Text('下移')),
                             PopupMenuDivider(),
                             PopupMenuItem(
                               value: 'promote',
@@ -704,14 +704,8 @@ class _BookEditorPageState extends State<BookEditorPage> {
                               child: Text('降级（增加缩进）'),
                             ),
                             PopupMenuDivider(),
-                            PopupMenuItem(
-                              value: 'rename',
-                              child: Text('重命名'),
-                            ),
-                            PopupMenuItem(
-                              value: 'remove',
-                              child: Text('删除'),
-                            ),
+                            PopupMenuItem(value: 'rename', child: Text('重命名')),
+                            PopupMenuItem(value: 'remove', child: Text('删除')),
                           ],
                         ),
                       ),
@@ -723,4 +717,3 @@ class _BookEditorPageState extends State<BookEditorPage> {
     );
   }
 }
-

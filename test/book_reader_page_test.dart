@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/books/user_books.dart';
 import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:pullread/src/ui/reader/book_reader_page.dart';
@@ -40,8 +41,8 @@ void main() {
     expect(find.text('测试书'), findsWidgets);
     expect(find.text('第一章'), findsOneWidget);
     expect(find.text('第二章'), findsOneWidget);
-    expect(find.text('继续阅读'), findsOneWidget);
-    expect(find.textContaining('上次读到：第二章'), findsOneWidget);
+    expect(find.text('Continue reading'), findsOneWidget);
+    expect(find.textContaining('Last read: 第二章'), findsOneWidget);
   });
 
   testWidgets('上次章节文件缺失时继续读下一个可用章节', (tester) async {
@@ -49,8 +50,12 @@ void main() {
     File('${temp.path}${Platform.pathSeparator}a.md').deleteSync();
     await pumpPage(tester);
 
-    expect(find.textContaining('上次章节已缺失，继续读：第二章'), findsOneWidget);
-    expect(find.text('文件缺失'), findsOneWidget);
+    expect(
+      find.textContaining('Last chapter is missing, continue with 第二章'),
+      findsOneWidget,
+    );
+    expect(find.text('Missing file'), findsOneWidget);
+    expect(find.text('1 chapter file is missing'), findsOneWidget);
   });
 
   testWidgets('目录编号只显示在序号位，不重复拼进标题', (tester) async {
@@ -72,8 +77,47 @@ void main() {
     RepoMeta.saveBookNumbering(temp.path, '', true);
     await pumpPage(tester);
 
-    expect(find.text('首页'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('detected book can be added to the shelf in one tap', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    expect(find.text('Add to shelf'), findsOneWidget);
+
+    await tester.tap(find.text('Add to shelf'));
+    await tester.pumpAndSettle();
+
+    final books = UserBookStore.read(temp.path);
+    expect(books, hasLength(1));
+    expect(books.single.title, '测试书');
+    expect(books.single.chapters, hasLength(2));
+    expect(find.textContaining('User list'), findsOneWidget);
+    expect(find.text('Add to shelf'), findsNothing);
+  });
+
+  testWidgets('missing chapters banner can remove missing entries', (
+    tester,
+  ) async {
+    File('${temp.path}${Platform.pathSeparator}a.md').deleteSync();
+    await pumpPage(tester);
+
+    expect(find.text('1 chapter file is missing'), findsOneWidget);
+    expect(find.text('Refresh'), findsOneWidget);
+    expect(find.text('Remove missing'), findsOneWidget);
+
+    await tester.tap(find.text('Remove missing'));
+    await tester.pumpAndSettle();
+
+    final books = UserBookStore.read(temp.path);
+    expect(books, hasLength(1));
+    expect(books.single.chapters.map((c) => c.path), ['b.md']);
+    expect(find.text('1 chapter file is missing'), findsNothing);
+    expect(find.text('Missing file'), findsNothing);
+    expect(find.text('第一章'), findsNothing);
+    expect(find.text('第二章'), findsOneWidget);
   });
 }

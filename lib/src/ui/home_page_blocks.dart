@@ -104,9 +104,8 @@ extension _HomePageCloneDialog on _HomePageState {
     final url = prefs == null ? rawUrl : _resolveCloneUrl(rawUrl, prefs);
     if (url == null || url.isEmpty || parseRepoUrl(url) == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('请先填写有效的仓库地址')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('请先填写有效的仓库地址')));
       }
       return;
     }
@@ -294,9 +293,9 @@ extension _HomePageCloneDialog on _HomePageState {
     final branchInput = branchCtrl.text.trim();
     if (branchInput.isNotEmpty &&
         !GitSyncService.isSafeBranchName(branchInput)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('分支名不合法：不能包含空格、.. 或路径特殊字符')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('分支名不合法：不能包含空格、.. 或路径特殊字符')));
       return;
     }
     final info = RepoInfo(
@@ -307,9 +306,8 @@ extension _HomePageCloneDialog on _HomePageState {
     );
     final cloneTasks = CloneTaskController.instance;
     if (cloneTasks.isCloning) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')));
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
@@ -361,6 +359,7 @@ extension _HomePageCloneDialog on _HomePageState {
         }
       }
       RepoMeta.writeClone(clonePath, url: url, branch: branch);
+      await BookIndex.refresh(clonePath);
       await _loadRepos();
       await task.finish(kind: CloneFinishKind.success);
       if (switchError != null && mounted) {

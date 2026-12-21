@@ -217,11 +217,11 @@ four-tab layout and refine boundaries within the existing ebook work:
 
 ### 4.1 Repo-as-book detection and onboarding
 
-- [ ] Auto-discover book candidates in every cloned repo and local mirror
+- [x] Auto-discover book candidates in every cloned repo and local mirror
       instead of only showing manually created `UserBook`s. Persist an index in
       `.meta` and refresh incrementally after clone, pull, local re-mirror and
       note rescan; remove stale entries without touching repo files.
-- [ ] Recognize common book/documentation layouts with low false positives:
+- [x] Recognize common book/documentation layouts with low false positives:
       docsify (`index.html` with `$docsify`, including nested site roots such as
       `docs/index.html`), mdBook (`book.toml` + `SUMMARY.md`), GitBook
       (`SUMMARY.md`), MkDocs (`mkdocs.yml` `nav`), Docusaurus
@@ -229,25 +229,35 @@ four-tab layout and refine boundaries within the existing ebook work:
       heuristic books (README linking sequential chapters, many nested Markdown
       docs under `docs/` or `chapters/` with ordered names). Exclude `.git`,
       `.meta`, vendor/build/dependency directories and media-only folders.
-- [ ] Extract book metadata into the index: title (config/manifest/README H1/
+- [x] Extract book metadata into the index: title (config/manifest/README H1/
       repo name fallback), author/description if present, cover image if the
       repo ships one (otherwise synthesize a cover in the bookshelf).
-- [ ] Support multiple books in one repository (`rootPath` per book) and merge
+- [x] Support multiple books in one repository (`rootPath` per book) and merge
       detected candidates with user-created books without duplicates. Detect the
       user's existing book on the same `rootPath` first and keep its chapter
       order authoritative.
-- [ ] Surface detected books: repository page shows a book card/banner (format,
+- [x] Surface detected books: repository page shows a book card/banner (format,
       chapter count, "Add to shelf / Start reading"); bookshelf shows a discoverable
       section or direct add flow; opening a strongly detected book offers a
       one-tap add. Handle missing chapters (file deleted/renamed by pull) with
       clear refresh/removal actions.
-- [ ] Tests use synthetic fixtures modelled on real repos (datawhalechina-style
+- [x] Tests use synthetic fixtures modelled on real repos (datawhalechina-style
       docsify books, mdBook/mkdocs/docusaurus fixtures, monorepo with multiple
       book roots) covering detection, dedupe, cache refresh and stale removal.
-- [ ] Keep Repositories the primary home for every repository: detected book
+- [x] Keep Repositories the primary home for every repository: detected book
       cards are an enhancement ("Add to shelf" / "Start reading") alongside the
       normal file-tree/code-viewing, note and repository features, never a
       replacement for them.
+
+Implemented in `lib/src/books/book_formats.dart`, `book_outline.dart`,
+`book_index.dart`, and `book_shelf.dart`: format detectors cover docsify,
+mdBook, MkDocs, Docusaurus, VuePress/VitePress, GitBook `SUMMARY.md`, manifests
+and README-linked/inferred books while excluding dependency/build folders;
+candidates persist under `<parent>/.meta/book_index/<source>.json`, merge with
+user books by normalized root without duplicates, and refresh after clone,
+pull, local re-mirror and note rescans. Repository cards, the bookshelf
+"Detected in repositories" section, one-tap add-to-shelf and missing-chapter
+refresh/removal actions use the shared `BookCandidateCard` and book reader.
 
 ### 4.2 Docsify compatibility (known weak spot)
 

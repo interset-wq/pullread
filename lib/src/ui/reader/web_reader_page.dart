@@ -10,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../annotations/annotation.dart';
 import '../../annotations/annotation_store.dart';
+import '../../books/book_index.dart';
 import '../../books/book_site.dart';
 import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
@@ -611,6 +612,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     try {
       final files = await scanNotesInBackground(widget.repoRoot);
       await NoteIndexCache.write(widget.repoRoot, files);
+      BookIndex.refreshFromFiles(widget.repoRoot, files);
       if (!mounted) return;
       setState(() => _setSiblingState(files));
     } on Object {

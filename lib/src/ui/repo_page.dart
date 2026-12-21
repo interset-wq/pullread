@@ -1,15 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../books/book.dart';
+import '../books/book_index.dart';
+import '../books/book_outline.dart';
+import '../books/book_shelf.dart';
+import '../books/user_books.dart';
 import '../diagnostics/app_log.dart';
 import '../git/repo_capabilities.dart';
 import '../git/repo_meta.dart';
 import '../git/sync_service.dart';
+import '../i18n/app_strings.dart';
 import '../local/local_folder_service.dart';
+import 'books/book_candidate_card.dart';
 import 'books/book_create_from_tree_page.dart';
 import '../notes/link_check.dart';
 import '../notes/note_index.dart';
@@ -52,6 +60,7 @@ class _RepoPageState extends State<RepoPage> {
     );
   }();
   List<NoteFile>? _allNotes;
+  List<BookRoot> _bookCandidates = const [];
   String _query = '';
   bool _scanning = false;
   int _scanSeq = 0;
@@ -153,6 +162,7 @@ class _RepoPageState extends State<RepoPage> {
     super.initState();
     // 先用磁盘缓存渲染首帧（大仓库不必等递归扫描），后台再重扫校正
     _allNotes = NoteIndexCache.read(widget.repoDir.path);
+    _bookCandidates = BookIndex.read(widget.repoDir.path);
     _loadRecentChanges();
     _progress = RepoMeta.readAllProgress(widget.repoDir.path);
     _scanNotes();
@@ -266,6 +276,106 @@ class _RepoPageState extends State<RepoPage> {
     });
   }
 
+  /// Opens a detected book reader; returning refreshes shelf state.
+  Future<void> _openDetectedBook(BookRoot book) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => BookReaderPage(
+          repoRoot: widget.repoDir.path,
+          rootPath: book.path,
+          files: _allNotes,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  /// Materializes a detected book into the user's shelf.
+  Future<void> _addDetectedBook(BookRoot book) async {
+    final added = BookShelf.addDetected(
+      widget.repoDir.path,
+      book,
+      files: _allNotes,
+    );
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (added == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.s('books.addFailed'))),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            context.s('books.addedToShelf', args: {'title': added.title}),
+          ),
+        ),
+      );
+    }
+    setState(() {});
+  }
+
+  Widget _buildDetectedBooks(ThemeData theme) {
+    if (_bookCandidates.isEmpty) return const SizedBox.shrink();
+    final repoName = widget.repoDir.path.split(Platform.pathSeparator).last;
+    final shelvedRoots = {
+      for (final book in UserBookStore.read(widget.repoDir.path))
+        BookOutlineReader.normalizeRoot(book.rootPath),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              context.s('books.inRepoSection'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = math.min(constraints.maxWidth - 32, 380.0);
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final book in _bookCandidates)
+                      SizedBox(
+                        width: cardWidth,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: BookCandidateCard(
+                            book: book,
+                            repoRoot: widget.repoDir.path,
+                            repoName: repoName,
+                            showRepo: false,
+                            onTap: () => _openDetectedBook(book),
+                            onAdd:
+                                shelvedRoots.contains(
+                                  BookOutlineReader.normalizeRoot(book.path),
+                                )
+                                ? null
+                                : () => _addDetectedBook(book),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _refresh() => _scanNotes();
 
   /// 后台 isolate 扫描：UI 线程不做递归 listSync；更新的扫描会顶掉旧结果。
@@ -281,6 +391,10 @@ class _RepoPageState extends State<RepoPage> {
       if (!mounted || seq != _scanSeq) return;
       setState(() => _allNotes = files);
       await NoteIndexCache.write(widget.repoDir.path, files);
+      final candidates = BookIndex.refreshFromFiles(widget.repoDir.path, files);
+      if (mounted && seq == _scanSeq) {
+        setState(() => _bookCandidates = candidates);
+      }
     } on Object {
       // 扫描失败保留缓存/旧列表，不打断阅读
     } finally {
@@ -321,6 +435,7 @@ class _RepoPageState extends State<RepoPage> {
   void _clearNotesForReclone() {
     setState(() {
       _allNotes = const [];
+      _bookCandidates = const [];
       _recentChanges = const {};
     });
   }
@@ -839,6 +954,8 @@ class _RepoPageState extends State<RepoPage> {
                 if (_scanning || _linkChecking)
                   const LinearProgressIndicator(minHeight: 2),
                 if (widget.subPath.isEmpty) _buildCapabilityHints(theme),
+                if (widget.subPath.isEmpty && !searching)
+                  _buildDetectedBooks(theme),
                 Expanded(
                   child: contentSearch
                       ? _buildContentResults(theme)

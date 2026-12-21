@@ -4,10 +4,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../books/book.dart';
+import '../../books/book_index.dart';
 import '../../books/book_outline.dart';
+import '../../books/book_shelf.dart';
 import '../../books/book_site.dart';
 import '../../books/user_books.dart';
 import '../../git/repo_meta.dart';
+import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../books/book_editor_page.dart';
@@ -86,6 +89,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
         unawaited(_rescanInBackground());
       }
     }
+    BookIndex.refreshFromFiles(widget.repoRoot, files);
     if (!mounted) return;
     final state = _resolve(files, _rootPath);
     BookOutlineReader.cacheRoots(widget.repoRoot, state.roots);
@@ -112,6 +116,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
     try {
       final files = await scanNotesInBackground(widget.repoRoot);
       await NoteIndexCache.write(widget.repoRoot, files);
+      BookIndex.refreshFromFiles(widget.repoRoot, files);
       if (!mounted) return;
       final state = _resolve(files, _rootPath);
       BookOutlineReader.cacheRoots(widget.repoRoot, state.roots);
@@ -165,12 +170,70 @@ class _BookReaderPageState extends State<BookReaderPage> {
     books.add(book);
     if (!UserBookStore.save(widget.repoRoot, books)) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('保存失败：书单文件无法写入')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.s('books.saveFailed'))));
       }
       return;
     }
     await _load();
+  }
+
+  /// Adds the current detected outline to the bookshelf in one tap.
+  Future<void> _addOutlineToShelf(BookOutline outline) async {
+    final added = BookShelf.addOutline(widget.repoRoot, outline);
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (added == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.s('books.saveFailed'))),
+      );
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(
+          context.s('books.addedToShelf', args: {'title': added.title}),
+        ),
+      ),
+    );
+    await _load();
+  }
+
+  /// Materializes the current outline as a user book and strips chapters whose
+  /// files no longer exist in the repository.
+  Future<void> _removeMissing() async {
+    final outline = _outline;
+    if (outline == null || _missingPaths.isEmpty) return;
+    final book = _materializeUserBook(outline);
+    book.chapters.removeWhere(
+      (chapter) => _missingPaths.contains(chapter.path),
+    );
+    if (book.chapters.isEmpty) return;
+    final books = [...UserBookStore.read(widget.repoRoot)];
+    books.removeWhere((b) => b.id == book.id);
+    books.add(book);
+    if (!UserBookStore.save(widget.repoRoot, books)) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.s('books.saveFailed'))));
+      }
+      return;
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.s('books.missingRemoved'))),
+      );
+    }
+    await _load();
+  }
+
+  bool _isOnShelf(BookOutline outline) {
+    final root = BookOutlineReader.normalizeRoot(outline.rootPath);
+    return UserBookStore.read(widget.repoRoot)
+        .any((book) => BookOutlineReader.normalizeRoot(book.rootPath) == root);
   }
 
   /// 打开目录编辑器：预填当前大纲，返回后刷新。
@@ -241,12 +304,14 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除章节'),
-        content: Text('将「${chapter.title}」从本书目录中移除？\n仓库里的文件不会被删除。'),
+        title: Text(context.s('books.deleteChapterTitle')),
+        content: Text(
+          context.s('books.deleteChapterBody', args: {'title': chapter.title}),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(context.s('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -254,7 +319,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
+            child: Text(context.s('common.delete')),
           ),
         ],
       ),
@@ -312,6 +377,10 @@ class _BookReaderPageState extends State<BookReaderPage> {
           title: outline.title,
           source: outline.source,
           chapterCount: outline.chapters.length,
+          format: outline.format,
+          author: outline.author,
+          description: outline.description,
+          coverPath: outline.coverPath,
         ),
         ...roots,
       ];
@@ -353,8 +422,13 @@ class _BookReaderPageState extends State<BookReaderPage> {
       '${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}',
     );
     if (!chapterFile.existsSync()) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('章节文件不存在：${chapter.path}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.s('books.chapterNotFound', args: {'path': chapter.path}),
+          ),
+        ),
+      );
       // 缓存可能过期（pull 删文件等），后台重扫刷新书单来源
       unawaited(_rescanInBackground());
       return;
@@ -426,7 +500,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
         foregroundColor: tokens.title,
         scrolledUnderElevation: 3,
         title: Text(
-          outline?.title ?? '电子书',
+          outline?.title ?? context.s('books.readerTitle'),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -436,7 +510,9 @@ class _BookReaderPageState extends State<BookReaderPage> {
         actions: [
           if (outline != null && outline.chapters.isNotEmpty)
             IconButton(
-              tooltip: _numbering ? '关闭目录编号' : '开启目录编号',
+              tooltip: _numbering
+                  ? context.s('books.disableNumbering')
+                  : context.s('books.enableNumbering'),
               icon: Icon(
                 _numbering
                     ? Icons.format_list_numbered
@@ -447,7 +523,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
             ),
           if (_roots.length > 1)
             PopupMenuButton<String>(
-              tooltip: '切换书根',
+              tooltip: context.s('books.switchRoot'),
               icon: Icon(Icons.library_books_outlined, color: tokens.icon),
               onSelected: _switchRoot,
               itemBuilder: (_) => [
@@ -474,7 +550,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
                           ),
                         ),
                         Text(
-                          '${root.chapterCount} 章',
+                          _chaptersLabel(context, root.chapterCount),
                           style: TextStyle(fontSize: 12, color: tokens.meta),
                         ),
                       ],
@@ -524,6 +600,10 @@ class _BookReaderPageState extends State<BookReaderPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
+            if (_missingPaths.isNotEmpty) ...[
+              _missingBanner(tokens),
+              const SizedBox(height: 12),
+            ],
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -566,8 +646,14 @@ class _BookReaderPageState extends State<BookReaderPage> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${_sourceLabel(outline.source)} · '
-                              '${outline.chapters.length} 章',
+                              [
+                                _sourceLabel(context, outline.source),
+                                _chaptersLabel(
+                                  context,
+                                  outline.chapters.length,
+                                ),
+                                if (outline.author.isNotEmpty) outline.author,
+                              ].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -580,19 +666,36 @@ class _BookReaderPageState extends State<BookReaderPage> {
                       ),
                     ],
                   ),
+                  if (outline.description.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      outline.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, color: tokens.meta),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Text(
                     hasProgress
                         ? savedMissing
-                              ? '上次章节已缺失，继续读：${currentChapter.title}'
-                              : '上次读到：${currentChapter.title}'
-                        : '从第一章开始阅读',
+                              ? context.s(
+                                  'books.resumeAfterMissing',
+                                  args: {'title': currentChapter.title},
+                                )
+                              : context.s(
+                                  'books.lastRead',
+                                  args: {'title': currentChapter.title},
+                                )
+                        : context.s('books.startFromBeginning'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 13, color: tokens.secondary),
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
                     children: [
                       FilledButton.icon(
                         onPressed: () => _openChapter(outline, current),
@@ -601,9 +704,14 @@ class _BookReaderPageState extends State<BookReaderPage> {
                           foregroundColor: Colors.white,
                         ),
                         icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                        label: Text(hasProgress ? '继续阅读' : '开始阅读'),
+                        label: Text(
+                          context.s(
+                            hasProgress
+                                ? 'books.continueReading'
+                                : 'books.startReading',
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 10),
                       OutlinedButton(
                         onPressed: () =>
                             _openChapter(outline, _firstChapterIndex(outline)),
@@ -611,10 +719,42 @@ class _BookReaderPageState extends State<BookReaderPage> {
                           foregroundColor: tokens.secondary,
                           side: BorderSide(color: tokens.border),
                         ),
-                        child: const Text('从第一章'),
+                        child: Text(context.s('books.fromFirstChapter')),
                       ),
                     ],
                   ),
+                  if (outline.source != BookOutlineSource.user) ...[
+                    const SizedBox(height: 10),
+                    if (_isOnShelf(outline))
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline,
+                            size: 18,
+                            color: tokens.green,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            context.s('books.onShelf'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: tokens.green,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: () => _addOutlineToShelf(outline),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: tokens.green,
+                          side: BorderSide(color: tokens.green.withAlpha(90)),
+                        ),
+                        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                        label: Text(context.s('books.addToShelf')),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -624,7 +764,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
               child: Row(
                 children: [
                   Text(
-                    '目录',
+                    context.s('books.toc'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -636,7 +776,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
                   TextButton.icon(
                     onPressed: _openOutlineEditor,
                     icon: const Icon(Icons.edit_outlined, size: 15),
-                    label: const Text('编辑目录'),
+                    label: Text(context.s('books.editToc')),
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       minimumSize: Size.zero,
@@ -681,7 +821,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
                       i,
                       progressPath,
                       outline.chapters[i].path == homePath
-                          ? '首页'
+                          ? context.s('books.home')
                           : numberByPath[outline.chapters[i].path],
                     ),
                   );
@@ -711,14 +851,14 @@ class _BookReaderPageState extends State<BookReaderPage> {
       background: _swipeBackground(
         tokens,
         Icons.format_indent_increase,
-        '降级',
+        context.s('books.demote'),
         tokens.green,
         Alignment.centerLeft,
       ),
       secondaryBackground: _swipeBackground(
         tokens,
         Icons.format_indent_decrease,
-        '升级',
+        context.s('books.promote'),
         tokens.green,
         Alignment.centerRight,
       ),
@@ -731,81 +871,149 @@ class _BookReaderPageState extends State<BookReaderPage> {
         return false;
       },
       child: InkWell(
-      onTap: () => _openChapter(outline, index),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        padding: EdgeInsets.fromLTRB(14 + chapter.depth * 16, 9, 12, 9),
-        decoration: current
-            ? BoxDecoration(
-                color: tokens.greenTint,
-                borderRadius: BorderRadius.circular(12),
-              )
-            : null,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 38,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  number ?? '${index + 1}'.padLeft(2, '0'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: current ? tokens.green : tokens.meta,
-                    fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+        onTap: () => _openChapter(outline, index),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: EdgeInsets.fromLTRB(14 + chapter.depth * 16, 9, 12, 9),
+          decoration: current
+              ? BoxDecoration(
+                  color: tokens.greenTint,
+                  borderRadius: BorderRadius.circular(12),
+                )
+              : null,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 38,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    number ?? '${index + 1}'.padLeft(2, '0'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: current ? tokens.green : tokens.meta,
+                      fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Text(
-                chapter.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.35,
-                  fontWeight: current ? FontWeight.w600 : FontWeight.w400,
-                  color: missing
-                      ? tokens.meta
-                      : current
-                      ? tokens.green
-                      : tokens.secondary,
-                  decoration: missing ? TextDecoration.lineThrough : null,
+              Expanded(
+                child: Text(
+                  chapter.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.35,
+                    fontWeight: current ? FontWeight.w600 : FontWeight.w400,
+                    color: missing
+                        ? tokens.meta
+                        : current
+                        ? tokens.green
+                        : tokens.secondary,
+                    decoration: missing ? TextDecoration.lineThrough : null,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            if (missing)
-              Text('文件缺失', style: TextStyle(fontSize: 11.5, color: tokens.meta)),
-            // ⋮ 行内编辑：调整顺序/层级、删除，保存即同步用户书单
-            PopupMenuButton<String>(
-              tooltip: '编辑章节',
-              icon: Icon(Icons.more_vert, size: 18, color: tokens.chevron),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              onSelected: (value) => _editChapterAt(index, value),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'up', child: Text('上移')),
-                PopupMenuItem(value: 'down', child: Text('下移')),
-                PopupMenuDivider(),
-                PopupMenuItem(value: 'promote', child: Text('升级（减少缩进）')),
-                PopupMenuItem(value: 'demote', child: Text('降级（增加缩进）')),
-                PopupMenuDivider(),
-                PopupMenuItem(value: 'remove', child: Text('删除')),
-              ],
-            ),
-            if (!missing)
-              Icon(
-                current ? Icons.play_arrow_rounded : Icons.chevron_right,
-                size: 19,
-                color: current ? tokens.green : tokens.chevron,
+              const SizedBox(width: 8),
+              if (missing)
+                Text(
+                  context.s('books.fileMissing'),
+                  style: TextStyle(fontSize: 11.5, color: tokens.meta),
+                ),
+              // ⋮ 行内编辑：调整顺序/层级、删除，保存即同步用户书单
+              PopupMenuButton<String>(
+                tooltip: context.s('books.editChapter'),
+                icon: Icon(Icons.more_vert, size: 18, color: tokens.chevron),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onSelected: (value) => _editChapterAt(index, value),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'up',
+                    child: Text(context.s('books.moveUp')),
+                  ),
+                  PopupMenuItem(
+                    value: 'down',
+                    child: Text(context.s('books.moveDown')),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'promote',
+                    child: Text(context.s('books.promoteIndent')),
+                  ),
+                  PopupMenuItem(
+                    value: 'demote',
+                    child: Text(context.s('books.demoteIndent')),
+                  ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: Text(context.s('common.delete')),
+                  ),
+                ],
               ),
-          ],
+              if (!missing)
+                Icon(
+                  current ? Icons.play_arrow_rounded : Icons.chevron_right,
+                  size: 19,
+                  color: current ? tokens.green : tokens.chevron,
+                ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _missingBanner(HomeTokens tokens) {
+    final count = _missingPaths.length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      decoration: BoxDecoration(
+        color: tokens.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tokens.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: tokens.meta),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  count == 1
+                      ? context.s('books.missingBannerOne')
+                      : context.s(
+                          'books.missingBanner',
+                          args: {'count': count},
+                        ),
+                  style: TextStyle(fontSize: 13, color: tokens.secondary),
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 4,
+            children: [
+              TextButton(
+                onPressed: _rescanning
+                    ? null
+                    : () => unawaited(_rescanInBackground()),
+                child: Text(context.s('books.refresh')),
+              ),
+              TextButton(
+                onPressed: _removeMissing,
+                child: Text(context.s('books.removeMissing')),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -832,7 +1040,8 @@ class _BookReaderPageState extends State<BookReaderPage> {
             ),
             const SizedBox(height: 14),
             Text(
-              '当前目录没有可读章节',
+              context.s('books.emptyReaderTitle'),
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -841,8 +1050,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              '放入 Markdown 文件，或添加 .pullread-book.json、'
-              'SUMMARY.md、_sidebar.md 作为书单。',
+              context.s('books.emptyReaderHint'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13.5, height: 1.5, color: tokens.meta),
             ),
@@ -852,11 +1060,17 @@ class _BookReaderPageState extends State<BookReaderPage> {
     );
   }
 
-  static String _sourceLabel(BookOutlineSource source) => switch (source) {
-    BookOutlineSource.user => '用户创建',
-    BookOutlineSource.manifest => '显式书单',
-    BookOutlineSource.summary => 'SUMMARY.md',
-    BookOutlineSource.sidebar => '_sidebar.md',
-    BookOutlineSource.inferred => '目录推断',
-  };
+  static String _sourceLabel(BuildContext context, BookOutlineSource source) =>
+      context.s(switch (source) {
+        BookOutlineSource.user => 'books.source.user',
+        BookOutlineSource.manifest => 'books.source.manifest',
+        BookOutlineSource.summary => 'books.source.summary',
+        BookOutlineSource.sidebar => 'books.source.sidebar',
+        BookOutlineSource.inferred => 'books.source.inferred',
+        BookOutlineSource.config => 'books.source.config',
+      });
+
+  static String _chaptersLabel(BuildContext context, int count) => count == 1
+      ? context.s('books.chapterCountOne')
+      : context.s('books.chapterCount', args: {'count': count});
 }
