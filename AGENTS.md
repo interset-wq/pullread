@@ -50,7 +50,8 @@ the same commit.
 ### Conventions
 
 - Commits: English Conventional Commits (`feat/fix/chore/docs/test/…`), atomic.
-  Push directly without asking for approval.
+- Branch workflow: **never push directly to `main`**. Work on a topic branch
+  and merge changes through a pull request after CI passes.
 - Using the GitHub CLI (`gh`) requires explicit user permission.
 - Releases use strict semantic versions; never publish prerelease versions.
 - Every release **must** include a `CHANGELOG.md` section headed
