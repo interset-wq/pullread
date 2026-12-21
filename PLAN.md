@@ -486,7 +486,7 @@ Release: **v3.1.0+** per feature.
    workflow extracts that section as the GitHub Release body and fails if it is
    missing or empty, so never rely on auto-generated commit notes.
 3. Commit as an English Conventional Commit (e.g.
-   `chore(release): v2.3.0`), push `main`.
+   `chore(release): v2.3.0`) and merge it to `main` via a pull request.
 4. Create matching tag `vX.Y.Z` and push it; let the Release workflow build and
    publish the three required assets: iOS, Android arm64-v8a (`v8a`), and
    universal Android. Do not push prerelease tags.
