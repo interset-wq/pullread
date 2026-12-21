@@ -21,8 +21,20 @@ PullRead should be the best mobile reader for Git-backed Markdown knowledge base
   search.
 - **A maintainable codebase**: small Dart files, clear boundaries, tested
   migrations and regular strict-SemVer releases.
+- **English-first documentation and interface**: all repository docs and
+  release notes are written in English, the app defaults to English, and
+  Simplified Chinese remains a first-class option through the in-app `AppStrings`
+  localization layer.
 
 ## Engineering rules for this cycle
+
+- **Language**: repository documentation and release notes are English only
+  (`README.md`; the Chinese translation lives in `README.zh-CN.md` and must stay
+  in sync). Every new or modified user-facing UI string goes through
+  `lib/src/i18n/` (`AppStrings` + `context.s(key)`), with keys present in both
+  English and Simplified Chinese tables; never add hardcoded Chinese/English
+  display text. Existing hardcoded strings migrate incrementally; touched
+  screens must not grow the hardcoded count.
 
 - **No Dart file over 1500 lines.** New files should stay small (prefer < 800
   lines); split widgets, bridges, models and helpers before they grow. Existing
@@ -96,8 +108,8 @@ Release: **v2.3.0** (2026-12-19).
 - [x] Accessibility: `Semantics` labels for reader chrome and critical controls,
       focus order, touch target audit.
 - [x] Image lightbox/gallery, zoom, save/share consistency; footnote return UX.
-- [ ] Optional list of interface languages (extract hardcoded strings, add
-      English first). Deferred: optional, not blocking v2.4.0.
+- [x] Optional list of interface languages — superseded by the English-first
+      localization workstream: foundation in Phase 4.5, completion in Phase 5.
 
 Release: **v2.4.0** (2026-12-20, typography/dynamic type/accessibility/image &
 footnote UX).
@@ -176,7 +188,7 @@ Existing note reading and user-created chapter lists must keep working.
       user's existing book on the same `rootPath` first and keep its chapter
       order authoritative.
 - [ ] Surface detected books: repository page shows a book card/banner (format,
-      chapter count, "加入书架 / 开始阅读"); bookshelf shows a discoverable
+      chapter count, "Add to shelf / Start reading"); bookshelf shows a discoverable
       section or direct add flow; opening a strongly detected book offers a
       one-tap add. Handle missing chapters (file deleted/renamed by pull) with
       clear refresh/removal actions.
@@ -221,7 +233,7 @@ Existing note reading and user-created chapter lists must keep working.
 ### 4.3 Bookshelf tab redesign (mainstream ebook layout)
 
 - [ ] Replace the plain card list in `BooksHomePage` with a mainstream shelf:
-      top "继续阅读" hero card (cover, title, last-read chapter, overall
+      top "Continue reading" hero card (cover, title, last-read chapter, overall
       progress, one tap resumes exact chapter/position), recent/reading row, and
       a responsive cover grid (2–3 columns on phones, more on tablets/landscape)
       with progress bars and reading status badges.
@@ -230,7 +242,7 @@ Existing note reading and user-created chapter lists must keep working.
       images when available, consistent aspect ratio, text truncation and
       long-title handling.
 - [ ] Shelf controls: in-shelf search, group/filter by source repo/format/
-      reading status (在读/未读/已读完), sort by recent reading/title/added,
+      reading status (reading/unread/finished), sort by recent reading/title/added,
       pinned books, book detail sheet/page (cover, metadata, chapter list with
       progress, continue/restart/mark finished, edit chapters, remove) and a
       clear entry point for creating a book from a repo tree or adding a
@@ -258,7 +270,7 @@ Existing note reading and user-created chapter lists must keep working.
       with note reader).
 - [ ] Reliable progress: save per-chapter scroll position/heading and overall
       book progress with debounce on scroll, chapter change and exit; restore
-      exact position on reopen; update shelf progress and "继续阅读" immediately;
+      exact position on reopen; update shelf progress and "Continue reading" immediately;
       handle missing/moved chapters and pull updates without corrupting saved
       position.
 - [ ] Navigation comfort: Android back returns to the previous chapter/book
@@ -278,10 +290,63 @@ Existing note reading and user-created chapter lists must keep working.
       save/restore, back navigation, TOC current highlight, book search
       navigation, missing-chapter fallback and large-book performance.
 
-Release: **v2.6.0** (ebook mode, bookshelf redesign, docsify support and reading
-experience).
+### 4.5 English-first localization foundation
 
-## Phase 5 — Search and organization
+- [ ] Add the in-app localization layer under `lib/src/i18n/`: `AppStrings`
+      (key-based English and Simplified Chinese tables, placeholder
+      formatting), `AppLocale` option resolution (`system` / English / Simplified
+      Chinese) and a `LocalizationsDelegate` + `context.s(key)` helper.
+- [ ] Default the app interface to English, wire `MaterialApp.locale`,
+      `supportedLocales`, `flutter_localizations` delegates and refresh on
+      preference change; add a language selector to Settings.
+- [ ] Migrate the app shell, startup error page, bottom navigation, settings
+      category index, ebook/bookshelf tab and reader-tab titles to English
+      strings; keep the preference (`appLanguage`) in `AppPrefs` and include it
+      in the backup allowlist.
+- [ ] English repository documentation: swap `README.md` to English, keep the
+      Chinese README as `README.zh-CN.md`, translate `CHANGELOG.md`,
+      `THIRD_PARTY_NOTICES.md` and `design/` notes to English, and update
+      `pubspec.yaml`/store metadata to English.
+- [ ] Tests: `AppStrings` key parity/completeness, locale resolution and
+      preference persistence, English-default rendering plus Chinese switch and
+      updated widget tests for translated shell labels.
+
+Release: **v2.6.0** (ebook mode, bookshelf redesign, docsify support, reading
+experience and English-first foundation).
+
+## Phase 5 — English-first localization completion
+
+Goal: every user-visible surface is English by default with complete Simplified
+Chinese parity, with no hardcoded display strings left in new code.
+
+- [ ] Migrate the remaining Flutter UI strings to `AppStrings`: home/repository
+      feed, clone/add-repository dialogs, repository page and capability
+      guidance, file browser, search (in-repo and global), tags, bookmarks,
+      annotations, update inbox, recent reading, image/photo actions, share
+      cards, editor and write-back messages.
+- [ ] Migrate all Settings subpages (reading/display, appearance, repository and
+      sync, file display, storage and data, about, diagnostics, backup/restore)
+      and the settings search index so both English and Chinese queries resolve.
+- [ ] Migrate error, snackbar and diagnostics strings from services (sync
+      errors, backup/import validation, local folder write-back, storage) to
+      localizable messages instead of pre-formatted Chinese text.
+- [ ] Localize the bundled WebView frontend (`assets/reader/reader.js` and
+      `reader.css`): pass the active language to the reader, translate sidebar,
+      search, pager, TOC, selection toolbar, annotation, image/offline
+      placeholders and Mermaid error messages, and keep Chinese behaviour.
+- [ ] Migrate ebook/book-mode chrome and bookshelf strings (phase 4 additions)
+      and the WebView `<html lang>` metadata; ensure code/math/number formatting
+      stays locale-neutral.
+- [ ] Tests: key parity plus a lint-like audit that fails on new hardcoded CJK
+      display literals in `lib/src/ui` and `assets/reader/reader.js`; widget
+      tests for English/Chinese switching across major pages; screenshot/manual
+      checks for long English labels (overflow and truncation).
+- [ ] Keep `README.md` / `README.zh-CN.md` and `THIRD_PARTY_NOTICES.md` in sync
+      as features land; every release note is written in English.
+
+Release: **v2.7.0** (English-first interface and localization completion).
+
+## Phase 6 — Search and organization
 
 - [ ] Search syntax: quoted phrases, AND/OR, field filters (`title:`, `path:`,
       `tag:`), regex mode; relevance ranking and better snippets.
@@ -292,41 +357,41 @@ experience).
       render them (sanitized HTML/table), keep placeholders for unsupported
       types.
 
-Release: **v2.7.0**.
+Release: **v2.8.0**.
 
-## Phase 6 — WebView-only rendering (native renderer removal)
+## Phase 7 — WebView-only rendering (native renderer removal)
 
 Native renderer removal is a continuous track interleaved with the phases
 above; it must be complete before 3.0.
 
-- [ ] **6.1 Freeze and hide**: no new features in `ReaderPane`; remove the
+- [ ] **7.1 Freeze and hide**: no new features in `ReaderPane`; remove the
       reading setting entry for choosing the native engine and the reader menu
       entry; make WebView the only normal path except explicit compatibility
       call sites.
-- [ ] **6.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
+- [ ] **7.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
       (with notebook-specific sanitization and side-store images); verify math,
       images, ANSI cleanup and placeholders.
-- [ ] **6.3 Migrate split-view / book cases**: replace every remaining
+- [ ] **7.3 Migrate split-view / book cases**: replace every remaining
       `ReaderPane` call site in `markdown_viewer.dart`, `web_reader_page.dart`
       and book pages with `WebReaderPage` instances or a shared WebView host.
-- [ ] **6.4 Migrate editor preview**: replace `markdown_widget` /
+- [ ] **7.4 Migrate editor preview**: replace `markdown_widget` /
       `mermaid_flutter` preview in `markdown_editor.dart` with WebView preview
       (reuse `assets/reader/` frontend).
-- [ ] **6.5 Delete native rendering code**: remove `reader_pane.dart`,
+- [ ] **7.5 Delete native rendering code**: remove `reader_pane.dart`,
       `reader_pane_blocks.dart`, `reader_mermaid.dart` and renderer-only
       helpers/parsers; remove engine preference migration (force WebView);
       remove native-only tests.
-- [ ] **6.6 Remove dependencies**: drop `markdown_widget`, `mermaid_flutter`,
+- [ ] **7.6 Remove dependencies**: drop `markdown_widget`, `mermaid_flutter`,
       `flutter_math_fork`, `scroll_to_index` (and evaluate `flutter_highlight`
       for code viewer/editor) once no references remain; update
       `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`.
-- [ ] **6.7 Frontend hardening**: WebView frame/performance baseline tests,
+- [ ] **7.7 Frontend hardening**: WebView frame/performance baseline tests,
       Mermaid large-diagram limits, cold-start and memory checks.
 
 Release for deletion complete: **v3.0.0** (breaking internal cleanup; public
 behavior preserved).
 
-## Phase 7 — Content sources, sync and distribution
+## Phase 8 — Content sources, sync and distribution
 
 - [ ] Private repositories: token/basic auth (GitHub/GitLab/Gitee/self-hosted),
       secure credential storage, clear auth error UX.
@@ -341,9 +406,10 @@ Release: **v3.1.0+** per feature.
 ## Release procedure (every milestone)
 
 1. Ensure `flutter analyze --fatal-infos` and `flutter test` pass locally; CI
-   must be green on `main`.
+   must be green on `main`. Confirm `AppStrings` English/Chinese key parity and
+   that no new hardcoded UI strings were introduced.
 2. Update `pubspec.yaml` version to the next strict SemVer `X.Y.Z+N` and add a
-   user-facing section `## vX.Y.Z (YYYY-MM-DD)` to `CHANGELOG.md`. The release
+   user-facing section `## vX.Y.Z (YYYY-MM-DD)` to `CHANGELOG.md` **in English**. The release
    workflow extracts that section as the GitHub Release body and fails if it is
    missing or empty, so never rely on auto-generated commit notes.
 3. Commit as an English Conventional Commit (e.g.

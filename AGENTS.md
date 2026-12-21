@@ -30,6 +30,23 @@ the same commit.
 
 ## Development workflow
 
+### Language policy
+
+- **All repository documentation is written in English**, including `README.md`,
+  `PLAN.md`, `AGENTS.md`, `CHANGELOG.md` release notes, `THIRD_PARTY_NOTICES.md`
+  and `design/` notes. The Chinese README lives in `README.zh-CN.md` and must
+  stay in sync with `README.md`.
+- **The app interface is English-first.** English is the default locale;
+  Simplified Chinese is available through the in-app language setting and the
+  system-following option. Every user-facing string must go through the
+  `lib/src/i18n/` `AppStrings` layer (`context.s('key')` / `AppStrings` keys);
+  never hardcode display text in widgets, dialogs or error messages. New keys
+  must exist in both the English and Chinese tables.
+- **Incremental migration is allowed, but must not grow.** Existing hardcoded
+  Chinese UI strings are being migrated phase by phase; when you touch a screen
+  or error path, move its user-facing strings to `AppStrings` instead of adding
+  more literals.
+
 ### Conventions
 
 - Commits: English Conventional Commits (`feat/fix/chore/docs/test/…`), atomic.
@@ -37,9 +54,9 @@ the same commit.
 - Using the GitHub CLI (`gh`) requires explicit user permission.
 - Releases use strict semantic versions; never publish prerelease versions.
 - Every release **must** include a `CHANGELOG.md` section headed
-  `## vX.Y.Z (YYYY-MM-DD)` with user-facing release notes. The release workflow
-  extracts that section for the GitHub Release body and fails if it is missing;
-  do not rely on GitHub's auto-generated "Full Changelog" link.
+  `## vX.Y.Z (YYYY-MM-DD)` with user-facing release notes **in English**. The
+  release workflow extracts that section for the GitHub Release body and fails
+  if it is missing; do not rely on GitHub's auto-generated "Full Changelog" link.
 - Every release **must** publish three assets: iOS, Android arm64-v8a
   (`v8a`), and universal Android. Missing any of the three blocks the release.
 - No Dart source file may exceed 1500 lines; split before growing. Existing

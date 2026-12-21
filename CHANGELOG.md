@@ -1,43 +1,75 @@
 # Changelog
 
-PullRead 的正式版本发行说明。发布前必须在对应版本标题下补充条目；CI 会从本文件提取 `vX.Y.Z` 小节作为 GitHub Release 说明。
+Official release notes for PullRead. Add entries under the matching version
+heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
+body.
 
 ## v2.5.0 (2026-12-20)
 
-### 离线阅读与数据安全
+### Offline reading and data safety
 
-- 仓库页新增“预缓存网络图片”：扫描笔记中的远程图片（Markdown、引用式、HTML `<img>`/`srcset`，忽略代码示例与徽章），显示进度并支持取消、跳过已缓存、失败项重试与结果汇总。
-- 阅读时的远程图片统一走本地只读代理并复用 200MB 磁盘缓存；支持 ETag/Last-Modified 条件刷新，离线时回放缓存，缺失或失败显示可重试占位，不再直接暴露外链图片请求。
-- 新增备份与恢复：可导出/分享包含 `.meta` 元数据和白名单设置的 ZIP 备份；导入前自动生成安全快照，校验路径、符号链接与条目冲突后合并恢复（同名覆盖、本地额外记录保留），并立即刷新设置。备份不包含本地文件夹授权，也不包含仓库正文。
-- 新增每周自动本地备份开关，保留最近 5 份；设置搜索支持“导出备份 / 导入备份 / 每周自动备份”。
-- 改进大仓库同步体验：克隆支持进度与协作取消，拉取与检查远端更新显示进度和更合理的无进展超时；同步错误转换为可行动的中文提示（空仓库、私有仓库/认证失败、地址错误、网络异常、存储空间不足等）。
-- Git LFS 与未初始化子模块在仓库页的提示可点击查看处理说明并复制命令；阅读页与代码查看器会明确标出 LFS 指针文件并提供获取真实内容的方法。
-- 修正存储占用统计：元数据同时统计 `repos/.meta` 与 `local/.meta`，并从内容体积中扣除 `.meta`，避免总占用重复计算。
+- Added "Pre-cache remote images" to the repository page: scans remote images in
+  notes (Markdown, reference-style links, HTML `<img>`/`srcset`, ignoring code
+  samples and badges), shows progress, supports cancellation, skips
+  already-cached entries, retries failures and summarises the result.
+- Remote images in the reader now go through the local read-only proxy and reuse
+  the 200 MB disk cache; ETag/Last-Modified conditional refresh is supported,
+  cached copies are replayed offline, and missing or failed images show a
+  retryable placeholder instead of issuing direct external requests.
+- Added backup and restore: export/share a ZIP containing `.meta` metadata and
+  allowlisted settings; importing takes a safety snapshot, validates paths,
+  symlinks and entry conflicts, then merges the data (overwriting present files
+  and keeping extra local records) and refreshes settings immediately. Backups
+  contain neither local-folder authorisation nor repository content.
+- Added an optional weekly local auto-backup that keeps the latest 5 copies;
+  settings search now covers export backup / import backup / weekly auto-backup.
+- Improved large-repository sync: cloning reports progress and supports
+  cooperative cancellation; pull and remote checks show progress with a more
+  sensible no-progress timeout. Sync errors are translated into actionable
+  messages (empty repository, private repository/authentication failure, bad
+  URL, network failure, out of storage, …).
+- Git LFS and uninitialised submodule notices on the repository page are now
+  tappable, opening guidance with copyable commands; the reader and code viewer
+  clearly mark LFS pointer files and explain how to obtain the real content.
+- Fixed storage usage accounting: metadata now covers both `repos/.meta` and
+  `local/.meta`, and `.meta` is excluded from content size to avoid double
+  counting.
 
 ## v2.4.0 (2026-12-20)
 
-### 阅读排版与舒适度
+### Reading typography and comfort
 
-- 新增正文字体族、正文对齐、段落间距与首行缩进设置，并支持按仓库/单本书局部覆盖，保留全局默认。
-- 新增动态字号额外缩放，与系统字体缩放联动并限制在可读范围内。
-- 阅读页与代码页应用纸色（浅色白纸/暖色纸、深色柔和暗/OLED 纯黑）与排版偏好。
-- 统一图片灯箱/图库、缩放、保存与分享交互，并改进脚注返回定位。
-- 补充阅读器界面控件的语义标签与无障碍细节。
+- Added body font family, alignment, paragraph spacing and first-line indent
+  settings, with per-repository/per-book overrides on top of global defaults.
+- Added an extra dynamic-type multiplier that works with system text scaling and
+  stays within a readable range.
+- The reader and code pages now apply paper colours (white/sepia in light mode,
+  soft dark/OLED black in dark mode) and typography preferences.
+- Unified the image lightbox/gallery, zoom, save and share interactions, and
+  improved footnote return positioning.
+- Added semantic labels and accessibility details to reader controls.
 
 ## v2.3.0 (2026-12-19)
 
-### 批注、书签与阅读记录
+### Annotations, bookmarks and reading records
 
-- 新增段落级批注数据模型与本地存储，支持选区捕获、精确/前缀/后缀重锚定与批注列表/编辑。
-- 书签支持摘录；批注与书签纳入搜索及 Markdown/JSON 导出。
-- WebView 阅读器新增选区工具条与批注高亮交互，并拆分为桥接、工具栏、链接和控件模块。
-- 发布流程补齐 iOS、Android arm64-v8a 与通用 Android 三个发布资产。
+- Added a paragraph-level annotation data model with local storage, selection
+  capture, exact/prefix/suffix re-anchoring and annotation list/editing.
+- Bookmarks support excerpts; annotations and bookmarks are included in search
+  and in Markdown/JSON export.
+- The WebView reader gained a selection action bar and annotation highlight
+  interaction, split into bridge, toolbar, link and control modules.
+- The release pipeline now publishes all three assets: iOS, Android arm64-v8a
+  and universal Android.
 
 ## v2.2.0 (2026-12-19)
 
-### 诊断与工程护栏
+### Diagnostics and engineering guardrails
 
-- 新增应用内诊断日志环形缓冲、脱敏与导出/分享页面。
-- 增加 Dart 源文件 1500 行上限检查与 CI 校验。
-- 完善工程约定、开发路线图和正式语义化版本发布规则。
-- 清理过时文档、资源与图标，统一应用内页面标识。
+- Added an in-app diagnostic log ring buffer with redaction and an export/share
+  page.
+- Added a 1500-line Dart source file limit check and CI validation.
+- Refined engineering conventions, the development roadmap and stable SemVer
+  release rules.
+- Cleaned up stale documentation, assets and icons, and unified in-app page
+  identifiers.

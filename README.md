@@ -2,204 +2,272 @@
 
 <img src="design/icons/icon_page_transparent.svg" width="128" alt="PullRead logo"/>
 
-# PullRead 拉读
+# PullRead
 
-**克隆一次，常读常新。**
+**Clone once. Read, pull, repeat.**
 
-*Clone once. Read, pull, repeat.*
-
-移动端离线笔记仓库阅读器 · Android / iPadOS
+Mobile offline reader for note repositories · Android / iPadOS
 
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Release](https://img.shields.io/github/v/release/interset-wq/pullread?sort=semver&label=release&color=f5b301)](https://github.com/interset-wq/pullread/releases)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
+English · [简体中文](README.zh-CN.md)
+
 </div>
 
 ---
 
-PullRead 把任意 Git 笔记仓库克隆到设备，离线阅读 Markdown、Jupyter Notebook
-和代码。仓库是唯一数据源，`pull` 一下，内容继续增长，阅读体验不变。
+PullRead clones any Git note repository onto your device so you can read
+Markdown, Jupyter notebooks and source code offline. The repository stays the
+single source of truth: run `pull`, the content keeps growing, and the reading
+experience stays the same.
 
-正文默认由**随包内置的 WebView 前端**渲染（markdown-it + DOMPurify + KaTeX +
-highlight.js，无 CDN）：任意 HTML、复杂表格、公式与代码都按浏览器效果呈现。电子书
-以 Docsify 风格的 Pages 多页站点在同一 WebView 中懒加载阅读，Flutter 书库负责选书、
-切书根与章节目录。原生 Flutter 渲染器保留为回退，负责分屏与 `.ipynb`。
+The body is rendered by default with the **offline WebView frontend bundled in
+the app** (markdown-it + DOMPurify + KaTeX + highlight.js, no CDN), so arbitrary
+HTML, complex tables, math and code look the way a browser renders them. Books
+are read as Docsify-style multi-page sites lazily loaded in the same WebView,
+while the Flutter library handles book selection, book roots and chapter lists.
+A native Flutter renderer remains as a fallback for split view and `.ipynb`.
 
-## 🔁 核心工作流
+The interface is English by default; Simplified Chinese is available in
+**Settings → Language**.
+
+## 🔁 Core workflow
 
 ```text
 clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 ```
 
-- **clone**：把一个完整仓库放到本机，目录结构原样保留。
-- **read**：离线阅读，渲染、搜索、书签、进度、图片导出都在本地完成。
-- **pull**：只拉取增量提交，新文件/更新文件在列表中打标。
-- **repeat**：仓库继续更新，阅读进度与收藏继续有效。
+- **clone**: put a complete repository on the device, preserving its directory
+  structure.
+- **read**: read offline — rendering, search, bookmarks, progress and image
+  export all happen locally.
+- **pull**: fetch only incremental commits; new and updated files are marked in
+  lists.
+- **repeat**: the repository keeps evolving while progress and favourites stay
+  valid.
 
-这是 PullRead 和「把文章复制到阅读器」的区别：你维护的仍然是 Git 仓库，PullRead
-只是给它一个舒服的阅读界面。
+This is what separates PullRead from "copy articles into a reader": you still
+maintain a Git repository, and PullRead simply gives it a comfortable reading
+surface.
 
-| | 传统在线阅读 | PullRead |
+| | Traditional online reading | PullRead |
 | --- | --- | --- |
-| 内容组织 | 复制、导出、再排版 | 仓库原目录结构，不扁平化 |
-| 更新方式 | 手动搬运 | `pull` 增量更新，更新有标记 |
-| 网络依赖 | 每次打开都要联网 | 克隆后离线可读 |
-| 数据归属 | 平台账号 | 仓库与 `.meta` 都在本机 |
-| 阅读体验 | 通用网页排版 | 浏览器级 HTML + 原生结构导航 |
+| Content organisation | Copy, export, re-layout | Original repository tree, never flattened |
+| Updates | Manual copying | Incremental `pull`, changes are marked |
+| Network | Online every time | Offline after cloning |
+| Data ownership | Platform account | Repository and `.meta` stay on the device |
+| Reading experience | Generic web layout | Browser-grade HTML + native structure navigation |
 
-## ✨ 功能特性
+## ✨ Features
 
-### 📄 正文渲染（双引擎）
+### 📄 Body rendering (dual engine)
 
-- **网页渲染（默认）**：离线 WebView 前端渲染 Markdown / GFM / 原始 HTML，浏览器
-  怎么排就怎么显示；GFM 告警框、任务列表、脚注、折叠块、嵌套表格、`<picture>`、
-  `<video>`、内联 SVG 都不需要一条条特判
-- **电子书 Pages 模式**：书根 `README.md`（回退 `readme.md` / `index.md`）作为
-  `#/` 首页；整本书在 WebView 内按章懒加载，侧栏书目录、全书搜索、上一章/下一章与
-  章间链接都在站内完成；每章进度与书级「上次读到」写入 `.meta`
-- **原生回退**：设置「阅读与显示 → 正文渲染 → 原生」即可切回；分屏与 `.ipynb`
-  仍走原生
-- **公式**：KaTeX 行内 `$...$` 与块级 `$$...$$`，表格单元格里的 `|` 不切断公式，
-  金额（`$100`）不误判
-- **代码高亮**：highlight.js，190+ 语言（含 Dart、Dockerfile、Nginx、PowerShell、
-  Groovy、CMake、protobuf、Elixir、Scala、Haskell、Julia 等常见 CDN 版本缺失的语言），
-  代码块左上角显示语言、一键复制
-- **Mermaid**：随包内置 `mermaid@10.9.8`，遇到围栏按需懒加载并渲染（深/浅色主题
-  自动切换、切换主题重绘）；加载或语法失败时保留源码并给出提示，不依赖 CDN；
-  代码块与图表右上角均可一键复制源码（Web 引擎经 Flutter 剪贴板桥）
-- **Obsidian 兼容（可选）**：设置「阅读与显示 → 阅读行为」开启后，`[[笔记]]` /
-  `[[笔记|别名]]` / `[[笔记#标题]]` 双链、`![[图片]]` 嵌入与行内 `#标签` 在两套
-  引擎和 Pages 模式中渲染，行内标签可点击进标签页；代码块与原文源码保持原样
-- **Jupyter Notebook**：`.ipynb` 转 Markdown 渲染，清理 stdout/stderr 的 ANSI 转义，
-  不支持的富输出/输出类型显示占位；图片存于本地 side store
+- **Web rendering (default)**: the offline WebView frontend renders Markdown /
+  GFM / raw HTML exactly like a browser; GFM alerts, task lists, footnotes,
+  details blocks, nested tables, `<picture>`, `<video>` and inline SVG need no
+  special-casing.
+- **Ebook Pages mode**: the book root `README.md` (falling back to `readme.md` /
+  `index.md`) becomes the `#/` home page; the whole book is lazily loaded chapter
+  by chapter in the WebView, with a sidebar table of contents, book-wide search,
+  previous/next chapter and cross-chapter links all handled in-site. Per-chapter
+  progress and the book-level "last read" position are stored in `.meta`.
+- **Native fallback**: switch back with Settings → Reading & Display → Body
+  rendering → Native; split view and `.ipynb` still use the native renderer.
+- **Math**: KaTeX inline `$...$` and block `$$...$$`; `|` inside table cells does
+  not split formulas, and money amounts (`$100`) are not misdetected.
+- **Code highlighting**: highlight.js with 190+ languages (including Dart,
+  Dockerfile, Nginx, PowerShell, Groovy, CMake, protobuf, Elixir, Scala, Haskell
+  and Julia, which are missing from common CDN builds); the language is shown on
+  the code block and source can be copied in one tap.
+- **Mermaid**: `mermaid@10.9.8` is bundled; fenced diagrams are lazily loaded and
+  rendered on demand (light/dark themes switch and redraw automatically). On load
+  or syntax errors the source is preserved with a notice, with no CDN involved.
+  Both code blocks and diagrams offer one-tap source copy (the Web engine uses
+  the Flutter clipboard bridge).
+- **Obsidian compatibility (optional)**: enable Settings → Reading & Display →
+  Reading behaviour to render `[[note]]` / `[[note|alias]]` / `[[note#heading]]`
+  links, `![[image]]` embeds and inline `#tags` in both engines and in Pages
+  mode; inline tags are tappable and open the tag page. Code blocks and raw
+  source stay untouched.
+- **Jupyter notebooks**: `.ipynb` is converted to Markdown, ANSI escapes are
+  stripped from stdout/stderr, unsupported rich outputs show placeholders, and
+  images are kept in a local side store.
 
-### 📡 克隆、分支与同步
+### 📡 Clone, branches and sync
 
-- 只依赖仓库完整 URL：GitHub / Gitee / GitCode / GitLab 与自建 Gitea 等仓库都能
-  加；平台枚举只用于来源展示和短地址拼接，不调用任何平台 REST API
-- 整仓克隆；启动时可选择后台自动拉取（默认关闭），仓库页支持下拉刷新与按钮同步
-- **克隆时选择分支**：添加仓库对话框可留空跟随远端默认分支，或联网列出远端分支
-  后指定；克隆先检出远端 HEAD 再切换到所选分支，切换失败保留默认分支并提示
-- **仓库能力提示**：仓库页顶部提示未初始化的子模块（`.gitmodules` 路径为空或缺失）
-  与 Git LFS 使用情况（`.gitattributes`）；打开 LFS 指针文件时显示提示而不是把指针
-  当正文，代码查看器在指针原文上方显示横幅（离线不自动拉取子模块或 LFS 内容）
-- **后台克隆与系统通知**：克隆不阻塞应用，确认后弹窗关闭，可继续浏览或切到其他
-  应用；Android 通过前台服务在状态栏常驻进度通知（通知栏进度条 + 取消按钮），
-  完成/失败后改为可点击返回应用的普通通知；应用内首页/仓库页顶部同步显示进度
-  横幅；无通知通道平台（iOS）退化为应用内横幅
-- 克隆有对象数/体积进度且可取消；取消或超时会清理半成品目录
-- **切换分支**：仓库页「更多 → 切换分支」列出本地 `origin/*` 引用，离线可用；只读
-  检出，不做 commit/push；阅读进度和收藏按路径保留
-- **同步可感知**：仓库卡显示上次同步时间；拉取后新增/更新的文件打角标；「更新收件箱」
-  把未读更新聚到一页
-- 远端改写历史导致无法 fast-forward 时提示重新克隆，不覆盖本地进度与收藏
+- Only the full repository URL matters: GitHub / Gitee / GitCode / GitLab and
+  self-hosted Gitea repositories all work. The platform enum is used only for
+  source display and short-URL expansion; no platform REST API is called.
+- Full-repository clone; optional background auto-pull at startup (off by
+  default). The repository page supports pull-to-refresh and button sync.
+- **Choose a branch when cloning**: leave the branch empty to follow the remote
+  default, or fetch the remote branch list and pick one. Cloning checks out the
+  remote HEAD first and then switches to the selected branch; if the switch
+  fails, the default branch is kept with a notice.
+- **Repository capability notices**: the repository page flags uninitialised
+  submodules (empty or missing `.gitmodules` paths) and Git LFS usage
+  (`.gitattributes`). Opening an LFS pointer shows a notice instead of treating
+  the pointer as content, and the code viewer shows a banner above the pointer
+  text (submodules and LFS content are never fetched automatically while
+  offline).
+- **Background clone and system notifications**: cloning does not block the app;
+  the dialog closes after confirmation and you can keep browsing or switch
+  apps. On Android a foreground service keeps a progress notification with a
+  cancel button and turns it into a tappable "back to app" notification when
+  done. In-app banners on the home and repository pages show the same progress;
+  platforms without notification channels (iOS) fall back to the in-app banner.
+- Clone progress reports objects and size, and can be cancelled; cancelled or
+  timed-out clones clean up partial directories.
+- **Switch branches**: Repository page → More → Switch branch lists local
+  `origin/*` refs and works offline. It is a read-only checkout (no commit/push),
+  and progress and favourites are preserved by path.
+- **Visible sync**: repository cards show the last sync time; files added or
+  updated by a pull are badged; the "update inbox" collects unread updates on a
+  single page.
+- If the remote rewrote history and a fast-forward is impossible, PullRead asks
+  you to re-clone instead of overwriting local progress and favourites.
 
-### 🗂 目录浏览与检索
+### 🗂 Browsing and retrieval
 
-- 按原目录结构浏览（目录树不扁平化），文件列表可按名称/修改时间排序，显示阅读状态
-- 非 Markdown 文件用语法高亮只读查看：行号同步滚动、大纲跳转、文内查找、自动换行
-- **仓库内搜索**：文件名 / 正文双模式；正文按文件分组，显示命中次数与高亮摘要，
-  命中文件超过 60 个时分页「加载更多」
-- **跨仓库搜索**：一次检索所有仓库与本地来源，支持搜索历史、来源多选、仅标题模式
-  与按来源分页加载更多
-- **标签**：聚合 front-matter `tags`（支持 YAML 块状列表），开启 Obsidian 兼容时
-  也聚合正文行内 `#标签`；多标签 AND 跨仓库筛选，可开启目录名隐式标签
-- **Front matter 元信息**：正文顶部展示 `cover` 封面、`author` / `date` 署名日期、
-  `description` 摘要与标签，两套渲染引擎与电子书 Pages 模式一致
-- **断链检查**：列出失效的相对链接/图片，支持 reference-style 引用与 Markdown
-  页内锚点校验（标题 slug、重复标题、显式 HTML id/name），可复制清单
+- Browse the original directory structure (never flattened); sort files by name
+  or modification time and see reading status at a glance.
+- Non-Markdown files open read-only with syntax highlighting: synchronised line
+  numbers, outline jumps, in-file search and word wrap.
+- **In-repository search**: filename or body mode; body results are grouped by
+  file with hit counts and highlighted snippets, and paginate with "load more"
+  beyond 60 matching files.
+- **Cross-repository search**: query every repository and local source at once,
+  with search history, source multi-select, title-only mode and per-source
+  pagination.
+- **Tags**: aggregate front-matter `tags` (including YAML block lists) and,
+  with Obsidian compatibility enabled, inline `#tags` in the body; filter across
+  repositories with AND semantics and optionally treat directory names as
+  implicit tags.
+- **Front matter metadata**: show `cover`, `author` / `date`, `description` and
+  tags above the body, consistently in both engines and in ebook Pages mode.
+- **Broken-link check**: list dead relative links and images, including
+  reference-style links and in-page anchor validation (heading slugs, duplicate
+  headings, explicit HTML `id`/`name`), with a copyable report.
 
-### 🧭 阅读体验
+### 🧭 Reading experience
 
-- 文章目录（TOC）浮动按钮/弹层，支持关键词筛选与层级编号
-- 阅读进度按文件保存并自动恢复；网页与原生引擎共享同一份进度
-- 同目录上一篇/下一篇：两套引擎共用同一排序，底部常驻翻页条
-- 文内查找：命中计数 + 上一处/下一处；从搜索结果进入直接定位第一处命中
-- 段落书签：阅读页菜单添加，首页与书签页可跨仓库直达
-- 原文源码、复制全文（Markdown / 纯文本）、分享卡片（系统分享面板）
-- 收藏 / 继续阅读：首页聚合展示；最近阅读在设置页查看
-- 图片操作：长按保存到相册、分享、复制地址；网络图复用磁盘缓存
-- 屏幕常亮：设置内开关，阅读页内生效，离开自动释放
+- Floating article table of contents (TOC) with keyword filtering and
+  hierarchical numbering.
+- Reading progress is saved per file and restored automatically; the web and
+  native engines share the same progress.
+- Previous/next file in the same directory, with identical ordering in both
+  engines and a persistent pager at the bottom.
+- In-file search with hit count and previous/next; opening a search result jumps
+  to the first hit.
+- Paragraph bookmarks added from the reader menu, reachable from the home page
+  and the bookmarks page across repositories.
+- Raw source view, copy full text (Markdown / plain text) and share cards
+  (system share sheet).
+- Favourites / continue reading aggregated on the home page; recent reading is
+  available in Settings.
+- Image actions: long-press to save to the gallery, share or copy the address;
+  remote images reuse the disk cache.
+- Keep screen on: a setting that applies while reading and releases when you
+  leave.
 
-### 📁 本地文件夹
+### 📁 Local folders
 
-- 不经过 git 也能读：Android 使用 SAF 授权任意文件夹（一次授权持久生效）
-- 授权后**增量镜像**到应用私有目录，复用与仓库相同的浏览、渲染、搜索、进度和导出管线
-- 支持 md / ipynb / 代码 / 图片；`.txt` 自动识别 UTF-8（含 BOM）、UTF-16 LE/BE
-  与 GBK 编码，编辑保存时保留原编码
-- 本地 Markdown 可直接编辑：源码 + 预览切换、手动保存、未保存离开提醒；源码编辑
-  支持 Markdown 语法高亮与查找替换（查找/下一处/上一处、区分大小写、替换当前/
-  全部替换）；保存时同时写回镜像与原文件夹
-- 镜像内可新建笔记（「更多 → 新建笔记」）与长按重命名 Markdown 笔记，镜像与原
-  文件夹同步变更；源文件夹写入/改名失败会回滚或记账待写回
-- 写回失败会记账并在下次同步时自动重试（「设置 → 存储与数据 → 未写回的修改」）
+- Read without git: on Android, authorise any folder through SAF (one
+  authorisation persists).
+- After authorisation the folder is **incrementally mirrored** into app-private
+  storage and reuses the same browsing, rendering, search, progress and export
+  pipeline as repositories.
+- Supports md / ipynb / code / images. `.txt` files are detected as UTF-8 (with
+  BOM), UTF-16 LE/BE or GBK, and the original encoding is preserved when saving.
+- Local Markdown is editable: source + preview toggle, manual save and an
+  unsaved-changes warning on exit. Source editing supports Markdown syntax
+  highlighting and find/replace (find, next, previous, case-sensitive, replace
+  current/all); saving writes back to both the mirror and the original folder.
+- Create notes inside the mirror (More → New note) and long-press to rename
+  Markdown notes; mirror and original folder change together. Failed writes or
+  renames in the source folder are rolled back or queued for write-back.
+- Failed write-backs are queued and retried automatically on the next sync
+  (Settings → Storage & Data → Pending write-backs).
 
-### 💾 数据与存储
+### 💾 Data and storage
 
-- 远程图片磁盘缓存：命中即出图（离线可读），总量上限 200MB 按最久未用淘汰
-- 存储占用页：分别统计仓库 / 本地镜像 / 图片缓存 / 元数据体积，图片缓存可一键清理
-- 阅读进度、收藏、最近阅读、更新标记存放在仓库旁的 `.meta/`，pull 不会触碰
+- Remote image disk cache: instant display on hit (works offline), capped at
+  200 MB with least-recently-used eviction.
+- Storage usage page: separate totals for repositories, local mirrors, image
+  cache and metadata, with one-tap image cache cleanup.
+- Reading progress, favourites, recent reading and update markers live in
+  `.meta/` next to the repository; `pull` never touches them.
 
-## 🚀 从源码运行
+## 🚀 Run from source
 
 ```bash
 git clone https://github.com/interset-wq/pullread.git
 cd pullread
 flutter pub get
 
-flutter run                  # 连接设备/模拟器后运行
+flutter run                  # with a device/emulator connected
 flutter analyze --fatal-infos
 flutter test
 
 flutter build apk --split-per-abi --target-platform android-arm64
 ```
 
-## 🧱 技术架构
+## 🧱 Architecture
 
-- **框架**：Flutter / Dart 3（Flutter 3.47+）；Android 与 iOS/iPadOS 共享同一套 UI
-  与业务代码。
-- **git 层**：libgit2 FFI（`git2dart`），只使用 clone / fetch / pull / checkout 等
-  只读能力；Git 操作在后台 isolate 执行，原生错误跨 isolate 前转成普通异常。
-- **正文渲染**：离线 WebView 前端，资源全部随包内置；笔记与仓库图片通过带随机
-  token 的回环 HTTP 服务提供，仓库内容先用 DOMPurify 清洗。原生渲染器
-  （`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`）作为回退。
-- **本地能力**：`saf`（Android SAF）、`path_provider`、`shared_preferences`、
-  `gal` / `share_plus`（图片保存与分享）、`webview_flutter`。
-- **存储**：偏好设置走 `shared_preferences`；阅读进度、收藏、最近阅读和更新标记
-  以 JSON 存于仓库旁 `.meta/`。
+- **Framework**: Flutter / Dart 3 (Flutter 3.47+); Android and iOS/iPadOS share
+  the same UI and business code.
+- **Git layer**: libgit2 FFI (`git2dart`) using only read-only capabilities such
+  as clone / fetch / pull / checkout. Git operations run in a background
+  isolate, and native errors are converted to ordinary exceptions before
+  crossing the isolate boundary.
+- **Body rendering**: offline WebView frontend with all assets bundled; notes and
+  repository images are served by a loopback HTTP server with a random token,
+  and repository content is sanitised with DOMPurify first. The native renderer
+  (`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`) is the fallback.
+- **Local capabilities**: `saf` (Android SAF), `path_provider`,
+  `shared_preferences`, `gal` / `share_plus` (image saving and sharing),
+  `webview_flutter`.
+- **Storage**: preferences use `shared_preferences`; reading progress,
+  favourites, recent reading and update markers are stored as JSON in `.meta/`
+  next to each repository.
+- **Localization**: all user-facing strings go through the in-app
+  `AppStrings` layer (English default, Simplified Chinese available). New UI
+  must not hardcode display text.
 
 ```text
 lib/
-├── main.dart               # 入口（libgit2 / CA 初始化顺序见 AGENTS.md）
+├── main.dart               # entry point (libgit2 / CA init order: see AGENTS.md)
 └── src/
-    ├── git/                # clone / pull / 分支切换、仓库元数据（.meta/）
-    ├── platforms/          # 平台识别与仓库来源展示
-    ├── notes/              # 扫描、TOC、GFM、ipynb、数学、标签、断链
-    ├── local/              # SAF / 安全书签授权、增量镜像、写回待办
-    ├── search/             # 仓库内与跨仓库正文检索
-    ├── books/              # 书单大纲解析与用户书单
+    ├── git/                # clone / pull / branch switching, repository metadata (.meta/)
+    ├── platforms/          # platform detection and repository source display
+    ├── notes/              # scanning, TOC, GFM, ipynb, math, tags, broken links
+    ├── local/              # SAF / security-scoped bookmarks, incremental mirror, write-back queue
+    ├── search/             # in-repository and cross-repository body search
+    ├── books/              # book outline parsing and user book lists
+    ├── i18n/               # AppStrings, locale resolution and localization delegate
     ├── ui/
-    │   ├── reader/         # WebReaderPage（默认 + Pages 模式）、ReaderPane（回退）、
-    │   │                   # BookReaderPage 书库、回环服务、分享卡片、常亮计数、分屏
-    │   ├── books/          # 电子书 tab 与书单编辑器
-    │   └── …               # 首页、仓库页、编辑器、代码查看、设置
-    ├── theme/              # 主题与 AppPrefs
-    └── utils/              # 排序、文本编码、目录体积等
-assets/reader/              # 离线 Web 前端（index.html / reader.js / vendor/）
+    │   ├── reader/         # WebReaderPage (default + Pages mode), ReaderPane (fallback),
+    │   │                   # BookReaderPage library, loopback server, share cards, wakelock, split view
+    │   ├── books/          # ebook tab and book editor
+    │   └── …               # home, repository page, editor, code viewer, settings
+    ├── theme/              # theme and AppPrefs
+    └── utils/              # sorting, text encoding, directory size, …
+assets/reader/              # offline web frontend (index.html / reader.js / vendor/)
 ```
 
-## 📄 许可证
+## 📄 License
 
 [AGPL-3.0](LICENSE)
 
-- **pub 依赖**：以 BSD-3-Clause、MIT、Apache-2.0 为主；完整清单见
-  [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
-- **前端库**：markdown-it（MIT）、DOMPurify（Apache-2.0）、
-  highlight.js（BSD-3-Clause）、KaTeX（MIT），随包内置于 `assets/reader/vendor/`。
-- **libgit2**：通过 `git2dart_binaries` 打包，GPL-2.0 + linking exception；全文见
-  [`LICENSES/libgit2-COPYING.txt`](LICENSES/libgit2-COPYING.txt)。
-- **JetBrains Mono**：SIL OFL-1.1，全文见
-  [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt)。
-
+- **pub dependencies**: mostly BSD-3-Clause, MIT and Apache-2.0; see
+  [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full inventory.
+- **Frontend libraries**: markdown-it (MIT), DOMPurify (Apache-2.0),
+  highlight.js (BSD-3-Clause) and KaTeX (MIT), bundled under
+  `assets/reader/vendor/`.
+- **libgit2**: packaged through `git2dart_binaries`, GPL-2.0 + linking
+  exception; full text in [`LICENSES/libgit2-COPYING.txt`](LICENSES/libgit2-COPYING.txt).
+- **JetBrains Mono**: SIL OFL-1.1; full text in
+  [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt).
