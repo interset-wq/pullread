@@ -1981,12 +1981,48 @@
     return { route: route, anchor: query.get('id') || '' };
   }
 
-  function findPageByRoute(route) {
+  function applyBookAlias(route) {
     var raw = route == null ? '' : String(route);
     while (raw.charAt(0) === '/') raw = raw.slice(1);
     while (raw.length && raw.charAt(raw.length - 1) === '/') {
       raw = raw.slice(0, -1);
     }
+    var aliases = site && site.aliases;
+    if (!aliases || typeof aliases !== 'object') return raw;
+    var probe = raw ? '/' + raw : '/';
+    var hit = null;
+    if (Object.prototype.hasOwnProperty.call(aliases, probe)) {
+      hit = aliases[probe];
+    } else if (Object.prototype.hasOwnProperty.call(aliases, raw)) {
+      hit = aliases[raw];
+    } else {
+      var keys = Object.keys(aliases);
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        if (key.indexOf('*') < 0) continue;
+        var pattern = '^' + key.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+          .replace(/\*/g, '(.*)') + '$';
+        var match = new RegExp(pattern).exec(probe) ||
+          new RegExp(pattern).exec(raw);
+        if (!match) continue;
+        hit = String(aliases[key] || '');
+        for (var g = 1; g < match.length; g++) {
+          hit = hit.split('$' + g).join(match[g] || '');
+        }
+        break;
+      }
+    }
+    if (hit === null || hit === undefined) return raw;
+    hit = String(hit);
+    while (hit.charAt(0) === '/') hit = hit.slice(1);
+    while (hit.length && hit.charAt(hit.length - 1) === '/') {
+      hit = hit.slice(0, -1);
+    }
+    return hit;
+  }
+
+  function findPageByRoute(route) {
+    var raw = applyBookAlias(route);
     if (raw === '') {
       if (pageByRoute['']) return pageByRoute[''];
       return bookPages.length ? bookPages[0] : null;
@@ -2003,6 +2039,27 @@
     for (var i = 0; i < bookPages.length; i++) {
       var page = bookPages[i];
       if (String(page.route || '').toLowerCase() === lower) return page;
+    }
+    // 自定义 docsify homepage 占用空路由 `#/`，其原路径路由仍应可访问。
+    var base = site && site.contentBasePath
+      ? String(site.contentBasePath).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+      : '';
+    var root = site && site.rootPath
+      ? String(site.rootPath).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+      : '';
+    for (var k = 0; k < bookPages.length; k++) {
+      var candidate = bookPages[k];
+      var path = String(candidate.path || '').replace(/\\/g, '/');
+      if (base && path.indexOf(base + '/') === 0) {
+        path = path.slice(base.length + 1);
+      } else if (root && path.indexOf(root + '/') === 0) {
+        path = path.slice(root.length + 1);
+      }
+      path = path
+        .replace(/^\/+/, '')
+        .replace(/\.(?:md|markdown|mdx)$/i, '')
+        .toLowerCase();
+      if (path && path === lower) return candidate;
     }
     return null;
   }

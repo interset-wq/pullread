@@ -323,15 +323,18 @@ class LocalReaderServer {
       return;
     }
     final repoBase = '$origin/repo/';
-    final encodedRoot = _encodePath(site.rootPath);
+    final encodedRoot = _encodePath(site.contentBasePath);
     final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
     await _json(request, {
       'mode': 'book',
       'title': site.title,
       'rootPath': site.rootPath,
+      'contentBasePath': site.contentBasePath,
       'homePath': site.homePath,
+      'homepageRoute': site.homepageRoute,
       'numbering': site.numbering,
       'initialPath': site.initialPath,
+      'aliases': site.aliases,
       'repoBaseUrl': repoBase,
       'bookBaseUrl': bookBase,
       'pages': [for (final page in site.pages) page.toJson()],
@@ -371,7 +374,7 @@ class LocalReaderServer {
       p.url.dirname(page.path) == '.' ? '' : p.url.dirname(page.path),
     );
     final noteBase = encodedDir.isEmpty ? repoBase : '$repoBase$encodedDir/';
-    final encodedRoot = _encodePath(site.rootPath);
+    final encodedRoot = _encodePath(site.contentBasePath);
     final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
     await _json(request, {
       'mode': 'book',

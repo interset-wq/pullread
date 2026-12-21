@@ -198,34 +198,34 @@ Existing note reading and user-created chapter lists must keep working.
 
 ### 4.2 Docsify compatibility (known weak spot)
 
-- [ ] Replace regex-only `$docsify` parsing with a small safe JS-object-literal
+- [x] Replace regex-only `$docsify` parsing with a small safe JS-object-literal
       parser (no `eval`): quoted/unquoted keys, single/double/backtick strings,
       trailing commas, comments, booleans, arrays/maps, `window.$docsify`
       assignments anywhere in `index.html` scripts. Support configs at both the
       repository root and nested site roots (e.g. `docs/index.html`).
-- [ ] Read and honour the config fields that affect navigation and paths:
+- [x] Read and honour the config fields that affect navigation and paths:
       `loadSidebar` (`true`/custom relative path), `basePath`, `alias`
       string/map with wildcards, `homepage`, `ext`, `relativePath`,
       `loadNavbar`, `coverpage`, `subMaxLevel`, `maxLevel`, `notFoundPage`,
       `auto2top`.
-- [ ] Implement docsify routing correctly across chapters, internal links and
+- [x] Implement docsify routing correctly across chapters, internal links and
       assets: `#/route`, extensionless routes, `route.md`, `route/README.md`,
       `route/index.md`, percent-encoded and mixed Chinese paths, `basePath`
       joining, `alias` substitution, sidebar links relative to the sidebar/
       base directory, and `#anchor` fragments. `homepage` selects the initial
       page; `_sidebar.md`, `_coverpage.md` and `_navbar.md` never become normal
       chapters (use `_coverpage.md` as optional cover metadata if useful).
-- [ ] Make every in-book link navigate inside the Pages site: sidebar entries,
+- [x] Make every in-book link navigate inside the Pages site: sidebar entries,
       rendered relative `.md` links, docsify `#/` links, alias links and links
       from README/index all resolve to `BookPage`s; external links open in the
       browser; unknown/missing routes show an actionable placeholder instead of
       exiting or 404ing. Images/resources under `basePath` resolve through
       `/repo/` and the offline image proxy.
-- [ ] Preserve real sidebar structure: nested lists, group headings/non-link
+- [x] Preserve real sidebar structure: nested lists, group headings/non-link
       labels, duplicate or encoded links, section depth (`subMaxLevel`/indent),
       external entries (open externally or show disabled), and custom sidebar
       file names. Do not silently drop an entire section because one link fails.
-- [ ] Fixture tests for custom `loadSidebar`, nested `docs/` site roots,
+- [x] Fixture tests for custom `loadSidebar`, nested `docs/` site roots,
       `basePath` + `alias` + `homepage`, Chinese/percent-encoded paths, relative
       and `#/` links, anchors, coverpage/navbar exclusion and missing routes;
       verify a datawhalechina-style repository opens as a complete book.
@@ -292,22 +292,22 @@ Existing note reading and user-created chapter lists must keep working.
 
 ### 4.5 English-first localization foundation
 
-- [ ] Add the in-app localization layer under `lib/src/i18n/`: `AppStrings`
+- [x] Add the in-app localization layer under `lib/src/i18n/`: `AppStrings`
       (key-based English and Simplified Chinese tables, placeholder
       formatting), `AppLocale` option resolution (`system` / English / Simplified
       Chinese) and a `LocalizationsDelegate` + `context.s(key)` helper.
-- [ ] Default the app interface to English, wire `MaterialApp.locale`,
+- [x] Default the app interface to English, wire `MaterialApp.locale`,
       `supportedLocales`, `flutter_localizations` delegates and refresh on
       preference change; add a language selector to Settings.
-- [ ] Migrate the app shell, startup error page, bottom navigation, settings
+- [x] Migrate the app shell, startup error page, bottom navigation, settings
       category index, ebook/bookshelf tab and reader-tab titles to English
       strings; keep the preference (`appLanguage`) in `AppPrefs` and include it
       in the backup allowlist.
-- [ ] English repository documentation: swap `README.md` to English, keep the
+- [x] English repository documentation: swap `README.md` to English, keep the
       Chinese README as `README.zh-CN.md`, translate `CHANGELOG.md`,
       `THIRD_PARTY_NOTICES.md` and `design/` notes to English, and update
       `pubspec.yaml`/store metadata to English.
-- [ ] Tests: `AppStrings` key parity/completeness, locale resolution and
+- [x] Tests: `AppStrings` key parity/completeness, locale resolution and
       preference persistence, English-default rendering plus Chinese switch and
       updated widget tests for translated shell labels.
 

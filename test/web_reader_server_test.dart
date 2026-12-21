@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pullread/src/books/book.dart';
+import 'package:pullread/src/books/book_outline.dart';
 import 'package:pullread/src/books/book_site.dart';
 import 'package:pullread/src/ui/reader/local_reader_server.dart';
 
@@ -436,6 +437,64 @@ void main() {
         );
         expect(imgRes.status, HttpStatus.ok);
         expect(imgRes.bytes, [5, 6, 7]);
+      } finally {
+        await bookServer.close();
+      }
+    });
+
+    test('docsify basePath、alias 与 homepage 元数据', () async {
+      await Directory(p.join(bookRepo.path, 'site', 'content'))
+          .create(recursive: true);
+      await File(p.join(bookRepo.path, 'site', 'content', 'start.md'))
+          .writeAsString('# Start\n');
+      await File(p.join(bookRepo.path, 'site', 'content', 'intro.md'))
+          .writeAsString('# Intro\n');
+      final site = BookSite.fromOutline(
+        outline: const BookOutline(
+          rootPath: 'site',
+          title: 'Docsify Book',
+          source: BookOutlineSource.sidebar,
+          format: BookFormat.docsify,
+          homepagePath: 'site/content/start.md',
+          docsify: DocsifyConfig(
+            sidebarFile: '_sidebar.md',
+            loadSidebar: true,
+            basePath: '/content/',
+            homepage: 'start',
+            alias: {'/old': '/intro'},
+          ),
+          chapters: [
+            BookChapter(title: 'Start', path: 'site/content/start.md'),
+            BookChapter(title: 'Intro', path: 'site/content/intro.md'),
+          ],
+        ),
+      );
+      final bookServer = await LocalReaderServer.startBook(
+        repoRoot: bookRepo.path,
+        site: site,
+      );
+      try {
+        expect(site.contentBasePath, 'site/content');
+        final siteRes = await _get(Uri.parse('${bookServer.origin}/api/site'));
+        final siteJson = jsonDecode(siteRes.body) as Map<String, dynamic>;
+        expect(siteJson['contentBasePath'], 'site/content');
+        expect(
+          siteJson['bookBaseUrl'],
+          '${bookServer.origin}/repo/site/content/',
+        );
+        expect(siteJson['homepageRoute'], '');
+        expect(siteJson['aliases'], {'/old': '/intro'});
+
+        final aliased = await _get(
+          Uri.parse('${bookServer.origin}/api/page?route=old'),
+        );
+        expect(aliased.status, HttpStatus.ok);
+        final pageJson = jsonDecode(aliased.body) as Map<String, dynamic>;
+        expect(pageJson['path'], 'site/content/intro.md');
+        expect(
+          pageJson['noteBaseUrl'],
+          '${bookServer.origin}/repo/site/content/',
+        );
       } finally {
         await bookServer.close();
       }

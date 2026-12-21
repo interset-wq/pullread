@@ -1,4 +1,6 @@
+import '../utils/uri_text.dart';
 import 'book.dart';
+import 'docsify_config.dart';
 
 /// Pages 模式里的一个页面：章节或书首页。
 ///
@@ -49,6 +51,9 @@ class BookSite {
     required this.homePath,
     required this.numbering,
     required this.initialPath,
+    required this.contentBasePath,
+    required this.aliases,
+    this.homepageRoute,
   });
 
   factory BookSite.fromOutline({
@@ -58,12 +63,18 @@ class BookSite {
     String? initialPath,
   }) {
     final root = outline.rootPath;
+    final docsify = outline.docsify;
+    final contentBase = docsify == null
+        ? root
+        : _docsifyContentBase(root, docsify);
+    final resolvedHomePath = outline.homepagePath ?? homePath;
+    final routeRoot = contentBase;
     // 首页文件作为站点门面不占目录编号，后续章节仍从 1 开始。
     final numberByPath = <String, String>{};
     if (numbering) {
       final numbered = [
         for (final chapter in outline.chapters)
-          if (chapter.path != homePath) chapter,
+          if (chapter.path != resolvedHomePath) chapter,
       ];
       final numbers = computeChapterNumbers([
         for (final chapter in numbered) chapter.depth,
@@ -76,9 +87,11 @@ class BookSite {
     final usedRoutes = <String>{};
 
     String baseRoute(String path) {
-      if (homePath != null && path == homePath) return '';
+      if (resolvedHomePath != null && path == resolvedHomePath) return '';
       var relative = path.replaceAll('\\', '/');
-      if (root.isNotEmpty && relative.startsWith('$root/')) {
+      if (routeRoot.isNotEmpty && relative.startsWith('$routeRoot/')) {
+        relative = relative.substring(routeRoot.length + 1);
+      } else if (root.isNotEmpty && relative.startsWith('$root/')) {
         relative = relative.substring(root.length + 1);
       }
       relative = relative.replaceFirst(RegExp(r'^/+'), '');
@@ -99,10 +112,12 @@ class BookSite {
     }
 
     final homeInChapters =
-        homePath != null &&
-        outline.chapters.any((chapter) => chapter.path == homePath);
-    if (homePath != null && !homeInChapters) {
-      pages.add(BookPage(path: homePath, title: '首页', route: '', isHome: true));
+        resolvedHomePath != null &&
+        outline.chapters.any((chapter) => chapter.path == resolvedHomePath);
+    if (resolvedHomePath != null && !homeInChapters) {
+      pages.add(
+        BookPage(path: resolvedHomePath, title: '首页', route: '', isHome: true),
+      );
       usedRoutes.add('');
     }
 
@@ -116,20 +131,34 @@ class BookSite {
           title: chapter.title,
           route: route,
           depth: chapter.depth,
-          number: chapter.path == homePath ? null : numberByPath[chapter.path],
-          isHome: chapter.path == homePath,
+          number: chapter.path == resolvedHomePath
+              ? null
+              : numberByPath[chapter.path],
+          isHome: chapter.path == resolvedHomePath,
         ),
       );
     }
 
     final initial = _resolveInitialPath(pages, initialPath);
+    String? homepageRoute;
+    if (resolvedHomePath != null) {
+      for (final page in pages) {
+        if (page.path == resolvedHomePath) {
+          homepageRoute = page.route;
+          break;
+        }
+      }
+    }
     return BookSite._(
       rootPath: root,
       title: outline.title,
       pages: List<BookPage>.unmodifiable(pages),
-      homePath: homePath,
+      homePath: resolvedHomePath,
       numbering: numbering,
       initialPath: initial,
+      contentBasePath: contentBase,
+      aliases: docsify?.alias ?? const {},
+      homepageRoute: homepageRoute,
     );
   }
 
@@ -143,6 +172,61 @@ class BookSite {
 
   /// 打开站点时定位的页面路径。
   final String initialPath;
+
+  /// 内容资源根（通常是书根；docsify `basePath` 时为其内容目录）。
+  final String contentBasePath;
+
+  /// docsify alias 路由映射（alias 的 key → value 均为 docsify 路由）。
+  final Map<String, String> aliases;
+
+  /// homepage 对应的实际路由（可能不是 ''）。
+  final String? homepageRoute;
+
+  /// 对路由应用 docsify alias 后返回规范化路由。
+  String aliasRoute(String route) {
+    final normalized = _normalizeRoute(decodeUriPathLenient(route));
+    if (aliases.isEmpty) return normalized;
+    final probe = normalized.isEmpty ? '/' : '/$normalized';
+    String? hit;
+    if (aliases.containsKey(probe)) {
+      hit = aliases[probe];
+    } else if (aliases.containsKey(normalized)) {
+      hit = aliases[normalized];
+    } else {
+      for (final entry in aliases.entries) {
+        final key = entry.key;
+        if (!key.contains('*')) continue;
+        final regex = RegExp(
+          '^${RegExp.escape(key).replaceAll(r'\*', '(.*)')}\$',
+        );
+        final match =
+            regex.firstMatch('/$normalized') ?? regex.firstMatch(normalized);
+        if (match == null) continue;
+        var value = entry.value;
+        for (var i = 1; i <= match.groupCount; i++) {
+          value = value.replaceAll('\$$i', match.group(i) ?? '');
+        }
+        hit = value;
+        break;
+      }
+    }
+    if (hit == null) return normalized;
+    return _normalizeRoute(decodeUriPathLenient(hit));
+  }
+
+  static String _docsifyContentBase(String root, DocsifyConfig docsify) {
+    var base = docsify.basePath.trim();
+    if (base.isEmpty || base == '.' || base == '/') return root;
+    base = base.split('#').first.split('?').first.replaceAll('\\', '/');
+    while (base.startsWith('/')) {
+      base = base.substring(1);
+    }
+    base = _normalizePath(base);
+    if (base.isEmpty) return root;
+    if (root.isEmpty) return base;
+    if (base == root || base.startsWith('$root/')) return base;
+    return _normalizePath('$root/$base');
+  }
 
   bool get isEmpty => pages.isEmpty;
 
@@ -184,7 +268,8 @@ class BookSite {
   }
 
   BookPage? pageForRoute(String route) {
-    final normalized = _normalizeRoute(route);
+    final aliased = aliasRoute(route);
+    final normalized = aliased;
     if (normalized.isEmpty) {
       for (final page in pages) {
         if (page.route.isEmpty) return page;
@@ -214,7 +299,28 @@ class BookSite {
     for (final page in pages) {
       if (page.route.toLowerCase() == lower) return page;
     }
+    // 自定义 docsify homepage 会占住空路由 `#/`；它原本的路径路由
+    // （例如 `guide/welcome`）仍应解析到同一个页面。
+    for (final page in pages) {
+      final derived = _routeFromPath(page.path);
+      if (derived == null) continue;
+      if (derived.toLowerCase() == lower) return page;
+    }
     return null;
+  }
+
+  /// 页面路径相对内容根、去掉 Markdown 扩展名后的规范路由。
+  String? _routeFromPath(String path) {
+    var relative = path.replaceAll('\\', '/');
+    if (contentBasePath.isNotEmpty &&
+        relative.startsWith('$contentBasePath/')) {
+      relative = relative.substring(contentBasePath.length + 1);
+    } else if (rootPath.isNotEmpty && relative.startsWith('$rootPath/')) {
+      relative = relative.substring(rootPath.length + 1);
+    }
+    relative = relative.replaceFirst(RegExp(r'^/+'), '');
+    if (relative.isEmpty) return null;
+    return _stripMarkdownExtension(relative);
   }
 
   static String _resolveInitialPath(List<BookPage> pages, String? requested) {
