@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>PullRead animated splash mark</title>
+  <style>
+    .mark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: settle 1800ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .line-a,
+    .line-b {
+      stroke-dasharray: 76 76;
+      stroke-dashoffset: 76;
+    }
+    .line-a {
+      animation: write 420ms cubic-bezier(0.22, 1, 0.36, 1) 360ms forwards;
+    }
+    .line-b {
+      animation: write 420ms cubic-bezier(0.22, 1, 0.36, 1) 500ms forwards;
+    }
+    @keyframes settle {
+      0% { opacity: 0; transform: translateY(-38px) scale(0.82) rotate(-8deg); }
+      40% { opacity: 1; transform: translateY(5px) scale(1.05) rotate(1.5deg); }
+      55% { opacity: 1; transform: translateY(-2px) scale(0.99) rotate(-0.5deg); }
+      68%, 100% { opacity: 1; transform: translateY(0px) scale(1) rotate(0deg); }
+    }
+    @keyframes write {
+      from { stroke-dashoffset: 76; }
+      to { stroke-dashoffset: 0; }
+    }
+  </style>
+  <g class="mark">
+    <g transform="translate(2 2) scale(0.984)">
+      <path fill="#1F6F54" d="M88 48 H168 A16 16 0 0 1 184 64 V168 L128 216 L72 168 V64 A16 16 0 0 1 88 48 Z"/>
+      <path class="line-a" fill="none" stroke="#FFFFFF" stroke-width="14" d="M90 91 H166"/>
+      <path class="line-b" fill="none" stroke="#FFFFFF" stroke-width="14" d="M90 127 H166"/>
+    </g>
+  </g>
+</svg>

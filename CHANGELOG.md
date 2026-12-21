@@ -4,6 +4,14 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Startup
+
+- Added an animated Lottie brand splash compiled from
+  `design/icons/splash_animated.svg` with svg2lottie, with a static SVG fallback
+  while loading and when system animations are disabled.
+
 ## v2.6.0 (2026-12-21)
 
 ### Ebook mode

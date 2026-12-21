@@ -439,8 +439,9 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     // 首屏仓库列表由 _loadRepos 直接读目录，通常一两帧内就绪。这里继续显示
-    // 品牌闪屏（与 main.dart 的初始化页同一实现），而不是转圈。
-    if (_repos == null) return const BrandSplash();
+    // 品牌闪屏（与 main.dart 的初始化页同一实现），而不是转圈；进入首页后
+    // 使用静态终态，避免重播启动时的入场动画。
+    if (_repos == null) return const BrandSplash(animate: false);
     final tokens = HomeTokens.of(context);
     final repos = _repos ?? const <Directory>[];
     final locals = _localFolders ?? const <LocalFolder>[];
