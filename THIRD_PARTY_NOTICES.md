@@ -25,6 +25,7 @@ straightforward.
 | [`flutter_highlight`](https://pub.dev/packages/flutter_highlight) | 0.7.0 | MIT | highlight.js bindings for code highlighting |
 | [`highlight`](https://pub.dev/packages/highlight) | 0.7.0 | MIT | highlight.js lexer engine (editor source highlighting) |
 | [`flutter_svg`](https://pub.dev/packages/flutter_svg) | 2.3.2 | MIT | SVG image rendering |
+| [`lottie`](https://pub.dev/packages/lottie) | 3.8.2 | MIT | Lottie animation playback for the splash |
 | [`archive`](https://pub.dev/packages/archive) | 4.5.2 | MIT | Archive/zip handling |
 | [`app_settings`](https://pub.dev/packages/app_settings) | 9.0.1 | MIT | Open system settings after a permission denial |
 | [`fast_gbk`](https://pub.dev/packages/fast_gbk) | 1.0.0 | BSD-3-Clause | GBK text decoding |
@@ -52,6 +53,7 @@ straightforward.
 | JetBrains Mono | 2.211 | SIL OFL-1.1 | Code font; full text: [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt) |
 | Material Icons | Bundled with Flutter | Apache-2.0 | UI icons |
 | App icons and logo | This project | MIT | `assets/icons/`, `assets/icon/`, `design/icons/` |
+| Animated splash | Compiled from `design/icons/splash_animated.svg` with svg2lottie 0.3.1 | MIT | `assets/lottie/splash.json`; the compiler is build-time only and not bundled |
 | markdown-it | 15.0.3 | MIT | Markdown parsing in the web reader (`assets/reader/vendor/`) |
 | markdown-it-anchor | 10.1.0 | Unlicense | Heading anchors |
 | markdown-it-footnote | 4.0.0 | MIT | Footnotes |
@@ -71,7 +73,7 @@ libgit2 must continue to comply with GPL-2.0.
 
 ## 3. Complete dependency inventory
 
-The table below covers all 131 hosted packages in `pubspec.lock` (excluding
+The table below covers all 132 hosted packages in `pubspec.lock` (excluding
 packages shipped with the Flutter/Dart SDK). "Transitive" means pulled in
 indirectly by a direct dependency and still bundled with the app; "Development"
 means used only for builds, icon generation and tests, and not included in the
@@ -147,6 +149,7 @@ app package.
 | [`lints`](https://pub.dev/packages/lints) | 6.1.0 | BSD-3-Clause | Transitive |
 | [`listen`](https://pub.dev/packages/listen) | 1.0.1 | BSD-3-Clause | Transitive |
 | [`logging`](https://pub.dev/packages/logging) | 1.3.0 | BSD-3-Clause | Transitive |
+| [`lottie`](https://pub.dev/packages/lottie) | 3.8.2 | MIT | Runtime |
 | [`matcher`](https://pub.dev/packages/matcher) | 0.12.20 | BSD-3-Clause | Transitive |
 | [`material_color_utilities`](https://pub.dev/packages/material_color_utilities) | 0.13.0 | Apache-2.0 | Transitive |
 | [`mermaid_core`](https://pub.dev/packages/mermaid_core) | 0.3.2 | MIT | Transitive |
@@ -214,7 +217,7 @@ app package.
 ### License distribution
 
 - BSD-3-Clause: 99 (mostly official Flutter plugins and the `package:test` ecosystem)
-- MIT: 25
+- MIT: 26
 - Apache-2.0: 5 (including `clock`, `fake_async`, `material_color_utilities`)
 - BSD-2-Clause: 1
 - MPL-2.0: 1 (`dbus`, a desktop plugin dependency)

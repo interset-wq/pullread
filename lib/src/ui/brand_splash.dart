@@ -1,29 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lottie/lottie.dart';
 
-/// 品牌闪屏：纸白底 + 居中 logo。
+/// Brand splash: white background with the centered PullRead mark.
 ///
-/// 两处共用同一实现：`main.dart` 的初始化等待页，和 [HomePage] 首屏仓库
-/// 列表还没读出来时的占位。颜色、logo 尺寸与位置完全一致，所以从原生
-/// 闪屏到首页之间看起来只是一次启动，不会出现「两张启动图」或尺寸跳变。
+/// Shared by the startup bootstrap screen and the [HomePage] repository-loading
+/// placeholder. The startup instance plays the bundled Lottie motion (generated
+/// from `design/icons/splash_animated.svg` with svg2lottie); the home placeholder
+/// passes [animate] false so entering the home page never replays the entrance.
 class BrandSplash extends StatelessWidget {
-  const BrandSplash({super.key, this.logoWidth = 160});
+  const BrandSplash({super.key, this.logoWidth = 160, this.animate = true});
 
   final double logoWidth;
 
+  /// Whether to play the Lottie entrance. Disabled for the static home
+  /// placeholder and automatically bypassed when system animations are off.
+  final bool animate;
+
   @override
   Widget build(BuildContext context) {
-    // 可能运行在 MaterialApp 之外（初始化阶段没有 Directionality 祖先）
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ??
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .disableAnimations;
+    final staticLogo = SvgPicture.asset(
+      'design/icons/icon_page_transparent.svg',
+      width: logoWidth,
+    );
+    final logo = animate && !disableAnimations
+        ? Lottie.asset(
+            'assets/lottie/splash.json',
+            width: logoWidth,
+            height: logoWidth,
+            fit: BoxFit.contain,
+            repeat: false,
+            frameBuilder: (context, child, composition) =>
+                composition == null ? staticLogo : child,
+            errorBuilder: (context, error, stackTrace) => staticLogo,
+          )
+        : staticLogo;
+    // May run outside MaterialApp (startup has no Directionality ancestor).
     return Directionality(
       textDirection: TextDirection.ltr,
       child: ColoredBox(
         color: Colors.white,
-        child: Center(
-          child: SvgPicture.asset(
-            'design/icons/icon_page_transparent.svg',
-            width: logoWidth,
-          ),
-        ),
+        child: Center(child: logo),
       ),
     );
   }

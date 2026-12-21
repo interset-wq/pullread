@@ -62,6 +62,7 @@ dependencies:
   webview_flutter: ^4.14.1
   # 仓库内链接解析/稳定路径拼接（原本就是传递依赖，这里显式声明）。
   path: ^1.9.1
+  lottie: ^3.8.2
 
 dev_dependencies:
   flutter_test:
@@ -129,6 +130,9 @@ flutter:
     - assets/icon/app_logo_converge.png
     - assets/icon/app_logo_tray.png
     - design/icons/icon_page_transparent.svg
+    # Animated brand splash compiled from design/icons/splash_animated.svg
+    # with svg2lottie; rendered by the lottie package with static fallback.
+    - assets/lottie/
     # 点击反馈提示音（原生 SoundPool / AVAudioPlayer 播放）
     - assets/sounds/
     # 实验性 Web 渲染阅读器：离线打包的 markdown-it/DOMPurify/KaTeX/
