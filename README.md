@@ -38,8 +38,8 @@ are read as Docsify-style multi-page sites lazily loaded in the same WebView,
 while the Flutter library handles book selection, book roots and chapter lists.
 A native Flutter renderer remains as a fallback for split view and `.ipynb`.
 
-The interface is English by default; Simplified Chinese is available in
-**Settings → Language**.
+The interface follows the system language by default; English and Simplified
+Chinese can be chosen in **Settings → Language**.
 
 ## 🔁 Core workflow
 
@@ -246,8 +246,8 @@ flutter build apk --split-per-abi --target-platform android-arm64
   favourites, recent reading and update markers are stored as JSON in `.meta/`
   next to each repository.
 - **Localization**: all user-facing strings go through the in-app
-  `AppStrings` layer (English default, Simplified Chinese available). New UI
-  must not hardcode display text.
+  `AppStrings` layer (English and Simplified Chinese, system language by
+  default). New UI must not hardcode display text.
 
 ```text
 lib/

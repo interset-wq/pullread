@@ -32,10 +32,10 @@ scope.
   search.
 - **A maintainable codebase**: small Dart files, clear boundaries, tested
   migrations and regular strict-SemVer releases.
-- **English-first documentation and interface**: all repository docs and
-  release notes are written in English, the app defaults to English, and
-  Simplified Chinese remains a first-class option through the in-app `AppStrings`
-  localization layer.
+- **English-first documentation, bilingual interface**: all repository docs and
+  release notes are written in English; the app follows the system language by
+  default, with English and Simplified Chinese available through the in-app
+  `AppStrings` localization layer.
 
 ## Engineering rules for this cycle
 
@@ -416,16 +416,17 @@ reuses the offline image prefetch dialog restricted to the book's chapter paths.
       `THIRD_PARTY_NOTICES.md` and `design/` notes to English, and update
       `pubspec.yaml`/store metadata to English.
 - [x] Tests: `AppStrings` key parity/completeness, locale resolution and
-      preference persistence, English-default rendering plus Chinese switch and
-      updated widget tests for translated shell labels.
+      preference persistence, system-default rendering plus English/Chinese
+      switch and updated widget tests for translated shell labels.
 
 Release: **v2.6.0** (ebook mode, bookshelf redesign, docsify support, reading
 experience and English-first foundation).
 
 ## Phase 5 — English-first localization completion
 
-Goal: every user-visible surface is English by default with complete Simplified
-Chinese parity, with no hardcoded display strings left in new code.
+Goal: every user-visible surface follows the system language by default with
+complete English and Simplified Chinese parity, with no hardcoded display
+strings left in new code.
 
 - [ ] Migrate the remaining Flutter UI strings to `AppStrings`: home/repository
       feed, clone/add-repository dialogs, repository page and capability

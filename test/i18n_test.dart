@@ -54,36 +54,42 @@ void main() {
     );
   });
 
-  test('locale resolution defaults to English', () {
+  test('locale resolution falls back to English', () {
     expect(AppStrings.forLocale(null), same(AppStrings.en));
     expect(AppStrings.forLocale(const Locale('fr')), same(AppStrings.en));
     expect(AppStrings.forLocale(const Locale('zh')), same(AppStrings.zh));
     expect(AppStrings.forLocale(const Locale('zh', 'CN')), same(AppStrings.zh));
   });
 
-  test('interface language defaults to English and persists', () async {
-    final prefs = await AppPrefs.load();
-    expect(prefs.appLanguage, AppLanguage.english);
-    expect(prefs.appLanguage.locale, const Locale('en'));
+  test(
+    'interface language follows the system by default and persists',
+    () async {
+      final prefs = await AppPrefs.load();
+      expect(prefs.appLanguage, AppLanguage.system);
+      expect(prefs.appLanguage.locale, isNull);
 
-    await prefs.setAppLanguage(AppLanguage.simplifiedChinese);
-    AppPrefs.resetForTest();
-    final reloaded = await AppPrefs.load();
-    expect(reloaded.appLanguage, AppLanguage.simplifiedChinese);
-    expect(reloaded.appLanguage.locale, const Locale('zh', 'CN'));
-    expect(AppPrefs.kBackupPreferenceKeys, contains('appLanguage'));
-  });
+      await prefs.setAppLanguage(AppLanguage.simplifiedChinese);
+      AppPrefs.resetForTest();
+      final reloaded = await AppPrefs.load();
+      expect(reloaded.appLanguage, AppLanguage.simplifiedChinese);
+      expect(reloaded.appLanguage.locale, const Locale('zh', 'CN'));
+      expect(AppPrefs.kBackupPreferenceKeys, contains('appLanguage'));
+    },
+  );
 
-  test('unknown persisted language falls back to English', () async {
+  test('unknown persisted language falls back to system', () async {
     SharedPreferences.setMockInitialValues({'appLanguage': 'klingon'});
     final prefs = await AppPrefs.load();
-    expect(prefs.appLanguage, AppLanguage.english);
+    expect(prefs.appLanguage, AppLanguage.system);
+    expect(prefs.appLanguage.locale, isNull);
   });
 
-  testWidgets('MaterialApp renders English by default and switches live', (
+  testWidgets('MaterialApp follows the system language and switches live', (
     tester,
   ) async {
     final prefs = await AppPrefs.load();
+    tester.platformDispatcher.localesTestValue = const [Locale('zh', 'CN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await tester.pumpWidget(
       ListenableBuilder(
         listenable: prefs,
@@ -97,17 +103,21 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Bookshelf'), findsOneWidget);
-    expect(find.text('书架'), findsNothing);
-
-    await prefs.setAppLanguage(AppLanguage.simplifiedChinese);
-    await tester.pumpAndSettle();
     expect(find.text('书架'), findsOneWidget);
     expect(find.text('Bookshelf'), findsNothing);
 
     await prefs.setAppLanguage(AppLanguage.english);
     await tester.pumpAndSettle();
     expect(find.text('Bookshelf'), findsOneWidget);
+    expect(find.text('书架'), findsNothing);
+
+    await prefs.setAppLanguage(AppLanguage.simplifiedChinese);
+    await tester.pumpAndSettle();
+    expect(find.text('书架'), findsOneWidget);
+
+    await prefs.setAppLanguage(AppLanguage.system);
+    await tester.pumpAndSettle();
+    expect(find.text('书架'), findsOneWidget);
   });
 
   testWidgets('language settings switches the interface immediately', (

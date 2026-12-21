@@ -823,27 +823,15 @@ class _WebReaderPageState extends State<WebReaderPage> {
                   ],
                 ),
           actions: [
-            if (_bookMode) ...[
+            if (_bookMode)
               IconButton(
                 tooltip: context.s('reader.bookToc'),
                 icon: const Icon(Icons.menu_book_outlined),
                 onPressed: () => unawaited(
                   _evaluate('window.reader && window.reader.toggleSidebar()'),
                 ),
-              ),
-              IconButton(
-                tooltip: context.s('reader.bookSearch'),
-                icon: const Icon(Icons.manage_search),
-                onPressed: () => unawaited(
-                  _evaluate('window.reader && window.reader.openSearch()'),
-                ),
-              ),
-              IconButton(
-                tooltip: context.s('reader.appearance'),
-                icon: const Icon(Icons.format_size),
-                onPressed: () => unawaited(_showAppearanceSheet()),
-              ),
-            ] else
+              )
+            else
               IconButton(
                 tooltip: context.s('reader.tocTooltip'),
                 onPressed: _toc.isEmpty ? null : _showToc,

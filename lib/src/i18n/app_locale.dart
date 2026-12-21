@@ -2,14 +2,14 @@ import 'package:flutter/widgets.dart';
 
 /// User-selectable interface language.
 ///
-/// English is the product default; Simplified Chinese remains a first-class
-/// option and users may also follow the system language.
+/// The app follows the system language by default; English and Simplified
+/// Chinese remain explicit first-class choices.
 enum AppLanguage { system, english, simplifiedChinese }
 
 /// Default used when the preference is absent, unreadable or unknown.
-const defaultAppLanguage = AppLanguage.english;
+const defaultAppLanguage = AppLanguage.system;
 
-/// Parses the persisted preference value; unknown values fall back to English.
+/// Parses the persisted preference value; unknown values follow the system.
 AppLanguage parseAppLanguage(Object? raw) {
   if (raw is String) {
     for (final value in AppLanguage.values) {
