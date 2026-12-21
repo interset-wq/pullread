@@ -64,6 +64,98 @@ class Bookmark {
   }
 }
 
+/// Reading status of a book on the shelf.
+enum BookReadingStatus { unread, reading, finished }
+
+/// Persisted shelf metadata for one book root.
+///
+/// Stored under the repository's `.meta` JSON file, so it survives pulls,
+/// restarts and backup/restore together with the rest of the reading state.
+/// A null [status] means "infer from progress"; explicit transitions store a
+/// concrete value so marking a book unread or finished is respected.
+class BookShelfMeta {
+  const BookShelfMeta({
+    this.status,
+    this.pinned = false,
+    this.addedAt,
+    this.lastOpenedAt,
+    this.progress,
+    this.format,
+  });
+
+  final BookReadingStatus? status;
+  final bool pinned;
+  final DateTime? addedAt;
+  final DateTime? lastOpenedAt;
+
+  /// Last known overall book progress (0..1); refined from chapter progress.
+  final double? progress;
+
+  /// Detected book format name (`BookFormat.name`), when known.
+  final String? format;
+
+  BookReadingStatus effectiveStatus({required bool hasProgress}) {
+    final explicit = status;
+    if (explicit != null) return explicit;
+    return hasProgress ? BookReadingStatus.reading : BookReadingStatus.unread;
+  }
+
+  BookShelfMeta copyWith({
+    bool clearStatus = false,
+    BookReadingStatus? status,
+    bool? pinned,
+    DateTime? addedAt,
+    DateTime? lastOpenedAt,
+    double? progress,
+    String? format,
+  }) {
+    return BookShelfMeta(
+      status: clearStatus ? null : (status ?? this.status),
+      pinned: pinned ?? this.pinned,
+      addedAt: addedAt ?? this.addedAt,
+      lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+      progress: progress?.clamp(0.0, 1.0).toDouble() ?? this.progress,
+      format: format ?? this.format,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    if (status != null) 'status': status!.name,
+    if (pinned) 'pinned': true,
+    if (addedAt != null) 'addedAt': addedAt!.toIso8601String(),
+    if (lastOpenedAt != null) 'lastOpenedAt': lastOpenedAt!.toIso8601String(),
+    if (progress != null) 'progress': progress,
+    if (format != null && format!.isNotEmpty) 'format': format,
+  };
+
+  static BookShelfMeta fromJson(Object? raw) {
+    if (raw is! Map) return const BookShelfMeta();
+    final rawStatus = raw['status'];
+    BookReadingStatus? status;
+    if (rawStatus is String) {
+      for (final value in BookReadingStatus.values) {
+        if (value.name == rawStatus) {
+          status = value;
+          break;
+        }
+      }
+    }
+    final rawProgress = raw['progress'];
+    return BookShelfMeta(
+      status: status,
+      pinned: raw['pinned'] == true,
+      addedAt: DateTime.tryParse('${raw['addedAt'] ?? ''}'),
+      lastOpenedAt: DateTime.tryParse('${raw['lastOpenedAt'] ?? ''}'),
+      progress: rawProgress is num
+          ? rawProgress.clamp(0.0, 1.0).toDouble()
+          : null,
+      format: raw['format'] is String && (raw['format'] as String).isNotEmpty
+          ? raw['format'] as String
+          : null,
+    );
+  }
+}
+
 /// 仓库元数据（纯本地展示用）：克隆来源、分支、最近打开的文件。
 /// 存于 `<reposRoot>/.meta/<仓库名>.json` —— 刻意放在克隆仓库之外，
 /// 不污染只读仓库内容，pull 也不会触碰它。
@@ -386,16 +478,130 @@ class RepoMeta {
     return null;
   }
 
+  /// All persisted last-read chapter paths keyed by normalized book root.
+  static Map<String, String> readAllBookProgress(String repoRoot) {
+    final map = _readRaw(repoRoot)['bookProgress'];
+    if (map is! Map) return const {};
+    final out = <String, String>{};
+    for (final entry in map.entries) {
+      if (entry.key is! String) continue;
+      final value = entry.value;
+      String? path;
+      if (value is String && value.isNotEmpty) {
+        path = value;
+      } else if (value is Map && value['p'] is String) {
+        path = value['p'] as String;
+      }
+      if (path == null || path.isEmpty) continue;
+      out[_bookKey(entry.key as String)] = path.replaceAll('\\', '/');
+    }
+    return out;
+  }
+
   static void saveBookProgress(
     String repoRoot,
     String bookRootPath,
-    String chapterPath,
-  ) {
+    String chapterPath, {
+    double? fraction,
+  }) {
     final raw = _readRaw(repoRoot);
     final map = (raw['bookProgress'] as Map<String, dynamic>?) ?? {};
-    map[_bookKey(bookRootPath)] = {'p': chapterPath.replaceAll('\\', '/')};
+    final key = _bookKey(bookRootPath);
+    final normalized = chapterPath.replaceAll('\\', '/');
+    map[key] = {
+      'p': normalized,
+      if (fraction != null) 'f': fraction.clamp(0.0, 1.0),
+    };
     raw['bookProgress'] = map;
+    final shelf = _readBookShelfMap(raw);
+    final existing = BookShelfMeta.fromJson(shelf[key]);
+    shelf[key] = existing
+        .copyWith(
+          status: BookReadingStatus.reading,
+          lastOpenedAt: DateTime.now(),
+          progress: fraction,
+        )
+        .toJson();
+    raw['bookShelf'] = shelf;
     _write(repoRoot, raw);
+  }
+
+  static Map<String, dynamic> _readBookShelfMap(Map<String, dynamic> raw) {
+    final existing = raw['bookShelf'];
+    if (existing is Map<String, dynamic>) return existing;
+    if (existing is Map) {
+      return {
+        for (final entry in existing.entries) '${entry.key}': entry.value,
+      };
+    }
+    return <String, dynamic>{};
+  }
+
+  /// Reads persisted shelf metadata for every book root in this repository.
+  static Map<String, BookShelfMeta> readAllBookShelfMeta(String repoRoot) {
+    final map = _readRaw(repoRoot)['bookShelf'];
+    if (map is! Map) return const {};
+    return {
+      for (final entry in map.entries)
+        if (entry.key is String)
+          _bookKey(entry.key as String): BookShelfMeta.fromJson(entry.value),
+    };
+  }
+
+  static BookShelfMeta readBookShelfMeta(String repoRoot, String bookRootPath) {
+    final map = _readRaw(repoRoot)['bookShelf'];
+    if (map is! Map) return const BookShelfMeta();
+    return BookShelfMeta.fromJson(map[_bookKey(bookRootPath)]);
+  }
+
+  static void saveBookShelfMeta(
+    String repoRoot,
+    String bookRootPath,
+    BookShelfMeta meta,
+  ) {
+    final raw = _readRaw(repoRoot);
+    final shelf = _readBookShelfMap(raw);
+    shelf[_bookKey(bookRootPath)] = meta.toJson();
+    raw['bookShelf'] = shelf;
+    _write(repoRoot, raw);
+  }
+
+  static BookShelfMeta updateBookShelfMeta(
+    String repoRoot,
+    String bookRootPath,
+    BookShelfMeta Function(BookShelfMeta current) update,
+  ) {
+    final current = readBookShelfMeta(repoRoot, bookRootPath);
+    final next = update(current);
+    saveBookShelfMeta(repoRoot, bookRootPath, next);
+    return next;
+  }
+
+  static void setBookStatus(
+    String repoRoot,
+    String bookRootPath,
+    BookReadingStatus status,
+  ) {
+    updateBookShelfMeta(repoRoot, bookRootPath, (current) {
+      return current.copyWith(
+        status: status,
+        progress: switch (status) {
+          BookReadingStatus.finished => 1.0,
+          BookReadingStatus.unread => 0.0,
+          BookReadingStatus.reading => current.progress,
+        },
+      );
+    });
+  }
+
+  /// Toggles the pinned flag for [bookRootPath] and returns the new value.
+  static bool toggleBookPinned(String repoRoot, String bookRootPath) {
+    final next = updateBookShelfMeta(
+      repoRoot,
+      bookRootPath,
+      (current) => current.copyWith(pinned: !current.pinned),
+    );
+    return next.pinned;
   }
 
   static String _bookKey(String bookRootPath) {

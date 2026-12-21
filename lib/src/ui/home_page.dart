@@ -488,7 +488,10 @@ class _HomePageState extends State<HomePage> {
                 embedded: true,
               )
             : _footerTab == 1
-            ? BooksHomePage(sources: [...repos, ..._localMirrors])
+            ? BooksHomePage(
+                sources: [...repos, ..._localMirrors],
+                onOpenRepository: _openRepo,
+              )
             : isLandscape
             ? _buildLandscape(context, tokens, repos, locals, resume)
             : _buildPortrait(context, tokens, repos, locals, resume),

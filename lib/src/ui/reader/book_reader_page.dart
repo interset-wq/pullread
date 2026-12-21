@@ -433,7 +433,12 @@ class _BookReaderPageState extends State<BookReaderPage> {
       unawaited(_rescanInBackground());
       return;
     }
-    RepoMeta.saveBookProgress(widget.repoRoot, outline.rootPath, chapter.path);
+    RepoMeta.saveBookProgress(
+      widget.repoRoot,
+      outline.rootPath,
+      chapter.path,
+      fraction: outline.chapters.isEmpty ? 0 : index / outline.chapters.length,
+    );
     final site = BookSite.fromOutline(
       outline: outline,
       homePath: _homePathFor(outline),

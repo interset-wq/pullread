@@ -295,37 +295,49 @@ refresh/removal actions use the shared `BookCandidateCard` and book reader.
 
 ### 4.3 Bookshelf tab redesign (mainstream ebook layout)
 
-- [ ] Replace the plain card list in `BooksHomePage` with a mainstream shelf:
+- [x] Replace the plain card list in `BooksHomePage` with a mainstream shelf:
       top "Continue reading" hero card (cover, title, last-read chapter, overall
       progress, one tap resumes exact chapter/position), recent/reading row, and
       a responsive cover grid (2–3 columns on phones, more on tablets/landscape)
       with progress bars and reading status badges.
-- [ ] Cover presentation: deterministic generative covers (title typography +
+- [x] Cover presentation: deterministic generative covers (title typography +
       theme-aware gradients) when the repo has no cover, real detected cover
       images when available, consistent aspect ratio, text truncation and
       long-title handling.
-- [ ] Shelf controls: in-shelf search, group/filter by source repo/format/
+- [x] Shelf controls: in-shelf search, group/filter by source repo/format/
       reading status (reading/unread/finished), sort by recent reading/title/added,
       pinned books, book detail sheet/page (cover, metadata, chapter list with
       progress, continue/restart/mark finished, edit chapters, remove) and a
       clear entry point for creating a book from a repo tree or adding a
       detected book.
-- [ ] Persist shelf metadata (last opened, reading status, per-book progress,
+- [x] Persist shelf metadata (last opened, reading status, per-book progress,
       pin, format) in `.meta` so it survives pulls, restarts and backup/restore;
       auto-refresh when repos/mirrors change (new clone, local sync, returning
       from reader/repo page); keep large shelves smooth with cached indexing and
       lazy rendering.
-- [ ] Keep all existing capabilities reachable (reorder/indent/remove chapters,
+- [x] Keep all existing capabilities reachable (reorder/indent/remove chapters,
       root switching, numbering toggle, generated sidebar files) and add
       sensible empty/loading/error states that point users to detected books.
-- [ ] Interaction/accessibility polish: touch targets, semantics labels, dynamic
+- [x] Interaction/accessibility polish: touch targets, semantics labels, dynamic
       type, phone/tablet layout tests and widget tests for resume, filtering,
       sorting and status transitions.
-- [ ] Keep Bookshelf scoped as a repository enhancement rather than a second
+- [x] Keep Bookshelf scoped as a repository enhancement rather than a second
       home: present detected/user books with shelf UI while Repositories keeps
       repository/note management, file-tree browsing and code viewing; provide
       clear cross-links between a book and its source repository and avoid
       duplicating non-book note feeds on the shelf.
+
+Implemented in `lib/src/books/book_shelf.dart` (enriched `ShelfBook` view model),
+`lib/src/git/repo_meta.dart` (persisted `bookShelf` metadata: status, pin,
+added/opened time, progress, format) and `lib/src/ui/books/` (`book_cover.dart`
+generative/real covers, `bookshelf_widgets.dart` hero/recent/grid cards,
+`bookshelf_controls.dart` search/filter/empty/error controls,
+`book_detail_sheet.dart` metadata/chapter progress/actions, and
+`books_home_page.dart` state, sorting, filtering and resume routing).
+Continue-reading hero and recent cards open Pages mode directly at the saved
+chapter, restoring its scroll position; detail sheets cross-link to the source
+repository and existing editor/book-home flows keep chapter editing and root
+switching reachable.
 
 ### 4.4 Ebook reading experience (Pages mode)
 

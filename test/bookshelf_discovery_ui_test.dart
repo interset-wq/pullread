@@ -45,7 +45,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Detected in repositories'), findsOneWidget);
-    expect(find.text('Shelf Book'), findsOneWidget);
+    expect(find.text('Shelf Book'), findsWidgets);
     expect(find.textContaining('Docsify'), findsOneWidget);
     expect(find.text('Add to shelf'), findsOneWidget);
 
@@ -56,7 +56,7 @@ void main() {
     expect(books, hasLength(1));
     expect(books.single.title, 'Shelf Book');
     expect(books.single.chapters, hasLength(2));
-    expect(find.text('Shelf Book'), findsOneWidget);
+    expect(find.text('Shelf Book'), findsWidgets);
     expect(find.text('Add to shelf'), findsNothing);
     expect(find.text('Detected in repositories'), findsNothing);
   });
