@@ -77,16 +77,17 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     return AnimatedBuilder(
       animation: _prefs,
       builder: (context, _) => SettingsSubpage(
-        title: '阅读与显示',
+        title: strings('settings.readingDisplay.title'),
         onReset: _reset,
         focus: widget.focus,
         children: [
           SettingsSection(
-            title: '排版',
-            help: '行距控制正文行与行之间的距离；页边距控制正文两侧的留白。',
+            title: strings('settings.reading.typographySection'),
+            help: strings('settings.reading.typographyHelp'),
             children: [
               _TypographyPreview(
                 fontSize: AppPrefs.kReadingFontSizes[_fontIndex],
@@ -100,8 +101,8 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
               SettingsSliderTile(
                 anchor: 'readingFontSize',
                 icon: Icons.text_fields_outlined,
-                title: '阅读字号',
-                subtitle: '正文文字大小',
+                title: strings('settings.reading.fontSize.title'),
+                subtitle: strings('settings.reading.fontSize.subtitle'),
                 valueLabel:
                     '${AppPrefs.kReadingFontSizes[_fontIndex].toStringAsFixed(0)} dp',
                 value: _fontIndex.toDouble(),
@@ -111,14 +112,16 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 onChanged: (v) => setState(() => _fontIndex = v.round()),
                 onChangeEnd: (v) =>
                     unawaited(_prefs.setReadingFontIndex(v.round())),
-                help:
-                    '共 ${AppPrefs.kReadingFontSizes.length} 档，与阅读页「字号」菜单一致；默认 16 dp。',
+                help: strings(
+                  'settings.reading.fontSize.help',
+                  args: {'count': AppPrefs.kReadingFontSizes.length},
+                ),
               ),
               SettingsSliderTile(
                 anchor: 'lineHeight',
                 icon: Icons.format_line_spacing_outlined,
-                title: '正文行距',
-                subtitle: '行高倍数',
+                title: strings('settings.reading.lineHeight.title'),
+                subtitle: strings('settings.reading.lineHeight.subtitle'),
                 valueLabel: _lineHeight.toStringAsFixed(2),
                 value: _lineHeight,
                 min: 1.4,
@@ -126,13 +129,13 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 divisions: 16,
                 onChanged: (v) => setState(() => _lineHeight = v),
                 onChangeEnd: (v) => unawaited(_prefs.setLineHeight(v)),
-                help: '默认 1.75。数值越大，正文行与行之间越宽松。',
+                help: strings('settings.reading.lineHeight.help'),
               ),
               SettingsSliderTile(
                 anchor: 'pageMargin',
                 icon: Icons.settings_overscan_outlined,
-                title: '页边距',
-                subtitle: '正文两侧留白',
+                title: strings('settings.reading.pageMargin.title'),
+                subtitle: strings('settings.reading.pageMargin.subtitle'),
                 valueLabel: '${_pageMargin.round()} dp',
                 value: _pageMargin,
                 min: 8,
@@ -140,7 +143,7 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 divisions: 12,
                 onChanged: (v) => setState(() => _pageMargin = v),
                 onChangeEnd: (v) => unawaited(_prefs.setPageMargin(v)),
-                help: '默认 16 dp。小屏可适当减小，宽屏可适当增大。',
+                help: strings('settings.reading.pageMargin.help'),
               ),
               SettingsAnchor(
                 id: 'bodyFont',
@@ -157,12 +160,14 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                             color: theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(child: Text('正文字体')),
+                          Expanded(
+                            child: Text(
+                              strings('settings.reading.bodyFont.title'),
+                            ),
+                          ),
                           SettingsHelpButton(
-                            title: '正文字体',
-                            message:
-                                '系统默认跟随平台无衬线字体；衬线适合长篇阅读，'
-                                '无衬线更接近网页正文。阅读页「排版」里可按仓库或本书覆盖。',
+                            title: strings('settings.reading.bodyFont.title'),
+                            message: strings('settings.reading.bodyFont.help'),
                           ),
                         ],
                       ),
@@ -175,7 +180,9 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                             for (final key in ReaderFontFamily.keys)
                               ButtonSegment(
                                 value: key,
-                                label: Text(ReaderFontFamily.label(key)),
+                                label: Text(
+                                  strings(ReaderFontFamily.labelKey(key)),
+                                ),
                               ),
                           ],
                           selected: {_prefs.bodyFont},
@@ -202,10 +209,14 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                             color: theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(child: Text('正文对齐')),
+                          Expanded(
+                            child: Text(
+                              strings('settings.reading.align.title'),
+                            ),
+                          ),
                           SettingsHelpButton(
-                            title: '正文对齐',
-                            message: '左对齐不调整字距；两端对齐让每行左右边缘更整齐，适合纯文字长文。',
+                            title: strings('settings.reading.align.title'),
+                            message: strings('settings.reading.align.help'),
                           ),
                         ],
                       ),
@@ -218,7 +229,9 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                             for (final key in ReaderTextAlign.keys)
                               ButtonSegment(
                                 value: key,
-                                label: Text(ReaderTextAlign.label(key)),
+                                label: Text(
+                                  strings(ReaderTextAlign.labelKey(key)),
+                                ),
                               ),
                           ],
                           selected: {_prefs.readerTextAlign},
@@ -233,8 +246,8 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
               SettingsSliderTile(
                 anchor: 'paragraphSpacing',
                 icon: Icons.format_line_spacing_outlined,
-                title: '段落间距',
-                subtitle: '正文段落之间的留白',
+                title: strings('settings.reading.paragraphSpacing.title'),
+                subtitle: strings('settings.reading.paragraphSpacing.subtitle'),
                 valueLabel: '${_paragraphSpacing.toStringAsFixed(2)} em',
                 value: _paragraphSpacing,
                 min: 0.4,
@@ -242,13 +255,13 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 divisions: 14,
                 onChanged: (v) => setState(() => _paragraphSpacing = v),
                 onChangeEnd: (v) => unawaited(_prefs.setParagraphSpacing(v)),
-                help: '默认 0.90 em。数值越大，段落之间越疏朗。',
+                help: strings('settings.reading.paragraphSpacing.help'),
               ),
               SettingsSliderTile(
                 anchor: 'paragraphIndent',
                 icon: Icons.format_indent_increase_outlined,
-                title: '首行缩进',
-                subtitle: '正文段落首行缩进量',
+                title: strings('settings.reading.paragraphIndent.title'),
+                subtitle: strings('settings.reading.paragraphIndent.subtitle'),
                 valueLabel: '${_paragraphIndent.toStringAsFixed(2)} em',
                 value: _paragraphIndent,
                 min: 0,
@@ -256,13 +269,13 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 divisions: 10,
                 onChanged: (v) => setState(() => _paragraphIndent = v),
                 onChangeEnd: (v) => unawaited(_prefs.setParagraphIndent(v)),
-                help: '默认 0 em（不缩进）；中文排版常用 2 em。列表、引用、脚注不缩进。',
+                help: strings('settings.reading.paragraphIndent.help'),
               ),
               SettingsSliderTile(
                 anchor: 'textScaleMultiplier',
                 icon: Icons.zoom_in_outlined,
-                title: '字号额外缩放',
-                subtitle: '在系统字体缩放基础上再放大/缩小正文',
+                title: strings('settings.reading.textScale.title'),
+                subtitle: strings('settings.reading.textScale.subtitle'),
                 valueLabel: '${_textScaleMultiplier.toStringAsFixed(2)}×',
                 value: _textScaleMultiplier,
                 min: 0.8,
@@ -270,7 +283,7 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 divisions: 8,
                 onChanged: (v) => setState(() => _textScaleMultiplier = v),
                 onChangeEnd: (v) => unawaited(_prefs.setTextScaleMultiplier(v)),
-                help: '系统字体缩放始终生效，本项再乘一个 0.8–1.6 倍率；最终字号限幅 12–48 px，避免过大或过小。',
+                help: strings('settings.reading.textScale.help'),
               ),
             ],
           ),
@@ -311,14 +324,18 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                         width: double.infinity,
                         child: SegmentedButton<String>(
                           showSelectedIcon: false,
-                          segments: const [
+                          segments: [
                             ButtonSegment(
                               value: AppPrefs.kReaderEngineWeb,
-                              label: Text('网页'),
+                              label: Text(
+                                strings('settings.reading.engineWeb'),
+                              ),
                             ),
                             ButtonSegment(
                               value: AppPrefs.kReaderEngineNative,
-                              label: Text('原生'),
+                              label: Text(
+                                strings('settings.reading.engineNative'),
+                              ),
                             ),
                           ],
                           selected: {_prefs.readerEngine},
@@ -333,67 +350,63 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
             ],
           ),
           SettingsSection(
-            title: '阅读行为',
+            title: strings('settings.reading.behaviorSection'),
             children: [
               SettingsSwitchTile(
                 anchor: 'keepScreenOn',
                 icon: Icons.screen_lock_portrait_outlined,
-                title: '屏幕常亮',
-                subtitle: '阅读文章时屏幕不会自动熄灭',
+                title: strings('settings.reading.keepScreenOn.title'),
+                subtitle: strings('settings.reading.keepScreenOn.subtitle'),
                 value: _prefs.keepScreenOn,
                 onChanged: (v) => unawaited(_prefs.setKeepScreenOn(v)),
               ),
               SettingsSwitchTile(
                 anchor: 'tocNumbering',
                 icon: Icons.format_list_numbered_outlined,
-                title: '目录章节编号',
-                subtitle: '目录标题前显示 2.1.3 形式的层级编号',
+                title: strings('settings.reading.tocNumbering.title'),
+                subtitle: strings('settings.reading.tocNumbering.subtitle'),
                 value: _prefs.tocNumbering,
                 onChanged: (v) => unawaited(_prefs.setTocNumbering(v)),
               ),
               SettingsSwitchTile(
                 anchor: 'swipePaging',
                 icon: Icons.swipe_outlined,
-                title: '手势翻页',
-                subtitle: '正文区左右快滑切换上一篇/下一篇',
+                title: strings('settings.reading.swipePaging.title'),
+                subtitle: strings('settings.reading.swipePaging.subtitle'),
                 value: _prefs.swipePaging,
                 onChanged: (v) => unawaited(_prefs.setSwipePaging(v)),
-                help: '在正文区域左右快速滑动可切换上一篇/下一篇；可能与表格或代码块的横向滚动冲突。',
+                help: strings('settings.reading.swipePaging.help'),
               ),
               SettingsSwitchTile(
                 anchor: 'wideTable',
                 icon: Icons.table_rows_outlined,
-                title: '表格不换行',
-                subtitle: '超宽表格横向滚动',
+                title: strings('settings.reading.wideTable.title'),
+                subtitle: strings('settings.reading.wideTable.subtitle'),
                 value: _prefs.wideTable,
                 onChanged: (v) => unawaited(_prefs.setWideTable(v)),
-                help: '开启后表格按内容自然宽度渲染，超出屏幕时横向滚动；关闭后超宽表格自动换行。',
+                help: strings('settings.reading.wideTable.help'),
               ),
               SettingsSwitchTile(
                 anchor: 'detailsExpanded',
                 icon: Icons.subject_outlined,
-                title: '折叠块默认展开',
-                subtitle: 'Markdown 折叠块未指定时默认展开',
+                title: strings('settings.reading.detailsExpanded.title'),
+                subtitle: strings('settings.reading.detailsExpanded.subtitle'),
                 value: _prefs.detailsExpanded,
                 onChanged: (v) => unawaited(_prefs.setDetailsExpanded(v)),
               ),
               SettingsSwitchTile(
                 anchor: 'obsidianCompat',
                 icon: Icons.link_outlined,
-                title: 'Obsidian 兼容',
-                subtitle: '支持 [[笔记]] 双链、![[图片]] 嵌入与行内 #标签',
+                title: strings('settings.reading.obsidian.title'),
+                subtitle: strings('settings.reading.obsidian.subtitle'),
                 value: _prefs.obsidianCompat,
                 onChanged: (v) => unawaited(_prefs.setObsidianCompat(v)),
-                help:
-                    '开启后，渲染时把 [[笔记]] / [[笔记|别名]] / [[笔记#标题]] '
-                    '转成站内链接，把 ![[图片.png]] 转成图片嵌入，行内 #标签 '
-                    '显示为可点击标签；标签页也会聚合正文里的行内 #标签。'
-                    '代码块、行内代码与原文源码不受影响。',
+                help: strings('settings.reading.obsidian.help'),
               ),
             ],
           ),
           SettingsSection(
-            title: '代码块',
+            title: strings('settings.reading.codeSection'),
             children: [
               SettingsAnchor(
                 id: 'codeFont',
@@ -410,10 +423,14 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                             color: theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(child: Text('代码字体')),
+                          Expanded(
+                            child: Text(
+                              strings('settings.reading.codeFont.title'),
+                            ),
+                          ),
                           SettingsHelpButton(
-                            title: '代码字体',
-                            message: 'Consolas 为 Windows（VS Code）系统字体；移动端缺失时自动回退到内置的 JetBrains Mono。',
+                            title: strings('settings.reading.codeFont.title'),
+                            message: strings('settings.reading.codeFont.help'),
                           ),
                         ],
                       ),
@@ -444,25 +461,30 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
               SettingsSwitchTile(
                 anchor: 'codeLineNumbers',
                 icon: Icons.format_list_numbered_outlined,
-                title: '代码行号',
-                subtitle: '代码块左侧显示行号',
+                title: strings('settings.reading.codeLineNumbers.title'),
+                subtitle: strings('settings.reading.codeLineNumbers.subtitle'),
                 value: _prefs.codeLineNumbers,
                 onChanged: (v) => unawaited(_prefs.setCodeLineNumbers(v)),
               ),
               SettingsSwitchTile(
                 anchor: 'codeFold',
                 icon: Icons.unfold_more_outlined,
-                title: '长代码块折叠',
-                subtitle: '超过阈值的代码块默认收起',
+                title: strings('settings.reading.codeFold.title'),
+                subtitle: strings('settings.reading.codeFold.subtitle'),
                 value: _prefs.codeFoldEnabled,
                 onChanged: (v) => unawaited(_prefs.setCodeFoldEnabled(v)),
               ),
               SettingsSliderTile(
                 anchor: 'codeFoldThreshold',
                 icon: Icons.unfold_more_outlined,
-                title: '代码折叠阈值',
-                subtitle: _prefs.codeFoldEnabled ? '超过行数后默认折叠' : '先开启长代码块折叠',
-                valueLabel: '${_codeFoldThreshold.round()} 行',
+                title: strings('settings.reading.codeFoldThreshold.title'),
+                subtitle: _prefs.codeFoldEnabled
+                    ? strings('settings.reading.codeFoldThreshold.subtitleOn')
+                    : strings('settings.reading.codeFoldThreshold.subtitleOff'),
+                valueLabel: strings(
+                  'settings.reading.codeFoldThreshold.value',
+                  args: {'count': _codeFoldThreshold.round()},
+                ),
                 value: _codeFoldThreshold,
                 min: 10,
                 max: 200,
@@ -504,6 +526,7 @@ class _TypographyPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 4, bottom: 12),
@@ -517,7 +540,7 @@ class _TypographyPreview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '预览',
+            strings('settings.reading.preview'),
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,
@@ -525,8 +548,7 @@ class _TypographyPreview extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '这是一段示例正文。字号、行距、边距、字体与对齐会在这里实时生效，'
-            '实际阅读效果与此一致。',
+            strings('settings.reading.previewText1'),
             textAlign: align == ReaderTextAlign.justify
                 ? TextAlign.justify
                 : TextAlign.left,
@@ -545,7 +567,7 @@ class _TypographyPreview extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(left: fontSize * paragraphIndent),
             child: Text(
-              '第二段用于预览段落间距与首行缩进，拖动上面的滑杆即可看到变化。',
+              strings('settings.reading.previewText2'),
               textAlign: align == ReaderTextAlign.justify
                   ? TextAlign.justify
                   : TextAlign.left,

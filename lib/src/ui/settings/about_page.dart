@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../i18n/app_strings.dart';
 import 'settings_components.dart';
 
 const String kReleaseUrl = 'https://github.com/interset-wq/pullread/releases';
@@ -51,11 +52,15 @@ class _AboutPageState extends State<AboutPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     final version = _info == null
         ? null
         : '${_info!['versionName']}+${_info!['versionCode']}';
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('关于 PullRead')),
+      appBar: AppBar(
+        centerTitle: true,
+        title: Text(strings('settings.about.title')),
+      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -74,7 +79,7 @@ class _AboutPageState extends State<AboutPage> {
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  'PullRead 拉读',
+                  strings('about.appName'),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -96,14 +101,14 @@ class _AboutPageState extends State<AboutPage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.tag_outlined),
-                  title: const Text('包名'),
+                  title: Text(strings('about.packageName')),
                   subtitle: Text('${_info!['packageName']}'),
                 ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.history_edu_outlined),
-                title: const Text('开源许可证'),
-                subtitle: const Text('第三方依赖、libgit2 与字体'),
+                title: Text(strings('about.licensesTitle')),
+                subtitle: Text(strings('about.licensesSubtitle')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   // 内置 LicensePage 不走 showLicensePage（其路由吃不到局部
@@ -122,7 +127,7 @@ class _AboutPageState extends State<AboutPage> {
                       builder: (_) => Theme(
                         data: licenseTheme,
                         child: LicensePage(
-                          applicationName: 'PullRead 拉读',
+                          applicationName: strings('about.appName'),
                           applicationVersion: version == null
                               ? null
                               : 'v$version',
@@ -144,7 +149,7 @@ class _AboutPageState extends State<AboutPage> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.description_outlined),
-                title: const Text('项目许可证'),
+                title: Text(strings('about.licenseTitle')),
                 subtitle: const Text('MIT'),
                 trailing: const Icon(Icons.open_in_new, size: 18),
                 onTap: () => _open(Uri.parse(_licenseUrl)),
@@ -152,7 +157,7 @@ class _AboutPageState extends State<AboutPage> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.code_outlined),
-                title: const Text('项目主页'),
+                title: Text(strings('about.homepageTitle')),
                 subtitle: const Text('GitHub · interset-wq/pullread'),
                 trailing: const Icon(Icons.open_in_new, size: 18),
                 onTap: () => _open(Uri.parse(_repoUrl)),
@@ -163,15 +168,15 @@ class _AboutPageState extends State<AboutPage> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.system_update_outlined),
-                  title: const Text('获取最新版本'),
-                  subtitle: const Text('前往 GitHub Releases 下载最新 APK'),
+                  title: Text(strings('about.latestTitle')),
+                  subtitle: Text(strings('about.latestSubtitle')),
                   trailing: const Icon(Icons.open_in_new, size: 18),
                   onTap: () => _open(Uri.parse(kReleaseUrl)),
                 ),
               const SizedBox(height: 24),
               Center(
                 child: Text(
-                  '克隆一次，常读常新。',
+                  strings('about.tagline'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

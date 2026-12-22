@@ -13,10 +13,10 @@ class ReaderFontFamily {
   static String normalize(Object? raw) =>
       raw is String && keys.contains(raw) ? raw : system;
 
-  static String label(String key) => switch (key) {
-    serif => '衬线',
-    sans => '无衬线',
-    _ => '系统默认',
+  static String labelKey(String key) => switch (key) {
+    serif => 'reader.fontSerif',
+    sans => 'reader.fontSans',
+    _ => 'reader.fontSystem',
   };
 }
 
@@ -31,7 +31,8 @@ class ReaderTextAlign {
   static String normalize(Object? raw) =>
       raw is String && keys.contains(raw) ? raw : left;
 
-  static String label(String key) => key == justify ? '两端对齐' : '左对齐';
+  static String labelKey(String key) =>
+      key == justify ? 'reader.alignJustify' : 'reader.alignLeft';
 }
 
 /// 有效排版参数（全局默认与局部覆盖合并后的结果）。

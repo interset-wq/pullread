@@ -3,27 +3,28 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
 import '../tap_feedback.dart';
 import 'settings_components.dart';
 import 'theme_mode_selector.dart';
 
-const Map<String, String> kAppIconLabels = {
-  'book': '摊开书',
-  'page': '页即箭',
-  'arrow': '抽页成箭',
-  'converge': '汇页箭',
-  'tray': '页堆箭',
+const Map<String, String> kAppIconLabelKeys = {
+  'book': 'settings.appearance.icon.book',
+  'page': 'settings.appearance.icon.page',
+  'arrow': 'settings.appearance.icon.arrow',
+  'converge': 'settings.appearance.icon.converge',
+  'tray': 'settings.appearance.icon.tray',
 };
 
-const Map<String, String> kPaperLightLabels = {
-  'white': '白纸',
-  'sepia': '暖色（sepia）',
+const Map<String, String> kPaperLightLabelKeys = {
+  'white': 'settings.appearance.paper.white',
+  'sepia': 'settings.appearance.paper.sepia',
 };
 
-const Map<String, String> kPaperDarkLabels = {
-  'soft': '柔和暗',
-  'black': '纯黑（OLED）',
+const Map<String, String> kPaperDarkLabelKeys = {
+  'soft': 'settings.appearance.paper.soft',
+  'black': 'settings.appearance.paper.black',
 };
 
 class PaperColorSelector extends StatelessWidget {
@@ -33,6 +34,7 @@ class PaperColorSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.s;
     return AnimatedBuilder(
       animation: prefs,
       builder: (context, _) => Column(
@@ -46,11 +48,16 @@ class PaperColorSelector extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final entry in kPaperLightLabels.entries)
+                for (final entry in kPaperLightLabelKeys.entries)
                   RadioListTile<String>(
                     value: entry.key,
                     contentPadding: EdgeInsets.zero,
-                    title: Text('浅色 · ${entry.value}'),
+                    title: Text(
+                      strings(
+                        'settings.appearance.paperLightItem',
+                        args: {'name': strings(entry.value)},
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -63,11 +70,16 @@ class PaperColorSelector extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final entry in kPaperDarkLabels.entries)
+                for (final entry in kPaperDarkLabelKeys.entries)
                   RadioListTile<String>(
                     value: entry.key,
                     contentPadding: EdgeInsets.zero,
-                    title: Text('深色 · ${entry.value}'),
+                    title: Text(
+                      strings(
+                        'settings.appearance.paperDarkItem',
+                        args: {'name': strings(entry.value)},
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -95,15 +107,16 @@ class AppearanceSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isAndroid = Platform.isAndroid;
+    final strings = context.s;
     return AnimatedBuilder(
       animation: prefs,
       builder: (context, _) => SettingsSubpage(
-        title: '外观与图标',
+        title: strings('settings.appearance.title'),
         onReset: _reset,
         focus: focus,
         children: [
           SettingsSection(
-            title: '主题',
+            title: strings('theme.title'),
             children: [
               SettingsAnchor(
                 id: 'theme',
@@ -112,8 +125,8 @@ class AppearanceSettingsPage extends StatelessWidget {
             ],
           ),
           SettingsSection(
-            title: '阅读纸色',
-            help: '仅作用于阅读页、代码页和编辑器；首页与设置保持现有外观。',
+            title: strings('settings.appearance.paperSection'),
+            help: strings('settings.appearance.paperHelp'),
             children: [
               SettingsAnchor(
                 id: 'readingPaper',
@@ -123,8 +136,8 @@ class AppearanceSettingsPage extends StatelessWidget {
           ),
           if (isAndroid)
             SettingsSection(
-              title: '桌面图标',
-              help: '切换后桌面图标在 launcher 刷新后生效，部分机型需要重新启动桌面。',
+              title: strings('settings.appearance.iconSection'),
+              help: strings('settings.appearance.iconHelp'),
               children: [
                 SettingsAnchor(
                   id: 'appIcon',
@@ -133,15 +146,14 @@ class AppearanceSettingsPage extends StatelessWidget {
               ],
             ),
           SettingsSection(
-            title: '交互',
-            help: '开启后轻点按钮、列表项等界面元素会触发明显振动并播放短提示音；'
-                '不依赖系统「触感反馈 / 点击音效」开关，静音模式或音量为 0 时声音可能不可用。',
+            title: strings('settings.appearance.interactionSection'),
+            help: strings('settings.appearance.interactionHelp'),
             children: [
               SettingsSwitchTile(
                 anchor: 'tapFeedback',
                 icon: Icons.vibration_outlined,
-                title: '点击反馈',
-                subtitle: '轻点按钮时振动并播放提示音',
+                title: strings('settings.appearance.tapFeedback.title'),
+                subtitle: strings('settings.appearance.tapFeedback.subtitle'),
                 value: prefs.tapFeedback,
                 onChanged: (v) {
                   unawaited(prefs.setTapFeedback(v));
@@ -176,9 +188,9 @@ class _IconGrid extends StatelessWidget {
             crossAxisSpacing: 12,
             childAspectRatio: 0.78,
             children: [
-              for (final entry in kAppIconLabels.entries)
+              for (final entry in kAppIconLabelKeys.entries)
                 _IconOption(
-                  label: entry.value,
+                  label: context.s(entry.value),
                   asset: 'assets/icons/icon_${entry.key}.png',
                   selected: prefs.appIcon == entry.key,
                   onTap: () => unawaited(prefs.setAppIcon(entry.key)),

@@ -55,7 +55,7 @@ class ThemeModeSelector extends StatelessWidget {
                   children: [
                     Icon(entry.$3, size: 20),
                     const SizedBox(width: 12),
-                    Text(entry.$2),
+                    Expanded(child: Text(entry.$2)),
                   ],
                 ),
               ),

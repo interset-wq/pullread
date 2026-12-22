@@ -6,6 +6,15 @@ body.
 
 ## Unreleased
 
+### Localization
+
+- Localized every Settings subpage (reading, appearance, repositories, file
+  display, storage/data, recent reading, diagnostics, about and storage usage)
+  and the settings search index, including English and Chinese search aliases;
+  all new labels follow the active interface language.
+- Localized the reader typography sheet and font/alignment labels, and improved
+  English label wrapping at large text scales.
+
 ### Startup
 
 - Added an animated Lottie brand splash compiled from

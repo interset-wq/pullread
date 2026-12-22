@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../diagnostics/app_log.dart';
+import '../../i18n/app_strings.dart';
 import 'settings_components.dart';
 
 class DiagnosticsPage extends StatefulWidget {
@@ -17,44 +18,49 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
   Future<void> _share() async {
     if (_busy) return;
+    final strings = context.s;
     setState(() => _busy = true);
     try {
       final file = await AppLog.instance.exportFile();
       if (!mounted) return;
       if (file == null) {
-        _snack('无法生成日志文件');
+        _snack(strings('settings.diagnostics.exportFailed'));
         return;
       }
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'text/plain')],
-          subject: 'PullRead 诊断日志',
-          text: 'PullRead 诊断日志',
+          subject: strings('settings.diagnostics.shareSubject'),
+          text: strings('settings.diagnostics.shareText'),
         ),
       );
     } on Object catch (e) {
-      AppLog.instance.warn('diagnostics', '分享日志失败', details: '$e');
-      if (mounted) _snack('分享失败：$e');
+      AppLog.instance.warn('diagnostics', 'sharing logs failed', details: '$e');
+      if (mounted) {
+        _snack(strings('settings.diagnostics.shareFailed', args: {'error': e}));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _copy() async {
+    final strings = context.s;
     await Clipboard.setData(ClipboardData(text: AppLog.instance.exportText()));
-    if (mounted) _snack('已复制诊断日志');
+    if (mounted) _snack(strings('settings.diagnostics.copied'));
   }
 
   Future<void> _clear() async {
     if (AppLog.instance.count == 0) return;
+    final strings = context.s;
     final ok = await confirmDestructiveAction(
       context,
-      title: '清空诊断日志',
-      message: '将删除本机保存的全部诊断日志，此操作不可撤销。',
+      title: strings('settings.diagnostics.clearTitle'),
+      message: strings('settings.diagnostics.clearBody'),
     );
     if (!ok) return;
     await AppLog.instance.clear();
-    if (mounted) _snack('已清空诊断日志');
+    if (mounted) _snack(strings('settings.diagnostics.cleared'));
   }
 
   void _snack(String message) {
@@ -65,8 +71,12 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     return Scaffold(
-      appBar: AppBar(centerTitle: true, title: const Text('诊断日志')),
+      appBar: AppBar(
+        centerTitle: true,
+        title: Text(strings('settings.diagnostics.title')),
+      ),
       body: ListenableBuilder(
         listenable: AppLog.instance,
         builder: (context, _) {
@@ -74,18 +84,21 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
           final preview = entries.reversed
               .map((entry) => entry.format())
               .join('\n\n');
+          final previewHeight = (MediaQuery.sizeOf(context).height * 0.5).clamp(
+            240.0,
+            520.0,
+          );
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '日志只保存在本机，只有你主动分享时才会离开设备；'
-                      '常见的 token、密码与 URL 凭据会自动脱敏。',
+                      strings('settings.diagnostics.privacy'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         height: 1.5,
@@ -99,12 +112,12 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                         FilledButton.icon(
                           onPressed: _busy ? null : _share,
                           icon: const Icon(Icons.ios_share_outlined, size: 18),
-                          label: const Text('分享日志'),
+                          label: Text(strings('settings.diagnostics.share')),
                         ),
                         OutlinedButton.icon(
                           onPressed: entries.isEmpty ? null : _copy,
                           icon: const Icon(Icons.copy_outlined, size: 18),
-                          label: const Text('复制'),
+                          label: Text(strings('common.copy')),
                         ),
                         TextButton.icon(
                           onPressed: entries.isEmpty ? null : _clear,
@@ -112,20 +125,20 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                             Icons.delete_sweep_outlined,
                             size: 18,
                           ),
-                          label: const Text('清空'),
+                          label: Text(strings('settings.diagnostics.clear')),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      '${entries.length} / ${AppLog.maxEntries} 条'
-                      '${entries.isEmpty ? '' : ' · 最新在前'}',
+                      '${strings('settings.diagnostics.count', args: {'count': entries.length, 'max': AppLog.maxEntries})}${entries.isEmpty ? '' : ' · ${strings('settings.diagnostics.latestFirst')}'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Expanded(
+                    SizedBox(
+                      height: previewHeight,
                       child: Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
@@ -139,7 +152,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                         child: entries.isEmpty
                             ? Center(
                                 child: Text(
-                                  '暂无日志',
+                                  strings('settings.diagnostics.empty'),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),

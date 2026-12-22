@@ -438,7 +438,7 @@ strings left in new code.
       guidance, file browser, search (in-repo and global), tags, bookmarks,
       annotations, update inbox, recent reading, image/photo actions, editor and
       write-back messages.
-- [ ] Migrate all Settings subpages (reading/display, appearance, repository and
+- [x] Migrate all Settings subpages (reading/display, appearance, repository and
       sync, file display, storage and data, about, diagnostics, backup/restore)
       and the settings search index so both English and Chinese queries resolve.
 - [ ] Migrate error, snackbar and diagnostics strings from services (sync

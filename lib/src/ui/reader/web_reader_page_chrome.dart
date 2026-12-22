@@ -255,7 +255,9 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         'typography',
         Icons.text_format,
         strings('reader.typography'),
-        detail: ReaderFontFamily.label(_resolvedTypography().fontFamily),
+        detail: strings(
+          ReaderFontFamily.labelKey(_resolvedTypography().fontFamily),
+        ),
       ),
       header(strings('reader.sectionNavigation')),
       tile('top', Icons.vertical_align_top, strings('reader.top')),
