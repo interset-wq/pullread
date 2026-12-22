@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="reader.css">
 </head>
 <body>
-  <div id="loading" class="loading">正在渲染…</div>
+  <div id="loading" class="loading">Rendering…</div>
   <main id="content" class="markdown-body" aria-busy="true"></main>
-  <nav id="book-pager" class="book-pager" aria-label="章节翻页" hidden></nav>
+  <nav id="book-pager" class="book-pager" aria-label="Chapter navigation" hidden></nav>
   <div id="error" class="error" hidden></div>
 
   <div id="book-backdrop" class="book-backdrop" hidden></div>
-  <aside id="book-sidebar" class="book-sidebar" aria-label="书目录" aria-hidden="true"></aside>
-  <button id="book-edge" class="book-edge" type="button" aria-label="打开书目录">☰</button>
+  <aside id="book-sidebar" class="book-sidebar" aria-label="Book contents" aria-hidden="true"></aside>
+  <button id="book-edge" class="book-edge" type="button" aria-label="Open contents">☰</button>
 
   <script src="vendor/markdown-it.min.js"></script>
   <script src="vendor/markdown-it-task-lists.min.js"></script>
@@ -29,6 +29,7 @@
   <script src="vendor/hljs-languages.min.js"></script>
   <script src="vendor/katex.min.js"></script>
   <script src="vendor/katex-auto-render.min.js"></script>
+  <script src="ui.js"></script>
   <script src="reader.js"></script>
 </body>
 </html>

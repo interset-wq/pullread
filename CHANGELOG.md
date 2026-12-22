@@ -14,6 +14,11 @@ body.
   all new labels follow the active interface language.
 - Localized the reader typography sheet and font/alignment labels, and improved
   English label wrapping at large text scales.
+- Localized the bundled WebView reader frontend: it receives the active
+  language and translated labels through `/reader/ui.js`, updates `<html lang>`,
+  and localizes book sidebar/search/pager, selection toolbar, footnote label,
+  alerts, copy buttons, image placeholders, Mermaid status/errors and reader
+  annotation/link hints while keeping Chinese behaviour.
 
 ### Startup
 

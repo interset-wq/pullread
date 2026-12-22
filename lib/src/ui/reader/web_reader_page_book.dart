@@ -51,40 +51,6 @@ extension _WebReaderPageBook on _WebReaderPageState {
       )
       .length;
 
-  /// Localized labels passed to the bundled Pages frontend through
-  /// `/api/site` so book chrome follows the app language.
-  Map<String, String> _bookUiLabels() {
-    String t(String key) => context.s(key);
-    return {
-      'loading': t('reader.loading'),
-      'loadingChapter': t('reader.loadingChapter'),
-      'renderFailed': t('reader.renderFailed'),
-      'loadChapterFailed': t('reader.loadChapterFailed'),
-      'loadBookFailed': t('reader.loadBookFailed'),
-      'noChapters': t('reader.noChapters'),
-      'bookPages': t('reader.bookPages'),
-      'searchPlaceholder': t('reader.searchPlaceholder'),
-      'searchResultsLabel': t('reader.searchResultsLabel'),
-      'searching': t('reader.searching'),
-      'searchFound': t('reader.searchFound'),
-      'searchNoResults': t('reader.searchNoResults'),
-      'searchFailed': t('reader.searchFailed'),
-      'searchHits': t('reader.searchHits'),
-      'searchTitleMatch': t('reader.searchTitleMatch'),
-      'closeContents': t('reader.closeContents'),
-      'openContents': t('reader.openContents'),
-      'tocLabel': t('reader.bookToc'),
-      'previousChapter': t('reader.previousChapter'),
-      'nextChapter': t('reader.nextChapter'),
-      'missingChapterTitle': t('reader.missingChapterTitle'),
-      'missingChapterBody': t('reader.missingChapterBody'),
-      'missingRouteTitle': t('reader.missingRouteTitle'),
-      'missingRouteBody': t('reader.missingRouteBody'),
-      'missingPathLabel': t('reader.missingPathLabel'),
-      'retry': t('reader.retry'),
-    };
-  }
-
   Future<void> _showAppearanceSheet() async {
     await showReaderAppearanceSheet(
       context,

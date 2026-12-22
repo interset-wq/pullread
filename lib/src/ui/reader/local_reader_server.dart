@@ -39,7 +39,8 @@ class LocalReaderServer {
     this._document,
     this._site,
     this._obsidianCompat,
-    this._siteUi, {
+    this._ui,
+    this._lang, {
     required String noteRelativePath,
   }) : _noteRelativePath = noteRelativePath,
        _noteDir = p.url.dirname(noteRelativePath) == '.'
@@ -52,7 +53,8 @@ class LocalReaderServer {
   final _WebDocument? _document;
   final BookSite? _site;
   final bool _obsidianCompat;
-  final Map<String, String> _siteUi;
+  final Map<String, String> _ui;
+  final String _lang;
   final String _noteRelativePath;
   final String _noteDir;
 
@@ -173,11 +175,15 @@ class LocalReaderServer {
     required String markdown,
     required String title,
     Map<String, Object?> meta = const {},
+    Map<String, String> ui = const {},
+    String lang = 'en',
   }) async {
     final instance = await _bind(
       repoRoot: repoRoot,
       document: _WebDocument(markdown: markdown, title: title, meta: meta),
       noteRelativePath: noteRelativePath,
+      siteUi: ui,
+      lang: lang,
     );
     return instance;
   }
@@ -188,6 +194,7 @@ class LocalReaderServer {
     required BookSite site,
     bool obsidianCompat = false,
     Map<String, String> ui = const {},
+    String lang = 'en',
   }) async {
     return _bind(
       repoRoot: repoRoot,
@@ -195,6 +202,7 @@ class LocalReaderServer {
       noteRelativePath: site.initialPath,
       obsidianCompat: obsidianCompat,
       siteUi: ui,
+      lang: lang,
     );
   }
 
@@ -205,6 +213,7 @@ class LocalReaderServer {
     BookSite? site,
     bool obsidianCompat = false,
     Map<String, String> siteUi = const {},
+    String lang = 'en',
   }) async {
     final token = _randomToken();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -222,6 +231,7 @@ class LocalReaderServer {
       site,
       obsidianCompat,
       Map<String, String>.unmodifiable(siteUi),
+      lang,
       noteRelativePath: noteRelativePath.replaceAll('\\', '/'),
     );
     server.listen(
@@ -346,7 +356,7 @@ class LocalReaderServer {
       'repoBaseUrl': repoBase,
       'bookBaseUrl': bookBase,
       'pages': [for (final page in site.pages) page.toJson()],
-      if (_siteUi.isNotEmpty) 'ui': _siteUi,
+      if (_ui.isNotEmpty) 'ui': _ui,
     });
   }
 
@@ -585,6 +595,21 @@ class LocalReaderServer {
       return;
     }
     final name = parts.join('/');
+    if (name == 'ui.js') {
+      final script =
+          'window.__PULLREAD_LANG__ = ${jsonEncode(_lang)};\n'
+          'window.__PULLREAD_UI__ = ${jsonEncode(_ui)};\n';
+      final bytes = utf8.encode(script);
+      final response = request.response
+        ..statusCode = HttpStatus.ok
+        ..headers.contentType = ContentType.parse(_assetTypes['.js']!)
+        ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+        ..headers.set('X-Content-Type-Options', 'nosniff')
+        ..contentLength = bytes.length
+        ..add(bytes);
+      await response.close();
+      return;
+    }
     var bytes = _assetCache[name];
     if (bytes == null) {
       try {

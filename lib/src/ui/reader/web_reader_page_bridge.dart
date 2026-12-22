@@ -104,7 +104,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
           _loading = false;
           _error = text is String && text.trim().isNotEmpty
               ? text.trim()
-              : 'Web 渲染失败';
+              : context.s('reader.webRenderFailed');
         });
     }
   }

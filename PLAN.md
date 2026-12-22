@@ -444,7 +444,7 @@ strings left in new code.
 - [ ] Migrate error, snackbar and diagnostics strings from services (sync
       errors, backup/import validation, local folder write-back, storage) to
       localizable messages instead of pre-formatted Chinese text.
-- [ ] Localize the bundled WebView frontend (`assets/reader/reader.js` and
+- [x] Localize the bundled WebView frontend (`assets/reader/reader.js` and
       `reader.css`): pass the active language to the reader, translate sidebar,
       search, pager, TOC, selection toolbar, annotation, image/offline
       placeholders and Mermaid error messages, and keep Chinese behaviour.

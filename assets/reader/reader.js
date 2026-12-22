@@ -32,6 +32,7 @@
   'use strict';
 
   var params = new URLSearchParams(location.search);
+  var appUi = window.__PULLREAD_UI__ || {};
   var siteMode = params.get('site') === '1';
   var notePath = params.get('path') || '';
   var initialRoute = params.get('page') || '';
@@ -109,6 +110,10 @@
   }
 
   function uiLabel(key, fallback) {
+    if (appUi && Object.prototype.hasOwnProperty.call(appUi, key)) {
+      var value = appUi[key];
+      if (typeof value === 'string' && value) return value;
+    }
     try {
       if (site && site.ui && typeof site.ui[key] === 'string' && site.ui[key]) {
         return site.ui[key];
@@ -129,12 +134,41 @@
     return text;
   }
 
+  function applyStaticUi() {
+    if (window.__PULLREAD_LANG__) {
+      document.documentElement.lang = String(window.__PULLREAD_LANG__);
+    }
+    document.documentElement.style.setProperty(
+      '--footnote-label',
+      JSON.stringify(uiLabel('footnoteLabel', 'Footnotes'))
+    );
+    if (loading) loading.textContent = uiLabel('loading', 'Rendering…');
+    var pager = document.getElementById('book-pager');
+    if (pager) {
+      pager.setAttribute(
+        'aria-label',
+        uiLabel('bookPagerLabel', 'Chapter navigation')
+      );
+    }
+    var sidebar = document.getElementById('book-sidebar');
+    if (sidebar) {
+      sidebar.setAttribute('aria-label', uiLabel('tocLabel', 'Book contents'));
+    }
+    var edge = document.getElementById('book-edge');
+    if (edge) {
+      edge.setAttribute(
+        'aria-label',
+        uiLabel('openContents', 'Open contents')
+      );
+    }
+  }
+
   function fail(message) {
     if (loading) loading.hidden = true;
     if (errorBox) {
       errorBox.hidden = false;
       errorBox.textContent =
-        uiLabel('renderFailed', '渲染失败') + '\n\n' + message;
+        uiLabel('renderFailed', 'Render failed') + '\n\n' + message;
     }
     post({ type: 'error', message: String(message) });
   }
@@ -430,10 +464,18 @@
       var placeholder = document.createElement('div');
       placeholder.className = 'embed-placeholder';
       if (src) {
-        placeholder.innerHTML = '嵌入内容：<a href="' + escapeHtml(src) +
-          '" rel="noopener noreferrer">' + escapeHtml(host || src) + '</a>';
+        placeholder.appendChild(
+          document.createTextNode(
+            uiLabel('embedContentPrefix', 'Embedded content: ')
+          )
+        );
+        var link = document.createElement('a');
+        link.href = src;
+        link.rel = 'noopener noreferrer';
+        link.textContent = host || src;
+        placeholder.appendChild(link);
       } else {
-        placeholder.textContent = '嵌入内容';
+        placeholder.textContent = uiLabel('embedContent', 'Embedded content');
       }
       frame.replaceWith(placeholder);
     });
@@ -455,7 +497,10 @@
     root.querySelectorAll('pre > code.language-mermaid').forEach(function (code) {
       var pre = code.parentElement;
       pre.classList.add('mermaid-source');
-      pre.setAttribute('data-tip', '正在渲染 Mermaid 图表…');
+      pre.setAttribute(
+        'data-tip',
+        uiLabel('mermaidRendering', 'Rendering Mermaid diagram…')
+      );
     });
   }
 
@@ -489,21 +534,25 @@
       lang.textContent = language;
       wrap.appendChild(lang);
 
-      var label = isMermaid ? '复制源码' : '复制';
+      var label = isMermaid
+        ? uiLabel('copySource', 'Copy source')
+        : uiLabel('copy', 'Copy');
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'code-copy';
       button.textContent = label;
       button.setAttribute(
         'aria-label',
-        isMermaid ? '复制 Mermaid 源码' : '复制代码'
+        isMermaid
+          ? uiLabel('copyMermaidSource', 'Copy Mermaid source')
+          : uiLabel('copyCode', 'Copy code')
       );
       var resetTimer = null;
       button.addEventListener('click', function (event) {
         event.preventDefault();
         event.stopPropagation();
         post({ type: 'copy', text: source });
-        button.textContent = '已复制';
+        button.textContent = uiLabel('copied', 'Copied');
         button.classList.add('copied');
         if (resetTimer) clearTimeout(resetTimer);
         resetTimer = setTimeout(function () {
@@ -607,12 +656,20 @@
           resolve(window.mermaid);
         } else {
           mermaidLoad = null;
-          reject(new Error('mermaid.js 未导出 render'));
+          reject(
+            new Error(
+              uiLabel('mermaidNoRender', 'mermaid.js did not export render')
+            )
+          );
         }
       };
       script.onerror = function () {
         mermaidLoad = null;
-        reject(new Error('无法加载 mermaid.js'));
+        reject(
+          new Error(
+            uiLabel('mermaidLoadError', 'Could not load mermaid.js')
+          )
+        );
       };
       document.head.appendChild(script);
     });
@@ -681,7 +738,10 @@
     });
     preBlocks.forEach(function (pre) {
       pre.classList.remove('mermaid-rendered');
-      pre.setAttribute('data-tip', '正在渲染 Mermaid 图表…');
+      pre.setAttribute(
+        'data-tip',
+        uiLabel('mermaidRendering', 'Rendering Mermaid diagram…')
+      );
     });
     var seq = ++mermaidSeq;
     return ensureMermaid()
@@ -719,7 +779,10 @@
                 var box = document.createElement('div');
                 box.className = 'mermaid-diagram';
                 box.setAttribute('role', 'img');
-                box.setAttribute('aria-label', 'Mermaid 图表');
+                box.setAttribute(
+                  'aria-label',
+                  uiLabel('mermaidDiagram', 'Mermaid diagram')
+                );
                 box.innerHTML = clean;
                 pre.parentNode.insertBefore(box, pre);
                 pre.classList.add('mermaid-rendered');
@@ -739,7 +802,10 @@
                 pre.classList.remove('mermaid-rendered');
                 pre.setAttribute(
                   'data-tip',
-                  'Mermaid 图表渲染失败，已显示源码'
+                  uiLabel(
+                    'mermaidRenderFailed',
+                    'Mermaid diagram failed to render; showing source'
+                  )
                 );
               });
           });
@@ -750,7 +816,13 @@
         if (seq !== mermaidSeq) return;
         content.querySelectorAll('pre.mermaid-source').forEach(function (pre) {
           pre.classList.remove('mermaid-rendered');
-          pre.setAttribute('data-tip', 'Mermaid 图表加载失败，已显示源码');
+          pre.setAttribute(
+            'data-tip',
+            uiLabel(
+              'mermaidLoadFailed',
+              'Mermaid diagram failed to load; showing source'
+            )
+          );
         });
       });
   }
@@ -792,11 +864,11 @@
 
   function decorateAlerts(root) {
     var labels = {
-      NOTE: '提示',
-      TIP: '建议',
-      IMPORTANT: '重要',
-      WARNING: '警告',
-      CAUTION: '注意',
+      NOTE: uiLabel('alertNote', 'Note'),
+      TIP: uiLabel('alertTip', 'Tip'),
+      IMPORTANT: uiLabel('alertImportant', 'Important'),
+      WARNING: uiLabel('alertWarning', 'Warning'),
+      CAUTION: uiLabel('alertCaution', 'Caution'),
     };
     root.querySelectorAll('blockquote').forEach(function (quote) {
       var first = quote.querySelector('p');
@@ -1235,19 +1307,27 @@
     bar.className = 'annotation-toolbar';
     bar.hidden = true;
     bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', '选区操作');
+    bar.setAttribute(
+      'aria-label',
+      uiLabel('selectionActions', 'Selection actions')
+    );
     var actions = [
-      ['highlight', '高亮'],
-      ['copy', '复制'],
-      ['annotate', '笔记'],
-      ['translate', '翻译'],
+      ['highlight', uiLabel('highlight', 'Highlight')],
+      ['copy', uiLabel('copy', 'Copy')],
+      ['annotate', uiLabel('note', 'Note')],
+      ['translate', uiLabel('translate', 'Translate')],
     ];
     actions.forEach(function (pair) {
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'annotation-action';
       button.setAttribute('data-action', pair[0]);
-      button.setAttribute('aria-label', pair[1] + '选中文字');
+      button.setAttribute(
+        'aria-label',
+        uiFormat('selectionActionLabel', '{action} selection', {
+          action: pair[1],
+        })
+      );
       button.textContent = pair[1];
       button.addEventListener('mousedown', function (event) {
         event.preventDefault();
@@ -1749,8 +1829,11 @@
     var button = document.createElement('button');
     button.type = 'button';
     button.className = 'footnote-return';
-    button.textContent = '↩ 返回引用';
-    button.setAttribute('aria-label', '返回脚注引用位置');
+    button.textContent = uiLabel('returnToReference', '↩ Back to reference');
+    button.setAttribute(
+      'aria-label',
+      uiLabel('returnToReferenceLabel', 'Return to footnote reference')
+    );
     button.hidden = true;
     button.addEventListener('mousedown', function (event) {
       event.preventDefault();
@@ -2156,13 +2239,13 @@
       el(
         'div',
         'book-sidebar-meta',
-        uiFormat('bookPages', '{count} 页', { count: bookPages.length })
+        uiFormat('bookPages', '{count} pages', { count: bookPages.length })
       )
     );
     head.appendChild(titleBox);
     var close = el('button', 'book-sidebar-close', '×');
     close.type = 'button';
-    close.setAttribute('aria-label', uiLabel('closeContents', '关闭目录'));
+    close.setAttribute('aria-label', uiLabel('closeContents', 'Close contents'));
     close.addEventListener('click', closeSidebar);
     head.appendChild(close);
     sidebar.appendChild(head);
@@ -2170,13 +2253,16 @@
     var searchBox = el('div', 'book-search');
     var input = document.createElement('input');
     input.type = 'search';
-    input.placeholder = uiLabel('searchPlaceholder', '搜索全书');
-    input.setAttribute('aria-label', uiLabel('searchPlaceholder', '搜索全书'));
+    input.placeholder = uiLabel('searchPlaceholder', 'Search book');
+    input.setAttribute('aria-label', uiLabel('searchPlaceholder', 'Search book'));
     input.autocomplete = 'off';
     var status = el('div', 'book-search-status');
     status.hidden = true;
     var results = el('nav', 'book-search-results');
-    results.setAttribute('aria-label', uiLabel('searchResultsLabel', '搜索结果'));
+    results.setAttribute(
+      'aria-label',
+      uiLabel('searchResultsLabel', 'Search results')
+    );
     results.hidden = true;
     searchBox.appendChild(input);
     searchBox.appendChild(status);
@@ -2184,7 +2270,7 @@
     sidebar.appendChild(searchBox);
 
     var toc = el('nav', 'book-toc');
-    toc.setAttribute('aria-label', uiLabel('tocLabel', '书目录'));
+    toc.setAttribute('aria-label', uiLabel('tocLabel', 'Book contents'));
     bookPages.forEach(function (page) {
       var link = el('a', 'book-toc-item');
       link.href = routeHash(page.route || '', '');
@@ -2232,7 +2318,7 @@
     results.hidden = false;
     results.innerHTML = '';
     status.hidden = false;
-    status.textContent = uiLabel('searching', '搜索中…');
+    status.textContent = uiLabel('searching', 'Searching…');
     var url = new URL('../api/search', location.href);
     url.searchParams.set('q', query);
     fetch(url.toString(), { cache: 'no-store' })
@@ -2244,8 +2330,10 @@
         if (seq !== searchSeq) return;
         var items = Array.isArray(data.results) ? data.results : [];
         status.textContent = items.length
-          ? uiFormat('searchFound', '找到 {count} 个页面', { count: items.length })
-          : uiLabel('searchNoResults', '没有匹配的章节');
+          ? uiFormat('searchFound', '{count} pages found', {
+              count: items.length,
+            })
+          : uiLabel('searchNoResults', 'No matching chapters');
         items.forEach(function (item) {
           var link = el('a', 'book-search-hit');
           link.href = routeHash(item.route || '', '');
@@ -2258,8 +2346,10 @@
               'span',
               'book-search-hit-meta',
               item.count
-                ? uiFormat('searchHits', '{count} 处', { count: item.count })
-                : uiLabel('searchTitleMatch', '标题匹配')
+                ? uiFormat('searchHits', '{count} hits', {
+                    count: item.count,
+                  })
+                : uiLabel('searchTitleMatch', 'Title match')
             )
           );
           if (item.snippet) {
@@ -2291,7 +2381,7 @@
       })
       .catch(function () {
         if (seq !== searchSeq) return;
-        status.textContent = uiLabel('searchFailed', '搜索失败');
+        status.textContent = uiLabel('searchFailed', 'Search failed');
       });
   }
 
@@ -2348,12 +2438,17 @@
       link.href = routeHash(entry.route || '', '');
       var dirLabel =
         direction === 'prev'
-          ? uiLabel('previousChapter', '上一章')
-          : uiLabel('nextChapter', '下一章');
+          ? uiLabel('previousChapter', 'Previous chapter')
+          : uiLabel('nextChapter', 'Next chapter');
       var titleLabel = entry.title || entry.path || '';
       link.setAttribute(
         'aria-label',
-        titleLabel ? dirLabel + '：' + titleLabel : dirLabel
+        titleLabel
+          ? uiFormat('chapterNavLabel', '{direction}: {title}', {
+              direction: dirLabel,
+              title: titleLabel,
+            })
+          : dirLabel
       );
       link.appendChild(el('span', 'book-pager-dir', dirLabel));
       link.appendChild(el('span', 'book-pager-title', titleLabel));
@@ -2439,7 +2534,7 @@
       .then(function (response) {
         if (!response.ok) {
           throw new Error(
-            uiFormat('loadChapterFailed', '读取章节失败（HTTP {status}）', {
+            uiFormat('loadChapterFailed', 'Could not load chapter (HTTP {status})', {
               status: response.status,
             })
           );
@@ -2469,7 +2564,7 @@
       missing: true,
       missingRoute: true,
       markdown: '',
-      title: uiLabel('missingRouteTitle', '章节不存在'),
+      title: uiLabel('missingRouteTitle', 'Chapter not found'),
       chapterTitle: route || '',
       path: '',
       route: route || '',
@@ -2512,8 +2607,8 @@
     if (loading) {
       loading.hidden = false;
       loading.textContent = siteMode
-        ? uiLabel('loadingChapter', '正在加载章节…')
-        : uiLabel('loading', '正在渲染…');
+        ? uiLabel('loadingChapter', 'Loading chapter…')
+        : uiLabel('loading', 'Rendering…');
     }
     content.setAttribute('aria-busy', 'true');
     content.classList.add('book-page-loading');
@@ -2602,7 +2697,7 @@
       .then(function (response) {
         if (!response.ok) {
           throw new Error(
-            uiFormat('loadBookFailed', '读取书单失败（HTTP {status}）', {
+            uiFormat('loadBookFailed', 'Could not load book contents (HTTP {status})', {
               status: response.status,
             })
           );
@@ -2643,7 +2738,7 @@
         }
         if (!startPage) startPage = bookPages.length ? bookPages[0] : null;
         if (!startPage) {
-          fail(uiLabel('noChapters', '书单没有可读章节'));
+          fail(uiLabel('noChapters', 'No readable chapters in this book'));
           return;
         }
         var targetRoute = startPage.route || '';
@@ -2706,7 +2801,7 @@
       img.className = 'doc-meta-cover';
       img.src = resolveImageResource(cover);
       img.loading = 'lazy';
-      img.alt = '封面';
+      img.alt = uiLabel('coverAlt', 'Cover');
       box.appendChild(img);
     }
     var byline = [author, date].filter(Boolean).join(' · ');
@@ -2762,21 +2857,36 @@
       var retrySrc = img.getAttribute('src') || img.currentSrc || '';
       if (retrySrc) img.setAttribute('data-retry-src', retrySrc);
     }
-    img.title = '图片加载失败（可能离线或链接已失效）';
+    img.title = uiLabel(
+      'imageLoadFailedTitle',
+      'Image failed to load (may be offline or link expired)'
+    );
     var alt = img.getAttribute('alt') || '';
     var holder = document.createElement('span');
     holder.className = 'image-offline';
     holder.setAttribute('role', 'group');
-    holder.setAttribute('aria-label', alt ? '图片未能加载：' + alt : '图片未能加载');
+    holder.setAttribute(
+      'aria-label',
+      alt
+        ? uiFormat('imageUnavailableNamed', 'Image unavailable: {alt}', {
+            alt: alt,
+          })
+        : uiLabel('imageUnavailable', 'Image unavailable')
+    );
     var label = document.createElement('span');
     label.className = 'image-offline-label';
     label.textContent = alt
-      ? '图片未能加载：' + alt
-      : '图片未能加载（离线或链接已失效）';
+      ? uiFormat('imageUnavailableNamed', 'Image unavailable: {alt}', {
+          alt: alt,
+        })
+      : uiLabel(
+          'imageUnavailableHint',
+          'Image unavailable (offline or link expired)'
+        );
     var retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'image-retry';
-    retry.textContent = '重试';
+    retry.textContent = uiLabel('retry', 'Retry');
     retry.addEventListener('click', function (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -2784,8 +2894,8 @@
       var next = imageRetryUrl(img);
       if (!next) return;
       retry.disabled = true;
-      retry.textContent = '重试中…';
-      label.textContent = '正在重新加载…';
+      retry.textContent = uiLabel('retrying', 'Retrying…');
+      label.textContent = uiLabel('reloading', 'Reloading…');
       holder.classList.add('image-offline-loading');
       var done = false;
       function finish(ok) {
@@ -2802,8 +2912,11 @@
           updateHeadingTops();
         } else {
           retry.disabled = false;
-          retry.textContent = '重试';
-          label.textContent = '仍然无法加载，请检查网络后重试';
+          retry.textContent = uiLabel('retry', 'Retry');
+          label.textContent = uiLabel(
+            'imageStillFailed',
+            'Still could not load; check your network and retry'
+          );
         }
       }
       img.addEventListener('load', function () { finish(true); }, { once: true });
@@ -2822,14 +2935,17 @@
     var box = el('section', 'book-missing');
     box.setAttribute('role', 'alert');
     var title = doc.missingRoute
-      ? uiLabel('missingRouteTitle', '章节不存在')
-      : uiLabel('missingChapterTitle', '章节文件缺失');
+      ? uiLabel('missingRouteTitle', 'Chapter not found')
+      : uiLabel('missingChapterTitle', 'Chapter file missing');
     box.appendChild(el('h2', 'book-missing-title', title));
     var body = doc.missingRoute
-      ? uiLabel('missingRouteBody', '该地址没有对应的章节。')
+      ? uiLabel(
+          'missingRouteBody',
+          'This route does not match any chapter in the book.'
+        )
       : uiLabel(
           'missingChapterBody',
-          '该章节文件缺失或已被移动。请刷新书单或选择其他章节。'
+          'This chapter file is missing or was moved. Refresh the book list or choose another chapter.'
         );
     box.appendChild(el('p', 'book-missing-body', body));
     if (doc.path) {
@@ -2837,7 +2953,9 @@
         el(
           'p',
           'book-missing-path',
-          uiFormat('missingPathLabel', '缺失文件：{path}', { path: doc.path })
+          uiFormat('missingPathLabel', 'Missing file: {path}', {
+            path: doc.path,
+          })
         )
       );
     }
@@ -2849,22 +2967,22 @@
       actions.appendChild(button);
       return button;
     }
-    actionButton(uiLabel('openContents', '打开目录'), function () {
+    actionButton(uiLabel('openContents', 'Open contents'), function () {
       openSidebar(false);
     });
     if (!doc.missingRoute) {
-      actionButton(uiLabel('retry', '重试'), function () {
+      actionButton(uiLabel('retry', 'Retry'), function () {
         if (doc.path) delete pageCache[String(doc.path)];
         loadPage(doc.route || '', { replace: true });
       });
     }
     if (doc.prev) {
-      actionButton(uiLabel('previousChapter', '上一章'), function () {
+      actionButton(uiLabel('previousChapter', 'Previous chapter'), function () {
         navigateTo(doc.prev.route || '', '');
       });
     }
     if (doc.next) {
-      actionButton(uiLabel('nextChapter', '下一章'), function () {
+      actionButton(uiLabel('nextChapter', 'Next chapter'), function () {
         navigateTo(doc.next.route || '', '');
       });
     }
@@ -2903,7 +3021,11 @@
     try {
       rendered = md.render(protectTableMathPipes(doc.markdown || ''));
     } catch (e) {
-      throw new Error('Markdown 解析失败：' + (e && e.message ? e.message : e));
+      throw new Error(
+        uiFormat('markdownParseFailed', 'Markdown parse failed: {message}', {
+          message: e && e.message ? e.message : e,
+        })
+      );
     }
 
     var template = document.createElement('template');
@@ -3149,6 +3271,7 @@
     },
   };
 
+  applyStaticUi();
   if (siteMode) {
     bootBook();
   } else {
@@ -3157,7 +3280,13 @@
 
     fetch(apiUrl.toString(), { cache: 'no-store' })
       .then(function (response) {
-        if (!response.ok) throw new Error('读取笔记失败（HTTP ' + response.status + '）');
+        if (!response.ok) {
+          throw new Error(
+            uiFormat('noteLoadFailed', 'Could not load note (HTTP {status})', {
+              status: response.status,
+            })
+          );
+        }
         return response.json();
       })
       .then(function (doc) {

@@ -52,6 +52,7 @@ void main() {
     );
     expect(response.status, HttpStatus.ok);
     expect(response.body, contains('reader.js'));
+    expect(response.body, contains('ui.js'));
     expect(response.body, contains('vendor/markdown-it.min.js'));
     expect(response.headers['content-security-policy'], isNotNull);
     expect(response.headers['x-content-type-options'], 'nosniff');
@@ -90,6 +91,34 @@ void main() {
       readerJs.body,
       contains('HTML_INTEGRATION_POINTS: { foreignobject: true }'),
     );
+  });
+
+  test('ui.js 注入当前语言与本地化标签', () async {
+    final localized = await LocalReaderServer.start(
+      repoRoot: repo.path,
+      noteRelativePath: 'docs/note.md',
+      markdown: '# 标题',
+      title: '演示笔记',
+      ui: const {'loading': '正在渲染…', 'footnoteLabel': '脚注'},
+      lang: 'zh-CN',
+    );
+    try {
+      final html = await _get(
+        Uri.parse('${localized.origin}/reader/index.html'),
+      );
+      expect(html.status, HttpStatus.ok);
+      expect(html.body, contains('<script src="ui.js"></script>'));
+
+      final ui = await _get(Uri.parse('${localized.origin}/reader/ui.js'));
+      expect(ui.status, HttpStatus.ok);
+      expect(ui.headers['content-type'], contains('javascript'));
+      expect(ui.headers['cache-control'], contains('no-store'));
+      expect(ui.body, contains('window.__PULLREAD_LANG__ = "zh-CN";'));
+      expect(ui.body, contains('"loading":"正在渲染…"'));
+      expect(ui.body, contains('"footnoteLabel":"脚注"'));
+    } finally {
+      await localized.close();
+    }
   });
 
   test('代码块与 Mermaid 提供复制按钮并走剪贴板桥', () async {
@@ -142,6 +171,7 @@ void main() {
     final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
     expect(css.status, HttpStatus.ok);
     expect(css.body, contains('--reader-font-family'));
+    expect(css.body, contains('var(--footnote-label'));
     expect(css.body, contains('--reader-text-align'));
     expect(css.body, contains('--reader-paragraph-spacing'));
     expect(css.body, contains('--reader-paragraph-indent'));

@@ -607,7 +607,7 @@ li.task-list-item > label {
 }
 
 .footnotes::before {
-  content: "脚注";
+  content: var(--footnote-label, "Footnotes");
   display: block;
   margin-bottom: 0.5em;
   color: var(--text);
