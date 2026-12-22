@@ -219,6 +219,13 @@ const _enValues = <String, String>{
   'settings.appearance.subtitleIos': 'Theme & interaction',
   'settings.repo.title': 'Repositories & Sync',
   'settings.repo.subtitle': 'Platform, username & sync',
+  'settings.repo.syncSection': 'Sync & browsing',
+  'settings.repo.showBooks.title': 'Books in repositories',
+  'settings.repo.showBooks.subtitle': 'Show detected books on repository pages',
+  'settings.repo.showBooks.help':
+      'Off by default. Shows the “Books in this repository” section on '
+      'repository roots. Detected books and docs sites still appear on the '
+      'Bookshelf tab; changes take effect immediately.',
   'settings.language.title': 'Language',
   'settings.language.subtitle': 'Interface language',
   'settings.fileDisplay.title': 'File Display',
@@ -482,6 +489,12 @@ const _zhValues = <String, String>{
   'settings.appearance.subtitleIos': '主题与交互',
   'settings.repo.title': '仓库与同步',
   'settings.repo.subtitle': '平台、用户名与同步',
+  'settings.repo.syncSection': '同步与浏览',
+  'settings.repo.showBooks.title': '仓库页书籍区',
+  'settings.repo.showBooks.subtitle': '在仓库根目录显示自动识别的书籍',
+  'settings.repo.showBooks.help':
+      '默认关闭。开启后在仓库根目录显示「本仓库中的书」区块；自动识别的书籍与'
+      '文档站点仍会出现在书架标签页，切换后立即生效。',
   'settings.language.title': '语言',
   'settings.language.subtitle': '界面语言',
   'settings.fileDisplay.title': '文件显示',

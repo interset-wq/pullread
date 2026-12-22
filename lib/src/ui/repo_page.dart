@@ -318,6 +318,17 @@ class _RepoPageState extends State<RepoPage> {
   }
 
   Widget _buildDetectedBooks(ThemeData theme) {
+    final prefs = AppPrefs.instance;
+    if (prefs == null) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: prefs,
+      builder: (context, _) => prefs.showRepoBooks
+          ? _buildDetectedBookCards(theme)
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildDetectedBookCards(ThemeData theme) {
     if (_bookCandidates.isEmpty) return const SizedBox.shrink();
     final repoName = widget.repoDir.path.split(Platform.pathSeparator).last;
     final shelvedRoots = {

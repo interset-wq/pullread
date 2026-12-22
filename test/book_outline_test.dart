@@ -243,6 +243,7 @@ void main() {
         _note('a.md'),
         _note('books/one/b.md'),
         _note('books/two/c.md'),
+        _note('SUMMARY.md'),
         _note('books/one/SUMMARY.md'),
         _note('books/two/.pullread-book.json'),
       ];
@@ -303,15 +304,21 @@ window.\$docsify = {
 
     test('默认 loadSidebar 与无配置', () {
       expect(
-        DocsifyConfig.parse('<script>window.\$docsify={loadSidebar:true}</script>')
-            ?.sidebarFile,
+        DocsifyConfig.parse(
+          '<script>window.\$docsify={loadSidebar:true}</script>',
+        )?.sidebarFile,
         '_sidebar.md',
       );
       expect(DocsifyConfig.parse('<html></html>'), isNull);
     });
 
     test('loadSidebar 自定义文件名参与大纲读取', () {
-      write('index.html', '<script>window.\$docsify={loadSidebar:' "'toc.md'" '}</script>');
+      write(
+        'index.html',
+        '<script>window.\$docsify={loadSidebar:'
+            "'toc.md'"
+            '}</script>',
+      );
       write('toc.md', '- [第一章](#/ch1)\n- [第二章](#/ch2)\n');
       final files = [_note('ch1.md'), _note('ch2.md')];
       final outline = BookOutlineReader.read(temp.path, '', files);
@@ -321,9 +328,16 @@ window.\$docsify = {
     });
 
     test('docsify 仓库的目录纳入书根发现', () {
-      write('index.html', '<script>window.\$docsify={loadSidebar:true}</script>');
+      write(
+        'index.html',
+        '<script>window.\$docsify={loadSidebar:true}</script>',
+      );
       write('guide/_sidebar.md', '- [用法](usage.md)\n');
-      final files = [_note('README.md'), _note('guide/usage.md'), _note('guide/_sidebar.md')];
+      final files = [
+        _note('README.md'),
+        _note('guide/usage.md'),
+        _note('guide/_sidebar.md'),
+      ];
       final roots = BookOutlineReader.discover(temp.path, files);
       expect(roots.map((r) => r.path), contains('guide'));
       expect(roots.first.chapterCount, 1);

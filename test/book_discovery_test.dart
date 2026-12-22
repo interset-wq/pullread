@@ -226,6 +226,54 @@ nav:
     expect(BookOutlineReader.discover(repo.path, files), isEmpty);
   });
 
+  test('docs/ and doc/ developer documentation are not book candidates', () {
+    write('README.md', '''
+# Developer tool
+
+- [Contributing](docs/contributing.md)
+- [Architecture](docs/architecture.md)
+- [Deployment](docs/deployment.md)
+''');
+    write('docs/README.md', '# Docs\n');
+    write('docs/contributing.md', '# Contributing\n');
+    write('docs/architecture.md', '# Architecture\n');
+    write('docs/deployment.md', '# Deployment\n');
+    write('docs/guide/setup.md', '# Setup\n');
+    write('doc/notes.md', '# Notes\n');
+    write('doc/design/overview.md', '# Overview\n');
+    write('doc/design/details.md', '# Details\n');
+    write('src/main.dart', 'void main() {}\n');
+
+    final files = scan();
+    expect(BookOutlineReader.discover(repo.path, files), isEmpty);
+  });
+
+  test('source repository README linking project docs is not a book', () {
+    write('README.md', '''
+# PullRead
+
+Mobile offline reader.
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md)
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+[`SECURITY.md`](SECURITY.md)
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+''');
+    write('CONTRIBUTING.md', '# Contributing\n');
+    write('CODE_OF_CONDUCT.md', '# Code of conduct\n');
+    write('SECURITY.md', '# Security\n');
+    write('THIRD_PARTY_NOTICES.md', '# Notices\n');
+    write('design/icons/README.md', '# Icons\n');
+    write('lib/main.dart', 'void main() {}\n');
+
+    final files = scan();
+    expect(
+      BookOutlineReader.read(repo.path, '', files)?.format,
+      isNot(BookFormat.markdown),
+    );
+    expect(BookOutlineReader.discover(repo.path, files), isEmpty);
+  });
+
   test('front matter metadata and user book take priority over detection', () {
     write('README.md', '''
 ---

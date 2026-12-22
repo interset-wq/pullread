@@ -235,10 +235,12 @@ per-tab navigation stacks and an explicit exit affordance. Covered by
       docsify (`index.html` with `$docsify`, including nested site roots such as
       `docs/index.html`), mdBook (`book.toml` + `SUMMARY.md`), GitBook
       (`SUMMARY.md`), MkDocs (`mkdocs.yml` `nav`), Docusaurus
-      (`docusaurus.config.*` + `sidebars.*`), VuePress/VitePress config, and
-      heuristic books (README linking sequential chapters, many nested Markdown
-      docs under `docs/` or `chapters/` with ordered names). Exclude `.git`,
-      `.meta`, vendor/build/dependency directories and media-only folders.
+      (`docusaurus.config.*` + `sidebars.*`), VuePress/VitePress config,
+      manifests, and READMEs linked to ordered chapter files. Generic `docs/`
+      and `doc/` folders are not treated as books, and ordinary repository roots
+      are not inferred as books without an explicit book signal. Exclude
+      `.git`, `.meta`, vendor/build/dependency directories and media-only
+      folders.
 - [x] Extract book metadata into the index: title (config/manifest/README H1/
       repo name fallback), author/description if present, cover image if the
       repo ships one (otherwise synthesize a cover in the bookshelf).
@@ -262,12 +264,15 @@ per-tab navigation stacks and an explicit exit affordance. Covered by
 Implemented in `lib/src/books/book_formats.dart`, `book_outline.dart`,
 `book_index.dart`, and `book_shelf.dart`: format detectors cover docsify,
 mdBook, MkDocs, Docusaurus, VuePress/VitePress, GitBook `SUMMARY.md`, manifests
-and README-linked/inferred books while excluding dependency/build folders;
+and README-linked books with ordered chapter files while excluding dependency and
+build folders as well as generic `docs/`/`doc/` developer documentation;
 candidates persist under `<parent>/.meta/book_index/<source>.json`, merge with
 user books by normalized root without duplicates, and refresh after clone,
 pull, local re-mirror and note rescans. Repository cards, the bookshelf
 "Detected in repositories" section, one-tap add-to-shelf and missing-chapter
-refresh/removal actions use the shared `BookCandidateCard` and book reader.
+refresh/removal actions use the shared `BookCandidateCard` and book reader. The
+repository-page "Books in this repository" section is controlled by Settings →
+Repositories & Sync and is hidden by default.
 
 ### 4.2 Docsify compatibility (known weak spot)
 

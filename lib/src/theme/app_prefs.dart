@@ -56,6 +56,7 @@ class AppPrefs extends ChangeNotifier {
   static const _paragraphIndentKey = 'paragraphIndent';
   static const _textScaleMultiplierKey = 'textScaleMultiplier';
   static const _autoBackupKey = 'autoBackupEnabled';
+  static const _showRepoBooksKey = 'showRepoBooks';
 
   /// 备份包中导出的设置白名单（不含本地文件夹授权等设备绑定信息）。
   static const kBackupPreferenceKeys = <String>{
@@ -94,6 +95,7 @@ class AppPrefs extends ChangeNotifier {
     _paragraphIndentKey,
     _textScaleMultiplierKey,
     _autoBackupKey,
+    _showRepoBooksKey,
   };
 
   /// 浅色纸色可选值（白纸 / sepia 暖色），深色纸色（柔和暗 / OLED 纯黑）。
@@ -188,6 +190,25 @@ class AppPrefs extends ChangeNotifier {
   // 每周自动把 `.meta` 与设置备份到本地（保留最近 5 份）。
   bool? _autoBackupEnabled;
   bool get autoBackupEnabled => _autoBackupEnabled ?? false;
+
+  // 仓库根目录是否显示「本仓库中的书」自动识别区块：默认关闭，避免普通
+  // 仓库页被误判的书占位；可在设置 → 仓库与同步开启。
+  bool? _showRepoBooks;
+  bool get showRepoBooks => _showRepoBooks ?? false;
+
+  Future<void> setShowRepoBooks(bool v) async {
+    if (v == showRepoBooks) return;
+    _showRepoBooks = v;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setBool(_showRepoBooksKey, v);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
 
   List<String> _searchHistory = const [];
   List<String> get searchHistory => _searchHistory;
@@ -354,6 +375,7 @@ class AppPrefs extends ChangeNotifier {
     var detailsExpanded = true;
     var silentPull = false;
     var autoBackupEnabled = false;
+    var showRepoBooks = false;
     var treeMode = false;
     var searchHistory = const <String>[];
     var dirTags = true;
@@ -407,6 +429,7 @@ class AppPrefs extends ChangeNotifier {
       detailsExpanded = sp.getBool(_detailsExpandedKey) ?? true;
       silentPull = sp.getBool(_silentPullKey) ?? false;
       autoBackupEnabled = sp.getBool(_autoBackupKey) ?? false;
+      showRepoBooks = sp.getBool(_showRepoBooksKey) ?? false;
       treeMode = sp.getBool(_treeModeKey) ?? false;
       searchHistory = sp.getStringList(_searchHistoryKey) ?? const <String>[];
       dirTags = sp.getBool(_dirTagsKey) ?? true;
@@ -456,6 +479,7 @@ class AppPrefs extends ChangeNotifier {
     prefs._detailsExpanded = detailsExpanded;
     prefs._silentPull = silentPull;
     prefs._autoBackupEnabled = autoBackupEnabled;
+    prefs._showRepoBooks = showRepoBooks;
     prefs._treeMode = treeMode;
     prefs._searchHistory = searchHistory;
     prefs._dirTags = dirTags;
@@ -497,6 +521,7 @@ class AppPrefs extends ChangeNotifier {
     _detailsExpanded = fresh._detailsExpanded;
     _silentPull = fresh._silentPull;
     _autoBackupEnabled = fresh._autoBackupEnabled;
+    _showRepoBooks = fresh._showRepoBooks;
     _treeMode = fresh._treeMode;
     _searchHistory = fresh._searchHistory;
     _dirTags = fresh._dirTags;

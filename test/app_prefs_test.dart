@@ -23,6 +23,7 @@ void main() {
     expect(prefs.pageMargin, 16);
     expect(prefs.keepScreenOn, isTrue);
     expect(prefs.treeMode, isFalse);
+    expect(prefs.showRepoBooks, isFalse);
     expect(prefs.dirTags, isTrue);
     expect(prefs.searchHistory, isEmpty);
     expect(prefs.tapFeedback, isTrue);
@@ -49,6 +50,7 @@ void main() {
     await prefs.setPlatform(GitPlatform.github);
     await prefs.setDefaultOwner('me');
     await prefs.setTreeMode(true);
+    await prefs.setShowRepoBooks(true);
     await prefs.setLineHeight(1.9);
 
     AppPrefs.resetForTest();
@@ -57,6 +59,7 @@ void main() {
     expect(reloaded.platform, GitPlatform.github);
     expect(reloaded.defaultOwner, 'me');
     expect(reloaded.treeMode, isTrue);
+    expect(reloaded.showRepoBooks, isTrue);
     expect(reloaded.lineHeight, 1.9);
   });
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../platforms/git_platform.dart';
 import '../../theme/app_prefs.dart';
 import 'settings_components.dart';
@@ -65,6 +66,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
     await _prefs.setPlatform(GitPlatform.gitcode);
     await _prefs.setDefaultOwner('');
     await _prefs.setSilentPull(false);
+    await _prefs.setShowRepoBooks(false);
     await _prefs.setTreeMode(false);
     if (!mounted) return;
     _savedOwner = '';
@@ -232,7 +234,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
             ],
           ),
           SettingsSection(
-            title: '同步与浏览',
+            title: context.s('settings.repo.syncSection'),
             children: [
               SettingsSwitchTile(
                 anchor: 'silentPull',
@@ -242,6 +244,15 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                 value: _prefs.silentPull,
                 onChanged: (v) => unawaited(_prefs.setSilentPull(v)),
                 help: '开启后应用启动时会在后台静默 pull 所有仓库；默认关闭，可随时下拉刷新或点仓库页刷新按钮手动同步。',
+              ),
+              SettingsSwitchTile(
+                anchor: 'showRepoBooks',
+                icon: Icons.menu_book_outlined,
+                title: context.s('settings.repo.showBooks.title'),
+                subtitle: context.s('settings.repo.showBooks.subtitle'),
+                value: _prefs.showRepoBooks,
+                onChanged: (v) => unawaited(_prefs.setShowRepoBooks(v)),
+                help: context.s('settings.repo.showBooks.help'),
               ),
               SettingsSwitchTile(
                 anchor: 'treeMode',
