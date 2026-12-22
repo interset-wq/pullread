@@ -226,6 +226,20 @@ const _enValues = <String, String>{
       'Off by default. Shows the “Books in this repository” section on '
       'repository roots. Detected books and docs sites still appear on the '
       'Bookshelf tab; changes take effect immediately.',
+  'settings.reading.renderingSection': 'Rendering',
+  'settings.reading.renderingHelp':
+      'Web rendering uses the built-in markdown-it + KaTeX frontend for '
+      'browser-accurate HTML, tables and formulas. The legacy native renderer '
+      'is only kept for split view and .ipynb while those cases move to the '
+      'WebView frontend; it is planned for removal before 3.0.',
+  'settings.reading.renderingTitle': 'Body rendering',
+  'settings.reading.renderingDetail':
+      'Web rendering: offline WebView frontend for arbitrary HTML, KaTeX '
+      'math, Mermaid diagrams and GitHub alerts; ebooks open as multi-page '
+      'Pages sites in WebView.\n'
+      'Legacy native renderer: older Flutter-widget renderer kept only for '
+      'split view, .ipynb and remaining migration paths; planned for removal '
+      'before 3.0 and receives no new features.',
   'settings.language.title': 'Language',
   'settings.language.subtitle': 'Interface language',
   'settings.fileDisplay.title': 'File Display',
@@ -271,7 +285,6 @@ const _enValues = <String, String>{
   'reader.annotations': 'Annotations',
   'reader.copyFull': 'Copy full text',
   'reader.edit': 'Edit',
-  'reader.shareCard': 'Share card',
   'reader.nativeRender': 'Native renderer',
   'reader.reload': 'Reload',
   'reader.back': 'Back',
@@ -302,8 +315,6 @@ const _enValues = <String, String>{
   'reader.view': 'View',
   'reader.noBookmarks': 'No bookmarks here yet',
   'reader.noBookBookmarks': 'No bookmarks in this book yet',
-  'reader.contentNotReady': 'Content is not ready yet',
-  'reader.cardFailed': 'Could not create share card: {message}',
   'reader.fileMissing': 'File not found: {path}',
   'reader.restoredHint': 'Resumed at about {percent}%',
   'reader.readFromTop': 'Start from top',
@@ -495,6 +506,17 @@ const _zhValues = <String, String>{
   'settings.repo.showBooks.help':
       '默认关闭。开启后在仓库根目录显示「本仓库中的书」区块；自动识别的书籍与'
       '文档站点仍会出现在书架标签页，切换后立即生效。',
+  'settings.reading.renderingSection': '渲染引擎',
+  'settings.reading.renderingHelp':
+      '网页渲染使用内置的 markdown-it + KaTeX 前端，复杂 HTML、表格与公式更接近'
+      '浏览器效果；旧版原生渲染器仅用于分屏与 .ipynb 等尚未迁移的场景，计划在 '
+      '3.0 前移除，不再新增功能。',
+  'settings.reading.renderingTitle': '正文渲染',
+  'settings.reading.renderingDetail':
+      '网页渲染：离线 WebView 前端，兼容任意 HTML、KaTeX 公式、Mermaid 图表与 '
+      'GitHub 提示块；电子书以 Pages 多页站点在 WebView 中打开。\n'
+      '旧版原生渲染器：Flutter 组件绘制，仅保留给分屏、.ipynb 等尚未迁移的路径，'
+      '计划在 3.0 前移除，不再新增功能。',
   'settings.language.title': '语言',
   'settings.language.subtitle': '界面语言',
   'settings.fileDisplay.title': '文件显示',
@@ -539,7 +561,6 @@ const _zhValues = <String, String>{
   'reader.annotations': '批注',
   'reader.copyFull': '复制全文',
   'reader.edit': '编辑',
-  'reader.shareCard': '分享卡片',
   'reader.nativeRender': '原生渲染',
   'reader.reload': '重新加载',
   'reader.back': '返回',
@@ -570,8 +591,6 @@ const _zhValues = <String, String>{
   'reader.view': '查看',
   'reader.noBookmarks': '这篇还没有书签',
   'reader.noBookBookmarks': '这本书还没有书签',
-  'reader.contentNotReady': '内容尚未加载完成',
-  'reader.cardFailed': '卡片生成失败：{message}',
   'reader.fileMissing': '文件不存在：{path}',
   'reader.restoredHint': '已回到上次位置（约 {percent}%）',
   'reader.readFromTop': '从头读',

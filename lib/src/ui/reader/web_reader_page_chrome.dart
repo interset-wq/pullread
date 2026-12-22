@@ -160,8 +160,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_showNoteAnnotationsSheet());
       case 'copy':
         unawaited(_copyWithChoice());
-      case 'card':
-        unawaited(_exportShareCard());
       case 'edit':
         unawaited(_openEditor());
       case 'native':
@@ -292,7 +290,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       ),
       if (_isLocalMirrorMd)
         tile('edit', Icons.edit_outlined, strings('reader.edit')),
-      tile('card', Icons.ios_share_outlined, strings('reader.shareCard')),
       header(strings('reader.sectionRendering')),
       if (_bookMode)
         tile(

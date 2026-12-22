@@ -34,7 +34,8 @@ GitHub Mobile 等通用移动应用主要围绕多因素认证、Issue 和 PR �
 正文默认由**随包内置的 WebView 前端**渲染（markdown-it + DOMPurify + KaTeX +
 highlight.js，无 CDN）：任意 HTML、复杂表格、公式与代码都按浏览器效果呈现。电子书
 以 Docsify 风格的 Pages 多页站点在同一 WebView 中懒加载阅读，Flutter 书库负责选书、
-切书根与章节目录。原生 Flutter 渲染器保留为回退，负责分屏与 `.ipynb`。
+切书根与章节目录。原有的 Flutter 原生渲染器仅用于尚在迁移的分屏与 `.ipynb`，计划在 3.0 前移除，
+不再新增功能。
 
 ## 🔁 核心工作流
 
@@ -71,8 +72,9 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
   翻页、按书过滤的书签/批注以及共享的阅读外观设置。章间链接与 Android 返回键留在
   书内，自动预加载下一章，还可整本缓存封面/远程图片离线阅读；每章滚动位置与书级
   「上次读到」进度写入 `.meta`，拉取更新或章节缺失时不会丢失位置
-- **原生回退**：设置「阅读与显示 → 正文渲染 → 原生」即可切回；分屏与 `.ipynb`
-  仍走原生
+- **旧版原生渲染器（计划移除）**：旧版 Flutter 组件渲染器仍可在设置「阅读与显示
+  → 正文渲染 → 原生」切换，仅用于分屏与 `.ipynb` 等尚在迁移的场景；计划在 3.0
+  前移除，不再新增功能
 - **公式**：KaTeX 行内 `$...$` 与块级 `$$...$$`，表格单元格里的 `|` 不切断公式，
   金额（`$100`）不误判
 - **代码高亮**：highlight.js，190+ 语言（含 Dart、Dockerfile、Nginx、PowerShell、
@@ -126,11 +128,11 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 ### 🧭 阅读体验
 
 - 文章目录（TOC）浮动按钮/弹层，支持关键词筛选与层级编号
-- 阅读进度按文件保存并自动恢复；网页与原生引擎共享同一份进度
+- 阅读进度按文件保存并自动恢复；Web 引擎与旧版原生渲染器共享同一份进度
 - 同目录上一篇/下一篇：两套引擎共用同一排序，底部常驻翻页条
 - 文内查找：命中计数 + 上一处/下一处；从搜索结果进入直接定位第一处命中
 - 段落书签：阅读页菜单添加，首页与书签页可跨仓库直达
-- 原文源码、复制全文（Markdown / 纯文本）、分享卡片（系统分享面板）
+- 原文源码、复制全文（Markdown / 纯文本）
 - 收藏 / 继续阅读：首页聚合展示；最近阅读在设置页查看
 - 图片操作：长按保存到相册、分享、复制地址；网络图复用磁盘缓存
 - 屏幕常亮：设置内开关，阅读页内生效，离开自动释放
@@ -175,8 +177,8 @@ flutter build apk --split-per-abi --target-platform android-arm64
 - **git 层**：libgit2 FFI（`git2dart`），只使用 clone / fetch / pull / checkout 等
   只读能力；Git 操作在后台 isolate 执行，原生错误跨 isolate 前转成普通异常。
 - **正文渲染**：离线 WebView 前端，资源全部随包内置；笔记与仓库图片通过带随机
-  token 的回环 HTTP 服务提供，仓库内容先用 DOMPurify 清洗。原生渲染器
-  （`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`）作为回退。
+  token 的回环 HTTP 服务提供，仓库内容先用 DOMPurify 清洗。旧版原生渲染器
+  （`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`）计划在 3.0 前移除。
 - **本地能力**：`saf`（Android SAF）、`path_provider`、`shared_preferences`、
   `gal` / `share_plus`（图片保存与分享）、`webview_flutter`。
 - **存储**：偏好设置走 `shared_preferences`；阅读进度、收藏、最近阅读和更新标记
@@ -193,8 +195,8 @@ lib/
     ├── search/             # 仓库内与跨仓库正文检索
     ├── books/              # 书单大纲解析与用户书单
     ├── ui/
-    │   ├── reader/         # WebReaderPage（默认 + Pages 模式）、ReaderPane（回退）、
-    │   │                   # BookReaderPage 书库、回环服务、分享卡片、常亮计数、分屏
+    │   ├── reader/         # WebReaderPage（默认 + Pages 模式）、ReaderPane（旧版，待移除）、
+    │   │                   # BookReaderPage 书库、回环服务、常亮计数、分屏
     │   ├── books/          # 电子书 tab 与书单编辑器
     │   └── …               # 首页、仓库页、编辑器、代码查看、设置
     ├── theme/              # 主题与 AppPrefs

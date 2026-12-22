@@ -37,7 +37,7 @@ class MarkdownViewerPage extends StatelessWidget {
   /// 从全局批注页进入时携带的批注 id：WebView 渲染并定位高亮。
   final String? initialAnnotationId;
 
-  /// 强制原生渲染：网页渲染页里的「原生渲染」入口用它回退对比，
+  /// 强制原生渲染：网页渲染页里的「原生渲染」入口用它对比两套渲染器。
   /// 不受设置项影响。
   final bool forceNative;
 

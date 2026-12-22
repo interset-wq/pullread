@@ -42,7 +42,6 @@ import 'reader_nav.dart';
 import 'reader_pane.dart';
 import 'reader_typography_sheet.dart';
 import 'reading_wakelock.dart';
-import 'share_card.dart';
 
 part 'web_reader_page_annotations.dart';
 part 'web_reader_page_book.dart';
@@ -128,10 +127,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
   /// 首屏批注同步完成后要定位的批注 id（用完清空）。
   String? _pendingInitialAnnotationId;
 
-  /// 原始 Markdown（front-matter 之后的正文源码）：复制全文、分享卡片用。
+  /// 原始 Markdown（front-matter 之后的正文源码）：复制全文用。
   String? _rawMarkdown;
   bool _starred = false;
-  bool _exporting = false;
 
   /// 当前页（单篇或 Pages 模式的当前章节）。
   String _activePath = '';
@@ -586,44 +584,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
       ),
     );
     if (saved == true && mounted) await _retry();
-  }
-
-  Future<void> _exportShareCard() async {
-    if (_exporting) return;
-    final raw = _rawMarkdown;
-    if (raw == null || raw.isEmpty) {
-      _hint(context.s('reader.contentNotReady'));
-      return;
-    }
-    setState(() => _exporting = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final dpr = MediaQuery.of(context).devicePixelRatio;
-    final theme = Theme.of(context);
-    final strings = context.s;
-    try {
-      final png = await ShareCard.render(
-        markdown: raw,
-        title: _title.isEmpty ? _activeFileName : _title,
-        repoRoot: widget.repoRoot,
-        scheme: theme.colorScheme,
-        textTheme: theme.textTheme,
-        dpr: dpr,
-      );
-      await ShareCard.saveAndShare(
-        png,
-        messenger,
-        name: 'pullread-card-${DateTime.now().millisecondsSinceEpoch}',
-        text: _title,
-      );
-    } on Object catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(strings('reader.cardFailed', args: {'message': e})),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
   }
 
   /// 原生渲染：同一篇文档、同一阅读位置；电子书章节、分屏等原生专有能力从这里进。
