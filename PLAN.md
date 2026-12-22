@@ -66,7 +66,7 @@ scope.
 
 | File | Current lines | Action |
 | --- | ---: | --- |
-| `lib/src/ui/reader/reader_pane.dart` | ~2706 | To be deleted with native renderer |
+| `lib/src/ui/reader/reader_pane.dart` | ~2625 | To be deleted with native renderer |
 | `lib/src/ui/reader/reader_pane_blocks.dart` | part file | To be deleted with native renderer |
 | `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
@@ -436,8 +436,8 @@ strings left in new code.
 - [ ] Migrate the remaining Flutter UI strings to `AppStrings`: home/repository
       feed, clone/add-repository dialogs, repository page and capability
       guidance, file browser, search (in-repo and global), tags, bookmarks,
-      annotations, update inbox, recent reading, image/photo actions, share
-      cards, editor and write-back messages.
+      annotations, update inbox, recent reading, image/photo actions, editor and
+      write-back messages.
 - [ ] Migrate all Settings subpages (reading/display, appearance, repository and
       sync, file display, storage and data, about, diagnostics, backup/restore)
       and the settings search index so both English and Chinese queries resolve.
@@ -480,8 +480,8 @@ above; it must be complete before 3.0.
 
 - [ ] **7.1 Freeze and hide**: no new features in `ReaderPane`; remove the
       reading setting entry for choosing the native engine and the reader menu
-      entry; make WebView the only normal path except explicit compatibility
-      call sites.
+      entry; make WebView the only normal path except remaining migration call
+      sites.
 - [ ] **7.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
       (with notebook-specific sanitization and side-store images); verify math,
       images, ANSI cleanup and placeholders.

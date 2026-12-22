@@ -36,7 +36,9 @@ the app** (markdown-it + DOMPurify + KaTeX + highlight.js, no CDN), so arbitrary
 HTML, complex tables, math and code look the way a browser renders them. Books
 are read as Docsify-style multi-page sites lazily loaded in the same WebView,
 while the Flutter library handles book selection, book roots and chapter lists.
-A native Flutter renderer remains as a fallback for split view and `.ipynb`.
+A legacy native Flutter renderer is still available for split view and
+`.ipynb` while those paths move to the WebView frontend; it is planned for
+removal before 3.0 and receives no new features.
 
 The interface follows the system language by default; English and Simplified
 Chinese can be chosen in **Settings → Language**.
@@ -86,8 +88,10 @@ surface.
   chapter is preloaded, and book covers/remote images can be cached for offline
   reading. Per-chapter scroll positions and the book-level "last read" progress
   are stored in `.meta` without losing place on pull updates or missing chapters.
-- **Native fallback**: switch back with Settings → Reading & Display → Body
-  rendering → Native; split view and `.ipynb` still use the native renderer.
+- **Legacy native renderer (to be removed)**: an older Flutter-widget renderer
+  remains selectable in Settings → Reading & Display → Body rendering → Native
+  only while split view and `.ipynb` move to the WebView frontend; it is planned
+  for removal before 3.0 and receives no new features.
 - **Math**: KaTeX inline `$...$` and block `$$...$$`; `|` inside table cells does
   not split formulas, and money amounts (`$100`) are not misdetected.
 - **Code highlighting**: highlight.js with 190+ languages (including Dart,
@@ -168,16 +172,15 @@ surface.
 
 - Floating article table of contents (TOC) with keyword filtering and
   hierarchical numbering.
-- Reading progress is saved per file and restored automatically; the web and
-  native engines share the same progress.
+- Reading progress is saved per file and restored automatically; the Web
+  renderer and legacy native renderer share the same progress.
 - Previous/next file in the same directory, with identical ordering in both
   engines and a persistent pager at the bottom.
 - In-file search with hit count and previous/next; opening a search result jumps
   to the first hit.
 - Paragraph bookmarks added from the reader menu, reachable from the home page
   and the bookmarks page across repositories.
-- Raw source view, copy full text (Markdown / plain text) and share cards
-  (system share sheet).
+- Raw source view and copy full text (Markdown / plain text).
 - Favourites / continue reading aggregated on the home page; recent reading is
   available in Settings.
 - Image actions: long-press to save to the gallery, share or copy the address;
@@ -237,8 +240,9 @@ flutter build apk --split-per-abi --target-platform android-arm64
   crossing the isolate boundary.
 - **Body rendering**: offline WebView frontend with all assets bundled; notes and
   repository images are served by a loopback HTTP server with a random token,
-  and repository content is sanitised with DOMPurify first. The native renderer
-  (`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`) is the fallback.
+  and repository content is sanitised with DOMPurify first. The legacy native
+  renderer (`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`) is
+  planned for removal before 3.0.
 - **Local capabilities**: `saf` (Android SAF), `path_provider`,
   `shared_preferences`, `gal` / `share_plus` (image saving and sharing),
   `webview_flutter`.
@@ -261,8 +265,8 @@ lib/
     ├── books/              # book outline parsing and user book lists
     ├── i18n/               # AppStrings, locale resolution and localization delegate
     ├── ui/
-    │   ├── reader/         # WebReaderPage (default + Pages mode), ReaderPane (fallback),
-    │   │                   # BookReaderPage library, loopback server, share cards, wakelock, split view
+    │   ├── reader/         # WebReaderPage (default + Pages mode), ReaderPane (legacy, to be removed),
+    │   │                   # BookReaderPage library, loopback server, wakelock, split view
     │   ├── books/          # ebook tab and book editor
     │   └── …               # home, repository page, editor, code viewer, settings
     ├── theme/              # theme and AppPrefs

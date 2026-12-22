@@ -106,7 +106,7 @@ class AppPrefs extends ChangeNotifier {
   static const kAppIconKeys = ['book', 'page', 'arrow', 'converge', 'tray'];
 
   /// 阅读正文渲染引擎：`web`（WebView + 离线前端，默认）或
-  /// `native`（markdown_widget 原生渲染，兼容回退）。
+  /// `native`（旧版 markdown_widget 原生渲染，计划在 3.0 前移除）。
   static const kReaderEngineWeb = 'web';
   static const kReaderEngineNative = 'native';
   static const kReaderEngineKeys = [kReaderEngineWeb, kReaderEngineNative];

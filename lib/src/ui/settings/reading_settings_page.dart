@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../reader/reader_typography.dart';
 import '../../theme/app_prefs.dart';
 import '../code_font.dart';
@@ -274,10 +275,8 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
             ],
           ),
           SettingsSection(
-            title: '渲染引擎',
-            help:
-                '网页渲染使用内置的 markdown-it + KaTeX 前端，复杂 HTML、'
-                '表格与公式更接近浏览器效果；原生渲染是兼容回退。',
+            title: context.s('settings.reading.renderingSection'),
+            help: context.s('settings.reading.renderingHelp'),
             children: [
               SettingsAnchor(
                 id: 'readerEngine',
@@ -294,15 +293,16 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                             color: theme.colorScheme.primary,
                           ),
                           const SizedBox(width: 12),
-                          const Expanded(child: Text('正文渲染')),
+                          Expanded(
+                            child: Text(
+                              context.s('settings.reading.renderingTitle'),
+                            ),
+                          ),
                           SettingsHelpButton(
-                            title: '渲染引擎',
-                            message:
-                                '网页渲染：离线 WebView 前端，兼容任意 HTML、'
-                                'KaTeX 公式、Mermaid 图表与 GitHub 提示块；'
-                                '电子书以 Pages 多页站点在 WebView 中打开。\n'
-                                '原生渲染：Flutter 组件绘制，作为兼容回退负责'
-                                '分屏、.ipynb 与全部阅读手势。',
+                            title: context.s('settings.reading.renderingTitle'),
+                            message: context.s(
+                              'settings.reading.renderingDetail',
+                            ),
                           ),
                         ],
                       ),

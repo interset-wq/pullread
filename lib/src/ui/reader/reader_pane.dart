@@ -47,7 +47,6 @@ import 'reader_copy_full_text.dart';
 import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'reading_wakelock.dart';
-import 'share_card.dart';
 import 'web_reader_page.dart';
 
 part 'reader_pane_blocks.dart';
@@ -160,9 +159,6 @@ class ReaderPaneState extends State<ReaderPane> {
   int _bodyBlockCount = 0;
 
   final GlobalKey _viewportKey = GlobalKey();
-
-  /// 分享卡片生成中：副钮位显示进度，避免重复点按。
-  bool _exportingImage = false;
 
   DateTime _lastSectionUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -634,370 +630,331 @@ class ReaderPaneState extends State<ReaderPane> {
         const SingleActivator(LogicalKeyboardKey.end): _keyboardBottom,
       },
       child: Scaffold(
-              backgroundColor: paper.background,
-              appBar: AppBar(
-                backgroundColor: paper.appBar,
-                foregroundColor: paper.onAppBar,
-                title: Text(
-                  _title ?? widget.note.fileName,
-                  overflow: TextOverflow.ellipsis,
+        backgroundColor: paper.background,
+        appBar: AppBar(
+          backgroundColor: paper.appBar,
+          foregroundColor: paper.onAppBar,
+          title: Text(
+            _title ?? widget.note.fileName,
+            overflow: TextOverflow.ellipsis,
+          ),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(2),
+            child: ValueListenableBuilder<double>(
+              valueListenable: _progressNotifier,
+              builder: (context, value, _) => _showRaw
+                  // raw 无阅读进度可言；value:null 的 indeterminate
+                  // 形态是一条持续动画的横线，看着像在加载
+                  ? const SizedBox(height: 2)
+                  : LinearProgressIndicator(value: value, minHeight: 2),
+            ),
+          ),
+          actions: [
+            // Raw 模式复用代码查看器的工具条：查找/大纲/换行都在源码坐标系里；
+            // 渲染视图仍用阅读页自己的正文查找（按章节定位）。
+            if (_showRaw) ...[
+              IconButton(
+                tooltip: '大纲',
+                icon: const Icon(Icons.toc_outlined),
+                onPressed: _rawOutline.isEmpty
+                    ? null
+                    : () => _codeController.showOutline(context),
+              ),
+              IconButton(
+                tooltip: _codeController.findOpen ? '关闭查找' : '查找',
+                icon: Icon(
+                  _codeController.findOpen ? Icons.search_off : Icons.search,
                 ),
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(2),
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: _progressNotifier,
-                    builder: (context, value, _) => _showRaw
-                        // raw 无阅读进度可言；value:null 的 indeterminate
-                        // 形态是一条持续动画的横线，看着像在加载
-                        ? const SizedBox(height: 2)
-                        : LinearProgressIndicator(value: value, minHeight: 2),
+                onPressed: _codeController.toggleFind,
+              ),
+              IconButton(
+                tooltip: _codeController.wrap ? '关闭自动换行' : '自动换行',
+                icon: Icon(
+                  Icons.wrap_text,
+                  color: _codeController.wrap
+                      ? theme.colorScheme.primary
+                      : null,
+                ),
+                onPressed: _codeController.toggleWrap,
+              ),
+            ],
+            if (_tags.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: InkWell(
+                  onTap: _openTagFilter,
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 4,
+                      horizontal: 2,
+                    ),
+                    child: Text(
+                      _tags.map((t) => '#$t').join('  '),
+                      style: theme.textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
-                actions: [
-                  // Raw 模式复用代码查看器的工具条：查找/大纲/换行都在源码坐标系里；
-                  // 渲染视图仍用阅读页自己的正文查找（按章节定位）。
-                  if (_showRaw) ...[
-                    IconButton(
-                      tooltip: '大纲',
-                      icon: const Icon(Icons.toc_outlined),
-                      onPressed: _rawOutline.isEmpty
-                          ? null
-                          : () => _codeController.showOutline(context),
-                    ),
-                    IconButton(
-                      tooltip: _codeController.findOpen ? '关闭查找' : '查找',
-                      icon: Icon(
-                        _codeController.findOpen
-                            ? Icons.search_off
-                            : Icons.search,
-                      ),
-                      onPressed: _codeController.toggleFind,
-                    ),
-                    IconButton(
-                      tooltip: _codeController.wrap ? '关闭自动换行' : '自动换行',
-                      icon: Icon(
-                        Icons.wrap_text,
-                        color: _codeController.wrap
-                            ? theme.colorScheme.primary
-                            : null,
-                      ),
-                      onPressed: _codeController.toggleWrap,
-                    ),
-                  ],
-                  if (_tags.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: InkWell(
-                        onTap: _openTagFilter,
-                        borderRadius: BorderRadius.circular(4),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 4,
-                            horizontal: 2,
-                          ),
-                          child: Text(
-                            _tags.map((t) => '#$t').join('  '),
-                            style: theme.textTheme.bodySmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+              ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              tooltip: '更多',
+              onSelected: (v) {
+                switch (v) {
+                  case 'raw':
+                    final enteringRaw = !_showRaw;
+                    // 进 raw 时收起阅读正文的查找条，两套查找互不干扰
+                    if (enteringRaw) _closeFind();
+                    setState(() => _showRaw = enteringRaw);
+                  case 'font':
+                    _showFontSheet();
+                  case 'find':
+                    _toggleFind();
+                  case 'star':
+                    setState(() {
+                      _starred = RepoMeta.toggleStar(
+                        widget.repoRoot,
+                        widget.note.relativePath,
+                      );
+                    });
+                  case 'web':
+                    _openWebReader();
+                  case 'bookmark':
+                    _addBookmark();
+                  case 'bookmarks':
+                    _showBookmarksSheet();
+                  case 'copy':
+                    _copyFullTextWithChoice();
+                  case 'edit':
+                    _openEditor();
+                }
+              },
+              itemBuilder: (_) => [
+                // 分组结构（规范 2.2）：阅读 / 书签 / 导出与分享
+                _menuHeader('阅读'),
+                if (!_showRaw) ...[
+                  PopupMenuItem(
+                    value: 'find',
+                    height: 40,
+                    child: Row(
+                      children: [
+                        Icon(
+                          _findOpen ? Icons.search_off : Icons.search,
+                          size: 17,
                         ),
-                      ),
-                    ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert),
-                    tooltip: '更多',
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'raw':
-                          final enteringRaw = !_showRaw;
-                          // 进 raw 时收起阅读正文的查找条，两套查找互不干扰
-                          if (enteringRaw) _closeFind();
-                          setState(() => _showRaw = enteringRaw);
-                        case 'font':
-                          _showFontSheet();
-                        case 'find':
-                          _toggleFind();
-                        case 'star':
-                          setState(() {
-                            _starred = RepoMeta.toggleStar(
-                              widget.repoRoot,
-                              widget.note.relativePath,
-                            );
-                          });
-                        case 'web':
-                          _openWebReader();
-                        case 'bookmark':
-                          _addBookmark();
-                        case 'bookmarks':
-                          _showBookmarksSheet();
-                        case 'copy':
-                          _copyFullTextWithChoice();
-                        case 'shareCard':
-                          _exportShareCard();
-                        case 'edit':
-                          _openEditor();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      // 分组结构（规范 2.2）：阅读 / 书签 / 导出与分享；
-                      // 8 项原文不增删，仅复制全文合并为一项
-                      _menuHeader('阅读'),
-                      if (!_showRaw) ...[
-                        PopupMenuItem(
-                          value: 'find',
-                          height: 40,
-                          child: Row(
-                            children: [
-                              Icon(
-                                _findOpen ? Icons.search_off : Icons.search,
-                                size: 17,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(_findOpen ? '关闭查找' : '查找'),
-                              ),
-                            ],
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'star',
-                          height: 40,
-                          child: Row(
-                            children: [
-                              Icon(
-                                _starred
-                                    ? Icons.star_rounded
-                                    : Icons.star_outline_rounded,
-                                size: 17,
-                                color: _starred ? const Color(0xFFF5B301) : null,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(_starred ? '取消收藏' : '收藏'),
-                              ),
-                            ],
-                          ),
-                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(_findOpen ? '关闭查找' : '查找')),
                       ],
-                      PopupMenuItem(
-                        value: 'raw',
-                        height: 40,
-                        child: Row(
-                          children: [
-                            const Icon(Icons.code, size: 17),
-                            const SizedBox(width: 12),
-                            Expanded(child: Text(_showRaw ? '渲染视图' : 'Raw 模式')),
-                            Text(
-                              _showRaw ? '开' : '关',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'star',
+                    height: 40,
+                    child: Row(
+                      children: [
+                        Icon(
+                          _starred
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 17,
+                          color: _starred ? const Color(0xFFF5B301) : null,
                         ),
-                      ),
-                      // 字号只影响渲染视图；raw 固定代码字号 13
-                      if (!_showRaw)
-                        PopupMenuItem(
-                          value: 'font',
-                          height: 40,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.format_size, size: 17),
-                              const SizedBox(width: 12),
-                              const Expanded(child: Text('字号')),
-                              Text(
-                                '标准',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      // 切到网页渲染：默认引擎就是它，这里保留入口便于原生/网页对照，
-                      // 位置与进度会在两套引擎之间同步。
-                      PopupMenuItem(
-                        value: 'web',
-                        height: 40,
-                        child: Row(
-                          children: [
-                            const Icon(Icons.language, size: 17),
-                            const SizedBox(width: 12),
-                            const Expanded(child: Text('网页渲染')),
-                            Text(
-                              '默认',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!_showRaw) ...[
-                        _menuHeader('书签'),
-                        PopupMenuItem(
-                          value: 'bookmark',
-                          height: 40,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.bookmark_add_outlined, size: 17),
-                              const SizedBox(width: 12),
-                              const Expanded(child: Text('在此处加书签')),
-                            ],
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'bookmarks',
-                          height: 40,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.bookmark_outline, size: 17),
-                              const SizedBox(width: 12),
-                              const Expanded(child: Text('书签列表')),
-                              Text(
-                                '${_noteBookmarks.length}',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(_starred ? '取消收藏' : '收藏')),
                       ],
-                      _menuHeader('导出与分享'),
-                      // 复制全文合并为一项，右侧子值提示当前选择，点击出二级选择
-                      PopupMenuItem(
-                        value: 'copy',
-                        height: 40,
-                        child: Row(
-                          children: [
-                            const Icon(Icons.copy_outlined, size: 17),
-                            const SizedBox(width: 12),
-                            const Expanded(child: Text('复制全文')),
-                            Text(
-                              'MD / 纯文本',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                    ),
+                  ),
+                ],
+                PopupMenuItem(
+                  value: 'raw',
+                  height: 40,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.code, size: 17),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(_showRaw ? '渲染视图' : 'Raw 模式')),
+                      Text(
+                        _showRaw ? '开' : '关',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      // 编辑仅面向本地镜像 md（边界：仓库文件只读）
-                      if (_isLocalMirrorMd)
-                        PopupMenuItem(
-                          value: 'edit',
-                          height: 40,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.edit_outlined, size: 17),
-                              const SizedBox(width: 12),
-                              const Expanded(child: Text('编辑')),
-                            ],
-                          ),
-                        ),
-                      // raw 模式下没有渲染内容，卡片无从生成
-                      if (!_showRaw) ...[
-                        PopupMenuItem(
-                          value: 'shareCard',
-                          height: 40,
-                          child: Row(
-                            children: [
-                              const Icon(Icons.ios_share_outlined, size: 17),
-                              const SizedBox(width: 12),
-                              const Expanded(child: Text('分享卡片')),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
-                ],
-              ),
-              floatingActionButton: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 分享卡片生成中：副钮位显示进度（固定尺寸离屏绘制，通常很快）
-                  if (_exportingImage) ...[
-                    const FloatingActionButton.small(
-                      heroTag: 'exporting',
-                      tooltip: '正在生成图片',
-                      onPressed: null,
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  // raw 模式下没有渲染锚点，不提供目录；宽屏侧栏即目录（规范 2.3）
-                  if (!_showRaw && !wideLayout) ...[
-                    // TOC 主钮：48×48 圆形，纸白底描边 + 松绿图标——与副钮同一家族，
-                    // 不再使用实心松绿底（用户反馈：在阅读页过于显眼）
-                    Tooltip(
-                      message: '目录',
-                      child: Material(
-                        color: dark ? const Color(0xFF2A2924) : Colors.white,
-                        shape: CircleBorder(
-                          side: BorderSide(
-                            color: dark
-                                ? const Color(0xFF3A382F)
-                                : const Color(0xFFE5E2D8),
-                            width: 1.2,
+                ),
+                // 字号只影响渲染视图；raw 固定代码字号 13
+                if (!_showRaw)
+                  PopupMenuItem(
+                    value: 'font',
+                    height: 40,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.format_size, size: 17),
+                        const SizedBox(width: 12),
+                        const Expanded(child: Text('字号')),
+                        Text(
+                          '标准',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: _showTocSheet,
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Icon(
-                              Icons.article_outlined,
-                              color: dark
-                                  ? const Color(0xFF7BC7A5)
-                                  : const Color(0xFF1F6F54),
-                            ),
-                          ),
+                      ],
+                    ),
+                  ),
+                // 切到网页渲染：默认引擎就是它，这里保留入口便于原生/网页对照，
+                // 位置与进度会在两套引擎之间同步。
+                PopupMenuItem(
+                  value: 'web',
+                  height: 40,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.language, size: 17),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('网页渲染')),
+                      Text(
+                        '默认',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  // 副钮：36×36 白底描边（raw 下保留回顶/到文末语义）
-                  _ReaderFabSmall(
-                    tooltip: '回到顶部',
-                    onPressed: _showRaw
-                        ? _codeController.scrollToTop
-                        : _scrollToTop,
-                    icon: Icons.keyboard_arrow_up,
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  _ReaderFabSmall(
-                    tooltip: '跳到文末',
-                    onPressed: _showRaw
-                        ? _codeController.scrollToBottom
-                        : _scrollToBottom,
-                    icon: Icons.keyboard_arrow_down,
+                ),
+                if (!_showRaw) ...[
+                  _menuHeader('书签'),
+                  PopupMenuItem(
+                    value: 'bookmark',
+                    height: 40,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.bookmark_add_outlined, size: 17),
+                        const SizedBox(width: 12),
+                        const Expanded(child: Text('在此处加书签')),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'bookmarks',
+                    height: 40,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.bookmark_outline, size: 17),
+                        const SizedBox(width: 12),
+                        const Expanded(child: Text('书签列表')),
+                        Text(
+                          '${_noteBookmarks.length}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-              ),
-              body: _wrapBody(
-                theme,
-                wideLayout,
-                tabletPortrait,
-                _buildBodyContent(theme),
-              ),
-              bottomNavigationBar: _buildFooterNav(theme),
+                _menuHeader('导出与分享'),
+                // 复制全文合并为一项，右侧子值提示当前选择，点击出二级选择
+                PopupMenuItem(
+                  value: 'copy',
+                  height: 40,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.copy_outlined, size: 17),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('复制全文')),
+                      Text(
+                        'MD / 纯文本',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // 编辑仅面向本地镜像 md（边界：仓库文件只读）
+                if (_isLocalMirrorMd)
+                  PopupMenuItem(
+                    value: 'edit',
+                    height: 40,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.edit_outlined, size: 17),
+                        const SizedBox(width: 12),
+                        const Expanded(child: Text('编辑')),
+                      ],
+                    ),
+                  ),
+              ],
             ),
+          ],
+        ),
+        floatingActionButton: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // raw 模式下没有渲染锚点，不提供目录；宽屏侧栏即目录（规范 2.3）
+            if (!_showRaw && !wideLayout) ...[
+              // TOC 主钮：48×48 圆形，纸白底描边 + 松绿图标——与副钮同一家族，
+              // 不再使用实心松绿底（用户反馈：在阅读页过于显眼）
+              Tooltip(
+                message: '目录',
+                child: Material(
+                  color: dark ? const Color(0xFF2A2924) : Colors.white,
+                  shape: CircleBorder(
+                    side: BorderSide(
+                      color: dark
+                          ? const Color(0xFF3A382F)
+                          : const Color(0xFFE5E2D8),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _showTocSheet,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Icon(
+                        Icons.article_outlined,
+                        color: dark
+                            ? const Color(0xFF7BC7A5)
+                            : const Color(0xFF1F6F54),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            // 副钮：36×36 白底描边（raw 下保留回顶/到文末语义）
+            _ReaderFabSmall(
+              tooltip: '回到顶部',
+              onPressed: _showRaw ? _codeController.scrollToTop : _scrollToTop,
+              icon: Icons.keyboard_arrow_up,
+            ),
+            const SizedBox(height: 8),
+            _ReaderFabSmall(
+              tooltip: '跳到文末',
+              onPressed: _showRaw
+                  ? _codeController.scrollToBottom
+                  : _scrollToBottom,
+              icon: Icons.keyboard_arrow_down,
+            ),
+          ],
+        ),
+        body: _wrapBody(
+          theme,
+          wideLayout,
+          tabletPortrait,
+          _buildBodyContent(theme),
+        ),
+        bottomNavigationBar: _buildFooterNav(theme),
+      ),
     );
   }
 
@@ -1094,42 +1051,6 @@ class ReaderPaneState extends State<ReaderPane> {
     );
     if (saved == true && mounted) {
       setState(() => _content = _load());
-    }
-  }
-
-  /// 分享卡片（分享卡片）：标题 + 首段摘要 + 来源仓库
-  /// 的 4:5 竖版卡片图。Canvas + TextPainter 离屏绘制：固定尺寸，不受
-  /// 折叠区/滚动状态影响。配色跟随亮暗主题（表面色 + 松绿品牌点缀）。
-  Future<void> _exportShareCard() async {
-    if (_exportingImage) return;
-    setState(() => _exportingImage = true);
-    final messenger = ScaffoldMessenger.of(context);
-    // dpr 在首个 await 前采集：避免跨 async gap 使用 context
-    final dpr = MediaQuery.of(context).devicePixelRatio;
-    final theme = Theme.of(context);
-    final raw = _rawSource;
-    try {
-      if (raw == null || raw.isEmpty) {
-        throw Exception('内容尚未加载完成');
-      }
-      final png = await ShareCard.render(
-        markdown: raw,
-        title: _title ?? widget.note.fileName,
-        repoRoot: widget.repoRoot,
-        scheme: theme.colorScheme,
-        textTheme: theme.textTheme,
-        dpr: dpr,
-      );
-      await ShareCard.saveAndShare(
-        png,
-        messenger,
-        name: 'pullread-card-${DateTime.now().millisecondsSinceEpoch}',
-        text: _title,
-      );
-    } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('卡片生成失败：$e')));
-    } finally {
-      if (mounted) setState(() => _exportingImage = false);
     }
   }
 
@@ -1290,7 +1211,10 @@ class ReaderPaneState extends State<ReaderPane> {
     final date = _metaDate;
     final author = _metaAuthor;
     final description = _metaDescription;
-    if (cover.isEmpty && date == null && author == null && description == null) {
+    if (cover.isEmpty &&
+        date == null &&
+        author == null &&
+        description == null) {
       return const [];
     }
     final byline = [?author, ?date].join(' · ');
@@ -1841,10 +1765,7 @@ class ReaderPaneState extends State<ReaderPane> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => ReaderPane(
-          note: note,
-          repoRoot: widget.repoRoot,
-        ),
+        builder: (_) => ReaderPane(note: note, repoRoot: widget.repoRoot),
       ),
     );
   }
@@ -2702,5 +2623,3 @@ class ReaderPaneState extends State<ReaderPane> {
     );
   }
 }
-
-
