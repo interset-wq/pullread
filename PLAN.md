@@ -507,8 +507,15 @@ behavior preserved).
 
 ## Phase 8 — Content sources, sync and distribution
 
-- [ ] Private repositories: token/basic auth (GitHub/GitLab/Gitee/self-hosted),
+- [x] Private repositories: token/basic auth (GitHub/GitLab/Gitee/self-hosted),
       secure credential storage, clear auth error UX.
+      Implemented HTTPS token credentials (`UserPass`) for clone, remote branch
+      listing, pull, check-remote and re-clone; secrets live in
+      `flutter_secure_storage` (Keychain/Keystore), are keyed by normalized
+      `host[:port] + username`, and are never written to URLs, `.git/config`,
+      `.meta` or backups. Settings lists saved host/username entries with delete
+      actions; optional “Remember credential” keeps session-only credentials.
+      SSH key auth remains future work.
 - [ ] Scheduled/background pull policy and conflict/update inbox refinements.
 - [ ] Cross-device sync or documented backup workflow for `.meta/` (design after
       export/import exists).

@@ -337,12 +337,14 @@ extension _RepoPageGitOps on _RepoPageState {
       }
       return;
     }
+    final credential = await credentialForRepo(widget.repoDir.path);
     try {
       final outcome = await runWithPullProgress<PullOutcome>(
         context,
         title: '正在拉取',
         action: (onProgress) => GitSyncService().pull(
           repoDir: widget.repoDir,
+          credential: credential,
           onProgress: (p) => onProgress(
             '正在拉取 ${widget.repoDir.path.split(Platform.pathSeparator).last}'
             '（不可中途取消）',
@@ -444,6 +446,20 @@ extension _RepoPageGitOps on _RepoPageState {
           .showSnackBar(const SnackBar(content: Text('缺少仓库来源信息，请删除该仓库后重新添加')));
       return;
     }
+    final sanitizedUrl = stripUrlUserInfo(url);
+    GitCredential? credential;
+    final credentialId = meta?.credentialId;
+    if (credentialId != null && credentialId.isNotEmpty) {
+      credential = await GitCredentialStore.lookup(credentialId);
+      if (credential == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.s('repo.missingCredential'))),
+          );
+        }
+        return;
+      }
+    }
     final cloneTasks = CloneTaskController.instance;
     if (cloneTasks.isCloning) {
       ScaffoldMessenger.of(context)
@@ -453,17 +469,18 @@ extension _RepoPageGitOps on _RepoPageState {
     final name = repoPath.split(Platform.pathSeparator).last;
     var owner = '';
     try {
-      final segments = Uri.parse(url).path.split('/')
+      final segments = Uri.parse(sanitizedUrl).path.split('/')
         ..removeWhere((s) => s.isEmpty);
       if (segments.length >= 2) owner = segments[segments.length - 2];
     } on Object {
       // 解析失败时 owner 留空，仅影响展示
     }
     final info = RepoInfo(
-      platform: guessPlatform(url),
+      platform: guessPlatform(sanitizedUrl),
       owner: owner,
       name: name,
-      cloneUrl: url,
+      cloneUrl: sanitizedUrl,
+      isPrivate: credential != null,
     );
     final messenger = ScaffoldMessenger.of(context);
     final cancelToken = CloneCancelToken();
@@ -488,6 +505,7 @@ extension _RepoPageGitOps on _RepoPageState {
       await GitSyncService().clone(
         repo: info,
         parentDir: parent,
+        credential: credential,
         onProgress: task.updateProgress,
         cancelToken: cancelToken,
       );
@@ -498,8 +516,9 @@ extension _RepoPageGitOps on _RepoPageState {
       await task.setStage('正在检出文件…', cancellable: false);
       RepoMeta.writeClone(
         repoPath,
-        url: url,
+        url: sanitizedUrl,
         branch: GitSyncService.readHeadBranch(repoPath),
+        credentialId: credential?.id,
       );
       await task.finish(kind: CloneFinishKind.success);
       cloneTasks.markReposChanged();

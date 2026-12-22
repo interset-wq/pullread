@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../books/book_index.dart';
 import '../diagnostics/app_log.dart';
+import '../git/git_credentials.dart';
+import '../git/repo_auth.dart';
 import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
 import '../git/sync_service.dart';
@@ -296,7 +298,8 @@ class _HomePageState extends State<HomePage> {
     final sync = GitSyncService();
     for (final repo in repos) {
       try {
-        final outcome = await sync.pull(repoDir: repo);
+        final credential = await credentialForRepo(repo.path);
+        final outcome = await sync.pull(repoDir: repo, credential: credential);
         RepoMeta.touchSynced(repo.path);
         if (outcome.result != PullResult.upToDate) {
           RepoMeta.setRecentChanges(repo.path, outcome.changes);
@@ -715,8 +718,10 @@ class _HomePageState extends State<HomePage> {
             final label = '(${i + 1}/${repos.length}) $name';
             onProgress(label, null);
             try {
+              final credential = await credentialForRepo(repo.path);
               final outcome = await sync.pull(
                 repoDir: repo,
+                credential: credential,
                 onProgress: (p) => onProgress('$label · 正在拉取（不可取消）', p),
               );
               RepoMeta.touchSynced(repo.path);

@@ -1,0 +1,314 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../platforms/git_platform.dart';
+import '../platforms/repo_url.dart';
+
+/// Credentials for one HTTPS Git host/account.
+///
+/// The secret is kept only in memory or in the platform secure storage
+/// (Keychain / Keystore). It is never written to repository URLs, `.git/config`,
+/// repository `.meta` files, backups or logs.
+@immutable
+class GitCredential {
+  const GitCredential({
+    required this.host,
+    this.port,
+    required this.username,
+    required this.secret,
+  });
+
+  final String host;
+  final int? port;
+  final String username;
+  final String secret;
+
+  String get normalizedHost => host.trim().toLowerCase();
+
+  int? get normalizedPort => port;
+
+  /// Stable lookup id stored in `.meta` (never contains the secret).
+  String get id => credentialId(host: host, port: port, username: username);
+
+  Map<String, Object?> toJson() => {
+    'host': host,
+    'port': port,
+    'username': username,
+    'secret': secret,
+  };
+
+  static GitCredential? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final host = raw['host'];
+    final port = raw['port'];
+    final username = raw['username'];
+    final secret = raw['secret'];
+    if (host is! String || host.trim().isEmpty) return null;
+    if (username is! String || username.trim().isEmpty) return null;
+    if (secret is! String || secret.isEmpty) return null;
+    return GitCredential(
+      host: host.trim(),
+      port: port is int && port > 0 ? port : null,
+      username: username.trim(),
+      secret: secret,
+    );
+  }
+
+  @override
+  String toString() =>
+      'GitCredential(host: $host, port: $port, username: $username, '
+      'secret: <redacted>)';
+}
+
+/// Normalized credential id: `host[:port]/username`.
+String credentialId({
+  required String host,
+  int? port,
+  required String username,
+}) {
+  final h = host.trim().toLowerCase();
+  final u = username.trim();
+  return port == null || port <= 0 ? '$h/$u' : '$h:$port/$u';
+}
+
+/// Default usernames for token auth when the user leaves username blank.
+String defaultGitUsername(GitPlatform platform) => switch (platform) {
+  GitPlatform.github => 'x-access-token',
+  GitPlatform.gitlab => 'oauth2',
+  _ => '',
+};
+
+String? resolveGitUsername({
+  required GitPlatform platform,
+  required String input,
+}) {
+  final trimmed = input.trim();
+  if (trimmed.isNotEmpty) return trimmed;
+  final fallback = defaultGitUsername(platform);
+  return fallback.isEmpty ? null : fallback;
+}
+
+/// Builds a credential from a repository URL and form inputs.
+///
+/// Returns null when the URL has no host, the token is empty, or no username
+/// can be determined (self-hosted servers require an explicit username).
+GitCredential? buildGitCredential({
+  required String url,
+  required GitPlatform platform,
+  String username = '',
+  required String secret,
+}) {
+  final token = secret.trim();
+  if (token.isEmpty) return null;
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || uri.host.isEmpty) return null;
+  final user = resolveGitUsername(platform: platform, input: username);
+  if (user == null || user.isEmpty) return null;
+  return GitCredential(
+    host: uri.host,
+    port: credentialPortForUri(uri),
+    username: user,
+    secret: token,
+  );
+}
+
+/// Explicit non-default port of [uri], or null for implicit defaults.
+int? credentialPortForUri(Uri uri) {
+  if (!uri.hasPort) return null;
+  final port = uri.port;
+  if ((uri.scheme == 'https' && port == 443) ||
+      (uri.scheme == 'http' && port == 80)) {
+    return null;
+  }
+  return port;
+}
+
+/// Parses a credential id back to host/port/username (no secret).
+({String host, int? port, String username})? parseCredentialId(String id) {
+  final slash = id.lastIndexOf('/');
+  if (slash <= 0 || slash == id.length - 1) return null;
+  final authority = id.substring(0, slash);
+  final username = id.substring(slash + 1);
+  final colon = authority.lastIndexOf(':');
+  if (colon > 0) {
+    final port = int.tryParse(authority.substring(colon + 1));
+    if (port == null || port <= 0) return null;
+    return (
+      host: authority.substring(0, colon),
+      port: port,
+      username: username,
+    );
+  }
+  return (host: authority, port: null, username: username);
+}
+
+/// Backend for stored credentials. Tests inject an in-memory backend.
+abstract class CredentialBackend {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class _SecureCredentialBackend implements CredentialBackend {
+  const _SecureCredentialBackend();
+
+  static const _storage = FlutterSecureStorage();
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+/// In-memory backend for tests and platforms without secure storage.
+class MemoryCredentialBackend implements CredentialBackend {
+  final Map<String, String> values = {};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
+/// Secure credential store keyed by normalized `host[:port]/username`.
+class GitCredentialStore {
+  GitCredentialStore._();
+
+  static const storageKey = 'pullread.git.credentials.v1';
+
+  static CredentialBackend _backend = const _SecureCredentialBackend();
+  static final Map<String, GitCredential> _memory = {};
+
+  @visibleForTesting
+  static void setBackendForTest(CredentialBackend? backend) {
+    _backend = backend ?? const _SecureCredentialBackend();
+    _memory.clear();
+  }
+
+  static void clearMemory() => _memory.clear();
+
+  static Future<Map<String, GitCredential>> _readSaved() async {
+    try {
+      final raw = await _backend.read(storageKey);
+      if (raw == null || raw.trim().isEmpty) return {};
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      final out = <String, GitCredential>{};
+      for (final entry in decoded.entries) {
+        final credential = GitCredential.fromJson(entry.value);
+        if (credential == null) continue;
+        out[entry.key is String ? entry.key as String : credential.id] =
+            credential;
+      }
+      return out;
+    } on Object {
+      return {};
+    }
+  }
+
+  static Future<void> _writeSaved(Map<String, GitCredential> saved) async {
+    try {
+      await _backend.write(
+        storageKey,
+        jsonEncode({
+          for (final entry in saved.entries) entry.key: entry.value.toJson(),
+        }),
+      );
+    } on Object {
+      // Secure storage unavailable: the credential stays usable in memory.
+    }
+  }
+
+  /// Stores [credential] in memory and optionally in secure storage.
+  ///
+  /// When [persist] is false any older saved secret for the same id is removed.
+  static Future<void> remember(
+    GitCredential credential, {
+    required bool persist,
+  }) async {
+    _memory[credential.id] = credential;
+    final saved = await _readSaved();
+    if (persist) {
+      saved[credential.id] = credential;
+      await _writeSaved(saved);
+    } else if (saved.remove(credential.id) != null) {
+      await _writeSaved(saved);
+    }
+  }
+
+  /// Keeps [credential] only for the current process without touching storage.
+  static void keepInMemory(GitCredential credential) {
+    _memory[credential.id] = credential;
+  }
+
+  static Future<GitCredential?> lookup(String id) async {
+    final cached = _memory[id];
+    if (cached != null) return cached;
+    final saved = await _readSaved();
+    final credential = saved[id];
+    if (credential != null) _memory[id] = credential;
+    return credential;
+  }
+
+  static Future<GitCredential?> find({
+    required String host,
+    int? port,
+    required String username,
+  }) => lookup(credentialId(host: host, port: port, username: username));
+
+  static Future<List<GitCredential>> listSaved() async {
+    final saved = await _readSaved();
+    final list = saved.values.toList()
+      ..sort((a, b) {
+        final byHost = a.normalizedHost.compareTo(b.normalizedHost);
+        if (byHost != 0) return byHost;
+        final byUser = a.username.toLowerCase().compareTo(
+          b.username.toLowerCase(),
+        );
+        if (byUser != 0) return byUser;
+        return (a.port ?? 0).compareTo(b.port ?? 0);
+      });
+    return list;
+  }
+
+  static Future<void> delete(String id) async {
+    _memory.remove(id);
+    final saved = await _readSaved();
+    if (saved.remove(id) != null) await _writeSaved(saved);
+  }
+
+  /// Looks up the credential recorded for [url] in the clone form.
+  static Future<GitCredential?> lookupForUrl({
+    required String url,
+    required GitPlatform platform,
+    String username = '',
+  }) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.host.isEmpty) return null;
+    final resolved = resolveGitUsername(platform: platform, input: username);
+    if (resolved == null) return null;
+    return find(
+      host: uri.host,
+      port: credentialPortForUri(uri),
+      username: resolved,
+    );
+  }
+}
+
+/// Removes any userinfo from a stored URL defensively.
+String sanitizeCloneUrlForStorage(String url) => stripUrlUserInfo(url);

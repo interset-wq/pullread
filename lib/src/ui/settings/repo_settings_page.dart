@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../git/git_credentials.dart';
 import '../../i18n/app_strings.dart';
 import '../../platforms/git_platform.dart';
 import '../../theme/app_prefs.dart';
@@ -25,6 +26,8 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
   late String _savedOwner;
   bool _savedFlash = false;
   Timer? _flashTimer;
+  List<GitCredential> _credentials = const [];
+  bool _credentialsLoaded = false;
 
   AppPrefs get _prefs => widget.prefs;
 
@@ -37,6 +40,64 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
     _ownerController = TextEditingController(text: _savedOwner)
       ..addListener(_onOwnerChanged);
     _ownerFocus = FocusNode()..addListener(_onOwnerFocusChanged);
+    unawaited(_loadCredentials());
+  }
+
+  Future<void> _loadCredentials() async {
+    final saved = await GitCredentialStore.listSaved();
+    if (!mounted) return;
+    setState(() {
+      _credentials = saved;
+      _credentialsLoaded = true;
+    });
+  }
+
+  Future<void> _deleteCredential(GitCredential credential) async {
+    final strings = context.s;
+    final host = credential.port == null
+        ? credential.host
+        : '${credential.host}:${credential.port}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings('settings.repo.credentials.deleteTitle')),
+        content: Text(
+          strings(
+            'settings.repo.credentials.deleteBody',
+            args: {'user': credential.username, 'host': host},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(strings('common.delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await GitCredentialStore.delete(credential.id);
+    if (!mounted) return;
+    setState(() {
+      _credentials = [
+        for (final item in _credentials)
+          if (item.id != credential.id) item,
+      ];
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          strings(
+            'settings.repo.credentials.deleted',
+            args: {'user': credential.username},
+          ),
+        ),
+      ),
+    );
   }
 
   void _onOwnerChanged() {
@@ -230,6 +291,60 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                         ),
                       )
                     : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          SettingsSection(
+            title: context.s('settings.repo.credentials.title'),
+            help: context.s('settings.repo.credentials.help'),
+            children: [
+              SettingsAnchor(
+                id: 'credentials',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!_credentialsLoaded)
+                      const SizedBox(height: 8)
+                    else if (_credentials.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                          context.s('settings.repo.credentials.empty'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else
+                      for (final credential in _credentials)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const SettingsIconTile(
+                            icon: Icons.key_outlined,
+                          ),
+                          title: Text(
+                            credential.username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            credential.port == null
+                                ? credential.host
+                                : '${credential.host}:${credential.port}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: IconButton(
+                            tooltip: context.s(
+                              'settings.repo.credentials.deleteTooltip',
+                            ),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                unawaited(_deleteCredential(credential)),
+                          ),
+                        ),
+                  ],
+                ),
               ),
             ],
           ),

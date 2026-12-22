@@ -97,23 +97,80 @@ extension _HomePageCloneDialog on _HomePageState {
   /// 选「使用默认分支」清空输入框；取消不改动。
   Future<void> _chooseRemoteBranch(
     TextEditingController urlCtrl,
-    TextEditingController branchCtrl,
-  ) async {
+    TextEditingController branchCtrl, {
+    bool isPrivate = false,
+    TextEditingController? usernameCtrl,
+    TextEditingController? tokenCtrl,
+  }) async {
     final prefs = AppPrefs.instance;
     final rawUrl = urlCtrl.text.trim();
     final url = prefs == null ? rawUrl : _resolveCloneUrl(rawUrl, prefs);
-    if (url == null || url.isEmpty || parseRepoUrl(url) == null) {
+    if (url == null ||
+        url.isEmpty ||
+        urlHasUserInfo(url) ||
+        parseRepoUrl(url) == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('请先填写有效的仓库地址')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.s('clone.invalidUrl'))));
       }
       return;
     }
-    final future = GitSyncService().listRemoteBranches(url: url);
+    GitCredential? credential;
+    if (isPrivate) {
+      final platform = guessPlatform(url);
+      final username = usernameCtrl?.text ?? '';
+      final secret = tokenCtrl?.text ?? '';
+      final entered = secret.trim();
+      if (entered.isNotEmpty) {
+        credential = buildGitCredential(
+          url: url,
+          platform: platform,
+          username: username,
+          secret: entered,
+        );
+        if (credential == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  context.s(
+                    resolveGitUsername(platform: platform, input: username) ==
+                            null
+                        ? 'clone.usernameRequired'
+                        : 'clone.tokenRequired',
+                  ),
+                ),
+              ),
+            );
+          }
+          return;
+        }
+      } else {
+        credential = await GitCredentialStore.lookupForUrl(
+          url: url,
+          platform: platform,
+          username: username,
+        );
+        if (credential == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.s('clone.tokenRequired'))),
+            );
+          }
+          return;
+        }
+      }
+    }
+    final future = GitSyncService().listRemoteBranches(
+      url: stripUrlUserInfo(url),
+      credential: credential,
+    );
+    if (!mounted) return;
     final picked = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('选择分支'),
+        title: Text(dialogContext.s('clone.branchPickerTitle')),
         content: SizedBox(
           width: double.maxFinite,
           child: FutureBuilder<List<String>>(
@@ -130,7 +187,7 @@ extension _HomePageCloneDialog on _HomePageState {
               }
               final branches = snapshot.data ?? const <String>[];
               if (branches.isEmpty) {
-                return const Text('远端没有可选分支');
+                return Text(context.s('clone.noRemoteBranches'));
               }
               return ListView(
                 shrinkWrap: true,
@@ -149,11 +206,11 @@ extension _HomePageCloneDialog on _HomePageState {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, ''),
-            child: const Text('使用默认分支'),
+            child: Text(dialogContext.s('clone.useDefaultBranch')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            child: Text(dialogContext.s('common.cancel')),
           ),
         ],
       ),
@@ -209,105 +266,216 @@ extension _HomePageCloneDialog on _HomePageState {
   Future<void> _showCloneDialog() async {
     final urlCtrl = TextEditingController();
     final branchCtrl = TextEditingController();
+    final usernameCtrl = TextEditingController();
+    final tokenCtrl = TextEditingController();
     final prefs = AppPrefs.instance;
     unawaited(_prefillFromClipboard(urlCtrl));
+    var isPrivate = false;
+    var rememberCredential = true;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('添加仓库'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: urlCtrl,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: '仓库地址',
-                hintText: 'notes · owner/notes · https://…',
-                helperText: prefs == null
-                    ? null
-                    : '仅输仓库名时按 ${prefs.platform.displayName} / '
-                          '${prefs.defaultOwner.isEmpty ? '<默认用户名>' : prefs.defaultOwner} 拼接'
-                          '（可在设置中修改）',
-                border: const OutlineInputBorder(),
+      builder: (dialogContext) {
+        final strings = dialogContext.s;
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(strings('clone.title')),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: urlCtrl,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      labelText: strings('clone.urlLabel'),
+                      hintText: 'notes · owner/notes · https://…',
+                      helperText: prefs == null
+                          ? null
+                          : strings(
+                              'clone.urlHelper',
+                              args: {
+                                'platform': prefs.platform.displayName,
+                                'owner': prefs.defaultOwner.isEmpty
+                                    ? strings('clone.defaultOwnerPlaceholder')
+                                    : prefs.defaultOwner,
+                              },
+                            ),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('clone-branch-field'),
+                    controller: branchCtrl,
+                    decoration: InputDecoration(
+                      labelText: strings('clone.branchLabel'),
+                      hintText: strings('clone.branchHint'),
+                      suffixIcon: IconButton(
+                        tooltip: strings('clone.chooseBranchTooltip'),
+                        icon: const Icon(Icons.alt_route),
+                        onPressed: () => _chooseRemoteBranch(
+                          urlCtrl,
+                          branchCtrl,
+                          isPrivate: isPrivate,
+                          usernameCtrl: usernameCtrl,
+                          tokenCtrl: tokenCtrl,
+                        ),
+                      ),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    key: const ValueKey('clone-private-toggle'),
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.lock_outline),
+                    title: Text(strings('clone.privateToggle')),
+                    subtitle: Text(strings('clone.privateHint')),
+                    value: isPrivate,
+                    onChanged: (v) => setDialogState(() => isPrivate = v),
+                  ),
+                  if (isPrivate) ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const ValueKey('clone-username-field'),
+                      controller: usernameCtrl,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: strings('clone.username'),
+                        helperText: strings('clone.usernameHint'),
+                        helperMaxLines: 3,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('clone-token-field'),
+                      controller: tokenCtrl,
+                      obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: strings('clone.token'),
+                        helperText: strings('clone.tokenHelp'),
+                        helperMaxLines: 3,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    SwitchListTile(
+                      key: const ValueKey('clone-remember-toggle'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(strings('clone.remember')),
+                      subtitle: Text(strings('clone.rememberHelp')),
+                      value: rememberCredential,
+                      onChanged: (v) =>
+                          setDialogState(() => rememberCredential = v),
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('clone-branch-field'),
-              controller: branchCtrl,
-              decoration: InputDecoration(
-                labelText: '分支（可选）',
-                hintText: '留空使用远端默认分支',
-                suffixIcon: IconButton(
-                  tooltip: '选择远端分支',
-                  icon: const Icon(Icons.alt_route),
-                  onPressed: () => _chooseRemoteBranch(urlCtrl, branchCtrl),
-                ),
-                border: const OutlineInputBorder(),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(strings('common.cancel')),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(strings('clone.button')),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('克隆'),
-          ),
-        ],
-      ),
+        );
+      },
     );
+    final rawUrlInput = urlCtrl.text;
+    final branchInput = branchCtrl.text.trim();
+    final usernameInput = usernameCtrl.text;
+    final tokenInput = tokenCtrl.text;
+    final privateRequested = isPrivate;
+    final remember = rememberCredential;
     if (ok != true) return;
     if (!mounted) return;
+    final strings = context.s;
 
     final url = prefs == null
-        ? urlCtrl.text.trim()
-        : _resolveCloneUrl(urlCtrl.text, prefs);
+        ? rawUrlInput.trim()
+        : _resolveCloneUrl(rawUrlInput, prefs);
     if (url == null || url.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(strings('clone.unresolvedUrl'))));
+      return;
+    }
+    if (urlHasUserInfo(url)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            '无法解析地址：可输入完整 URL、用户名/仓库名，'
-            '或在设置中先填写默认用户名',
-          ),
-        ),
+        SnackBar(content: Text(strings('clone.urlCredentialsForbidden'))),
       );
       return;
     }
     final parsed = parseRepoUrl(url);
     if (parsed == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            '无法识别仓库地址：仓库名不能为空、不能以点开头，'
-            '也不能包含路径分隔符等非法字符',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(strings('clone.invalidRepoUrl'))));
       return;
     }
-    final branchInput = branchCtrl.text.trim();
     if (branchInput.isNotEmpty &&
         !GitSyncService.isSafeBranchName(branchInput)) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('分支名不合法：不能包含空格、.. 或路径特殊字符')));
+      ).showSnackBar(SnackBar(content: Text(strings('clone.invalidBranch'))));
       return;
     }
+    final platform = guessPlatform(url);
+    GitCredential? credential;
+    if (privateRequested) {
+      final enteredToken = tokenInput.trim();
+      if (enteredToken.isNotEmpty) {
+        credential = buildGitCredential(
+          url: url,
+          platform: platform,
+          username: usernameInput,
+          secret: enteredToken,
+        );
+        if (credential == null) {
+          final key =
+              resolveGitUsername(platform: platform, input: usernameInput) ==
+                  null
+              ? 'clone.usernameRequired'
+              : 'clone.tokenRequired';
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(strings(key))));
+          return;
+        }
+      } else {
+        credential = await GitCredentialStore.lookupForUrl(
+          url: url,
+          platform: platform,
+          username: usernameInput,
+        );
+        if (credential == null) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.s('clone.tokenRequired'))),
+          );
+          return;
+        }
+      }
+    }
+    if (!mounted) return;
     final info = RepoInfo(
-      platform: guessPlatform(url),
+      platform: platform,
       owner: parsed.owner,
       name: parsed.name,
       cloneUrl: url,
+      isPrivate: credential != null,
     );
     final cloneTasks = CloneTaskController.instance;
     if (cloneTasks.isCloning) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')));
+          .showSnackBar(SnackBar(content: Text(context.s('clone.busy'))));
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
@@ -320,7 +488,7 @@ extension _HomePageCloneDialog on _HomePageState {
     // 与首页顶部横幅，用户可继续浏览、阅读或离开应用。
     messenger.showSnackBar(
       SnackBar(
-        content: Text('已开始后台克隆「${info.name}」，进度显示在通知栏'),
+        content: Text(strings('clone.started', args: {'name': info.name})),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -329,6 +497,7 @@ extension _HomePageCloneDialog on _HomePageState {
       await _sync.clone(
         repo: info,
         parentDir: root,
+        credential: credential,
         onProgress: task.updateProgress,
         cancelToken: cancelToken,
       );
@@ -358,7 +527,15 @@ extension _HomePageCloneDialog on _HomePageState {
           );
         }
       }
-      RepoMeta.writeClone(clonePath, url: url, branch: branch);
+      if (credential != null) {
+        await GitCredentialStore.remember(credential, persist: remember);
+      }
+      RepoMeta.writeClone(
+        clonePath,
+        url: url,
+        branch: branch,
+        credentialId: credential?.id,
+      );
       await BookIndex.refresh(clonePath);
       await _loadRepos();
       await task.finish(kind: CloneFinishKind.success);
@@ -366,8 +543,14 @@ extension _HomePageCloneDialog on _HomePageState {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              '已克隆，但切换到分支“$branchInput”失败：$switchError'
-              '（当前为 ${branch ?? '默认分支'}）',
+              strings(
+                'clone.branchSwitchFailed',
+                args: {
+                  'branch': branchInput,
+                  'error': switchError,
+                  'current': branch ?? 'default',
+                },
+              ),
             ),
             duration: const Duration(seconds: 4),
           ),
@@ -375,7 +558,7 @@ extension _HomePageCloneDialog on _HomePageState {
       } else if (mounted) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text('已克隆「${info.name}」'),
+            content: Text(strings('clone.success', args: {'name': info.name})),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -384,13 +567,13 @@ extension _HomePageCloneDialog on _HomePageState {
       AppLog.instance.warn('clone', '克隆超时: ${info.name}', details: '$e\n$st');
       await task.finish(
         kind: CloneFinishKind.failed,
-        message: '克隆超时：请检查手机网络后重试',
+        message: strings('clone.timeout'),
       );
       if (mounted) {
         messenger.showSnackBar(
-          const SnackBar(
-            content: Text('克隆超时：请检查手机网络（Wi-Fi DNS / 移动数据）后重试'),
-            duration: Duration(seconds: 6),
+          SnackBar(
+            content: Text(strings('clone.timeout')),
+            duration: const Duration(seconds: 6),
           ),
         );
       }
@@ -413,7 +596,11 @@ extension _HomePageCloneDialog on _HomePageState {
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
-            content: Text(cancelled ? '已取消克隆' : '克隆失败: $e'),
+            content: Text(
+              cancelled
+                  ? strings('clone.cancelled')
+                  : strings('clone.failed', args: {'message': e.message}),
+            ),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -439,10 +626,17 @@ extension _HomePageCloneDialog on _HomePageState {
       );
       await task.finish(kind: CloneFinishKind.failed, message: '$e');
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('克隆失败: $e')));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings('clone.failed', args: {'message': e})),
+          ),
+        );
       }
     } finally {
-      await task.finish(kind: CloneFinishKind.failed, message: '克隆失败');
+      await task.finish(
+        kind: CloneFinishKind.failed,
+        message: strings('clone.failed', args: {'message': ''}),
+      );
     }
   }
 }

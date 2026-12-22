@@ -12,6 +12,8 @@ import '../books/book_outline.dart';
 import '../books/book_shelf.dart';
 import '../books/user_books.dart';
 import '../diagnostics/app_log.dart';
+import '../git/git_credentials.dart';
+import '../git/repo_auth.dart';
 import '../git/repo_capabilities.dart';
 import '../git/repo_meta.dart';
 import '../git/sync_service.dart';
@@ -24,6 +26,7 @@ import '../notes/note_index.dart';
 import '../notes/note_scanner.dart';
 import '../platforms/git_platform.dart';
 import '../platforms/repo_info.dart';
+import '../platforms/repo_url.dart';
 import '../search/repo_search.dart';
 import '../search/text_search.dart';
 import '../theme/app_prefs.dart';
@@ -548,13 +551,17 @@ class _RepoPageState extends State<RepoPage> {
   Future<void> _checkUpdates() async {
     if (!mounted) return;
     final RemoteStatus status;
+    final credential = await credentialForRepo(widget.repoDir.path);
     try {
       status = await runWithPullProgress<RemoteStatus>(
         context,
         title: '正在检查远端更新',
         action: (onProgress) async {
           onProgress('正在连接远端并获取引用…', null);
-          return GitSyncService().checkRemote(repoDir: widget.repoDir);
+          return GitSyncService().checkRemote(
+            repoDir: widget.repoDir,
+            credential: credential,
+          );
         },
       );
     } on SyncException catch (e) {

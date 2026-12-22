@@ -45,6 +45,20 @@ RepoUrlParts? parseRepoUrl(String url) {
   return (owner: owner, name: name);
 }
 
+/// Whether [url] embeds a username/password (`user:token@host`).
+bool urlHasUserInfo(String url) {
+  final uri = Uri.tryParse(url.trim());
+  return uri != null && uri.userInfo.isNotEmpty;
+}
+
+/// Removes username/password from [url] so it can be stored safely.
+String stripUrlUserInfo(String url) {
+  final trimmed = url.trim();
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null || uri.userInfo.isEmpty) return trimmed;
+  return uri.replace(userInfo: '').toString();
+}
+
 final RegExp _invalidFileNameChars = RegExp(r'[\\/:*?"<>|\x00-\x1F]');
 final RegExp _windowsReservedNames = RegExp(
   r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$',
