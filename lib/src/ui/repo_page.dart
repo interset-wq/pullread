@@ -552,6 +552,7 @@ class _RepoPageState extends State<RepoPage> {
     if (!mounted) return;
     final RemoteStatus status;
     final credential = await credentialForRepo(widget.repoDir.path);
+    if (!mounted) return;
     try {
       status = await runWithPullProgress<RemoteStatus>(
         context,

@@ -338,6 +338,7 @@ extension _RepoPageGitOps on _RepoPageState {
       return;
     }
     final credential = await credentialForRepo(widget.repoDir.path);
+    if (!mounted) return;
     try {
       final outcome = await runWithPullProgress<PullOutcome>(
         context,
@@ -460,6 +461,7 @@ extension _RepoPageGitOps on _RepoPageState {
         return;
       }
     }
+    if (!mounted) return;
     final cloneTasks = CloneTaskController.instance;
     if (cloneTasks.isCloning) {
       ScaffoldMessenger.of(context)
