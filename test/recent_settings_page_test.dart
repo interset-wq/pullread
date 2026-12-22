@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:pullread/src/ui/settings/recent_settings_page.dart';
 import 'package:pullread/src/ui/settings/settings_page.dart';
@@ -115,8 +116,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: RecentSettingsPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('最近阅读'), findsOneWidget);
-    expect(find.text('显示'), findsNothing);
+    expect(find.text('Recent Reading'), findsOneWidget);
+    expect(find.text('Show'), findsNothing);
     expect(find.byType(Slider), findsNothing);
     expect(find.text('最近阅读条数'), findsNothing);
     // 最新的是已删除的 missing.md（被过滤），其余按时间倒序全部展示。
@@ -125,7 +126,7 @@ void main() {
     expect(find.text('01-笔记1.md'), findsOneWidget);
     expect(find.text('local-note.md'), findsOneWidget);
     expect(find.text('03-笔记3.md'), findsOneWidget);
-    expect(find.textContaining('本地 · 本地笔记'), findsOneWidget);
+    expect(find.textContaining('Local · 本地笔记'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('07-笔记7.md'), 200);
     expect(find.text('07-笔记7.md'), findsOneWidget);
   });
@@ -179,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsNothing);
     expect(find.text('02-笔记2.md'), findsOneWidget);
-    expect(find.textContaining('本地 · 本地笔记'), findsOneWidget);
+    expect(find.textContaining('Local · 本地笔记'), findsOneWidget);
   });
 
   testWidgets('没有阅读记录时显示空状态', (tester) async {
@@ -195,6 +196,20 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: RecentSettingsPage()));
     await tester.pumpAndSettle();
     expect(find.byType(Slider), findsNothing);
-    expect(find.text('还没有阅读记录'), findsOneWidget);
+    expect(find.text('No reading history yet'), findsOneWidget);
+  });
+
+  testWidgets('recent reading page follows the Chinese locale', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: RecentSettingsPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('最近阅读'), findsOneWidget);
+    expect(find.textContaining('本地 · 本地笔记'), findsOneWidget);
   });
 }

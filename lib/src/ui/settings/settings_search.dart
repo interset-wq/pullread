@@ -13,231 +13,296 @@ import 'repo_settings_page.dart';
 enum SettingsTarget { reading, recents, appearance, repo, fileDisplay, data }
 
 /// 一条可被搜索的设置项。`anchor` 与子页里的 [SettingsAnchor.id] 对应。
+///
+/// `titleKey` / `sectionKey` 指向 `AppStrings` 中的英文与中文文案；
+/// 搜索索引同时包含两种语言的文案与别名，因此中英文查询都能命中。
 class SettingsEntry {
   const SettingsEntry({
-    required this.title,
-    required this.section,
+    required this.titleKey,
+    required this.sectionKey,
     required this.target,
     required this.anchor,
     required this.icon,
-    this.titleKey,
-    this.sectionKey,
     this.aliases = const [],
   });
 
-  final String title;
-  final String section;
+  final String titleKey;
+  final String sectionKey;
   final SettingsTarget target;
   final String anchor;
   final IconData icon;
 
-  /// Optional AppStrings keys for entries added after the localization layer.
-  final String? titleKey;
-  final String? sectionKey;
-
   /// 别名覆盖口语、英文和常见同义词，例如「行距 / 行高 / 紧凑」。
   final List<String> aliases;
 
-  String displayTitle(AppStrings strings) =>
-      titleKey == null ? title : strings.get(titleKey!);
-
-  String displaySection(AppStrings strings) =>
-      sectionKey == null ? section : strings.get(sectionKey!);
-
-  String get pageTitle => switch (target) {
-    SettingsTarget.reading => '阅读与显示',
-    SettingsTarget.recents => '最近阅读',
-    SettingsTarget.appearance => '外观与图标',
-    SettingsTarget.repo => '仓库与同步',
-    SettingsTarget.fileDisplay => '文件显示',
-    SettingsTarget.data => '存储与数据',
+  String get pageTitleKey => switch (target) {
+    SettingsTarget.reading => 'settings.readingDisplay.title',
+    SettingsTarget.recents => 'settings.recent.title',
+    SettingsTarget.appearance => 'settings.appearance.title',
+    SettingsTarget.repo => 'settings.repo.title',
+    SettingsTarget.fileDisplay => 'settings.fileDisplay.title',
+    SettingsTarget.data => 'settings.data.title',
   };
 
-  String get breadcrumb => '$pageTitle · $section';
+  String displayTitle(AppStrings strings) => strings.get(titleKey);
+
+  String displaySection(AppStrings strings) => strings.get(sectionKey);
+
+  String pageTitle(AppStrings strings) => strings.get(pageTitleKey);
 
   String breadcrumbFor(AppStrings strings) =>
-      '$pageTitle · ${displaySection(strings)}';
+      '${pageTitle(strings)} · ${displaySection(strings)}';
 
   Iterable<String> get searchable sync* {
-    yield title;
-    yield section;
-    yield pageTitle;
+    for (final strings in const [AppStrings.en, AppStrings.zh]) {
+      yield strings.get(titleKey);
+      yield strings.get(sectionKey);
+      yield strings.get(pageTitleKey);
+    }
     yield* aliases;
   }
 }
 
 const List<SettingsEntry> kSettingsEntries = [
   SettingsEntry(
-    title: '阅读字号',
-    section: '排版',
+    titleKey: 'settings.search.entry.readingFontSize',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'readingFontSize',
     icon: Icons.text_fields_outlined,
-    aliases: ['字号', '字体大小', '文字大小', '大字', '小字', 'font'],
+    aliases: [
+      '字号',
+      '字体大小',
+      '文字大小',
+      '大字',
+      '小字',
+      'font',
+      'font size',
+      'text size',
+    ],
   ),
   SettingsEntry(
-    title: '正文行距',
-    section: '排版',
+    titleKey: 'settings.search.entry.lineHeight',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'lineHeight',
     icon: Icons.format_line_spacing_outlined,
-    aliases: ['行距', '行高', '间距', '紧凑', '宽松', '排版'],
+    aliases: [
+      '行距',
+      '行高',
+      '间距',
+      '紧凑',
+      '宽松',
+      '排版',
+      'line height',
+      'spacing',
+      'leading',
+    ],
   ),
   SettingsEntry(
-    title: '页边距',
-    section: '排版',
+    titleKey: 'settings.search.entry.pageMargin',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'pageMargin',
     icon: Icons.padding_outlined,
-    aliases: ['边距', '留白', '宽度', '排版'],
+    aliases: ['边距', '留白', '宽度', '排版', 'margin', 'padding'],
   ),
   SettingsEntry(
-    title: '正文字体',
-    section: '排版',
+    titleKey: 'settings.search.entry.bodyFont',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'bodyFont',
     icon: Icons.font_download_outlined,
-    aliases: ['字体', '衬线', '无衬线', 'serif', 'sans', 'font'],
+    aliases: ['字体', '衬线', '无衬线', 'serif', 'sans', 'font', 'typeface'],
   ),
   SettingsEntry(
-    title: '正文对齐',
-    section: '排版',
+    titleKey: 'settings.search.entry.readerTextAlign',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'readerTextAlign',
     icon: Icons.format_align_left_outlined,
-    aliases: ['对齐', '两端对齐', '左对齐', 'justify', 'align'],
+    aliases: ['对齐', '两端对齐', '左对齐', 'justify', 'align', 'alignment'],
   ),
   SettingsEntry(
-    title: '段落间距',
-    section: '排版',
+    titleKey: 'settings.search.entry.paragraphSpacing',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'paragraphSpacing',
     icon: Icons.format_line_spacing_outlined,
-    aliases: ['段距', '段落', '间距', 'paragraph'],
+    aliases: ['段距', '段落', '间距', 'paragraph', 'spacing'],
   ),
   SettingsEntry(
-    title: '首行缩进',
-    section: '排版',
+    titleKey: 'settings.search.entry.paragraphIndent',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'paragraphIndent',
     icon: Icons.format_indent_increase_outlined,
     aliases: ['缩进', '首行', 'indent'],
   ),
   SettingsEntry(
-    title: '字号额外缩放',
-    section: '排版',
+    titleKey: 'settings.search.entry.textScaleMultiplier',
+    sectionKey: 'settings.search.section.typography',
     target: SettingsTarget.reading,
     anchor: 'textScaleMultiplier',
     icon: Icons.zoom_in_outlined,
-    aliases: ['动态字体', '系统字体', '缩放', '大字', 'scale'],
+    aliases: [
+      '动态字体',
+      '系统字体',
+      '缩放',
+      '大字',
+      'scale',
+      'dynamic type',
+      'text scaling',
+    ],
   ),
   SettingsEntry(
-    title: '正文渲染引擎',
-    section: '渲染引擎',
+    titleKey: 'settings.search.entry.readerEngine',
+    sectionKey: 'settings.search.section.rendering',
     target: SettingsTarget.reading,
     anchor: 'readerEngine',
     icon: Icons.web_outlined,
-    aliases: ['渲染', '网页渲染', 'webview', '原生渲染', '引擎', 'html'],
+    aliases: [
+      '渲染',
+      '网页渲染',
+      'webview',
+      '原生渲染',
+      '引擎',
+      'html',
+      'render',
+      'rendering',
+      'engine',
+      'native',
+    ],
   ),
   SettingsEntry(
-    title: '屏幕常亮',
-    section: '阅读行为',
+    titleKey: 'settings.search.entry.keepScreenOn',
+    sectionKey: 'settings.search.section.readingBehavior',
     target: SettingsTarget.reading,
     anchor: 'keepScreenOn',
     icon: Icons.brightness_high_outlined,
-    aliases: ['常亮', '熄屏', '唤醒', '屏幕'],
+    aliases: ['常亮', '熄屏', '唤醒', '屏幕', 'screen', 'awake', 'wake', 'keep on'],
   ),
   SettingsEntry(
-    title: '手势翻页',
-    section: '阅读行为',
+    titleKey: 'settings.search.entry.swipePaging',
+    sectionKey: 'settings.search.section.readingBehavior',
     target: SettingsTarget.reading,
     anchor: 'swipePaging',
     icon: Icons.swipe_outlined,
-    aliases: ['滑动', '翻页', '手势', '左右滑'],
+    aliases: ['滑动', '翻页', '手势', '左右滑', 'swipe', 'page turn', 'paging'],
   ),
   SettingsEntry(
-    title: '表格不换行',
-    section: '阅读行为',
+    titleKey: 'settings.search.entry.wideTable',
+    sectionKey: 'settings.search.section.readingBehavior',
     target: SettingsTarget.reading,
     anchor: 'wideTable',
     icon: Icons.table_chart_outlined,
-    aliases: ['表格', '宽表', '横向滚动', '换行'],
+    aliases: ['表格', '宽表', '横向滚动', '换行', 'table', 'wide', 'scroll', 'wrap'],
   ),
   SettingsEntry(
-    title: '折叠块默认展开',
-    section: '阅读行为',
+    titleKey: 'settings.search.entry.detailsExpanded',
+    sectionKey: 'settings.search.section.readingBehavior',
     target: SettingsTarget.reading,
     anchor: 'detailsExpanded',
     icon: Icons.expand_more,
-    aliases: ['折叠', '展开', 'details', '摘要'],
+    aliases: ['折叠', '展开', 'details', '摘要', 'expand', 'collapse'],
   ),
   SettingsEntry(
-    title: 'Obsidian 兼容',
-    section: '阅读行为',
+    titleKey: 'settings.search.entry.obsidianCompat',
+    sectionKey: 'settings.search.section.readingBehavior',
     target: SettingsTarget.reading,
     anchor: 'obsidianCompat',
     icon: Icons.link_outlined,
-    aliases: ['obsidian', '双链', 'wikilink', '嵌入', '行内标签', 'inline tag'],
+    aliases: [
+      'obsidian',
+      '双链',
+      'wikilink',
+      '嵌入',
+      '行内标签',
+      'inline tag',
+      'embed',
+      'backlink',
+    ],
   ),
   SettingsEntry(
-    title: '代码字体',
-    section: '代码块',
+    titleKey: 'settings.search.entry.codeFont',
+    sectionKey: 'settings.search.section.codeBlocks',
     target: SettingsTarget.reading,
     anchor: 'codeFont',
     icon: Icons.font_download_outlined,
-    aliases: ['字体', '等宽', 'mono', 'jetbrains', '代码'],
+    aliases: ['字体', '等宽', 'mono', 'jetbrains', '代码', 'code', 'font'],
   ),
   SettingsEntry(
-    title: '代码行号',
-    section: '代码块',
+    titleKey: 'settings.search.entry.codeLineNumbers',
+    sectionKey: 'settings.search.section.codeBlocks',
     target: SettingsTarget.reading,
     anchor: 'codeLineNumbers',
     icon: Icons.format_list_numbered,
-    aliases: ['行号', '代码', '编号'],
+    aliases: ['行号', '代码', '编号', 'line numbers', 'line number', 'code'],
   ),
   SettingsEntry(
-    title: '长代码块折叠',
-    section: '代码块',
+    titleKey: 'settings.search.entry.codeFold',
+    sectionKey: 'settings.search.section.codeBlocks',
     target: SettingsTarget.reading,
     anchor: 'codeFold',
     icon: Icons.unfold_less,
-    aliases: ['折叠', '代码', '收起'],
+    aliases: ['折叠', '代码', '收起', 'fold', 'collapse', 'code'],
   ),
   SettingsEntry(
-    title: '代码折叠阈值',
-    section: '代码块',
+    titleKey: 'settings.search.entry.codeFoldThreshold',
+    sectionKey: 'settings.search.section.codeBlocks',
     target: SettingsTarget.reading,
     anchor: 'codeFoldThreshold',
     icon: Icons.straighten,
-    aliases: ['阈值', '行数', '折叠', '代码'],
+    aliases: ['阈值', '行数', '折叠', '代码', 'threshold', 'lines', 'fold'],
   ),
   SettingsEntry(
-    title: '最近阅读',
-    section: '最近打开',
+    titleKey: 'settings.search.entry.recentsList',
+    sectionKey: 'settings.search.section.recents',
     target: SettingsTarget.recents,
     anchor: 'recentsList',
     icon: Icons.history,
-    aliases: ['最近阅读', '最近', '历史', '记录', '最近打开', '文章'],
+    aliases: [
+      '最近阅读',
+      '最近',
+      '历史',
+      '记录',
+      '最近打开',
+      '文章',
+      'recent',
+      'history',
+      'recently opened',
+    ],
   ),
   SettingsEntry(
-    title: '主题',
-    section: '主题',
+    titleKey: 'settings.search.entry.theme',
+    sectionKey: 'settings.search.section.theme',
     target: SettingsTarget.appearance,
     anchor: 'theme',
     icon: Icons.palette_outlined,
-    aliases: ['深色', '浅色', '夜间', '暗色', '跟随系统', '外观'],
+    aliases: [
+      '深色',
+      '浅色',
+      '夜间',
+      '暗色',
+      '跟随系统',
+      '外观',
+      'dark',
+      'light',
+      'system',
+      'appearance',
+    ],
   ),
   SettingsEntry(
-    title: '桌面图标',
-    section: '桌面图标',
+    titleKey: 'settings.search.entry.appIcon',
+    sectionKey: 'settings.search.section.appIcon',
     target: SettingsTarget.appearance,
     anchor: 'appIcon',
     icon: Icons.apps,
-    aliases: ['图标', '启动图标', 'launcher'],
+    aliases: ['图标', '启动图标', 'launcher', 'icon'],
   ),
   SettingsEntry(
-    title: '点击反馈',
-    section: '交互',
+    titleKey: 'settings.search.entry.tapFeedback',
+    sectionKey: 'settings.search.section.interaction',
     target: SettingsTarget.appearance,
     anchor: 'tapFeedback',
     icon: Icons.vibration_outlined,
@@ -253,36 +318,56 @@ const List<SettingsEntry> kSettingsEntries = [
       '提示音',
       'haptic',
       'vibrate',
+      'vibration',
       'sound',
+      'feedback',
     ],
   ),
   SettingsEntry(
-    title: '默认平台',
-    section: '默认平台',
+    titleKey: 'settings.search.entry.platform',
+    sectionKey: 'settings.search.section.platform',
     target: SettingsTarget.repo,
     anchor: 'platform',
     icon: Icons.hub_outlined,
-    aliases: ['github', 'gitee', 'gitcode', 'gitlab', '平台', '地址'],
+    aliases: [
+      'github',
+      'gitee',
+      'gitcode',
+      'gitlab',
+      '平台',
+      '地址',
+      'platform',
+      'default',
+    ],
   ),
   SettingsEntry(
-    title: '默认用户名',
-    section: '默认用户名',
+    titleKey: 'settings.search.entry.owner',
+    sectionKey: 'settings.search.section.owner',
     target: SettingsTarget.repo,
     anchor: 'owner',
     icon: Icons.person_outline,
-    aliases: ['用户名', 'owner', '作者', '短地址'],
+    aliases: ['用户名', 'owner', '作者', '短地址', 'username', 'short url'],
   ),
   SettingsEntry(
-    title: '自动拉取同步',
-    section: '同步与浏览',
+    titleKey: 'settings.search.entry.silentPull',
+    sectionKey: 'settings.repo.syncSection',
     target: SettingsTarget.repo,
     anchor: 'silentPull',
     icon: Icons.sync_outlined,
-    aliases: ['自动', '同步', '拉取', '更新', '启动'],
+    aliases: [
+      '自动',
+      '同步',
+      '拉取',
+      '更新',
+      '启动',
+      'auto',
+      'sync',
+      'pull',
+      'update',
+      'startup',
+    ],
   ),
   SettingsEntry(
-    title: '已保存的凭据',
-    section: '同步与浏览',
     titleKey: 'settings.repo.credentials.title',
     sectionKey: 'settings.repo.syncSection',
     target: SettingsTarget.repo,
@@ -302,8 +387,6 @@ const List<SettingsEntry> kSettingsEntries = [
     ],
   ),
   SettingsEntry(
-    title: '仓库页书籍区',
-    section: '同步与浏览',
     titleKey: 'settings.repo.showBooks.title',
     sectionKey: 'settings.repo.syncSection',
     target: SettingsTarget.repo,
@@ -324,100 +407,131 @@ const List<SettingsEntry> kSettingsEntries = [
     ],
   ),
   SettingsEntry(
-    title: '目录树模式',
-    section: '同步与浏览',
+    titleKey: 'settings.search.entry.treeMode',
+    sectionKey: 'settings.repo.syncSection',
     target: SettingsTarget.repo,
     anchor: 'treeMode',
     icon: Icons.account_tree_outlined,
-    aliases: ['目录', '树', '展开', '浏览'],
+    aliases: ['目录', '树', '展开', '浏览', 'tree', 'folder', 'expand', 'browse'],
   ),
   SettingsEntry(
-    title: '隐藏默认忽略项',
-    section: '隐藏项',
+    titleKey: 'settings.search.entry.ignoreDefaults',
+    sectionKey: 'settings.search.section.hiddenItems',
     target: SettingsTarget.fileDisplay,
     anchor: 'ignoreDefaults',
     icon: Icons.visibility_off_outlined,
-    aliases: ['隐藏', '点文件', '默认忽略', '显示'],
+    aliases: ['隐藏', '点文件', '默认忽略', '显示', 'hidden', 'dotfile', 'ignore'],
   ),
   SettingsEntry(
-    title: '自定义隐藏规则',
-    section: '隐藏项',
+    titleKey: 'settings.search.entry.ignoreRules',
+    sectionKey: 'settings.search.section.hiddenItems',
     target: SettingsTarget.fileDisplay,
     anchor: 'ignoreRules',
     icon: Icons.rule_outlined,
-    aliases: ['忽略', '规则', 'dist', 'build', '隐藏'],
+    aliases: ['忽略', '规则', 'dist', 'build', '隐藏', 'ignore', 'rule'],
   ),
   SettingsEntry(
-    title: '存储占用',
-    section: '存储',
+    titleKey: 'settings.search.entry.storage',
+    sectionKey: 'settings.search.section.storage',
     target: SettingsTarget.data,
     anchor: 'storage',
     icon: Icons.storage_outlined,
-    aliases: ['缓存', '空间', '大小', '清理', '图片缓存'],
+    aliases: [
+      '缓存',
+      '空间',
+      '大小',
+      '清理',
+      '图片缓存',
+      'cache',
+      'space',
+      'size',
+      'clean',
+    ],
   ),
   SettingsEntry(
-    title: '未写回的修改',
-    section: '存储',
+    titleKey: 'settings.search.entry.pending',
+    sectionKey: 'settings.search.section.storage',
     target: SettingsTarget.data,
     anchor: 'pending',
     icon: Icons.cloud_done_outlined,
-    aliases: ['写回', '待写回', '冲突', 'pending', '本地文件夹'],
+    aliases: ['写回', '待写回', '冲突', 'pending', '本地文件夹', 'write back', 'conflict'],
   ),
   SettingsEntry(
-    title: '诊断日志',
-    section: '存储',
+    titleKey: 'settings.search.entry.diagnostics',
+    sectionKey: 'settings.search.section.storage',
     target: SettingsTarget.data,
     anchor: 'diagnostics',
     icon: Icons.bug_report_outlined,
     aliases: ['日志', '诊断', '排查', '错误', 'bug', 'log', 'diagnostics'],
   ),
   SettingsEntry(
-    title: '导出备份',
-    section: '备份与恢复',
+    titleKey: 'settings.search.entry.exportBackup',
+    sectionKey: 'settings.search.section.backup',
     target: SettingsTarget.data,
     anchor: 'exportBackup',
     icon: Icons.upload_file_outlined,
-    aliases: ['备份', '导出', 'meta', '进度', '书签', '批注', '收藏', 'backup', 'zip'],
+    aliases: [
+      '备份',
+      '导出',
+      'meta',
+      '进度',
+      '书签',
+      '批注',
+      '收藏',
+      'backup',
+      'export',
+      'zip',
+    ],
   ),
   SettingsEntry(
-    title: '导入备份',
-    section: '备份与恢复',
+    titleKey: 'settings.search.entry.importBackup',
+    sectionKey: 'settings.search.section.backup',
     target: SettingsTarget.data,
     anchor: 'importBackup',
     icon: Icons.download_outlined,
-    aliases: ['备份', '恢复', '导入', '还原', 'meta', 'backup', 'restore', 'zip'],
+    aliases: [
+      '备份',
+      '恢复',
+      '导入',
+      '还原',
+      'meta',
+      'backup',
+      'restore',
+      'import',
+      'zip',
+    ],
   ),
   SettingsEntry(
-    title: '每周自动备份',
-    section: '备份与恢复',
+    titleKey: 'settings.search.entry.autoBackup',
+    sectionKey: 'settings.search.section.backup',
     target: SettingsTarget.data,
     anchor: 'autoBackup',
     icon: Icons.backup_outlined,
-    aliases: ['备份', '自动', '每周', '本地', 'backup', 'auto'],
+    aliases: ['备份', '自动', '每周', '本地', 'backup', 'auto', 'weekly'],
   ),
   SettingsEntry(
-    title: '清空搜索历史',
-    section: '存储',
+    titleKey: 'settings.search.entry.clearSearchHistory',
+    sectionKey: 'settings.search.section.storage',
     target: SettingsTarget.data,
     anchor: 'clearSearchHistory',
     icon: Icons.search_off_outlined,
-    aliases: ['搜索', '历史', '清空'],
+    aliases: ['搜索', '历史', '清空', 'search', 'history'],
   ),
   SettingsEntry(
-    title: '清空阅读历史',
-    section: '危险操作',
+    titleKey: 'settings.search.entry.clearRecents',
+    sectionKey: 'settings.search.section.danger',
     target: SettingsTarget.data,
     anchor: 'clearRecents',
     icon: Icons.history_toggle_off,
-    aliases: ['阅读', '历史', '清空', '最近'],
+    aliases: ['阅读', '历史', '清空', '最近', 'reading', 'history'],
   ),
   SettingsEntry(
-    title: '清空收藏',
-    section: '危险操作',
+    titleKey: 'settings.search.entry.clearStars',
+    sectionKey: 'settings.search.section.danger',
     target: SettingsTarget.data,
     anchor: 'clearStars',
     icon: Icons.star_outline,
-    aliases: ['收藏', '星标', '清空'],
+    aliases: ['收藏', '星标', '清空', 'favorite', 'favorites', 'star'],
   ),
 ];
 
@@ -498,8 +612,8 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
           focusNode: _focus,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            hintText: '搜索设置，例如 行距、缓存、忽略',
+          decoration: InputDecoration(
+            hintText: strings.get('settings.search.hint'),
             border: InputBorder.none,
           ),
           onChanged: (value) => setState(() => _query = value),
@@ -507,7 +621,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
         actions: [
           if (_query.isNotEmpty)
             IconButton(
-              tooltip: '清除',
+              tooltip: strings.get('settings.search.clear'),
               icon: const Icon(Icons.close),
               onPressed: () {
                 _controller.clear();
@@ -519,7 +633,6 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
       ),
       body: _query.trim().isEmpty
           ? _Hint(
-              theme: theme,
               onSelected: (word) {
                 _controller.text = word;
                 setState(() => _query = word);
@@ -529,7 +642,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
           : results.isEmpty
           ? Center(
               child: Text(
-                '没有匹配的设置',
+                strings.get('settings.search.empty'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -563,18 +676,26 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint({required this.theme, required this.onSelected});
+  const _Hint({required this.onSelected});
 
-  final ThemeData theme;
   final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const exampleKeys = [
+      'settings.search.example.lineHeight',
+      'settings.search.example.margin',
+      'settings.search.example.dark',
+      'settings.search.example.cache',
+      'settings.search.example.ignore',
+      'settings.search.example.history',
+    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
       children: [
         Text(
-          '可直接搜索设置名或别名，例如：',
+          context.s('settings.search.hintIntro'),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -584,8 +705,11 @@ class _Hint extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final word in const ['行距', '边距', '深色', '缓存', '忽略', '历史'])
-              ActionChip(label: Text(word), onPressed: () => onSelected(word)),
+            for (final key in exampleKeys)
+              ActionChip(
+                label: Text(context.s(key)),
+                onPressed: () => onSelected(context.s(key)),
+              ),
           ],
         ),
       ],

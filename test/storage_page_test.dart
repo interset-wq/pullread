@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/storage_page.dart';
 
 class _FakePathProvider extends PathProviderPlatform
@@ -56,12 +57,40 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('仓库'), findsOneWidget);
+    expect(find.text('Repositories'), findsOneWidget);
     // 仓库内容 1KB，不包含同目录下 .meta 的 1KB；本地镜像内容 2KB。
     expect(find.text('1.0 KB'), findsOneWidget, reason: '仓库内容');
     expect(find.text('2.0 KB'), findsOneWidget, reason: '本地镜像内容');
     expect(find.text('4.0 KB'), findsNWidgets(2), reason: '元数据之和与图片缓存');
     // 总占用 = 1 + 2 + 4 + 4 = 11 KB。
-    expect(find.text('总占用 11.0 KB'), findsOneWidget);
+    expect(find.text('Total 11.0 KB'), findsOneWidget);
+  });
+
+  testWidgets('storage page follows the Chinese locale', (tester) async {
+    final docs = Directory.systemTemp.createTempSync('storage-page-zh-');
+    addTearDown(() {
+      try {
+        if (docs.existsSync()) docs.deleteSync(recursive: true);
+      } on Object {
+        // Windows 清理失败忽略
+      }
+    });
+    PathProviderPlatform.instance = _FakePathProvider(docs.path);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: StoragePage(),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
+    expect(find.text('存储占用'), findsOneWidget);
+    expect(find.text('仓库'), findsOneWidget);
+    expect(find.textContaining('总占用'), findsOneWidget);
   });
 }

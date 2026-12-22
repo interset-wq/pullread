@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:pullread/src/ui/settings/data_settings_page.dart';
 import 'package:pullread/src/ui/settings/settings_page.dart';
@@ -51,21 +52,27 @@ void main() {
     await tester.tap(find.text('Reading & Display'));
     await tester.pumpAndSettle();
 
-    expect(find.text('正文行距'), findsOneWidget);
+    expect(find.text('Body line height'), findsOneWidget);
     expect(find.byType(Slider), findsAtLeastNWidgets(2));
-    expect(find.text('恢复默认'), findsOneWidget);
+    expect(find.text('Reset'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('字号额外缩放'), 400);
+    await tester.scrollUntilVisible(find.text('Extra text scaling'), 400);
     await tester.pumpAndSettle();
-    for (final label in ['正文字体', '正文对齐', '段落间距', '首行缩进', '字号额外缩放']) {
+    for (final label in [
+      'Body font',
+      'Body alignment',
+      'Paragraph spacing',
+      'First-line indent',
+      'Extra text scaling',
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
 
     await prefs.setLineHeight(2.1);
     await prefs.setBodyFont('serif');
-    await tester.scrollUntilVisible(find.text('恢复默认'), -400);
+    await tester.scrollUntilVisible(find.text('Reset'), -400);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('恢复默认'));
+    await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
     expect(prefs.lineHeight, 1.75);
     expect(prefs.bodyFont, 'system');
@@ -78,9 +85,9 @@ void main() {
     await tester.tap(find.text('Appearance & Icons'));
     await tester.pumpAndSettle();
 
-    expect(find.text('主题'), findsWidgets);
-    expect(find.text('桌面图标'), findsNothing);
-    expect(find.text('点击反馈'), findsOneWidget);
+    expect(find.text('Theme'), findsWidgets);
+    expect(find.text('App icon'), findsNothing);
+    expect(find.text('Tap feedback'), findsOneWidget);
   });
 
   testWidgets('tap feedback switch updates preference and reset restores it', (
@@ -91,13 +98,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(prefs.tapFeedback, isTrue);
-    await tester.ensureVisible(find.text('点击反馈'));
+    await tester.ensureVisible(find.text('Tap feedback'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('点击反馈'));
+    await tester.tap(find.text('Tap feedback'));
     await tester.pumpAndSettle();
     expect(prefs.tapFeedback, isFalse);
 
-    await tester.tap(find.text('恢复默认'));
+    await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
     expect(prefs.tapFeedback, isTrue);
   });
@@ -134,31 +141,52 @@ void main() {
     await tester.pump();
     expect(prefs.defaultOwner, isEmpty);
 
-    await tester.tap(find.text('仓库与同步'));
+    await tester.tap(find.text('Repositories & Sync'));
     await tester.pumpAndSettle();
     expect(prefs.defaultOwner, 'new-owner');
   });
 
+  test('settings search entries reference localized keys', () {
+    for (final entry in kSettingsEntries) {
+      expect(AppStrings.enValues.containsKey(entry.titleKey), isTrue);
+      expect(AppStrings.zhValues.containsKey(entry.titleKey), isTrue);
+      expect(AppStrings.enValues.containsKey(entry.sectionKey), isTrue);
+      expect(AppStrings.zhValues.containsKey(entry.sectionKey), isTrue);
+      expect(AppStrings.enValues.containsKey(entry.pageTitleKey), isTrue);
+      expect(AppStrings.zhValues.containsKey(entry.pageTitleKey), isTrue);
+    }
+  });
+
   test('settings search matches titles and aliases with AND terms', () {
-    expect(searchSettings('行距').map((e) => e.title), contains('正文行距'));
-    expect(searchSettings('深色').map((e) => e.title), contains('主题'));
-    expect(searchSettings('待写回').map((e) => e.title), contains('未写回的修改'));
-    expect(searchSettings('最近阅读').map((e) => e.title), contains('最近阅读'));
-    expect(searchSettings('振动').map((e) => e.title), contains('点击反馈'));
-    expect(searchSettings('触感').map((e) => e.title), contains('点击反馈'));
-    expect(searchSettings('提示音').map((e) => e.title), contains('点击反馈'));
-    expect(searchSettings('字体').map((e) => e.title), contains('正文字体'));
-    expect(searchSettings('两端对齐').map((e) => e.title), contains('正文对齐'));
-    expect(searchSettings('段落').map((e) => e.title), contains('段落间距'));
-    expect(searchSettings('首行缩进').map((e) => e.title), contains('首行缩进'));
-    expect(searchSettings('动态字体').map((e) => e.title), contains('字号额外缩放'));
-    expect(searchSettings('诊断').map((e) => e.title), contains('诊断日志'));
-    expect(searchSettings('日志').map((e) => e.title), contains('诊断日志'));
-    expect(searchSettings('书籍').map((e) => e.title), contains('仓库页书籍区'));
-    expect(searchSettings('detected').map((e) => e.title), contains('仓库页书籍区'));
-    expect(searchSettings('行距 深色'), isEmpty);
-    expect(searchSettings('   '), isEmpty);
-    expect(searchSettings('不存在的设置项'), isEmpty);
+    List<String> titles(String query, AppStrings strings) =>
+        searchSettings(query).map((e) => e.displayTitle(strings)).toList();
+    final zh = AppStrings.zh;
+    expect(titles('行距', zh), contains('正文行距'));
+    expect(titles('深色', zh), contains('主题'));
+    expect(titles('待写回', zh), contains('未写回的修改'));
+    expect(titles('最近阅读', zh), contains('最近阅读'));
+    expect(titles('振动', zh), contains('点击反馈'));
+    expect(titles('触感', zh), contains('点击反馈'));
+    expect(titles('提示音', zh), contains('点击反馈'));
+    expect(titles('字体', zh), contains('正文字体'));
+    expect(titles('两端对齐', zh), contains('正文对齐'));
+    expect(titles('段落', zh), contains('段落间距'));
+    expect(titles('首行缩进', zh), contains('首行缩进'));
+    expect(titles('动态字体', zh), contains('字号额外缩放'));
+    expect(titles('诊断', zh), contains('诊断日志'));
+    expect(titles('日志', zh), contains('诊断日志'));
+    expect(titles('书籍', zh), contains('仓库页书籍区'));
+    expect(titles('detected', zh), contains('仓库页书籍区'));
+    expect(titles('行距 深色', zh), isEmpty);
+    expect(titles('   ', zh), isEmpty);
+    expect(titles('不存在的设置项', zh), isEmpty);
+    expect(titles('书签', zh), contains('导出备份'));
+    final en = AppStrings.en;
+    expect(titles('line height', en), contains('Body line height'));
+    expect(titles('dark', en), contains('Theme'));
+    expect(titles('diagnostics', en), contains('Diagnostics log'));
+    expect(titles('detected', en), contains('Books in repositories'));
+    expect(titles('行距', en), contains('Body line height'));
   });
 
   testWidgets('search result jumps to the matching setting', (tester) async {
@@ -166,20 +194,44 @@ void main() {
     await tester.tap(find.byTooltip('Search settings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('可直接搜索设置名或别名，例如：'), findsOneWidget);
+    expect(
+      find.text('Search setting names or aliases, for example:'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField), '阈值');
     await tester.pumpAndSettle();
-    expect(find.text('代码折叠阈值'), findsOneWidget);
-    expect(find.text('阅读与显示 · 代码块'), findsOneWidget);
+    expect(find.text('Code fold threshold'), findsOneWidget);
+    expect(find.text('Reading & Display · Code blocks'), findsOneWidget);
 
-    await tester.tap(find.text('代码折叠阈值'));
+    await tester.tap(find.text('Code fold threshold'));
     await tester.pumpAndSettle();
-    expect(find.text('阅读与显示'), findsOneWidget);
-    expect(find.text('代码折叠阈值'), findsOneWidget);
+    expect(find.text('Reading & Display'), findsOneWidget);
+    expect(find.text('Code fold threshold'), findsOneWidget);
     // 目标行在首屏之外，锚点应在进入后把它滚进可视区。
-    final dy = tester.getTopLeft(find.text('代码折叠阈值')).dy;
+    final dy = tester.getTopLeft(find.text('Code fold threshold')).dy;
     expect(dy, greaterThanOrEqualTo(0));
     expect(dy, lessThan(600));
+  });
+
+  testWidgets('settings search UI follows the Chinese locale', (tester) async {
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: SettingsPage(prefs: prefs),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 4));
+
+    await tester.tap(find.byTooltip('搜索设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('可直接搜索设置名或别名，例如：'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'line height');
+    await tester.pumpAndSettle();
+    expect(find.text('正文行距'), findsOneWidget);
+    expect(find.text('阅读与显示 · 排版'), findsOneWidget);
   });
 
   testWidgets('settings fit 320 dp at 2.0 text scale in dark mode', (
@@ -226,13 +278,13 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: DataSettingsPage(prefs: prefs)));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('危险操作'), findsOneWidget);
-    expect(find.text('清空阅读历史'), findsOneWidget);
-    expect(find.text('清空收藏'), findsOneWidget);
-    expect(find.text('存储占用'), findsOneWidget);
-    expect(find.text('未写回的修改'), findsOneWidget);
-    expect(find.text('诊断日志'), findsOneWidget);
-    expect(find.text('清空搜索历史'), findsOneWidget);
+    expect(find.text('Danger zone'), findsOneWidget);
+    expect(find.text('Clear reading history'), findsOneWidget);
+    expect(find.text('Clear favorites'), findsOneWidget);
+    expect(find.text('Storage usage'), findsOneWidget);
+    expect(find.text('Pending write-backs'), findsOneWidget);
+    expect(find.text('Diagnostics log'), findsOneWidget);
+    expect(find.text('Clear search history'), findsOneWidget);
   });
 
   testWidgets('clearing search history requires confirmation and empties it', (
@@ -244,21 +296,42 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: DataSettingsPage(prefs: prefs)));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('2 条搜索历史'), findsOneWidget);
+    expect(find.text('2 search history entries'), findsOneWidget);
 
-    await tester.tap(find.text('清空搜索历史'));
+    await tester.tap(find.text('Clear search history'));
     await tester.pumpAndSettle();
     // 确认弹窗出现，取消不清空
-    expect(find.textContaining('将删除 2 条搜索历史'), findsOneWidget);
-    await tester.tap(find.text('取消'));
+    expect(
+      find.textContaining('Delete all 2 search history entries'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(prefs.searchHistory, hasLength(2));
 
-    await tester.tap(find.text('清空搜索历史'));
+    await tester.tap(find.text('Clear search history'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('清空').last);
+    await tester.tap(find.text('Clear').last);
     await tester.pumpAndSettle();
     expect(prefs.searchHistory, isEmpty);
-    expect(find.text('暂无搜索历史'), findsOneWidget);
+    expect(find.text('No search history'), findsOneWidget);
+  });
+
+  testWidgets('data page follows the Chinese locale', (tester) async {
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: DataSettingsPage(prefs: prefs),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('危险操作'), findsOneWidget);
+    expect(find.text('清空收藏'), findsOneWidget);
+    expect(find.text('存储占用'), findsOneWidget);
+    expect(find.text('诊断日志'), findsOneWidget);
   });
 }

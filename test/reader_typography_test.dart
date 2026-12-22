@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/reader/reader_typography.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:pullread/src/ui/reader/reader_typography_sheet.dart';
@@ -34,8 +35,22 @@ void main() {
     expect(changed.paragraphSpacing, 1.8);
     expect(changed.paragraphIndent, 0);
 
-    expect(ReaderFontFamily.label(ReaderFontFamily.serif), '衬线');
-    expect(ReaderTextAlign.label(ReaderTextAlign.justify), '两端对齐');
+    expect(
+      AppStrings.zh.get(ReaderFontFamily.labelKey(ReaderFontFamily.serif)),
+      '衬线',
+    );
+    expect(
+      AppStrings.en.get(ReaderFontFamily.labelKey(ReaderFontFamily.serif)),
+      'Serif',
+    );
+    expect(
+      AppStrings.zh.get(ReaderTextAlign.labelKey(ReaderTextAlign.justify)),
+      '两端对齐',
+    );
+    expect(
+      AppStrings.en.get(ReaderTextAlign.labelKey(ReaderTextAlign.justify)),
+      'Justify',
+    );
   });
 
   test('override keeps only explicitly set fields and merges over base', () {
@@ -162,6 +177,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(

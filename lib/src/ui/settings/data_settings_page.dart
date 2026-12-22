@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../backup/meta_backup.dart';
 import '../../diagnostics/app_log.dart';
 import '../../git/repo_meta.dart';
+import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
 import '../../local/mirror_state.dart';
 import '../../theme/app_prefs.dart';
@@ -106,19 +107,22 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   }
 
   Future<void> _openPending() async {
+    final strings = context.s;
     List<(LocalFolder, PendingEdit)> items;
     try {
       items = await LocalFolderService.allPending();
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('读取待写回记录失败')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings('settings.data.pendingReadFailed'))),
+      );
       return;
     }
     if (!mounted) return;
     if (items.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('没有待写回的修改')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(strings('settings.data.noPending'))),
+      );
       await _loadCounts();
       return;
     }
@@ -135,11 +139,15 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       _localRoot,
     ].where((root) => root.isNotEmpty).toList();
     if (roots.isEmpty) return;
+    final strings = context.s;
     final count = _recentsCount ?? 0;
     final ok = await confirmDestructiveAction(
       context,
-      title: '清空阅读历史',
-      message: '将删除最近阅读 $count 条记录，此操作不可撤销。',
+      title: strings('settings.data.clearRecentsTitle'),
+      message: strings(
+        'settings.data.clearRecentsBody',
+        args: {'count': count},
+      ),
     );
     if (!ok || !mounted) return;
     await Isolate.run(() {
@@ -149,8 +157,9 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     });
     await _loadCounts();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已清空阅读历史')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(strings('settings.data.clearRecentsDone'))),
+    );
   }
 
   Future<void> _clearStars() async {
@@ -159,11 +168,12 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       _localRoot,
     ].where((root) => root.isNotEmpty).toList();
     if (roots.isEmpty) return;
+    final strings = context.s;
     final count = _starsCount ?? 0;
     final ok = await confirmDestructiveAction(
       context,
-      title: '清空收藏',
-      message: '将删除所有来源的 $count 篇收藏文章，此操作不可撤销。',
+      title: strings('settings.data.clearStarsTitle'),
+      message: strings('settings.data.clearStarsBody', args: {'count': count}),
     );
     if (!ok || !mounted) return;
     await Isolate.run(() {
@@ -173,11 +183,13 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     });
     await _loadCounts();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已清空收藏')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(strings('settings.data.clearStarsDone'))),
+    );
   }
 
   Future<void> _setAutoBackup(bool enabled) async {
+    final strings = context.s;
     await _prefs.setAutoBackupEnabled(enabled);
     if (!enabled || _docsRoot.isEmpty || !mounted) {
       if (mounted) await _loadCounts();
@@ -189,18 +201,24 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         prefs: _prefs,
       );
       if (result != null && mounted) {
-        _snack('已生成本地自动备份（${result.metaFileCount} 个元数据文件）');
+        _snack(
+          strings(
+            'settings.data.autoBackupDone',
+            args: {'count': result.metaFileCount},
+          ),
+        );
       }
     } on Object catch (e) {
-      AppLog.instance.warn('backup', '自动备份失败', details: '$e');
+      AppLog.instance.warn('backup', 'automatic backup failed', details: '$e');
     }
     if (mounted) await _loadCounts();
   }
 
   Future<void> _exportBackup() async {
     if (_busy) return;
+    final strings = context.s;
     if (_docsRoot.isEmpty) {
-      _snack('无法定位应用数据目录');
+      _snack(strings('settings.data.docsDirMissing'));
       return;
     }
     setState(() => _busy = true);
@@ -208,24 +226,45 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       final result = await MetaBackup.exportToFile(docsRoot: _docsRoot);
       if (!mounted) return;
       _snack(
-        '已导出备份：${result.fileName}'
-        '（${result.metaFileCount} 个元数据文件，${formatBytes(result.sizeBytes)}）',
+        strings(
+          'settings.data.exported',
+          args: {
+            'fileName': result.fileName,
+            'count': result.metaFileCount,
+            'size': formatBytes(result.sizeBytes),
+          },
+        ),
       );
       try {
         await SharePlus.instance.share(
           ShareParams(
             files: [XFile(result.path, mimeType: 'application/zip')],
-            subject: 'PullRead 备份 ${result.fileName}',
-            text: 'PullRead 备份：${result.metaFileCount} 个元数据文件',
+            subject: strings(
+              'settings.data.shareSubject',
+              args: {'fileName': result.fileName},
+            ),
+            text: strings(
+              'settings.data.shareText',
+              args: {'count': result.metaFileCount},
+            ),
           ),
         );
       } on Object catch (e) {
-        AppLog.instance.warn('backup', '分享备份失败', details: '$e');
-        if (mounted) _snack('备份已保存，但调起分享失败：$e');
+        AppLog.instance.warn('backup', 'sharing backup failed', details: '$e');
+        if (mounted) {
+          _snack(strings('settings.data.shareFailed', args: {'error': e}));
+        }
       }
     } on Object catch (e, st) {
-      AppLog.instance.error('backup', '导出备份失败', error: e, stackTrace: st);
-      if (mounted) _snack('导出备份失败：$e');
+      AppLog.instance.error(
+        'backup',
+        'exporting backup failed',
+        error: e,
+        stackTrace: st,
+      );
+      if (mounted) {
+        _snack(strings('settings.data.exportFailed', args: {'error': e}));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -233,20 +272,26 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
 
   Future<void> _importBackup() async {
     if (_busy) return;
+    final strings = context.s;
     if (_docsRoot.isEmpty) {
-      _snack('无法定位应用数据目录');
+      _snack(strings('settings.data.docsDirMissing'));
       return;
     }
     XFile? picked;
     try {
       picked = await openFile(
-        acceptedTypeGroups: const [
-          XTypeGroup(label: 'PullRead 备份 (*.zip)', extensions: ['zip']),
+        acceptedTypeGroups: [
+          XTypeGroup(
+            label: strings('settings.data.importFileType'),
+            extensions: const ['zip'],
+          ),
         ],
-        confirmButtonText: '选择备份',
+        confirmButtonText: strings('settings.data.pickBackup'),
       );
     } on Object catch (e) {
-      if (mounted) _snack('无法打开文件选择器：$e');
+      if (mounted) {
+        _snack(strings('settings.data.pickerFailed', args: {'error': e}));
+      }
       return;
     }
     if (picked == null || !mounted) return;
@@ -254,32 +299,30 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     try {
       final length = await picked.length();
       if (length > MetaBackup.maxArchiveBytes) {
-        if (mounted) _snack('备份文件过大（超过 64MB），已拒绝导入');
+        if (mounted) _snack(strings('settings.data.tooLarge'));
         return;
       }
       bytes = await picked.readAsBytes();
     } on Object catch (e) {
-      if (mounted) _snack('读取备份文件失败：$e');
+      if (mounted) {
+        _snack(strings('settings.data.readFailed', args: {'error': e}));
+      }
       return;
     }
     if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('导入备份'),
-        content: const Text(
-          '将合并恢复备份中的阅读进度、书签、批注、收藏与设置：'
-          '同名记录覆盖，本地其他记录保留。'
-          '导入前会自动生成当前元数据的本地安全快照。是否继续？',
-        ),
+        title: Text(dialogContext.s('settings.data.importTitle')),
+        content: Text(dialogContext.s('settings.data.importBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(dialogContext.s('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('继续导入'),
+            child: Text(dialogContext.s('settings.data.importContinue')),
           ),
         ],
       ),
@@ -295,15 +338,35 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       await _loadCounts();
       if (!mounted) return;
       _snack(
-        '已导入 ${result.metaFileCount} 个元数据文件，'
-        '应用 ${result.settingsCount} 项设置；导入前快照已保存',
+        strings(
+          'settings.data.imported',
+          args: {
+            'metaCount': result.metaFileCount,
+            'settingsCount': result.settingsCount,
+          },
+        ),
       );
     } on BackupException catch (e) {
-      AppLog.instance.warn('backup', '导入备份失败', details: e.message);
-      if (mounted) _snack('导入备份失败：${e.message}');
+      AppLog.instance.warn(
+        'backup',
+        'importing backup failed',
+        details: e.message,
+      );
+      if (mounted) {
+        _snack(
+          strings('settings.data.importFailed', args: {'message': e.message}),
+        );
+      }
     } on Object catch (e, st) {
-      AppLog.instance.error('backup', '导入备份异常', error: e, stackTrace: st);
-      if (mounted) _snack('导入备份失败：$e');
+      AppLog.instance.error(
+        'backup',
+        'importing backup failed unexpectedly',
+        error: e,
+        stackTrace: st,
+      );
+      if (mounted) {
+        _snack(strings('settings.data.importError', args: {'error': e}));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -315,21 +378,24 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   }
 
   Future<void> _clearSearchHistory() async {
+    final strings = context.s;
     final count = _prefs.searchHistory.length;
     final ok = await confirmDestructiveAction(
       context,
-      title: '清空搜索历史',
-      message: '将删除 $count 条搜索历史，此操作不可撤销。',
+      title: strings('settings.data.clearSearchTitle'),
+      message: strings('settings.data.clearSearchBody', args: {'count': count}),
     );
     if (!ok) return;
     await _prefs.clearSearchHistory();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已清空搜索历史')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(strings('settings.data.clearSearchDone'))),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.s;
     return AnimatedBuilder(
       animation: Listenable.merge([_prefs, AppLog.instance]),
       builder: (context, _) {
@@ -338,17 +404,17 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         final stars = _starsCount;
         final searchCount = _prefs.searchHistory.length;
         return SettingsSubpage(
-          title: '存储与数据',
+          title: strings('settings.data.title'),
           focus: widget.focus,
           children: [
             SettingsSection(
-              title: '存储',
+              title: strings('settings.data.storageSection'),
               children: [
                 SettingsNavTile(
                   anchor: 'storage',
                   icon: Icons.storage_outlined,
-                  title: '存储占用',
-                  subtitle: '仓库、镜像、图片缓存与元数据',
+                  title: strings('settings.data.storageTile.title'),
+                  subtitle: strings('settings.data.storageTile.subtitle'),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const StoragePage(),
@@ -360,23 +426,36 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                   icon: _conflictCount > 0
                       ? Icons.error_outline
                       : Icons.cloud_done_outlined,
-                  title: '未写回的修改',
+                  title: strings('settings.data.pendingTile.title'),
                   subtitle: switch (pending) {
-                    null => '检查中…',
-                    0 => '没有待写回的修改',
-                    _ when _conflictCount > 0 =>
-                      '$_conflictCount 个冲突，$pending 个文件待写回',
-                    _ => '$pending 个文件待写回原文件夹',
+                    null => strings('settings.data.pendingTile.checking'),
+                    0 => strings('settings.data.pendingTile.none'),
+                    _ when _conflictCount > 0 => strings(
+                      'settings.data.pendingTile.conflicts',
+                      args: {'conflicts': _conflictCount, 'count': pending},
+                    ),
+                    _ => strings(
+                      'settings.data.pendingTile.files',
+                      args: {'count': pending},
+                    ),
                   },
-                  value: pending == null ? null : '$pending 个',
+                  value: pending == null
+                      ? null
+                      : strings(
+                          'settings.data.pendingTile.value',
+                          args: {'count': pending},
+                        ),
                   onTap: _openPending,
                 ),
                 SettingsNavTile(
                   anchor: 'diagnostics',
                   icon: Icons.bug_report_outlined,
-                  title: '诊断日志',
-                  subtitle: '查看、复制或分享最近的运行与错误日志',
-                  value: '${AppLog.instance.count} 条',
+                  title: strings('settings.data.diagnosticsTile.title'),
+                  subtitle: strings('settings.data.diagnosticsTile.subtitle'),
+                  value: strings(
+                    'settings.data.diagnosticsTile.value',
+                    args: {'count': AppLog.instance.count},
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const DiagnosticsPage(),
@@ -386,62 +465,78 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                 SettingsNavTile(
                   anchor: 'clearSearchHistory',
                   icon: Icons.search_off_outlined,
-                  title: '清空搜索历史',
-                  subtitle: searchCount == 0 ? '暂无搜索历史' : '$searchCount 条搜索历史',
-                  value: searchCount == 0 ? null : '$searchCount 条',
+                  title: strings('settings.data.clearSearchTile.title'),
+                  subtitle: searchCount == 0
+                      ? strings('settings.data.clearSearchTile.empty')
+                      : strings(
+                          'settings.data.clearSearchTile.historyCount',
+                          args: {'count': searchCount},
+                        ),
+                  value: searchCount == 0
+                      ? null
+                      : strings(
+                          'settings.data.clearSearchTile.value',
+                          args: {'count': searchCount},
+                        ),
                   enabled: searchCount > 0,
                   onTap: _clearSearchHistory,
                 ),
               ],
             ),
             SettingsSection(
-              title: '备份与恢复',
-              help:
-                  '备份包只包含 .meta（阅读进度、书签、批注、收藏、索引、书单）'
-                  '与白名单设置，不包含仓库正文和本地文件夹授权。',
+              title: strings('settings.data.backupSection'),
+              help: strings('settings.data.backupHelp'),
               children: [
                 SettingsNavTile(
                   anchor: 'exportBackup',
                   icon: Icons.upload_file_outlined,
-                  title: '导出备份',
-                  subtitle: '打包元数据与设置，保存为 .zip 并分享',
+                  title: strings('settings.data.exportTitle'),
+                  subtitle: strings('settings.data.exportSubtitle'),
                   enabled: !_busy,
                   onTap: _exportBackup,
                 ),
                 SettingsNavTile(
                   anchor: 'importBackup',
                   icon: Icons.download_outlined,
-                  title: '导入备份',
-                  subtitle: '从 .zip 合并恢复；导入前自动快照当前数据',
+                  title: strings('settings.data.importTitle'),
+                  subtitle: strings('settings.data.importSubtitle'),
                   enabled: !_busy,
                   onTap: _importBackup,
                 ),
                 SettingsSwitchTile(
                   anchor: 'autoBackup',
                   icon: Icons.backup_outlined,
-                  title: '每周自动备份',
+                  title: strings('settings.data.autoBackupTitle'),
                   subtitle: _prefs.autoBackupEnabled
                       ? (_lastAutoBackupAt == null
-                            ? '已开启，将在下次启动时生成首份备份'
-                            : '上次 ${_formatBackupTime(_lastAutoBackupAt!)} · 本地保留 5 份')
-                      : '关闭（开启后每周自动备份到本地）',
+                            ? strings('settings.data.autoBackupOn')
+                            : strings(
+                                'settings.data.autoBackupLast',
+                                args: {
+                                  'time': _formatBackupTime(_lastAutoBackupAt!),
+                                },
+                              ))
+                      : strings('settings.data.autoBackupOff'),
                   value: _prefs.autoBackupEnabled,
                   onChanged: _busy ? (_) {} : _setAutoBackup,
                 ),
               ],
             ),
             SettingsSection(
-              title: '危险操作',
+              title: strings('settings.data.dangerSection'),
               children: [
                 SettingsNavTile(
                   anchor: 'clearRecents',
                   icon: Icons.history_toggle_off,
-                  title: '清空阅读历史',
+                  title: strings('settings.data.clearRecentsTitle'),
                   subtitle: recents == null
-                      ? '检查中…'
+                      ? strings('settings.data.clearRecentsChecking')
                       : recents == 0
-                      ? '暂无记录'
-                      : '最近阅读 $recents 条',
+                      ? strings('settings.data.clearRecentsEmpty')
+                      : strings(
+                          'settings.data.clearRecentsCount',
+                          args: {'count': recents},
+                        ),
                   destructive: true,
                   enabled: recents != null && recents > 0,
                   onTap: _clearRecents,
@@ -449,12 +544,15 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
                 SettingsNavTile(
                   anchor: 'clearStars',
                   icon: Icons.star_outline,
-                  title: '清空收藏',
+                  title: strings('settings.data.clearStarsTitle'),
                   subtitle: stars == null
-                      ? '检查中…'
+                      ? strings('settings.data.clearRecentsChecking')
                       : stars == 0
-                      ? '暂无收藏'
-                      : '收藏 $stars 篇',
+                      ? strings('settings.data.clearStarsEmpty')
+                      : strings(
+                          'settings.data.clearStarsCount',
+                          args: {'count': stars},
+                        ),
                   destructive: true,
                   enabled: stars != null && stars > 0,
                   onTap: _clearStars,
@@ -503,6 +601,7 @@ class _PendingDialogState extends State<_PendingDialog> {
 
   Future<void> _retry({required bool force}) async {
     if (_busy) return;
+    final strings = context.s;
     setState(() => _busy = true);
     var ok = 0;
     var failed = 0;
@@ -524,10 +623,19 @@ class _PendingDialogState extends State<_PendingDialog> {
       _items = remaining;
     });
     final message = switch ((ok, failed)) {
-      (0, 0) => '没有可写回的文件',
-      (_, 0) => '已写回 $ok 个文件',
-      (0, _) => '写回失败（$failed 个）',
-      _ => '写回成功 $ok 个，失败 $failed 个',
+      (0, 0) => strings('settings.data.pendingDialog.resultNone'),
+      (_, 0) => strings(
+        'settings.data.pendingDialog.resultDone',
+        args: {'ok': ok},
+      ),
+      (0, _) => strings(
+        'settings.data.pendingDialog.resultFailed',
+        args: {'failed': failed},
+      ),
+      _ => strings(
+        'settings.data.pendingDialog.resultPartial',
+        args: {'ok': ok, 'failed': failed},
+      ),
     };
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -536,14 +644,15 @@ class _PendingDialogState extends State<_PendingDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     return AlertDialog(
-      title: const Text('未写回的修改'),
+      title: Text(strings('settings.data.pendingDialog.title')),
       content: SizedBox(
         width: double.maxFinite,
         child: _items.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Text('全部已写回'),
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(strings('settings.data.pendingDialog.allDone')),
               )
             : ListView.separated(
                 shrinkWrap: true,
@@ -561,7 +670,10 @@ class _PendingDialogState extends State<_PendingDialog> {
                     ),
                     subtitle: Text(
                       edit.conflict
-                          ? '${folder.name} · 源文件已改动，直接写回会覆盖它'
+                          ? strings(
+                              'settings.data.pendingDialog.conflict',
+                              args: {'folder': folder.name},
+                            )
                           : folder.name,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: edit.conflict
@@ -576,17 +688,17 @@ class _PendingDialogState extends State<_PendingDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: Text(strings('common.close')),
         ),
         TextButton(
           onPressed: _busy || _items.isEmpty
               ? null
               : () => _retry(force: false),
-          child: const Text('重试写回'),
+          child: Text(strings('settings.data.pendingDialog.retry')),
         ),
         FilledButton(
           onPressed: _busy || _items.isEmpty ? null : () => _retry(force: true),
-          child: const Text('以镜像为准覆盖'),
+          child: Text(strings('settings.data.pendingDialog.overwrite')),
         ),
       ],
     );

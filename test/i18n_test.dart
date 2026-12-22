@@ -27,12 +27,18 @@ void main() {
 
   test('all literal string keys used in lib exist in the tables', () {
     final keys = <String>{};
-    final pattern = RegExp(r"""\.s\(\s*'([^']+)'""");
+    final patterns = [
+      RegExp(r"""\.s\(\s*'([^']+)'"""),
+      RegExp(r"""strings\(\s*'([^']+)'"""),
+      RegExp(r"""strings\.get\(\s*'([^']+)'"""),
+    ];
     for (final entity in Directory('lib').listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final source = entity.readAsStringSync();
-      for (final match in pattern.allMatches(source)) {
-        keys.add(match.group(1)!);
+      for (final pattern in patterns) {
+        for (final match in pattern.allMatches(source)) {
+          keys.add(match.group(1)!);
+        }
       }
     }
     final missing = keys

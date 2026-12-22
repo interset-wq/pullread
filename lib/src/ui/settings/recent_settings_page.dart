@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
 import '../../git/repo_meta.dart';
 import '../../notes/note_scanner.dart';
@@ -90,14 +91,16 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
     if (mounted) await _loadEntries();
   }
 
-  String _sourceLabel(HomeRecentEntry entry) =>
-      entry.isLocal ? '本地 · ${entry.repoName}' : entry.repoName;
+  String _sourceLabel(BuildContext context, HomeRecentEntry entry) =>
+      entry.isLocal
+      ? context.s('settings.recent.localSource', args: {'name': entry.repoName})
+      : entry.repoName;
 
-  String _subtitle(HomeRecentEntry entry) {
+  String _subtitle(BuildContext context, HomeRecentEntry entry) {
     final dir = p.posix.dirname(entry.relativePath);
     final time = homeRecentTimeLabel(entry.at);
     return [
-      _sourceLabel(entry),
+      _sourceLabel(context, entry),
       if (dir != '.') dir,
       if (time.isNotEmpty) time,
     ].join(' · ');
@@ -106,24 +109,27 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     final entries = _entries;
     final visible = entries ?? const <HomeRecentEntry>[];
     return SettingsSubpage(
-      title: '最近阅读',
+      title: strings('settings.recent.title'),
       focus: widget.focus,
       children: [
         SettingsAnchor(
           id: 'recentsList',
           child: SettingsSection(
-            title: '最近打开',
-            help:
-                '最多保留 ${RepoMeta.recentsCapacity} 条；跨 Git 仓库与本地文件夹按最近打开时间汇总，已删除或改名的文件会自动忽略。',
+            title: strings('settings.recent.section'),
+            help: strings(
+              'settings.recent.help',
+              args: {'capacity': RepoMeta.recentsCapacity},
+            ),
             children: entries == null
                 ? [
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(
-                        '正在读取…',
+                        strings('settings.recent.loading'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -135,7 +141,7 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(
-                        '还没有阅读记录',
+                        strings('settings.recent.empty'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -158,7 +164,7 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          _subtitle(entry),
+                          _subtitle(context, entry),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

@@ -291,16 +291,17 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     return AnimatedBuilder(
       animation: _prefs,
       builder: (context, _) => SettingsSubpage(
-        title: '仓库与同步',
+        title: strings('settings.repo.title'),
         focus: widget.focus,
         onReset: _reset,
         children: [
           SettingsSection(
-            title: '默认平台',
-            help: '只影响短输入自动拼接完整地址，不会限制你粘贴任意仓库 URL。',
+            title: strings('settings.repo.platformSection'),
+            help: strings('settings.repo.platformHelp'),
             children: [
               SettingsAnchor(
                 id: 'platform',
@@ -328,7 +329,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
             ],
           ),
           SettingsSection(
-            title: '默认用户名',
+            title: strings('settings.repo.ownerSection'),
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -338,7 +339,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                     const SizedBox(width: 14),
                     Flexible(
                       child: Text(
-                        '用户名',
+                        strings('settings.repo.ownerLabel'),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
@@ -347,10 +348,8 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                       ),
                     ),
                     SettingsHelpButton(
-                      title: '默认用户名',
-                      message:
-                          '留空则只能粘贴完整仓库 URL；'
-                          '短输入（owner/repo）会自动拼上用户名。',
+                      title: strings('settings.repo.ownerSection'),
+                      message: strings('settings.repo.ownerHelp'),
                     ),
                   ],
                 ),
@@ -365,7 +364,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                     textInputAction: TextInputAction.done,
                     decoration: settingsInputDecoration(
                       context,
-                      hint: '例如 interset-wq',
+                      hint: strings('settings.repo.ownerHint'),
                       suffix: Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: TextButton(
@@ -386,7 +385,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
-                          child: const Text('保存'),
+                          child: Text(strings('common.save')),
                         ),
                       ),
                     ),
@@ -401,7 +400,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 7, 18, 0),
                 child: Text(
-                  '点「保存」或键盘回车生效；内容未变时按钮置灰',
+                  strings('settings.repo.ownerHelper'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -423,7 +422,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              '已保存',
+                              strings('settings.repo.ownerSaved'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: const Color(0xFF1F6F54),
                                 fontWeight: FontWeight.w600,
@@ -509,11 +508,11 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
               SettingsSwitchTile(
                 anchor: 'silentPull',
                 icon: Icons.sync_outlined,
-                title: '自动拉取同步',
-                subtitle: '启动时后台更新所有仓库',
+                title: strings('settings.repo.silentPull.title'),
+                subtitle: strings('settings.repo.silentPull.subtitle'),
                 value: _prefs.silentPull,
                 onChanged: (v) => unawaited(_prefs.setSilentPull(v)),
-                help: '开启后应用启动时会在后台静默 pull 所有仓库；默认关闭，可随时下拉刷新或点仓库页刷新按钮手动同步。',
+                help: strings('settings.repo.silentPull.help'),
               ),
               SettingsSwitchTile(
                 anchor: 'showRepoBooks',
@@ -527,11 +526,11 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
               SettingsSwitchTile(
                 anchor: 'treeMode',
                 icon: Icons.account_tree_outlined,
-                title: '目录树模式',
-                subtitle: '目录就地展开，不进入下一级',
+                title: strings('settings.repo.treeMode.title'),
+                subtitle: strings('settings.repo.treeMode.subtitle'),
                 value: _prefs.treeMode,
                 onChanged: (v) => unawaited(_prefs.setTreeMode(v)),
-                help: '开启后仓库页目录就地展开/折叠，一页看全整个仓库；关闭后点目录逐级进入，类似文件资源管理器。',
+                help: strings('settings.repo.treeMode.help'),
               ),
             ],
           ),

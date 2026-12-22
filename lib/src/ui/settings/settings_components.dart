@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
+
 const double kSettingsContentMaxWidth = 720;
 
 /// 给可选锚点的设置行套上 [SettingsAnchor]。
@@ -169,14 +171,26 @@ class SettingsSubpage extends StatelessWidget {
         title: Text(title),
         actions: [
           if (onReset != null)
-            TextButton(
-              onPressed: () async {
-                await onReset!();
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('已恢复本页默认')));
-              },
-              child: const Text('恢复默认'),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.35,
+              ),
+              child: TextButton(
+                onPressed: () async {
+                  await onReset!();
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(context.s('settings.common.resetDone')),
+                    ),
+                  );
+                },
+                child: Text(
+                  context.s('settings.common.reset'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
         ],
       ),
@@ -544,7 +558,7 @@ class SettingsHelpButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: '说明',
+      tooltip: context.s('settings.common.helpTooltip'),
       icon: const Icon(Icons.help_outline, size: 18),
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
@@ -584,7 +598,7 @@ Future<bool> confirmDestructiveAction(
   BuildContext context, {
   required String title,
   required String message,
-  String confirmLabel = '清空',
+  String? confirmLabel,
 }) async {
   final theme = Theme.of(context);
   final ok = await showDialog<bool>(
@@ -595,12 +609,12 @@ Future<bool> confirmDestructiveAction(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('取消'),
+          child: Text(dialogContext.s('common.cancel')),
         ),
         TextButton(
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: Text(confirmLabel),
+          child: Text(confirmLabel ?? dialogContext.s('common.clear')),
         ),
       ],
     ),

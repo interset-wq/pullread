@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../reader/reader_typography.dart';
 import '../../theme/app_prefs.dart';
 
@@ -170,6 +171,7 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
     return SafeArea(
@@ -184,11 +186,14 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('排版', style: theme.textTheme.titleMedium),
+                    child: Text(
+                      strings('reader.typography'),
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
                   TextButton(
                     onPressed: _canReset ? _resetScope : null,
-                    child: const Text('恢复默认'),
+                    child: Text(strings('settings.common.reset')),
                   ),
                 ],
               ),
@@ -196,18 +201,18 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
               SegmentedButton<TypographyScope>(
                 showSelectedIcon: false,
                 segments: [
-                  const ButtonSegment(
+                  ButtonSegment(
                     value: TypographyScope.global,
-                    label: Text('全局'),
+                    label: Text(strings('reader.typography.scopeGlobal')),
                   ),
-                  const ButtonSegment(
+                  ButtonSegment(
                     value: TypographyScope.repo,
-                    label: Text('本仓库'),
+                    label: Text(strings('reader.typography.scopeRepo')),
                   ),
                   if (widget.bookKey != null)
-                    const ButtonSegment(
+                    ButtonSegment(
                       value: TypographyScope.book,
-                      label: Text('本书'),
+                      label: Text(strings('reader.typography.scopeBook')),
                     ),
                 ],
                 selected: {_scope},
@@ -216,8 +221,8 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
               const SizedBox(height: 6),
               Text(
                 _scope == TypographyScope.global
-                    ? '全局默认会应用到所有文章；可在本仓库或本书里单独覆盖。'
-                    : '只保存这里改过的项，其余继续跟随全局默认。',
+                    ? strings('reader.typography.scopeGlobalHelp')
+                    : strings('reader.typography.scopeOverrideHelp'),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -225,7 +230,10 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
               const SizedBox(height: 12),
               _TypographyCard(typography: _draft),
               const SizedBox(height: 14),
-              Text('正文字体', style: theme.textTheme.labelMedium),
+              Text(
+                strings('settings.reading.bodyFont.title'),
+                style: theme.textTheme.labelMedium,
+              ),
               const SizedBox(height: 6),
               SegmentedButton<String>(
                 showSelectedIcon: false,
@@ -233,7 +241,7 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
                   for (final key in ReaderFontFamily.keys)
                     ButtonSegment(
                       value: key,
-                      label: Text(ReaderFontFamily.label(key)),
+                      label: Text(strings(ReaderFontFamily.labelKey(key))),
                     ),
                 ],
                 selected: {_draft.fontFamily},
@@ -244,7 +252,10 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
                 },
               ),
               const SizedBox(height: 14),
-              Text('正文对齐', style: theme.textTheme.labelMedium),
+              Text(
+                strings('settings.reading.align.title'),
+                style: theme.textTheme.labelMedium,
+              ),
               const SizedBox(height: 6),
               SegmentedButton<String>(
                 showSelectedIcon: false,
@@ -252,7 +263,7 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
                   for (final key in ReaderTextAlign.keys)
                     ButtonSegment(
                       value: key,
-                      label: Text(ReaderTextAlign.label(key)),
+                      label: Text(strings(ReaderTextAlign.labelKey(key))),
                     ),
                 ],
                 selected: {_draft.align},
@@ -264,7 +275,7 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
               ),
               const SizedBox(height: 8),
               _LabeledSlider(
-                label: '段落间距',
+                label: strings('settings.reading.paragraphSpacing.title'),
                 valueLabel: '${_draft.paragraphSpacing.toStringAsFixed(2)} em',
                 value: _draft.paragraphSpacing,
                 min: 0.4,
@@ -275,7 +286,7 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
                 onChangeEnd: (v) => unawaited(_persist(paragraphSpacing: v)),
               ),
               _LabeledSlider(
-                label: '首行缩进',
+                label: strings('settings.reading.paragraphIndent.title'),
                 valueLabel: '${_draft.paragraphIndent.toStringAsFixed(2)} em',
                 value: _draft.paragraphIndent,
                 min: 0,
@@ -290,7 +301,7 @@ class _ReaderTypographySheetState extends State<_ReaderTypographySheet> {
                 alignment: Alignment.centerRight,
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('完成'),
+                  child: Text(strings('reader.done')),
                 ),
               ),
             ],
@@ -361,6 +372,7 @@ class _TypographyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     final fontFamily = switch (typography.fontFamily) {
       ReaderFontFamily.serif => 'Georgia',
       ReaderFontFamily.sans => 'Helvetica',
@@ -377,7 +389,7 @@ class _TypographyCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '预览',
+            strings('settings.reading.preview'),
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,
@@ -385,7 +397,7 @@ class _TypographyCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '这是一段示例正文，用来预览正文字体、对齐方式、段落间距与首行缩进。',
+            strings('reader.typography.previewText'),
             textAlign: typography.align == ReaderTextAlign.justify
                 ? TextAlign.justify
                 : TextAlign.left,

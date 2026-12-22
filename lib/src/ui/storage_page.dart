@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 import '../utils/dir_size.dart';
 
 /// 存储占用页：展示应用数据各目录的磁盘占用，提供安全范围内的单项清理。
@@ -68,8 +69,9 @@ class _StoragePageState extends State<StoragePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.s;
     return Scaffold(
-      appBar: AppBar(title: const Text('存储占用')),
+      appBar: AppBar(title: Text(strings('storage.title'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -78,38 +80,45 @@ class _StoragePageState extends State<StoragePage> {
                 _row(
                   theme,
                   icon: Icons.book_outlined,
-                  title: '仓库',
-                  subtitle: '克隆的 git 仓库内容；在首页的仓库卡片上删除单个仓库',
+                  title: strings('storage.repos.title'),
+                  subtitle: strings('storage.repos.subtitle'),
                   bytes: _reposBytes,
                 ),
                 _row(
                   theme,
                   icon: Icons.folder_copy_outlined,
-                  title: '本地文件夹镜像',
-                  subtitle: '授权文件夹的只读镜像；在首页删除对应条目即可释放',
+                  title: strings('storage.local.title'),
+                  subtitle: strings('storage.local.subtitle'),
                   bytes: _localBytes,
                 ),
                 _row(
                   theme,
                   icon: Icons.image_outlined,
-                  title: '图片缓存',
-                  subtitle: '文章里网络图片的离线副本；清理后重新联网加载',
+                  title: strings('storage.images.title'),
+                  subtitle: strings('storage.images.subtitle'),
                   bytes: _imgCacheBytes,
-                  action: _imgCacheBytes > 0 ? '清理' : null,
+                  action: _imgCacheBytes > 0 ? strings('storage.clear') : null,
                   onAction: _clearImageCache,
                 ),
                 _row(
                   theme,
                   icon: Icons.dataset_outlined,
-                  title: '元数据',
-                  subtitle: '阅读进度、收藏、文件索引与更新标记；清空阅读历史可释放部分',
+                  title: strings('storage.metadata.title'),
+                  subtitle: strings('storage.metadata.subtitle'),
                   bytes: _metaBytes,
-                  action: '清空阅读历史',
+                  action: strings('storage.clearHistory'),
                   onAction: () => _clearHistory(context),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '总占用 ${formatBytes(_reposBytes + _localBytes + _imgCacheBytes + _metaBytes)}',
+                  strings(
+                    'storage.total',
+                    args: {
+                      'size': formatBytes(
+                        _reposBytes + _localBytes + _imgCacheBytes + _metaBytes,
+                      ),
+                    },
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -157,13 +166,15 @@ class _StoragePageState extends State<StoragePage> {
   /// 清空图片缓存：删除 imgcache 目录下全部文件（含 .meta sidecar），
   /// 目录本身保留。清理后回内存缓存仍在的图继续显示，下次进文重新下载。
   Future<void> _clearImageCache() async {
+    final strings = context.s;
     final ok = await _confirm(
       context,
-      title: '清理图片缓存',
-      message:
-          '删除所有缓存的网络图片（${formatBytes(_imgCacheBytes)}）？'
-          '之后查看含图文章时会重新下载。',
-      confirmText: '清理',
+      title: strings('storage.images.clearTitle'),
+      message: strings(
+        'storage.images.clearBody',
+        args: {'size': formatBytes(_imgCacheBytes)},
+      ),
+      confirmText: strings('storage.clear'),
     );
     if (!ok) return;
     final docs = await getApplicationDocumentsDirectory();
@@ -190,18 +201,19 @@ class _StoragePageState extends State<StoragePage> {
 
   /// 清空所有仓库的阅读历史（复用清空阅读历史的实现，会刷新元数据体积）。
   Future<void> _clearHistory(BuildContext context) async {
+    final strings = context.s;
     final ok = await _confirm(
       context,
-      title: '清空阅读历史',
-      message: '确定清空所有「最近阅读」记录吗？此操作不可撤销。',
-      confirmText: '清空',
+      title: strings('storage.clearHistory'),
+      message: strings('storage.history.clearBody'),
+      confirmText: strings('common.clear'),
     );
     if (!ok) return;
     RepoMeta.clearRecents(_reposRoot);
     if (_localRoot.isNotEmpty) RepoMeta.clearRecents(_localRoot);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已清空')));
+        .showSnackBar(SnackBar(content: Text(context.s('storage.cleared'))));
     await _load();
   }
 
@@ -219,7 +231,7 @@ class _StoragePageState extends State<StoragePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(dialogContext.s('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
