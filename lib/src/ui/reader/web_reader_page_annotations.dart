@@ -33,6 +33,7 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
   }
 
   Future<void> _onSelectionAction(Map<dynamic, dynamic> data) async {
+    final strings = context.s;
     final action = data['action'];
     final raw = data['selection'];
     if (action is! String || raw is! Map) return;
@@ -47,7 +48,7 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
           note: '',
           color: AnnotationColor.yellow,
         );
-        _hint('已添加高亮');
+        _hint(strings('reader.highlightAdded'));
       case 'annotate':
         final result = await showAnnotationEditorSheet(
           context,
@@ -60,7 +61,7 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
           note: result.note,
           color: result.color,
         );
-        _hint('已添加批注');
+        _hint(strings('reader.annotationAdded'));
       case 'translate':
         final choice = await showTranslateSelectionSheet(
           context,
@@ -68,7 +69,7 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
         );
         if (!mounted || choice == null) return;
         if (choice == TranslateAction.copy) {
-          _hint('已复制摘录');
+          _hint(strings('reader.excerptCopied'));
           return;
         }
         final uri = Uri.https('translate.google.com', '/', {
@@ -122,9 +123,10 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
   }
 
   Future<void> _showAnnotationDetail(String id) async {
+    final strings = context.s;
     final annotation = AnnotationStore.findById(widget.repoRoot, id);
     if (annotation == null) {
-      _hint('这条批注已不存在');
+      _hint(strings('reader.annotationMissing'));
       unawaited(_sendAnnotations());
       return;
     }
@@ -140,14 +142,14 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
             ? annotation.quote
             : '${annotation.quote}\n\n$note';
         await Clipboard.setData(ClipboardData(text: text));
-        _hint('已复制批注');
+        _hint(strings('reader.annotationCopied'));
       case AnnotationDetailAction.edit:
         final result = await showAnnotationEditorSheet(
           context,
           quote: annotation.quote,
           initialNote: annotation.note,
           initialColor: annotation.color,
-          title: '编辑批注',
+          title: strings('reader.editAnnotation'),
         );
         if (!mounted || result == null) return;
         AnnotationStore.update(
@@ -164,16 +166,16 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
         final ok = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('删除批注'),
-            content: const Text('删除后无法恢复，确定要删除这条批注吗？'),
+            title: Text(dialogContext.s('reader.deleteAnnotationTitle')),
+            content: Text(dialogContext.s('reader.deleteAnnotationBody')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('取消'),
+                child: Text(dialogContext.s('reader.cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('删除'),
+                child: Text(dialogContext.s('reader.delete')),
               ),
             ],
           ),
@@ -182,7 +184,7 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
         AnnotationStore.remove(widget.repoRoot, annotation.id);
         await _sendAnnotations();
         if (mounted) _updateUi(() {});
-        _hint('已删除批注');
+        _hint(strings('reader.annotationDeleted'));
     }
   }
 

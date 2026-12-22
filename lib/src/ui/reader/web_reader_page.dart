@@ -42,6 +42,7 @@ import 'reader_nav.dart';
 import 'reader_pane.dart';
 import 'reader_typography_sheet.dart';
 import 'reading_wakelock.dart';
+import 'web_reader_labels.dart';
 
 part 'web_reader_page_annotations.dart';
 part 'web_reader_page_book.dart';
@@ -266,12 +267,15 @@ class _WebReaderPageState extends State<WebReaderPage> {
       final heading = fromBookmark ? -1 : (savedHeading ?? -1);
       _fraction = fraction;
       _heading = heading;
+      final strings = context.strings;
       final server = await LocalReaderServer.start(
         repoRoot: widget.repoRoot,
         noteRelativePath: widget.note.relativePath,
         markdown: markdown,
         title: controller.displayTitle,
         meta: controller.metadata,
+        ui: webReaderUiLabels(strings),
+        lang: webReaderLangTag(strings),
       );
       if (!mounted) {
         await server.close();
@@ -298,7 +302,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '无法打开 Web 阅读器：$e';
+        _error = context.s('reader.openWebFailed', args: {'message': e});
       });
     }
   }
@@ -323,12 +327,14 @@ class _WebReaderPageState extends State<WebReaderPage> {
     );
     _fraction = savedFraction;
     _heading = savedHeading ?? -1;
+    final strings = context.strings;
     try {
       final server = await LocalReaderServer.startBook(
         repoRoot: widget.repoRoot,
         site: site,
         obsidianCompat: AppPrefs.instance?.obsidianCompat ?? false,
-        ui: _bookUiLabels(),
+        ui: webReaderUiLabels(strings),
+        lang: webReaderLangTag(strings),
       );
       if (!mounted) {
         await server.close();

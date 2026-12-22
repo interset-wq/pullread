@@ -89,7 +89,7 @@ extension _WebReaderPageLinks on _WebReaderPageState {
 
     final target = _resolveRepoPath(raw);
     if (target == null) {
-      _hint('链接目标不在当前仓库内');
+      _hintKey('reader.linkOutsideRepo');
       return;
     }
     var file = File(target);
@@ -103,7 +103,7 @@ extension _WebReaderPageLinks on _WebReaderPageState {
       }
     }
     if (!file.existsSync()) {
-      _hint('链接目标不存在：${p.basename(target)}');
+      _hintKey('reader.linkMissing', args: {'name': p.basename(target)});
       return;
     }
     final hash = raw.indexOf('#');
@@ -187,11 +187,16 @@ extension _WebReaderPageLinks on _WebReaderPageState {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
-        _hint('当前设备没有能打开此链接的应用');
+        _hintKey('reader.noAppForLink');
       }
     } on Object {
-      _hint('打开链接失败');
+      _hintKey('reader.openLinkFailed');
     }
+  }
+
+  void _hintKey(String key, {Map<String, Object?>? args}) {
+    if (!mounted) return;
+    _hint(context.s(key, args: args));
   }
 
   void _hint(String message) {
