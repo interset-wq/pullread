@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
 import 'settings_components.dart';
 
@@ -63,22 +64,24 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
     return AnimatedBuilder(
       animation: _prefs,
       builder: (context, _) => SettingsSubpage(
-        title: '文件显示',
+        title: context.s('settings.fileDisplay.title'),
         focus: widget.focus,
         onReset: () => _prefs.resetIgnoreRules(),
         children: [
           SettingsSection(
-            title: '隐藏项',
+            title: context.s('settings.fileDisplay.hiddenItems'),
             children: [
               SettingsAnchor(
                 id: 'ignoreDefaults',
                 child: SettingsSwitchTile(
                   icon: Icons.visibility_off_outlined,
-                  title: '隐藏默认忽略项',
-                  subtitle: '点开头的文件与目录',
+                  title: context.s('settings.fileDisplay.hideDefaults.title'),
+                  subtitle: context.s(
+                    'settings.fileDisplay.hideDefaults.subtitle',
+                  ),
                   value: _prefs.ignoreDefaults,
                   onChanged: (v) => unawaited(_prefs.setIgnoreDefaults(v)),
-                  help: '.git 始终忽略；开启后其他以点开头的文件和目录也会从仓库列表隐藏。',
+                  help: context.s('settings.fileDisplay.hideDefaults.help'),
                 ),
               ),
               // 规则行：点按就地展开 chips 增删 + 单行添加，不再弹 dialog
@@ -96,10 +99,10 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                       children: [
                         const SettingsIconTile(icon: Icons.rule_outlined),
                         const SizedBox(width: 14),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            '自定义隐藏规则',
-                            style: TextStyle(
+                            context.s('settings.fileDisplay.customRules'),
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
@@ -107,8 +110,11 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                         ),
                         Text(
                           _prefs.ignoreRules.isEmpty
-                              ? '未添加'
-                              : '${_prefs.ignoreRules.length} 条',
+                              ? context.s('settings.fileDisplay.noRules')
+                              : context.s(
+                                  'settings.fileDisplay.ruleCount',
+                                  args: {'count': _prefs.ignoreRules.length},
+                                ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -178,7 +184,9 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                                 onSubmitted: (v) => unawaited(_addRule(v)),
                                 decoration: settingsInputDecoration(
                                   context,
-                                  hint: '输入文件或目录名，如 dist',
+                                  hint: context.s(
+                                    'settings.fileDisplay.addHint',
+                                  ),
                                   suffix: Padding(
                                     padding: const EdgeInsets.only(right: 8),
                                     child: TextButton(
@@ -208,7 +216,9 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                                           ),
                                         ),
                                       ),
-                                      child: const Text('添加'),
+                                      child: Text(
+                                        context.s('settings.fileDisplay.add'),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -217,8 +227,7 @@ class _FileDisplaySettingsPageState extends State<FileDisplaySettingsPage> {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(18, 7, 18, 0),
                               child: Text(
-                                '每条精确匹配一个文件或目录名；键盘回车也可添加，'
-                                '点 chip 上的 × 删除，自动去重',
+                                context.s('settings.fileDisplay.rulesNote'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),

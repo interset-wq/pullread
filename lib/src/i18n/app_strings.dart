@@ -224,6 +224,21 @@ const _enValues = <String, String>{
   'settings.fileDisplay.title': 'File Display',
   'settings.fileDisplay.subtitle': 'Hidden defaults & custom rules',
   'settings.fileDisplay.value': '{count} rules',
+  'settings.fileDisplay.hiddenItems': 'Hidden items',
+  'settings.fileDisplay.hideDefaults.title': 'Hide default ignored items',
+  'settings.fileDisplay.hideDefaults.subtitle':
+      'Files and folders starting with a dot',
+  'settings.fileDisplay.hideDefaults.help':
+      '.git is always ignored; when enabled, other dot-prefixed files and '
+      'folders are also hidden from the repository list.',
+  'settings.fileDisplay.customRules': 'Custom hide rules',
+  'settings.fileDisplay.noRules': 'None added',
+  'settings.fileDisplay.ruleCount': '{count} rules',
+  'settings.fileDisplay.addHint': 'Enter a file or folder name, e.g. dist',
+  'settings.fileDisplay.add': 'Add',
+  'settings.fileDisplay.rulesNote':
+      'Each rule matches one exact file or folder name. Press Enter to add, '
+      'tap × on a chip to remove; duplicates are ignored.',
   'settings.data.title': 'Storage & Data',
   'settings.data.subtitle': 'Usage, pending writes, history & favourites',
   'settings.about.title': 'About PullRead',
@@ -487,6 +502,18 @@ const _zhValues = <String, String>{
   'settings.fileDisplay.title': '文件显示',
   'settings.fileDisplay.subtitle': '隐藏默认项与自定义规则',
   'settings.fileDisplay.value': '{count} 条规则',
+  'settings.fileDisplay.hiddenItems': '隐藏项',
+  'settings.fileDisplay.hideDefaults.title': '隐藏默认忽略项',
+  'settings.fileDisplay.hideDefaults.subtitle': '点开头的文件与目录',
+  'settings.fileDisplay.hideDefaults.help':
+      '.git 始终忽略；开启后其他以点开头的文件和目录也会从仓库列表隐藏。',
+  'settings.fileDisplay.customRules': '自定义隐藏规则',
+  'settings.fileDisplay.noRules': '未添加',
+  'settings.fileDisplay.ruleCount': '{count} 条',
+  'settings.fileDisplay.addHint': '输入文件或目录名，如 dist',
+  'settings.fileDisplay.add': '添加',
+  'settings.fileDisplay.rulesNote':
+      '每条精确匹配一个文件或目录名；键盘回车也可添加，点 chip 上的 × 删除，自动去重',
   'settings.data.title': '存储与数据',
   'settings.data.subtitle': '占用、待写回、历史与收藏',
   'settings.about.title': '关于 PullRead',
