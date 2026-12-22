@@ -84,6 +84,7 @@ const _enValues = <String, String>{
   'startup.retry': 'Retry',
   'common.cancel': 'Cancel',
   'common.delete': 'Delete',
+  'common.save': 'Save',
 
   'nav.repos': 'Repositories',
   'nav.books': 'Bookshelf',
@@ -149,6 +150,9 @@ const _enValues = <String, String>{
   'books.startReading': 'Start reading',
   'books.openBook': 'Open',
   'books.inRepoSection': 'Books in this repository',
+  'repo.missingCredential':
+      'The saved credential for this private repository is missing. Add the '
+      'token again in Settings, or remove and re-add the repository.',
   'books.detectedSection': 'Detected in repositories',
   'books.detectedHint':
       'Book-like repositories and docs sites found automatically.',
@@ -197,6 +201,64 @@ const _enValues = <String, String>{
       'Add Markdown files, or add .pullread-book.json, SUMMARY.md or '
       '_sidebar.md as a book list.',
 
+  'clone.title': 'Add repository',
+  'clone.urlLabel': 'Repository URL',
+  'clone.urlHelper':
+      'Short names expand with {platform} / {owner}; change this in Settings.',
+  'clone.defaultOwnerPlaceholder': '<default username>',
+  'clone.branchLabel': 'Branch (optional)',
+  'clone.branchHint': 'Leave empty for the remote default branch',
+  'clone.chooseBranchTooltip': 'Choose remote branch',
+  'clone.privateToggle': 'Private repository',
+  'clone.privateHint': 'Use a personal access token with read-only repo access',
+  'clone.username': 'Username (optional)',
+  'clone.usernameHint':
+      'Leave blank for GitHub (x-access-token) or GitLab (oauth2); self-hosted '
+      'servers usually need your username.',
+  'clone.token': 'Token / password',
+  'clone.tokenHelp':
+      'Only read access is needed. The token is kept in system secure storage '
+      'when “Remember credential” is on, never in the repository or backups.',
+  'clone.remember': 'Remember credential',
+  'clone.rememberHelp':
+      'Stored in secure storage for future pull and sync; uncheck to keep it '
+      'only for this session.',
+  'clone.button': 'Clone',
+  'clone.invalidUrl': 'Please enter a valid repository URL first',
+  'clone.branchPickerTitle': 'Choose branch',
+  'clone.noRemoteBranches': 'The remote has no branches',
+  'clone.useDefaultBranch': 'Use default branch',
+  'clone.unresolvedUrl':
+      'Could not resolve the address: enter a full URL or owner/repo, or set '
+      'a default username in Settings',
+  'clone.urlCredentialsForbidden':
+      'Do not put usernames or tokens in the repository URL; use the private '
+      'repository credential fields instead',
+  'clone.invalidRepoUrl':
+      'Could not recognise the repository URL: the repository name must be '
+      'non-empty, not start with a dot, and contain no path separators or '
+      'invalid characters',
+  'clone.invalidBranch':
+      'Invalid branch name: it cannot contain spaces, .. or path-special '
+      'characters',
+  'clone.usernameRequired':
+      'Enter a username for this private repository (GitHub and GitLab can use '
+      'the default)',
+  'clone.tokenRequired':
+      'Enter a token or password for the private repository, or save one in '
+      'Settings first',
+  'clone.busy':
+      'Another repository is already cloning; wait for it to finish or cancel '
+      'it first',
+  'clone.started': 'Background clone started for “{name}”; progress is shown in notifications',
+  'clone.branchSwitchFailed':
+      'Cloned, but switching to branch “{branch}” failed: {error} (currently '
+      'on {current})',
+  'clone.success': 'Cloned “{name}”',
+  'clone.timeout': 'Clone timed out; check your network and try again',
+  'clone.cancelled': 'Clone cancelled',
+  'clone.failed': 'Clone failed: {message}',
+
   'tabs.new': 'New tab',
   'tabs.exit': 'Exit tabs',
   'tabs.allTooltip': 'All tabs',
@@ -219,6 +281,31 @@ const _enValues = <String, String>{
   'settings.appearance.subtitleIos': 'Theme & interaction',
   'settings.repo.title': 'Repositories & Sync',
   'settings.repo.subtitle': 'Platform, username & sync',
+  'settings.repo.credentials.title': 'Saved private repository credentials',
+  'settings.repo.credentials.help':
+      'Used for private repository clone, pull and update checks. Secrets are '
+      'stored in the system secure storage and are never shown again.',
+  'settings.repo.credentials.empty': 'No saved credentials',
+  'settings.repo.credentials.add': 'Add credential',
+  'settings.repo.credentials.addTitle': 'Add or update credential',
+  'settings.repo.credentials.host': 'Host',
+  'settings.repo.credentials.hostHint': 'github.com · git.example.com',
+  'settings.repo.credentials.port': 'Port (optional)',
+  'settings.repo.credentials.portInvalid': 'Port must be between 1 and 65535',
+  'settings.repo.credentials.username': 'Username',
+  'settings.repo.credentials.usernameHint':
+      'x-access-token for GitHub, oauth2 for GitLab, or your self-hosted '
+      'username',
+  'settings.repo.credentials.token': 'Token / password',
+  'settings.repo.credentials.required':
+      'Host, username and token / password are required',
+  'settings.repo.credentials.saved': 'Saved credential for {user} on {host}',
+  'settings.repo.credentials.deleteTooltip': 'Delete credential',
+  'settings.repo.credentials.deleteTitle': 'Delete credential',
+  'settings.repo.credentials.deleteBody':
+      'Delete the saved token for {user} on {host}? Existing private '
+      'repositories will need a new token for future sync.',
+  'settings.repo.credentials.deleted': 'Deleted saved credential for {user}',
   'settings.repo.syncSection': 'Sync & browsing',
   'settings.repo.showBooks.title': 'Books in repositories',
   'settings.repo.showBooks.subtitle': 'Show detected books on repository pages',
@@ -372,6 +459,7 @@ const _zhValues = <String, String>{
   'startup.retry': '重试',
   'common.cancel': '取消',
   'common.delete': '删除',
+  'common.save': '保存',
 
   'nav.repos': '仓库',
   'nav.books': '书架',
@@ -433,6 +521,7 @@ const _zhValues = <String, String>{
   'books.startReading': '开始阅读',
   'books.openBook': '打开',
   'books.inRepoSection': '本仓库中的书',
+  'repo.missingCredential': '缺少已保存的私有仓库凭据：请先在设置中重新保存 Token，或删除后重新添加仓库。',
   'books.detectedSection': '在仓库中发现的书',
   'books.detectedHint': '自动识别的书籍类仓库与文档站点。',
   'books.fromRepo': '来自 {name}',
@@ -478,6 +567,43 @@ const _zhValues = <String, String>{
       '放入 Markdown 文件，或添加 .pullread-book.json、'
       'SUMMARY.md、_sidebar.md 作为书单。',
 
+  'clone.title': '添加仓库',
+  'clone.urlLabel': '仓库地址',
+  'clone.urlHelper': '仅输仓库名时按 {platform} / {owner} 拼接（可在设置中修改）',
+  'clone.defaultOwnerPlaceholder': '<默认用户名>',
+  'clone.branchLabel': '分支（可选）',
+  'clone.branchHint': '留空使用远端默认分支',
+  'clone.chooseBranchTooltip': '选择远端分支',
+  'clone.privateToggle': '私有仓库',
+  'clone.privateHint': '使用仅授予仓库只读权限的个人访问令牌（PAT）',
+  'clone.username': '用户名（可选）',
+  'clone.usernameHint':
+      '留空时 GitHub 使用 x-access-token，GitLab 使用 oauth2；自建服务通常需要填写实际用户名。',
+  'clone.token': 'Token / 密码',
+  'clone.tokenHelp':
+      '只需要只读仓库权限。开启「记住此凭据」时会保存到系统安全存储，'
+      '不会写入仓库文件或备份。',
+  'clone.remember': '记住此凭据',
+  'clone.rememberHelp': '保存到安全存储，供后续拉取和同步使用；关闭后仅在本次运行期间有效。',
+  'clone.button': '克隆',
+  'clone.invalidUrl': '请先填写有效的仓库地址',
+  'clone.branchPickerTitle': '选择分支',
+  'clone.noRemoteBranches': '远端没有可选分支',
+  'clone.useDefaultBranch': '使用默认分支',
+  'clone.unresolvedUrl': '无法解析地址：可输入完整 URL、用户名/仓库名，或在设置中先填写默认用户名',
+  'clone.urlCredentialsForbidden': '请勿在仓库地址中填写用户名或 Token，请改用私有仓库凭据字段',
+  'clone.invalidRepoUrl': '无法识别仓库地址：仓库名不能为空、不能以点开头，也不能包含路径分隔符等非法字符',
+  'clone.invalidBranch': '分支名不合法：不能包含空格、.. 或路径特殊字符',
+  'clone.usernameRequired': '请输入该私有仓库的用户名（GitHub / GitLab 可使用默认用户名）',
+  'clone.tokenRequired': '请输入私有仓库的 Token 或密码，或先在设置中保存凭据',
+  'clone.busy': '已有仓库正在克隆，请等待完成或取消后再试',
+  'clone.started': '已开始后台克隆「{name}」，进度显示在通知栏',
+  'clone.branchSwitchFailed': '已克隆，但切换到分支“{branch}”失败：{error}（当前为 {current}）',
+  'clone.success': '已克隆「{name}」',
+  'clone.timeout': '克隆超时：请检查手机网络（Wi-Fi DNS / 移动数据）后重试',
+  'clone.cancelled': '已取消克隆',
+  'clone.failed': '克隆失败：{message}',
+
   'tabs.new': '新建标签',
   'tabs.exit': '退出多开',
   'tabs.allTooltip': '全部标签',
@@ -500,6 +626,29 @@ const _zhValues = <String, String>{
   'settings.appearance.subtitleIos': '主题与交互',
   'settings.repo.title': '仓库与同步',
   'settings.repo.subtitle': '平台、用户名与同步',
+  'settings.repo.credentials.title': '已保存的私有仓库凭据',
+  'settings.repo.credentials.help':
+      '用于私有仓库的克隆、拉取和检查更新。Token 保存在系统安全存储中，'
+      '保存后不再回显。',
+  'settings.repo.credentials.empty': '尚未保存凭据',
+  'settings.repo.credentials.add': '添加凭据',
+  'settings.repo.credentials.addTitle': '添加或更新凭据',
+  'settings.repo.credentials.host': '域名',
+  'settings.repo.credentials.hostHint': 'github.com · git.example.com',
+  'settings.repo.credentials.port': '端口（可选）',
+  'settings.repo.credentials.portInvalid': '端口需在 1–65535 之间',
+  'settings.repo.credentials.username': '用户名',
+  'settings.repo.credentials.usernameHint':
+      'GitHub 可填 x-access-token，GitLab 可填 oauth2，自建服务填实际用户名',
+  'settings.repo.credentials.token': 'Token / 密码',
+  'settings.repo.credentials.required': '域名、用户名和 Token / 密码均为必填',
+  'settings.repo.credentials.saved': '已保存 {host} 上用户 {user} 的凭据',
+  'settings.repo.credentials.deleteTooltip': '删除凭据',
+  'settings.repo.credentials.deleteTitle': '删除凭据',
+  'settings.repo.credentials.deleteBody':
+      '删除 {host} 上用户 {user} 的已保存 Token？之后同步现有私有仓库时'
+      '需要重新填写 Token。',
+  'settings.repo.credentials.deleted': '已删除 {user} 的已保存凭据',
   'settings.repo.syncSection': '同步与浏览',
   'settings.repo.showBooks.title': '仓库页书籍区',
   'settings.repo.showBooks.subtitle': '在仓库根目录显示自动识别的书籍',

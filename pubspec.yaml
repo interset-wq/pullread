@@ -63,6 +63,7 @@ dependencies:
   # 仓库内链接解析/稳定路径拼接（原本就是传递依赖，这里显式声明）。
   path: ^1.9.1
   lottie: ^3.8.2
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

@@ -93,6 +93,11 @@ clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
 
 - 只依赖仓库完整 URL：GitHub / Gitee / GitCode / GitLab 与自建 Gitea 等仓库都能
   加；平台枚举只用于来源展示和短地址拼接，不调用任何平台 REST API
+- **私有仓库**：在「添加仓库」中开启「私有仓库」并填写仅授予只读权限的个人访问令牌
+  （GitHub / GitLab 可使用默认用户名，自建服务填写实际用户名）。凭据保存在系统安全
+  存储（Keychain / Keystore），不会写入 URL、`.git/config`、`.meta` 或备份；克隆、
+  列出分支、拉取与检查更新都会自动认证。已保存凭据可在「设置 → 仓库与同步」查看
+  域名与用户名（不回显 Token）并删除
 - 整仓克隆；启动时可选择后台自动拉取（默认关闭），仓库页支持下拉刷新与按钮同步
 - **克隆时选择分支**：添加仓库对话框可留空跟随远端默认分支，或联网列出远端分支
   后指定；克隆先检出远端 HEAD 再切换到所选分支，切换失败保留默认分支并提示
@@ -180,6 +185,7 @@ flutter build apk --split-per-abi --target-platform android-arm64
   token 的回环 HTTP 服务提供，仓库内容先用 DOMPurify 清洗。旧版原生渲染器
   （`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`）计划在 3.0 前移除。
 - **本地能力**：`saf`（Android SAF）、`path_provider`、`shared_preferences`、
+  `flutter_secure_storage`（私有仓库 Token 的 Keychain / Keystore 安全存储）、
   `gal` / `share_plus`（图片保存与分享）、`webview_flutter`。
 - **存储**：偏好设置走 `shared_preferences`；阅读进度、收藏、最近阅读和更新标记
   以 JSON 存于仓库旁 `.meta/`。

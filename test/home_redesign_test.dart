@@ -219,7 +219,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byKey(const ValueKey('clone-branch-field')), findsOneWidget);
-    expect(find.byTooltip('选择远端分支'), findsOneWidget);
+    expect(find.byTooltip('Choose remote branch'), findsOneWidget);
+    expect(find.byKey(const ValueKey('clone-username-field')), findsNothing);
+    expect(find.byKey(const ValueKey('clone-token-field')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('clone-private-toggle')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('clone-username-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('clone-token-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('clone-remember-toggle')), findsOneWidget);
 
     final fields = find.descendant(
       of: find.byType(AlertDialog),
@@ -227,11 +235,11 @@ void main() {
     );
     await tester.enterText(fields.at(0), 'https://example.com/owner/notes.git');
     await tester.enterText(fields.at(1), 'bad name');
-    await tester.tap(find.widgetWithText(FilledButton, '克隆'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Clone'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.textContaining('分支名不合法'), findsOneWidget);
+    expect(find.textContaining('Invalid branch name'), findsOneWidget);
     expect(find.text('正在克隆仓库…'), findsNothing);
   });
 }

@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:git2dart/git2dart.dart';
+import 'package:git2dart/git2dart.dart' hide GitCredential;
 
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
+import 'git_credentials.dart';
 
-/// 本地仓库同步服务：封装 git2dart 的克隆 / pull / 本地删除。
-/// 仅支持公开仓库，匿名访问，无需任何凭据。
-/// 所有 git 操作均在后台 isolate 执行，避免大仓库卡死 UI。
+/// Local repository sync service: wraps git2dart clone / pull / fetch.
+/// Supports public repositories anonymously and private HTTPS repositories with
+/// token-based credentials supplied per operation (never stored by the service).
+/// All Git operations run in background isolates so large repositories do not
+/// block the UI.
 class GitSyncService {
   /// 克隆 [repo] 到 [parentDir] 下的同名目录。
   ///
@@ -37,6 +40,7 @@ class GitSyncService {
   Future<String> clone({
     required RepoInfo repo,
     required Directory parentDir,
+    GitCredential? credential,
     void Function(CloneProgress progress)? onProgress,
     CloneCancelToken? cancelToken,
   }) async {
@@ -52,12 +56,14 @@ class GitSyncService {
     // 否则重试会在半成品/已完成目录上误报「本地目录已存在」
     await waitForCleanup(targetPath);
     _prepareTarget(targetPath, parentDir: parentDir.path);
-    final url = repo.cloneUrl;
+    final url = stripUrlUserInfo(repo.cloneUrl);
+    final auth = _credentialArgs(credential);
     final port = ReceivePort();
     final isolate = await Isolate.spawn(_cloneEntry, <Object?>[
       url,
       targetPath,
       port.sendPort,
+      auth,
     ]);
     var ok = false;
     // true = 克隆 isolate 可能正停在 libgit2 原生代码里（传输进行中），
@@ -155,12 +161,27 @@ class GitSyncService {
     final url = args[0] as String;
     final path = args[1] as String;
     final send = args[2] as SendPort;
+    final auth = args.length > 3 ? args[3] as List<Object?>? : null;
     try {
-      _cloneAt(url, path, send);
+      _cloneAt(url, path, send, auth);
       send.send(true);
     } on Object catch (e) {
-      send.send(friendlyErrorMessage('$e'));
+      send.send(friendlyErrorMessage('$e', usedCredential: auth != null));
     }
+  }
+
+  static List<Object?>? _credentialArgs(GitCredential? credential) {
+    if (credential == null) return null;
+    return <Object?>[credential.username, credential.secret];
+  }
+
+  static UserPass? _userPass(List<Object?>? auth) {
+    if (auth == null || auth.length < 2) return null;
+    final username = auth[0];
+    final password = auth[1];
+    if (username is! String || password is! String) return null;
+    if (username.isEmpty || password.isEmpty) return null;
+    return UserPass(username: username, password: password);
   }
 
   /// 把 libgit2 的英文错误换成用户能看懂、可行动的中文提示。
@@ -168,9 +189,17 @@ class GitSyncService {
   /// 常见情况：空仓库（远端 HEAD 指向尚未存在的分支）、私有仓库/认证失败、
   /// 地址不受支持、DNS/网络/证书错误、设备空间不足。无法识别时保留原文并
   /// 限制长度，避免原始堆栈刷屏。
-  static String friendlyErrorMessage(String raw) {
+  static String friendlyErrorMessage(
+    String raw, {
+    bool usedCredential = false,
+  }) {
     var text = raw.trim();
     text = text.replaceFirst(RegExp(r'^(?:Exception: |Bad state: )'), '');
+    // Never echo embedded URL credentials (for example legacy pasted URLs).
+    text = text.replaceAllMapped(
+      RegExp(r'([a-zA-Z][a-zA-Z0-9+.-]*://)([^/\s@]+)@'),
+      (match) => '${match.group(1)}<redacted>@',
+    );
     if (text.isEmpty) return '同步失败：未知错误，请重试';
     final lower = text.toLowerCase();
     if (lower.contains("reference 'refs/heads/") &&
@@ -186,25 +215,36 @@ class GitSyncService {
         lower.contains('unsupported protocol') ||
         lower.contains('invalid url') ||
         lower.contains('invalid repository')) {
-      return '仓库地址格式不受支持：请使用 https:// 或 http:// 开头的公开仓库地址';
+      return '仓库地址格式不受支持：请使用 https:// 或 http:// 开头的仓库地址；'
+          '私有仓库请填写 Token';
     }
     if (lower.contains('authentication') ||
         lower.contains('authorization') ||
+        lower.contains('incorrect credentials') ||
+        lower.contains('invalid credential') ||
         lower.contains('could not read username') ||
         lower.contains('could not read password') ||
         lower.contains('permission denied') ||
         lower.contains('access denied') ||
         lower.contains('401') ||
         lower.contains('403')) {
-      return '无法访问仓库：该仓库可能需要登录或没有权限（当前仅支持公开仓库）';
+      return usedCredential
+          ? '无法访问仓库：认证失败或没有权限，请检查 Token 是否有效、是否过期，'
+                '或重新填写私有仓库凭据'
+          : '无法访问仓库：该仓库可能需要登录或没有权限。请在添加仓库时开启'
+                '「私有仓库」并填写 Token，或检查 Token 是否有效';
     }
     if (lower.contains('repository not found') ||
         lower.contains('does not exist') ||
         lower.contains('404')) {
-      return '远端仓库不存在或为私有仓库：请检查仓库地址（当前仅支持公开仓库）';
+      return usedCredential
+          ? '远端仓库不存在或无权访问：请检查仓库地址、Token 权限以及该 Token '
+                '所属账号是否可以访问此仓库'
+          : '远端仓库不存在或为私有仓库：请检查仓库地址；私有仓库请在添加仓库时'
+                '填写 Token';
     }
     if (lower.contains('could not read refs')) {
-      return '无法读取远端仓库引用：请确认地址正确、远端仓库可匿名访问';
+      return '无法读取远端仓库引用：请确认地址正确；私有仓库需要填写有效 Token';
     }
     if (lower.contains('failed to resolve address') ||
         lower.contains('could not resolve') ||
@@ -238,8 +278,14 @@ class GitSyncService {
   /// 猜错——比如默认分支是 `master` 的仓库——libgit2 会报
   /// `GIT_ERROR_REFERENCE`，随后整仓删掉重克隆，大仓库等于下载两遍）。
   /// 不指定分支时 libgit2 直接检出远端 HEAD，一次到位。
-  static void _cloneAt(String url, String path, SendPort send) {
+  static void _cloneAt(
+    String url,
+    String path,
+    SendPort send,
+    List<Object?>? auth,
+  ) {
     final callbacks = Callbacks(
+      credentials: _userPass(auth),
       transferProgress: (stats) => send.send(<Object?>[
         0,
         stats.receivedObjects,
@@ -256,24 +302,32 @@ class GitSyncService {
   /// 仅做一次 `ls-remote`：在系统临时目录建一个匿名 bare 仓库，添加临时
   /// remote 后连接远端读取引用，结束立即清理临时目录；不写入用户仓库。
   /// 不在这里猜默认分支——调用方拿到列表后让用户选择，或留空跟随远端 HEAD。
-  Future<List<String>> listRemoteBranches({required String url}) async {
+  Future<List<String>> listRemoteBranches({
+    required String url,
+    GitCredential? credential,
+  }) async {
     if (url.trim().isEmpty) {
       throw const SyncException('仓库地址不能为空');
     }
+    final auth = _credentialArgs(credential);
     try {
-      return await Isolate.run(() => _listRemoteBranchesAt(url.trim()))
-          .timeout(const Duration(seconds: 30));
+      return await Isolate.run(
+        () => _listRemoteBranchesAt(stripUrlUserInfo(url.trim()), auth),
+      ).timeout(const Duration(seconds: 30));
     } on TimeoutException {
       throw const SyncException('读取远端分支超时，请检查网络后重试');
     } on SyncException {
       rethrow;
     } on Object catch (e) {
-      final message = friendlyErrorMessage('$e');
+      final message = friendlyErrorMessage(
+        '$e',
+        usedCredential: credential != null,
+      );
       throw SyncException('读取远端分支失败：$message');
     }
   }
 
-  static List<String> _listRemoteBranchesAt(String url) {
+  static List<String> _listRemoteBranchesAt(String url, List<Object?>? auth) {
     final temp = Directory.systemTemp.createTempSync('pullread-remote-refs-');
     try {
       final repo = Repository.init(path: temp.path, bare: true);
@@ -281,7 +335,9 @@ class GitSyncService {
         final remote = Remote.create(repo: repo, name: 'origin', url: url);
         try {
           final names = <String>{};
-          for (final ref in remote.ls()) {
+          for (final ref in remote.ls(
+            callbacks: Callbacks(credentials: _userPass(auth)),
+          )) {
             if (!ref.name.startsWith('refs/heads/')) continue;
             final short = ref.name.substring('refs/heads/'.length);
             // 符号引用/非法分支名不作为可选项
@@ -523,12 +579,16 @@ class GitSyncService {
   /// 远端状态：fetch 之后统计本地落后多少个提交，**不移动本地分支**。
   ///
   /// 供仓库页「检查远端更新」使用：先告诉用户有多少新内容，再决定是否 pull。
-  Future<RemoteStatus> checkRemote({required Directory repoDir}) async {
+  Future<RemoteStatus> checkRemote({
+    required Directory repoDir,
+    GitCredential? credential,
+  }) async {
     final path = repoDir.path;
+    final auth = _credentialArgs(credential);
     try {
       return await Isolate.run(() {
         try {
-          return _checkAt(path);
+          return _checkAt(path, auth);
         } catch (e) {
           // 原生错误对象不能跨 isolate 发送，统一转普通异常
           throw Exception('$e');
@@ -539,15 +599,17 @@ class GitSyncService {
     } on SyncException {
       rethrow;
     } on Object catch (e) {
-      throw SyncException(friendlyErrorMessage('$e'));
+      throw SyncException(
+        friendlyErrorMessage('$e', usedCredential: credential != null),
+      );
     }
   }
 
-  static RemoteStatus _checkAt(String path) {
+  static RemoteStatus _checkAt(String path, List<Object?>? auth) {
     final r = Repository.open(path);
     try {
       final remote = Remote.lookup(repo: r, name: 'origin');
-      remote.fetch();
+      remote.fetch(callbacks: Callbacks(credentials: _userPass(auth)));
       remote.free();
       final branch = _currentBranch(r);
       final remoteOid = Reference.nameToId(
@@ -594,11 +656,13 @@ class GitSyncService {
   /// 取消（fetch 是阻塞原生调用，kill 可能留下半截 packfile），所以只做进度。
   Future<PullOutcome> pull({
     required Directory repoDir,
+    GitCredential? credential,
     void Function(CloneProgress progress)? onProgress,
   }) async {
     final path = repoDir.path;
     final port = ReceivePort();
-    await Isolate.spawn(_pullEntry, <Object?>[path, port.sendPort]);
+    final auth = _credentialArgs(credential);
+    await Isolate.spawn(_pullEntry, <Object?>[path, port.sendPort, auth]);
     try {
       // 消息协议：进度 [0, received, total, bytes]；
       // 成功 [1, 'ff'|'same', [[路径, 新增?], …]]；
@@ -643,8 +707,9 @@ class GitSyncService {
   static void _pullEntry(List<Object?> args) {
     final path = args[0] as String;
     final send = args[1] as SendPort;
+    final auth = args.length > 2 ? args[2] as List<Object?>? : null;
     try {
-      final outcome = _pullAt(path, send);
+      final outcome = _pullAt(path, send, auth);
       send.send(<Object?>[
         1,
         outcome.result == PullResult.fastForwarded ? 'ff' : 'same',
@@ -655,16 +720,25 @@ class GitSyncService {
     } on SyncException catch (e) {
       send.send(<Object?>[2, e.message, e.diverged]);
     } on Object catch (e) {
-      send.send(<Object?>[2, friendlyErrorMessage('$e'), false]);
+      send.send(<Object?>[
+        2,
+        friendlyErrorMessage('$e', usedCredential: auth != null),
+        false,
+      ]);
     }
   }
 
-  static PullOutcome _pullAt(String path, SendPort progress) {
+  static PullOutcome _pullAt(
+    String path,
+    SendPort progress,
+    List<Object?>? auth,
+  ) {
     final r = Repository.open(path);
     try {
       final remote = Remote.lookup(repo: r, name: 'origin');
       remote.fetch(
         callbacks: Callbacks(
+          credentials: _userPass(auth),
           transferProgress: (stats) => progress.send(<Object?>[
             0,
             stats.receivedObjects,

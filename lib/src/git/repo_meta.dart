@@ -160,14 +160,24 @@ class BookShelfMeta {
 /// 存于 `<reposRoot>/.meta/<仓库名>.json` —— 刻意放在克隆仓库之外，
 /// 不污染只读仓库内容，pull 也不会触碰它。
 class RepoMeta {
-  const RepoMeta({this.url, this.branch, this.lastOpened, this.syncedAt});
+  const RepoMeta({
+    this.url,
+    this.branch,
+    this.lastOpened,
+    this.syncedAt,
+    this.credentialId,
+  });
 
   final String? url;
   final String? branch;
   final String? lastOpened;
 
-  /// 最近一次成功同步（克隆或 pull）的时间；用于仓库卡展示。
+  /// Recent successful sync (clone or pull) time; shown on repo cards.
   final DateTime? syncedAt;
+
+  /// Identifier of the saved credential used for private repositories.
+  /// Contains only `host[:port]/username`, never the token or password.
+  final String? credentialId;
 
   /// 一条最近阅读记录（全局）。
   const RepoMeta.recent({
@@ -175,6 +185,7 @@ class RepoMeta {
     this.url,
     this.branch,
     this.syncedAt,
+    this.credentialId,
   });
 
   /// 进度/收藏/历史条目数量上限，防止 meta 文件无限膨胀。
@@ -239,6 +250,7 @@ class RepoMeta {
       branch: raw['branch'] as String?,
       lastOpened: raw['lastOpened'] as String?,
       syncedAt: DateTime.tryParse((raw['syncedAt'] as String?) ?? ''),
+      credentialId: raw['credentialId'] as String?,
     );
   }
 
@@ -261,11 +273,17 @@ class RepoMeta {
     String repoRoot, {
     required String url,
     String? branch,
+    String? credentialId,
   }) {
     final raw = _readRaw(repoRoot);
     raw['url'] = url;
     if (branch != null && branch.isNotEmpty) {
       raw['branch'] = branch;
+    }
+    if (credentialId != null && credentialId.isNotEmpty) {
+      raw['credentialId'] = credentialId;
+    } else {
+      raw.remove('credentialId');
     }
     raw['syncedAt'] = DateTime.now().toIso8601String();
     _write(repoRoot, raw);

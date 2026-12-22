@@ -19,6 +19,7 @@ straightforward.
 | [`git2dart`](https://pub.dev/packages/git2dart) | 0.5.6 | MIT | Dart FFI bindings for libgit2 (clone / fetch / pull / checkout) |
 | [`git2dart_binaries`](https://pub.dev/packages/git2dart_binaries) | 1.14.0 | MIT | libgit2 binaries and CA certificate bootstrap for each platform |
 | [`flutter_math_fork`](https://pub.dev/packages/flutter_math_fork) | 0.7.4 | Apache-2.0 | KaTeX math rendering |
+| [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) | 11.2.0 | BSD-3-Clause | System secure storage for private repository credentials |
 | [`markdown`](https://pub.dev/packages/markdown) | 7.3.1 | BSD-3-Clause | Markdown parsing |
 | [`markdown_widget`](https://pub.dev/packages/markdown_widget) | 2.3.2+8 | MIT | Markdown widget rendering |
 | [`mermaid_flutter`](https://pub.dev/packages/mermaid_flutter) | 0.3.2 | MIT | Mermaid diagrams (pure Dart drawing) |
@@ -73,7 +74,7 @@ libgit2 must continue to comply with GPL-2.0.
 
 ## 3. Complete dependency inventory
 
-The table below covers all 132 hosted packages in `pubspec.lock` (excluding
+The table below covers all 138 hosted packages in `pubspec.lock` (excluding
 packages shipped with the Flutter/Dart SDK). "Transitive" means pulled in
 indirectly by a direct dependency and still bundled with the app; "Development"
 means used only for builds, icon generation and tests, and not included in the
@@ -87,6 +88,12 @@ app package.
 | [`file_selector`](https://pub.dev/packages/file_selector) | 1.1.0 | BSD-3-Clause | Runtime |
 | [`flutter_highlight`](https://pub.dev/packages/flutter_highlight) | 0.7.0 | MIT | Runtime |
 | [`flutter_math_fork`](https://pub.dev/packages/flutter_math_fork) | 0.7.4 | Apache-2.0 | Runtime |
+| [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) | 11.2.0 | BSD-3-Clause | Runtime |
+| [`flutter_secure_storage_darwin`](https://pub.dev/packages/flutter_secure_storage_darwin) | 0.4.3 | BSD-3-Clause | Transitive |
+| [`flutter_secure_storage_linux`](https://pub.dev/packages/flutter_secure_storage_linux) | 3.0.3 | BSD-3-Clause | Transitive |
+| [`flutter_secure_storage_platform_interface`](https://pub.dev/packages/flutter_secure_storage_platform_interface) | 2.1.1 | BSD-3-Clause | Transitive |
+| [`flutter_secure_storage_web`](https://pub.dev/packages/flutter_secure_storage_web) | 2.1.1 | BSD-3-Clause | Transitive |
+| [`flutter_secure_storage_windows`](https://pub.dev/packages/flutter_secure_storage_windows) | 4.2.2 | BSD-3-Clause | Transitive |
 | [`flutter_svg`](https://pub.dev/packages/flutter_svg) | 2.3.2 | MIT | Runtime |
 | [`gal`](https://pub.dev/packages/gal) | 2.3.3 | BSD-3-Clause | Runtime |
 | [`git2dart`](https://pub.dev/packages/git2dart) | 0.5.6 | MIT | Runtime |
@@ -216,7 +223,7 @@ app package.
 
 ### License distribution
 
-- BSD-3-Clause: 99 (mostly official Flutter plugins and the `package:test` ecosystem)
+- BSD-3-Clause: 105 (mostly official Flutter plugins and the `package:test` ecosystem)
 - MIT: 26
 - Apache-2.0: 5 (including `clock`, `fake_async`, `material_color_utilities`)
 - BSD-2-Clause: 1

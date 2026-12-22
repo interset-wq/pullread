@@ -12,6 +12,20 @@ body.
   `design/icons/splash_animated.svg` with svg2lottie, with a static SVG fallback
   while loading and when system animations are disabled.
 
+### Repositories and books
+
+- Hidden the repository-page “Books in this repository” section by default and
+  added a Settings → Repositories & Sync toggle to show it.
+- Tightened automatic book detection: generic `docs/` and `doc/` folders and
+  ordinary repository roots are no longer treated as ebooks; docsify, mdBook,
+  MkDocs, Docusaurus, VitePress/VuePress, manifests and ordered chapter links
+  still detect real books.
+- Added private repository support with read-only HTTPS token credentials stored
+  in system secure storage, optional session-only credentials, and actionable
+  authentication errors.
+- Removed the share-card feature and updated legacy native-renderer copy to
+  clarify that it is planned for removal before 3.0.
+
 ## v2.6.0 (2026-12-21)
 
 ### Ebook mode

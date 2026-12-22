@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../git/git_credentials.dart';
 import '../../i18n/app_strings.dart';
 import '../../platforms/git_platform.dart';
 import '../../theme/app_prefs.dart';
@@ -25,6 +26,8 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
   late String _savedOwner;
   bool _savedFlash = false;
   Timer? _flashTimer;
+  List<GitCredential> _credentials = const [];
+  bool _credentialsLoaded = false;
 
   AppPrefs get _prefs => widget.prefs;
 
@@ -37,6 +40,206 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
     _ownerController = TextEditingController(text: _savedOwner)
       ..addListener(_onOwnerChanged);
     _ownerFocus = FocusNode()..addListener(_onOwnerFocusChanged);
+    unawaited(_loadCredentials());
+  }
+
+  Future<void> _loadCredentials() async {
+    final saved = await GitCredentialStore.listSaved();
+    if (!mounted) return;
+    setState(() {
+      _credentials = saved;
+      _credentialsLoaded = true;
+    });
+  }
+
+  Future<void> _addCredential() async {
+    final strings = context.s;
+    final hostCtrl = TextEditingController();
+    final portCtrl = TextEditingController();
+    final userCtrl = TextEditingController();
+    final tokenCtrl = TextEditingController();
+    final draft =
+        await showDialog<
+          ({String host, int? port, String username, String secret})
+        >(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(strings('settings.repo.credentials.addTitle')),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    key: const ValueKey('credential-host-field'),
+                    controller: hostCtrl,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.host'),
+                      hintText: strings('settings.repo.credentials.hostHint'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('credential-port-field'),
+                    controller: portCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.port'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('credential-username-field'),
+                    controller: userCtrl,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.username'),
+                      helperText: strings(
+                        'settings.repo.credentials.usernameHint',
+                      ),
+                      helperMaxLines: 2,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('credential-token-field'),
+                    controller: tokenCtrl,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.token'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(strings('common.cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  var host = hostCtrl.text.trim();
+                  if (host.contains('://')) {
+                    final uri = Uri.tryParse(host);
+                    if (uri != null && uri.host.isNotEmpty) host = uri.host;
+                  }
+                  host = host.toLowerCase();
+                  final portText = portCtrl.text.trim();
+                  final port = portText.isEmpty ? null : int.tryParse(portText);
+                  final username = userCtrl.text.trim();
+                  final secret = tokenCtrl.text.trim();
+                  if (host.isEmpty || username.isEmpty || secret.isEmpty) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          strings('settings.repo.credentials.required'),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  if (portText.isNotEmpty &&
+                      (port == null || port < 1 || port > 65535)) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          strings('settings.repo.credentials.portInvalid'),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogContext, (
+                    host: host,
+                    port: port,
+                    username: username,
+                    secret: secret,
+                  ));
+                },
+                child: Text(strings('common.save')),
+              ),
+            ],
+          ),
+        );
+    if (draft == null) return;
+    final credential = GitCredential(
+      host: draft.host,
+      port: draft.port,
+      username: draft.username,
+      secret: draft.secret,
+    );
+    await GitCredentialStore.remember(credential, persist: true);
+    await _loadCredentials();
+    if (!mounted) return;
+    final host = credential.port == null
+        ? credential.host
+        : '${credential.host}:${credential.port}';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          strings(
+            'settings.repo.credentials.saved',
+            args: {'user': credential.username, 'host': host},
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteCredential(GitCredential credential) async {
+    final strings = context.s;
+    final host = credential.port == null
+        ? credential.host
+        : '${credential.host}:${credential.port}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings('settings.repo.credentials.deleteTitle')),
+        content: Text(
+          strings(
+            'settings.repo.credentials.deleteBody',
+            args: {'user': credential.username, 'host': host},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(strings('common.delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await GitCredentialStore.delete(credential.id);
+    if (!mounted) return;
+    setState(() {
+      _credentials = [
+        for (final item in _credentials)
+          if (item.id != credential.id) item,
+      ];
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          strings(
+            'settings.repo.credentials.deleted',
+            args: {'user': credential.username},
+          ),
+        ),
+      ),
+    );
   }
 
   void _onOwnerChanged() {
@@ -230,6 +433,73 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                         ),
                       )
                     : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          SettingsSection(
+            title: context.s('settings.repo.credentials.title'),
+            help: context.s('settings.repo.credentials.help'),
+            children: [
+              SettingsAnchor(
+                id: 'credentials',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!_credentialsLoaded)
+                      const SizedBox(height: 8)
+                    else if (_credentials.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                          context.s('settings.repo.credentials.empty'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else
+                      for (final credential in _credentials)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const SettingsIconTile(
+                            icon: Icons.key_outlined,
+                          ),
+                          title: Text(
+                            credential.username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            credential.port == null
+                                ? credential.host
+                                : '${credential.host}:${credential.port}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: IconButton(
+                            tooltip: context.s(
+                              'settings.repo.credentials.deleteTooltip',
+                            ),
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                unawaited(_deleteCredential(credential)),
+                          ),
+                        ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => unawaited(_addCredential()),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: Text(
+                            context.s('settings.repo.credentials.add'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

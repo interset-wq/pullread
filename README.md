@@ -117,6 +117,13 @@ surface.
 - Only the full repository URL matters: GitHub / Gitee / GitCode / GitLab and
   self-hosted Gitea repositories all work. The platform enum is used only for
   source display and short-URL expansion; no platform REST API is called.
+- **Private repositories**: enable **Private repository** in the Add repository
+  dialog and enter a read-only personal access token (GitHub/GitLab use default
+  usernames; self-hosted servers accept your username). Credentials live in
+  system secure storage (Keychain / Keystore) and never appear in URLs,
+  `.git/config`, `.meta` or backups; clone, branch listing, pull and update
+  checks authenticate automatically. Saved credentials show only host and
+  username in Settings → Repositories & Sync and can be deleted there.
 - Full-repository clone; optional background auto-pull at startup (off by
   default). The repository page supports pull-to-refresh and button sync.
 - **Choose a branch when cloning**: leave the branch empty to follow the remote
@@ -244,7 +251,8 @@ flutter build apk --split-per-abi --target-platform android-arm64
   renderer (`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`) is
   planned for removal before 3.0.
 - **Local capabilities**: `saf` (Android SAF), `path_provider`,
-  `shared_preferences`, `gal` / `share_plus` (image saving and sharing),
+  `shared_preferences`, `flutter_secure_storage` (Keychain / Keystore for
+  private repository tokens), `gal` / `share_plus` (image saving and sharing),
   `webview_flutter`.
 - **Storage**: preferences use `shared_preferences`; reading progress,
   favourites, recent reading and update markers are stored as JSON in `.meta/`
