@@ -84,6 +84,7 @@ const _enValues = <String, String>{
   'startup.retry': 'Retry',
   'common.cancel': 'Cancel',
   'common.delete': 'Delete',
+  'common.save': 'Save',
 
   'nav.repos': 'Repositories',
   'nav.books': 'Bookshelf',
@@ -285,6 +286,20 @@ const _enValues = <String, String>{
       'Used for private repository clone, pull and update checks. Secrets are '
       'stored in the system secure storage and are never shown again.',
   'settings.repo.credentials.empty': 'No saved credentials',
+  'settings.repo.credentials.add': 'Add credential',
+  'settings.repo.credentials.addTitle': 'Add or update credential',
+  'settings.repo.credentials.host': 'Host',
+  'settings.repo.credentials.hostHint': 'github.com · git.example.com',
+  'settings.repo.credentials.port': 'Port (optional)',
+  'settings.repo.credentials.portInvalid': 'Port must be between 1 and 65535',
+  'settings.repo.credentials.username': 'Username',
+  'settings.repo.credentials.usernameHint':
+      'x-access-token for GitHub, oauth2 for GitLab, or your self-hosted '
+      'username',
+  'settings.repo.credentials.token': 'Token / password',
+  'settings.repo.credentials.required':
+      'Host, username and token / password are required',
+  'settings.repo.credentials.saved': 'Saved credential for {user} on {host}',
   'settings.repo.credentials.deleteTooltip': 'Delete credential',
   'settings.repo.credentials.deleteTitle': 'Delete credential',
   'settings.repo.credentials.deleteBody':
@@ -444,6 +459,7 @@ const _zhValues = <String, String>{
   'startup.retry': '重试',
   'common.cancel': '取消',
   'common.delete': '删除',
+  'common.save': '保存',
 
   'nav.repos': '仓库',
   'nav.books': '书架',
@@ -615,6 +631,18 @@ const _zhValues = <String, String>{
       '用于私有仓库的克隆、拉取和检查更新。Token 保存在系统安全存储中，'
       '保存后不再回显。',
   'settings.repo.credentials.empty': '尚未保存凭据',
+  'settings.repo.credentials.add': '添加凭据',
+  'settings.repo.credentials.addTitle': '添加或更新凭据',
+  'settings.repo.credentials.host': '域名',
+  'settings.repo.credentials.hostHint': 'github.com · git.example.com',
+  'settings.repo.credentials.port': '端口（可选）',
+  'settings.repo.credentials.portInvalid': '端口需在 1–65535 之间',
+  'settings.repo.credentials.username': '用户名',
+  'settings.repo.credentials.usernameHint':
+      'GitHub 可填 x-access-token，GitLab 可填 oauth2，自建服务填实际用户名',
+  'settings.repo.credentials.token': 'Token / 密码',
+  'settings.repo.credentials.required': '域名、用户名和 Token / 密码均为必填',
+  'settings.repo.credentials.saved': '已保存 {host} 上用户 {user} 的凭据',
   'settings.repo.credentials.deleteTooltip': '删除凭据',
   'settings.repo.credentials.deleteTitle': '删除凭据',
   'settings.repo.credentials.deleteBody':

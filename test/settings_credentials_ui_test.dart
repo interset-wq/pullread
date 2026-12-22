@@ -49,4 +49,43 @@ void main() {
     expect(find.text('No saved credentials'), findsOneWidget);
     expect(await GitCredentialStore.listSaved(), isEmpty);
   });
+
+  testWidgets('can add a credential from settings', (tester) async {
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(MaterialApp(home: RepoSettingsPage(prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('No saved credentials'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Add credential'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add credential'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-host-field')),
+      'https://git.example.com/owner/repo',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-port-field')),
+      '8443',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-username-field')),
+      'bob',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-token-field')),
+      'new-secret',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('bob'), findsOneWidget);
+    expect(find.text('git.example.com:8443'), findsOneWidget);
+    expect(find.textContaining('new-secret'), findsNothing);
+    final saved = await GitCredentialStore.listSaved();
+    expect(saved, hasLength(1));
+    expect(saved.single.id, 'git.example.com:8443/bob');
+    expect(saved.single.secret, 'new-secret');
+  });
 }
