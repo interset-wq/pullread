@@ -232,7 +232,8 @@ class BookOutlineReader {
       fallbackRoot: root,
     );
     final linkedThreshold = root.isEmpty ? 3 : 2;
-    if (linked.length >= linkedThreshold) {
+    if (linked.length >= linkedThreshold &&
+        _hasOrderedChapterLinks(linked, contentBase)) {
       final homepage = docsify == null
           ? null
           : resolveDocsifyHomepage(repoRoot, contentBase, docsify, existing);
@@ -495,6 +496,29 @@ class BookOutlineReader {
     return chapters;
   }
 
+  static bool _isOrderedChapterName(String name) =>
+      RegExp(r'^\d+[._\-\s]+').hasMatch(name) ||
+      RegExp(r'^chapter[\s_-]*\d+', caseSensitive: false).hasMatch(name);
+
+  /// README-linked outlines only count as books when most chapter links use
+  /// ordered names (for example `01-intro.md` / `chapter-2.md`). This avoids
+  /// treating ordinary project READMEs that link to CONTRIBUTING or docs pages
+  /// as ebooks.
+  static bool _hasOrderedChapterLinks(
+    List<BookChapter> chapters,
+    String baseDir,
+  ) {
+    var ordered = 0;
+    for (final chapter in chapters) {
+      final relative =
+          baseDir.isNotEmpty && chapter.path.startsWith('$baseDir/')
+          ? chapter.path.substring(baseDir.length + 1)
+          : chapter.path;
+      if (_isOrderedChapterName(relative.split('/').last)) ordered += 1;
+    }
+    return ordered >= 2;
+  }
+
   static bool _isStructuredInferred(BookOutline outline) {
     if (outline.chapters.length < 3) return false;
     final prefix = outline.rootPath.isEmpty ? '' : '${outline.rootPath}/';
@@ -506,10 +530,7 @@ class BookOutlineReader {
           : chapter.path;
       if (relative.contains('/')) nested = true;
       final name = relative.split('/').last;
-      if (RegExp(r'^\d+[._\-\s]+').hasMatch(name) ||
-          RegExp(r'^chapter[\s_-]*\d+', caseSensitive: false).hasMatch(name)) {
-        ordered += 1;
-      }
+      if (_isOrderedChapterName(name)) ordered += 1;
     }
     return nested || ordered >= 2;
   }
@@ -772,7 +793,7 @@ class BookOutlineReader {
     final existing = <String>{
       for (final file in files) file.relativePath.replaceAll('\\', '/'),
     };
-    final candidates = <String>{''};
+    final candidates = <String>{};
     // User-created books always stay visible, even without any book files.
     for (final userBook in UserBookStore.read(repoRoot)) {
       candidates.add(normalizeRoot(userBook.rootPath));
@@ -789,8 +810,9 @@ class BookOutlineReader {
       if (readDocsify(repoRoot, dir) != null) candidates.add(dir);
     }
 
-    // Heuristic roots: documentation/chapter directories with structured docs,
-    // and nested folders whose README links to local chapter files.
+    // Heuristic roots: explicit chapter/book directories with structured docs.
+    // Generic `docs/` and `doc/` folders are intentionally excluded: almost
+    // every repository keeps developer documentation there.
     final counts = <String, int>{};
     final orderedCounts = <String, int>{};
     final nestedDirs = <String>{};
@@ -810,12 +832,7 @@ class BookOutlineReader {
           ? ''
           : parts.sublist(0, parts.length - 1).join('/');
       if (name == 'readme.md' || name == 'index.md') readmeDirs.add(parent);
-      final ordered =
-          RegExp(r'^\d+[._\-\s]+').hasMatch(parts.last) ||
-          RegExp(
-            r'^chapter[\s_-]*\d+',
-            caseSensitive: false,
-          ).hasMatch(parts.last);
+      final ordered = _isOrderedChapterName(parts.last);
       for (var i = 1; i < parts.length; i++) {
         final dir = parts.sublist(0, i).join('/');
         counts[dir] = (counts[dir] ?? 0) + 1;
@@ -825,7 +842,7 @@ class BookOutlineReader {
         if (i < parts.length - 1) nestedDirs.add(dir);
       }
     }
-    const docDirNames = {'docs', 'doc', 'book', 'books', 'chapters', 'chapter'};
+    const docDirNames = {'book', 'books', 'chapters', 'chapter'};
     for (final entry in counts.entries) {
       final dir = entry.key;
       if (entry.value < 3) continue;
@@ -834,17 +851,32 @@ class BookOutlineReader {
       if ((orderedCounts[dir] ?? 0) < 2 && !nestedDirs.contains(dir)) continue;
       candidates.add(dir);
     }
+    // README/index files seed a candidate only when they link to ordered
+    // chapter files. Ordinary project READMEs linking CONTRIBUTING, SECURITY or
+    // other root docs must not turn the repository into a book.
     for (final dir in readmeDirs) {
-      if (dir.isEmpty) continue;
       if (dir.split('/').length > 3) continue;
-      final dirMdCount = counts[dir] ?? 0;
-      if (dirMdCount < 3) continue;
+      final linked = _readLinkedChapters(
+        repoRoot,
+        dir,
+        files,
+        existing,
+        fallbackRoot: dir,
+      );
+      final threshold = dir.isEmpty ? 3 : 2;
+      if (linked.length < threshold) continue;
+      if (!_hasOrderedChapterLinks(linked, dir)) continue;
       candidates.add(dir);
     }
     // Hidden VuePress/VitePress config directories are skipped by NoteScanner;
     // probe the ancestor directories of Markdown files for them.
     for (final dir in <String>{'', ...counts.keys}) {
       if (BookFormats.hasVuePressConfig(repoRoot, dir)) candidates.add(dir);
+      // `.pullread-book.json` starts with a dot and is hidden by NoteScanner;
+      // probe it explicitly so manifests remain discoverable.
+      if (_readFile(repoRoot, dir, manifestFileName) != null) {
+        candidates.add(dir);
+      }
     }
 
     final found = <({BookRoot root, BookOutline outline})>[];

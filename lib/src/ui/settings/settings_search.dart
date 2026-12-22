@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
 import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
@@ -19,6 +20,8 @@ class SettingsEntry {
     required this.target,
     required this.anchor,
     required this.icon,
+    this.titleKey,
+    this.sectionKey,
     this.aliases = const [],
   });
 
@@ -28,8 +31,18 @@ class SettingsEntry {
   final String anchor;
   final IconData icon;
 
+  /// Optional AppStrings keys for entries added after the localization layer.
+  final String? titleKey;
+  final String? sectionKey;
+
   /// 别名覆盖口语、英文和常见同义词，例如「行距 / 行高 / 紧凑」。
   final List<String> aliases;
+
+  String displayTitle(AppStrings strings) =>
+      titleKey == null ? title : strings.get(titleKey!);
+
+  String displaySection(AppStrings strings) =>
+      sectionKey == null ? section : strings.get(sectionKey!);
 
   String get pageTitle => switch (target) {
     SettingsTarget.reading => '阅读与显示',
@@ -41,6 +54,9 @@ class SettingsEntry {
   };
 
   String get breadcrumb => '$pageTitle · $section';
+
+  String breadcrumbFor(AppStrings strings) =>
+      '$pageTitle · ${displaySection(strings)}';
 
   Iterable<String> get searchable sync* {
     yield title;
@@ -265,6 +281,28 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['自动', '同步', '拉取', '更新', '启动'],
   ),
   SettingsEntry(
+    title: '仓库页书籍区',
+    section: '同步与浏览',
+    titleKey: 'settings.repo.showBooks.title',
+    sectionKey: 'settings.repo.syncSection',
+    target: SettingsTarget.repo,
+    anchor: 'showRepoBooks',
+    icon: Icons.menu_book_outlined,
+    aliases: [
+      '本仓库中的书',
+      '书籍',
+      '电子书',
+      '自动识别',
+      '显示',
+      'book',
+      'books',
+      'ebook',
+      'detected',
+      'docsify',
+      'repository',
+    ],
+  ),
+  SettingsEntry(
     title: '目录树模式',
     section: '同步与浏览',
     target: SettingsTarget.repo,
@@ -428,6 +466,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     final results = _query.trim().isEmpty
         ? const <SettingsEntry>[]
         : searchSettings(_query);
@@ -487,9 +526,9 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
                     size: 20,
                     color: theme.colorScheme.primary,
                   ),
-                  title: Text(entry.title),
+                  title: Text(entry.displayTitle(strings)),
                   subtitle: Text(
-                    entry.breadcrumb,
+                    entry.breadcrumbFor(strings),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

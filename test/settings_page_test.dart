@@ -154,6 +154,8 @@ void main() {
     expect(searchSettings('动态字体').map((e) => e.title), contains('字号额外缩放'));
     expect(searchSettings('诊断').map((e) => e.title), contains('诊断日志'));
     expect(searchSettings('日志').map((e) => e.title), contains('诊断日志'));
+    expect(searchSettings('书籍').map((e) => e.title), contains('仓库页书籍区'));
+    expect(searchSettings('detected').map((e) => e.title), contains('仓库页书籍区'));
     expect(searchSettings('行距 深色'), isEmpty);
     expect(searchSettings('   '), isEmpty);
     expect(searchSettings('不存在的设置项'), isEmpty);
