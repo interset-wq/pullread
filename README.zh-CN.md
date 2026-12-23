@@ -8,7 +8,7 @@
 
 *Clone once. Read, pull, repeat.*
 
-移动端离线笔记仓库阅读器 · Android / iPadOS
+移动端离线 Git 知识仓库阅读器 · Android / iPadOS
 
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
@@ -21,13 +21,18 @@
 
 ---
 
-PullRead 把任意 Git 笔记仓库克隆到设备，离线阅读 Markdown、Jupyter Notebook
-和代码。仓库是唯一数据源，`pull` 一下，内容继续增长，阅读体验不变。
+PullRead 把任意 Git 知识仓库克隆到设备，离线阅读 Markdown、Jupyter Notebook、
+文档、图表和源码。仓库是唯一数据源，`pull` 一下，内容继续增长，阅读体验不变。
+
+它用同一套流程服务两种阅读习惯：长期维护的笔记与学习仓库，以及在用户离开工位
+后由编程 Agent 持续写入代码、文档和实验产出的仓库。拉取最新提交、查看哪些文件
+发生变化，在手机或平板上离线阅读代码与渲染后的文档，并对重点内容划线或批注。
+PullRead 首先是阅读器：仓库内容保持只读，构建、Git 写操作、Issue/PR 管理与账号
+工作流都不在范围内。
 
 GitHub Mobile 等通用移动应用主要围绕多因素认证、Issue 和 PR 工作流设计，仓库
 内容阅读只是附带功能，依赖网络且 Markdown 渲染能力有限。PullRead 专注把仓库
-内容阅读做好：离线优先、浏览器级 Markdown 渲染与贴合仓库结构的导航；Issue/PR
-处理和账号工作流不在范围内。
+内容阅读做好：离线优先、浏览器级 Markdown 渲染与贴合仓库结构的导航。
 
 界面默认跟随系统语言，可在「设置 → 语言」切换为英文或简体中文。
 

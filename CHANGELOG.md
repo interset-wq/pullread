@@ -4,6 +4,14 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Documentation
+
+- Expanded the product goal to cover repositories maintained by coding agents
+  alongside human-authored note and learning repositories; added Phase 6.5 to
+  `PLAN.md` for agent-written code and document reading.
+
 ## v2.7.0 (2026-12-23)
 
 ### Localization

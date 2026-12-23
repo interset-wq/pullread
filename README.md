@@ -6,7 +6,7 @@
 
 **Clone once. Read, pull, repeat.**
 
-Mobile offline reader for note repositories · Android / iPadOS
+Mobile offline reader for Git knowledge repositories · Android / iPadOS
 
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iPadOS-4c8f56)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
@@ -19,17 +19,25 @@ English · [简体中文](README.zh-CN.md)
 
 ---
 
-PullRead clones any Git note repository onto your device so you can read
-Markdown, Jupyter notebooks and source code offline. The repository stays the
-single source of truth: run `pull`, the content keeps growing, and the reading
-experience stays the same.
+PullRead clones any Git knowledge repository onto your device so you can read
+Markdown, Jupyter notebooks, documentation, diagrams and source code offline.
+The repository stays the single source of truth: run `pull`, the content keeps
+growing, and the reading experience stays the same.
+
+It serves two reading habits with one pipeline: human-maintained note and
+learning repositories that evolve over time, and repositories where a coding
+agent commits code, documentation and experiments while you are away from your
+desk. Pull the latest commits, see which files changed, read the code and
+rendered docs offline on a phone or tablet, and highlight or annotate what
+matters. PullRead is a reader first: repository content stays read-only, and
+builds, Git writes, issue/PR management and account workflows are intentionally
+out of scope.
 
 General-purpose mobile clients such as GitHub Mobile are built primarily for
 multi-factor authentication, issues and pull requests, so repository reading is
 an incidental, network-bound feature with limited Markdown rendering. PullRead
 focuses exclusively on reading repository content well: offline-first, with
-browser-grade Markdown rendering and structure-aware navigation. Issue/PR
-management and account workflows are intentionally out of scope.
+browser-grade Markdown rendering and structure-aware navigation.
 
 The body is rendered by default with the **offline WebView frontend bundled in
 the app** (markdown-it + DOMPurify + KaTeX + highlight.js, no CDN), so arbitrary
