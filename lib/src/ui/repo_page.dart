@@ -1227,6 +1227,7 @@ class _RepoPageState extends State<RepoPage> {
       ),
     );
     if (!mounted || raw == null) return;
+    final strings = context.strings;
     final name = LocalFolderService.normalizeNoteFileName(raw);
     if (name == null) return;
     final rel = widget.subPath.isEmpty ? name : '${widget.subPath}/$name';
@@ -1243,7 +1244,7 @@ class _RepoPageState extends State<RepoPage> {
       mirrorRoot: widget.repoDir.path,
       relativePath: mirroredRel,
       bytes: bytes,
-      strings: context.strings,
+      strings: strings,
     );
     if (!mounted) return;
     if (!result.mirrorOk) {
@@ -1290,6 +1291,7 @@ class _RepoPageState extends State<RepoPage> {
       ),
     );
     if (!mounted || raw == null) return;
+    final strings = context.strings;
     final name = LocalFolderService.normalizeNoteFileName(raw);
     if (name == null || name == currentName) return;
     final slash = note.relativePath.lastIndexOf('/');
@@ -1301,7 +1303,7 @@ class _RepoPageState extends State<RepoPage> {
       mirrorRoot: widget.repoDir.path,
       fromRelativePath: note.relativePath,
       toRelativePath: to,
-      strings: context.strings,
+      strings: strings,
     );
     if (!mounted) return;
     if (!result.ok) {

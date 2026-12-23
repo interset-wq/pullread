@@ -717,6 +717,7 @@ class _BooksHomePageState extends State<BooksHomePage>
   Future<void> _openChapter(ShelfBook book, {String? chapterPath}) async {
     final repoRoot = book.repoRoot;
     final rootPath = book.rootPath;
+    final strings = context.strings;
     try {
       var files = NoteIndexCache.read(repoRoot);
       if (files == null) {
@@ -727,7 +728,7 @@ class _BooksHomePageState extends State<BooksHomePage>
         repoRoot,
         rootPath,
         files,
-        strings: context.strings,
+        strings: strings,
       );
       if (outline == null || outline.chapters.isEmpty) {
         if (mounted) await _openContents(book);
@@ -789,7 +790,7 @@ class _BooksHomePageState extends State<BooksHomePage>
         homePath: homePath,
         numbering: numbering,
         initialPath: target,
-        strings: context.strings,
+        strings: strings,
       );
       if (!mounted) return;
       await Navigator.push<void>(

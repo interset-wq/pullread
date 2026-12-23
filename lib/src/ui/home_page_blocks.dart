@@ -105,6 +105,7 @@ extension _HomePageCloneDialog on _HomePageState {
     TextEditingController? usernameCtrl,
     TextEditingController? tokenCtrl,
   }) async {
+    final strings = context.strings;
     final prefs = AppPrefs.instance;
     final rawUrl = urlCtrl.text.trim();
     final url = prefs == null ? rawUrl : _resolveCloneUrl(rawUrl, prefs);
@@ -168,7 +169,7 @@ extension _HomePageCloneDialog on _HomePageState {
     final future = GitSyncService().listRemoteBranches(
       url: stripUrlUserInfo(url),
       credential: credential,
-      strings: context.strings,
+      strings: strings,
     );
     if (!mounted) return;
     final picked = await showDialog<String>(
