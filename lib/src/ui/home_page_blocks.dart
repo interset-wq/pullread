@@ -168,6 +168,7 @@ extension _HomePageCloneDialog on _HomePageState {
     final future = GitSyncService().listRemoteBranches(
       url: stripUrlUserInfo(url),
       credential: credential,
+      strings: context.strings,
     );
     if (!mounted) return;
     final picked = await showDialog<String>(
@@ -504,10 +505,15 @@ extension _HomePageCloneDialog on _HomePageState {
         credential: credential,
         onProgress: task.updateProgress,
         cancelToken: cancelToken,
+        strings: strings,
       );
       final clonePath = '${root.path}${Platform.pathSeparator}${info.name}';
       if (task.isCancelled) {
-        await _sync.deleteRepo(clonePath, reposRoot: root.path);
+        await _sync.deleteRepo(
+          clonePath,
+          reposRoot: root.path,
+          strings: strings,
+        );
         throw const SyncException('已取消克隆');
       }
       await task.setStage(
@@ -523,6 +529,7 @@ extension _HomePageCloneDialog on _HomePageState {
           await GitSyncService().switchBranch(
             repoDir: Directory(clonePath),
             branch: branchInput,
+            strings: strings,
           );
           branch = GitSyncService.readHeadBranch(clonePath) ?? branchInput;
         } on Object catch (e, st) {

@@ -331,7 +331,11 @@ class _HomePageState extends State<HomePage> {
     for (final repo in repos) {
       try {
         final credential = await credentialForRepo(repo.path);
-        final outcome = await sync.pull(repoDir: repo, credential: credential);
+        final outcome = await sync.pull(
+          repoDir: repo,
+          credential: credential,
+          strings: AppStrings.of(context),
+        );
         RepoMeta.touchSynced(repo.path);
         if (outcome.result != PullResult.upToDate) {
           RepoMeta.setRecentChanges(repo.path, outcome.changes);
@@ -720,7 +724,11 @@ class _HomePageState extends State<HomePage> {
     if (ok != true) return;
     try {
       final root = await _reposRoot;
-      await _sync.deleteRepo(repo.path, reposRoot: root.path);
+      await _sync.deleteRepo(
+        repo.path,
+        reposRoot: root.path,
+        strings: context.strings,
+      );
       RepoMeta.remove(repo.path);
       NoteIndexCache.remove(repo.path);
       BookIndex.remove(repo.path);
@@ -761,6 +769,7 @@ class _HomePageState extends State<HomePage> {
               final outcome = await sync.pull(
                 repoDir: repo,
                 credential: credential,
+                strings: strings,
                 onProgress: (p) => onProgress(
                   strings('home.pullingRepo', args: {'label': label}),
                   p,

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:path/path.dart' as p;
 import 'package:pullread/src/backup/meta_backup.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
@@ -239,6 +240,7 @@ void main() {
           docsRoot: docs.path,
           bytes: bytes,
           prefs: await AppPrefs.load(),
+          strings: AppStrings.zh,
         ),
         throwsA(
           isA<BackupException>().having(
@@ -387,6 +389,7 @@ void main() {
         docsRoot: docs.path,
         bytes: backup,
         prefs: await AppPrefs.load(),
+        strings: AppStrings.zh,
       ),
       throwsA(
         isA<BackupException>().having(

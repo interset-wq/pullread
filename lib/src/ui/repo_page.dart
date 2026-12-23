@@ -355,6 +355,7 @@ class _RepoPageState extends State<RepoPage> {
           return GitSyncService().checkRemote(
             repoDir: widget.repoDir,
             credential: credential,
+            strings: strings,
           );
         },
       );
@@ -1241,6 +1242,7 @@ class _RepoPageState extends State<RepoPage> {
       mirrorRoot: widget.repoDir.path,
       relativePath: mirroredRel,
       bytes: bytes,
+      strings: context.strings,
     );
     if (!mounted) return;
     if (!result.mirrorOk) {
@@ -1298,6 +1300,7 @@ class _RepoPageState extends State<RepoPage> {
       mirrorRoot: widget.repoDir.path,
       fromRelativePath: note.relativePath,
       toRelativePath: to,
+      strings: context.strings,
     );
     if (!mounted) return;
     if (!result.ok) {

@@ -31,6 +31,11 @@ class AppStrings {
   static AppStrings forLocale(Locale? locale) =>
       locale != null && locale.languageCode == 'zh' ? zh : en;
 
+  /// Looks up strings from a language code (safe to use in background
+  /// isolates where a [Locale] or [BuildContext] is not available).
+  static AppStrings forLanguageCode(String? languageCode) =>
+      languageCode != null && languageCode.startsWith('zh') ? zh : en;
+
   /// The active strings for [context], falling back to English when no
   /// localization scope is present (for example in isolated widget tests).
   static AppStrings of(BuildContext context) =>

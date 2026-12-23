@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:git2dart/git2dart.dart' hide GitCredential;
 
+import '../i18n/app_strings.dart';
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
 import 'git_credentials.dart';
@@ -43,6 +44,7 @@ class GitSyncService {
     GitCredential? credential,
     void Function(CloneProgress progress)? onProgress,
     CloneCancelToken? cancelToken,
+    AppStrings strings = AppStrings.en,
   }) async {
     final targetPath = '${parentDir.path}${Platform.pathSeparator}${repo.name}';
     // 安全护栏：仓库名必须是单级、非隐藏目录名，目标必须严格位于 repos
@@ -50,12 +52,12 @@ class GitSyncService {
     // 随后 _prepareTarget 会递归删除所有仓库和 .meta。
     if (!isSafeRepoName(repo.name) ||
         !isDirectChildPath(parentDir.path, targetPath)) {
-      throw const SyncException('仓库名不合法，已取消克隆（不会删除任何本地文件）');
+      throw SyncException(strings('sync.error.invalidRepoName'));
     }
     // 上一次被取消/超时的克隆若还在原生代码里跑，等它退出并清理完目录，
     // 否则重试会在半成品/已完成目录上误报「本地目录已存在」
     await waitForCleanup(targetPath);
-    _prepareTarget(targetPath, parentDir: parentDir.path);
+    _prepareTarget(targetPath, parentDir: parentDir.path, strings: strings);
     final url = stripUrlUserInfo(repo.cloneUrl);
     final auth = _credentialArgs(credential);
     final port = ReceivePort();
@@ -64,6 +66,7 @@ class GitSyncService {
       targetPath,
       port.sendPort,
       auth,
+      strings.locale.languageCode,
     ]);
     var ok = false;
     // true = 克隆 isolate 可能正停在 libgit2 原生代码里（传输进行中），
@@ -92,16 +95,18 @@ class GitSyncService {
         ok = true;
         break;
       }
-      if (!ok) throw const SyncException('克隆失败：连接中断');
+      if (!ok) throw SyncException(strings('sync.error.cloneInterrupted'));
       return targetPath;
     } on TimeoutException {
       // 超时同样发生在原生克隆阻塞期间，走优雅终止
       inNative = true;
-      throw const SyncException('克隆超时（10 分钟无进展）：网络过慢或仓库过大，请检查网络后重试');
+      throw SyncException(strings('sync.error.cloneTimeout'));
     } on SyncException {
       rethrow;
     } on Object catch (e) {
-      throw SyncException('克隆失败：$e');
+      throw SyncException(
+        strings('sync.error.cloneFailed', args: {'error': e}),
+      );
     } finally {
       port.close();
       if (!ok) {
@@ -162,11 +167,20 @@ class GitSyncService {
     final path = args[1] as String;
     final send = args[2] as SendPort;
     final auth = args.length > 3 ? args[3] as List<Object?>? : null;
+    final strings = AppStrings.forLanguageCode(
+      args.length > 4 ? args[4] as String? : null,
+    );
     try {
       _cloneAt(url, path, send, auth);
       send.send(true);
     } on Object catch (e) {
-      send.send(friendlyErrorMessage('$e', usedCredential: auth != null));
+      send.send(
+        friendlyErrorMessage(
+          '$e',
+          usedCredential: auth != null,
+          strings: strings,
+        ),
+      );
     }
   }
 
@@ -192,6 +206,7 @@ class GitSyncService {
   static String friendlyErrorMessage(
     String raw, {
     bool usedCredential = false,
+    AppStrings strings = AppStrings.en,
   }) {
     var text = raw.trim();
     text = text.replaceFirst(RegExp(r'^(?:Exception: |Bad state: )'), '');
@@ -200,23 +215,22 @@ class GitSyncService {
       RegExp(r'([a-zA-Z][a-zA-Z0-9+.-]*://)([^/\s@]+)@'),
       (match) => '${match.group(1)}<redacted>@',
     );
-    if (text.isEmpty) return '同步失败：未知错误，请重试';
+    if (text.isEmpty) return strings('sync.error.empty');
     final lower = text.toLowerCase();
     if (lower.contains("reference 'refs/heads/") &&
         lower.contains('not found')) {
-      return '仓库是空的：远端还没有任何提交，暂时没有内容可阅读';
+      return strings('sync.error.repoEmpty');
     }
     if (lower.contains('no space left on device') ||
         lower.contains('disk full') ||
         lower.contains('not enough space')) {
-      return '设备存储空间不足，无法完成同步；请清理空间后重试';
+      return strings('sync.error.noSpace');
     }
     if (lower.contains('unsupported url') ||
         lower.contains('unsupported protocol') ||
         lower.contains('invalid url') ||
         lower.contains('invalid repository')) {
-      return '仓库地址格式不受支持：请使用 https:// 或 http:// 开头的仓库地址；'
-          '私有仓库请填写 Token';
+      return strings('sync.error.unsupportedUrl');
     }
     if (lower.contains('authentication') ||
         lower.contains('authorization') ||
@@ -228,23 +242,21 @@ class GitSyncService {
         lower.contains('access denied') ||
         lower.contains('401') ||
         lower.contains('403')) {
-      return usedCredential
-          ? '无法访问仓库：认证失败或没有权限，请检查 Token 是否有效、是否过期，'
-                '或重新填写私有仓库凭据'
-          : '无法访问仓库：该仓库可能需要登录或没有权限。请在添加仓库时开启'
-                '「私有仓库」并填写 Token，或检查 Token 是否有效';
+      return strings(
+        usedCredential ? 'sync.error.authWithCredential' : 'sync.error.auth',
+      );
     }
     if (lower.contains('repository not found') ||
         lower.contains('does not exist') ||
         lower.contains('404')) {
-      return usedCredential
-          ? '远端仓库不存在或无权访问：请检查仓库地址、Token 权限以及该 Token '
-                '所属账号是否可以访问此仓库'
-          : '远端仓库不存在或为私有仓库：请检查仓库地址；私有仓库请在添加仓库时'
-                '填写 Token';
+      return strings(
+        usedCredential
+            ? 'sync.error.notFoundWithCredential'
+            : 'sync.error.notFound',
+      );
     }
     if (lower.contains('could not read refs')) {
-      return '无法读取远端仓库引用：请确认地址正确；私有仓库需要填写有效 Token';
+      return strings('sync.error.readRefs');
     }
     if (lower.contains('failed to resolve address') ||
         lower.contains('could not resolve') ||
@@ -262,12 +274,12 @@ class GitSyncService {
         lower.contains('certificate') ||
         lower.contains('git_error_net') ||
         lower.contains('network')) {
-      return '网络连接失败：请检查网络、DNS 或代理设置后重试';
+      return strings('sync.error.network');
     }
     if (lower.contains('could not find repository') ||
         lower.contains('not a git repository') ||
         lower.contains('failed to resolve path')) {
-      return '无法打开本地仓库：路径不存在或不是有效的 Git 仓库，请重新添加';
+      return strings('sync.error.openLocal');
     }
     return text.length > 300 ? '${text.substring(0, 300)}…' : text;
   }
@@ -305,9 +317,10 @@ class GitSyncService {
   Future<List<String>> listRemoteBranches({
     required String url,
     GitCredential? credential,
+    AppStrings strings = AppStrings.en,
   }) async {
     if (url.trim().isEmpty) {
-      throw const SyncException('仓库地址不能为空');
+      throw SyncException(strings('sync.error.emptyUrl'));
     }
     final auth = _credentialArgs(credential);
     try {
@@ -315,15 +328,18 @@ class GitSyncService {
         () => _listRemoteBranchesAt(stripUrlUserInfo(url.trim()), auth),
       ).timeout(const Duration(seconds: 30));
     } on TimeoutException {
-      throw const SyncException('读取远端分支超时，请检查网络后重试');
+      throw SyncException(strings('sync.error.remoteBranchesTimeout'));
     } on SyncException {
       rethrow;
     } on Object catch (e) {
       final message = friendlyErrorMessage(
         '$e',
         usedCredential: credential != null,
+        strings: strings,
       );
-      throw SyncException('读取远端分支失败：$message');
+      throw SyncException(
+        strings('sync.error.remoteBranchesFailed', args: {'message': message}),
+      );
     }
   }
 
@@ -386,7 +402,10 @@ class GitSyncService {
   ///
   /// 返回的 [RepoBranches.current] 是当前 HEAD 分支；切换分支不会联网，
   /// 只是检出对应提交——需要新提交时再点同步。
-  Future<RepoBranches> listBranches({required Directory repoDir}) async {
+  Future<RepoBranches> listBranches({
+    required Directory repoDir,
+    AppStrings strings = AppStrings.en,
+  }) async {
     final path = repoDir.path;
     try {
       return await Isolate.run(() {
@@ -398,11 +417,11 @@ class GitSyncService {
         }
       }).timeout(const Duration(minutes: 2));
     } on TimeoutException {
-      throw const SyncException('读取本地分支列表超时，请稍后重试');
+      throw SyncException(strings('sync.error.localBranchesTimeout'));
     } on SyncException {
       rethrow;
     } on Object catch (e) {
-      throw SyncException(friendlyErrorMessage('$e'));
+      throw SyncException(friendlyErrorMessage('$e', strings: strings));
     }
   }
 
@@ -447,26 +466,30 @@ class GitSyncService {
   Future<void> switchBranch({
     required Directory repoDir,
     required String branch,
+    AppStrings strings = AppStrings.en,
   }) async {
     final name = branch.trim();
     if (!isSafeBranchName(name)) {
-      throw const SyncException('分支名不合法');
+      throw SyncException(strings('sync.error.invalidBranch'));
     }
     final path = repoDir.path;
+    final languageCode = strings.locale.languageCode;
     try {
       await Isolate.run(() {
         try {
-          _switchBranchAt(path, name);
+          _switchBranchAt(path, name, AppStrings.forLanguageCode(languageCode));
         } on Object catch (e) {
           // 原生错误对象不能跨 isolate 发送，统一转普通异常
           throw Exception('$e');
         }
       }).timeout(const Duration(minutes: 2));
     } on TimeoutException {
-      throw const SyncException('切换分支超时，请稍后重试');
+      throw SyncException(strings('sync.error.switchTimeout'));
     } on Object catch (e) {
-      final message = friendlyErrorMessage('$e');
-      throw SyncException('切换分支失败：$message');
+      final message = friendlyErrorMessage('$e', strings: strings);
+      throw SyncException(
+        strings('sync.error.switchFailed', args: {'message': message}),
+      );
     }
   }
 
@@ -481,7 +504,7 @@ class GitSyncService {
     return !name.endsWith('.lock');
   }
 
-  static void _switchBranchAt(String path, String branch) {
+  static void _switchBranchAt(String path, String branch, AppStrings strings) {
     final r = Repository.open(path);
     try {
       final current = _currentBranch(r);
@@ -503,7 +526,9 @@ class GitSyncService {
             type: GitBranch.remote,
           );
         } on Object {
-          throw SyncException('本地没有分支“$branch”的远端引用，请先同步一次再切换');
+          throw SyncException(
+            strings('sync.error.branchNoRemote', args: {'branch': branch}),
+          );
         }
         final commit = Commit.lookup(repo: r, oid: remote.target);
         try {
@@ -536,17 +561,25 @@ class GitSyncService {
   ///
   /// 删除前再次校验目标必须是 [parentDir] 的直接子目录、且目录名安全：
   /// 即使调用方传错参数，也绝不递归删除 repos 根、`.meta` 或文档根。
-  static void _prepareTarget(String path, {required String parentDir}) {
+  static void _prepareTarget(
+    String path, {
+    required String parentDir,
+    required AppStrings strings,
+  }) {
     if (!isDirectChildPath(parentDir, path) ||
         !isSafeRepoName(pathBaseName(path))) {
-      throw SyncException('拒绝清理非仓库目录: $path');
+      throw SyncException(
+        strings('sync.error.refuseClean', args: {'path': path}),
+      );
     }
     final dir = Directory(path);
     if (!dir.existsSync()) return;
     try {
       final r = Repository.open(path);
       r.free();
-      throw SyncException('本地目录已存在: $path');
+      throw SyncException(
+        strings('sync.error.localExists', args: {'path': path}),
+      );
     } on SyncException {
       rethrow;
     } on Object {
@@ -557,7 +590,9 @@ class GitSyncService {
         // 下面统一报错
       }
       if (dir.existsSync()) {
-        throw SyncException('无法清理上次未完成的克隆目录: $path');
+        throw SyncException(
+          strings('sync.error.cleanFailed', args: {'path': path}),
+        );
       }
     }
   }
@@ -582,6 +617,7 @@ class GitSyncService {
   Future<RemoteStatus> checkRemote({
     required Directory repoDir,
     GitCredential? credential,
+    AppStrings strings = AppStrings.en,
   }) async {
     final path = repoDir.path;
     final auth = _credentialArgs(credential);
@@ -595,12 +631,16 @@ class GitSyncService {
         }
       }).timeout(remoteCheckTimeout);
     } on TimeoutException {
-      throw const SyncException('检查远端更新超时（5 分钟无进展）：请检查网络后重试');
+      throw SyncException(strings('sync.error.checkTimeout'));
     } on SyncException {
       rethrow;
     } on Object catch (e) {
       throw SyncException(
-        friendlyErrorMessage('$e', usedCredential: credential != null),
+        friendlyErrorMessage(
+          '$e',
+          usedCredential: credential != null,
+          strings: strings,
+        ),
       );
     }
   }
@@ -658,11 +698,17 @@ class GitSyncService {
     required Directory repoDir,
     GitCredential? credential,
     void Function(CloneProgress progress)? onProgress,
+    AppStrings strings = AppStrings.en,
   }) async {
     final path = repoDir.path;
     final port = ReceivePort();
     final auth = _credentialArgs(credential);
-    await Isolate.spawn(_pullEntry, <Object?>[path, port.sendPort, auth]);
+    await Isolate.spawn(_pullEntry, <Object?>[
+      path,
+      port.sendPort,
+      auth,
+      strings.locale.languageCode,
+    ]);
     try {
       // 消息协议：进度 [0, received, total, bytes]；
       // 成功 [1, 'ff'|'same', [[路径, 新增?], …]]；
@@ -694,9 +740,9 @@ class GitSyncService {
             throw SyncException(msg[1] as String, diverged: msg[2] == true);
         }
       }
-      throw const SyncException('拉取失败：连接中断');
+      throw SyncException(strings('sync.error.pullInterrupted'));
     } on TimeoutException {
-      throw const SyncException('拉取超时（10 分钟无进展）：网络过慢或仓库过大，请稍后重试');
+      throw SyncException(strings('sync.error.pullTimeout'));
     } finally {
       port.close();
       // 超时/异常不 kill：打断正在写的 packfile 风险大于收益，
@@ -708,8 +754,11 @@ class GitSyncService {
     final path = args[0] as String;
     final send = args[1] as SendPort;
     final auth = args.length > 2 ? args[2] as List<Object?>? : null;
+    final strings = AppStrings.forLanguageCode(
+      args.length > 3 ? args[3] as String? : null,
+    );
     try {
-      final outcome = _pullAt(path, send, auth);
+      final outcome = _pullAt(path, send, auth, strings);
       send.send(<Object?>[
         1,
         outcome.result == PullResult.fastForwarded ? 'ff' : 'same',
@@ -722,7 +771,11 @@ class GitSyncService {
     } on Object catch (e) {
       send.send(<Object?>[
         2,
-        friendlyErrorMessage('$e', usedCredential: auth != null),
+        friendlyErrorMessage(
+          '$e',
+          usedCredential: auth != null,
+          strings: strings,
+        ),
         false,
       ]);
     }
@@ -732,6 +785,7 @@ class GitSyncService {
     String path,
     SendPort progress,
     List<Object?>? auth,
+    AppStrings strings,
   ) {
     final r = Repository.open(path);
     try {
@@ -761,10 +815,7 @@ class GitSyncService {
         return const PullOutcome(PullResult.upToDate);
       }
       if (!results.contains(GitMergeAnalysis.fastForward)) {
-        throw const SyncException(
-          '本地与远端已分叉，无法 fast-forward；请在电脑上手动处理',
-          diverged: true,
-        );
+        throw SyncException(strings('sync.error.diverged'), diverged: true);
       }
 
       final head = r.head;
@@ -833,10 +884,16 @@ class GitSyncService {
   ///
   /// Windows 下 .git 的对象文件是只读的，系统递归删除会失败，
   /// 用 `rmdir /s /q` 清只读删除；其余平台只读文件可直接 unlink。
-  Future<void> deleteRepo(String path, {required String reposRoot}) async {
+  Future<void> deleteRepo(
+    String path, {
+    required String reposRoot,
+    AppStrings strings = AppStrings.en,
+  }) async {
     if (!isDirectChildPath(reposRoot, path) ||
         !isSafeRepoName(pathBaseName(path))) {
-      throw SyncException('拒绝删除仓库根目录以外的路径: $path');
+      throw SyncException(
+        strings('sync.error.refuseDelete', args: {'path': path}),
+      );
     }
     final dir = Directory(path);
     if (!dir.existsSync()) return;
@@ -850,7 +907,9 @@ class GitSyncService {
         winPath,
       ]);
       if (dir.existsSync()) {
-        throw SyncException('删除失败: ${res.stderr}');
+        throw SyncException(
+          strings('sync.error.deleteFailed', args: {'error': res.stderr}),
+        );
       }
     } else {
       await dir.delete(recursive: true);

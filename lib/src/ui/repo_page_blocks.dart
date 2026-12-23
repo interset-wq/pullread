@@ -215,7 +215,10 @@ extension _RepoPageGitOps on _RepoPageState {
     final strings = context.strings;
     RepoBranches info;
     try {
-      info = await GitSyncService().listBranches(repoDir: widget.repoDir);
+      info = await GitSyncService().listBranches(
+        repoDir: widget.repoDir,
+        strings: strings,
+      );
     } on Object catch (e) {
       messenger.showSnackBar(
         SnackBar(
@@ -280,6 +283,7 @@ extension _RepoPageGitOps on _RepoPageState {
           await GitSyncService().switchBranch(
             repoDir: widget.repoDir,
             branch: selected,
+            strings: strings,
           );
         },
       );
@@ -379,6 +383,7 @@ extension _RepoPageGitOps on _RepoPageState {
         action: (onProgress) => GitSyncService().pull(
           repoDir: widget.repoDir,
           credential: credential,
+          strings: strings,
           onProgress: (p) => onProgress(
             strings('repo.pullingDetail', args: {'name': repoName}),
             p,
@@ -543,7 +548,11 @@ extension _RepoPageGitOps on _RepoPageState {
     );
     try {
       await task.setStage(strings('repo.deletingLocal'), cancellable: false);
-      await GitSyncService().deleteRepo(repoPath, reposRoot: parent.path);
+      await GitSyncService().deleteRepo(
+        repoPath,
+        reposRoot: parent.path,
+        strings: strings,
+      );
       if (task.isCancelled) throw const SyncException('已取消克隆');
       await task.setStage(strings('repo.connectingRemote'), cancellable: true);
       await GitSyncService().clone(
@@ -552,9 +561,14 @@ extension _RepoPageGitOps on _RepoPageState {
         credential: credential,
         onProgress: task.updateProgress,
         cancelToken: cancelToken,
+        strings: strings,
       );
       if (task.isCancelled) {
-        await GitSyncService().deleteRepo(repoPath, reposRoot: parent.path);
+        await GitSyncService().deleteRepo(
+          repoPath,
+          reposRoot: parent.path,
+          strings: strings,
+        );
         throw const SyncException('已取消克隆');
       }
       await task.setStage(strings('repo.checkingOut'), cancellable: false);
