@@ -319,7 +319,11 @@
   });
 
   if (window.markdownitTaskLists) {
-    md.use(window.markdownitTaskLists, { enabled: false, label: true, labelAfter: true });
+    // Do not enable `labelAfter`: markdown-it-task-lists 2.1.0 duplicates the
+    // raw Markdown into an unparsed label for multi-line list items. Keeping
+    // the default rendering leaves the inline tokens intact; CSS hangs the
+    // checkbox in the margin.
+    md.use(window.markdownitTaskLists, { enabled: false });
   }
   if (window.markdownitFootnote) md.use(window.markdownitFootnote);
   if (window.markdownItAnchor) {

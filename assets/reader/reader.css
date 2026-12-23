@@ -573,28 +573,26 @@ details > *:not(summary):last-child {
   margin-bottom: 0.35em;
 }
 
-/* 任务列表（markdown-it-task-lists 产物） */
+/* 任务列表（markdown-it-task-lists 产物）：checkbox 悬挂在左侧，正文保持
+ * 普通行内排版。不要对 li 用 flex：那会把同一段里的文字、行内代码等
+ * 拆成并排的列，多行条目看起来像表格。 */
 ul.contains-task-list {
-  padding-left: 0.2em;
+  padding-left: 1.55em;
   list-style: none;
 }
 
 li.task-list-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5em;
+  position: relative;
 }
 
 li.task-list-item > input[type="checkbox"] {
-  margin: 0.42em 0 0;
+  position: absolute;
+  left: -1.35em;
+  top: 0.38em;
+  margin: 0;
   width: 1em;
   height: 1em;
-  flex: 0 0 auto;
   accent-color: var(--link);
-}
-
-li.task-list-item > label {
-  flex: 1 1 auto;
 }
 
 /* 脚注 */

@@ -12,6 +12,13 @@ body.
   and find options for match case, whole word and regular expressions with an
   invalid-pattern hint in both English and Simplified Chinese.
 
+### Fixed
+
+- WebView Markdown task lists: multi-line checklist items no longer duplicate
+  their first line or show raw Markdown (`labelAfter` bug in
+  markdown-it-task-lists), and checklists flow as normal inline content instead
+  of table-like columns when items contain inline code, emphasis or line breaks.
+
 ### Documentation
 
 - Expanded the product goal to cover repositories maintained by coding agents

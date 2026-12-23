@@ -24,7 +24,7 @@
 - [ ] Commits follow English Conventional Commits and are atomic
 - [ ] New or changed UI strings are in both English and Chinese `AppStrings`
       tables; no new hardcoded display text
-- [ ] Docs updated (`README.md`, `README.zh-CN.md`, `PLAN.md`) where relevant
+- [ ] Docs updated (`README.md`, `README.zh-CN.md`, `docs/`, `PLAN.md`) where relevant
 - [ ] `THIRD_PARTY_NOTICES.md` / `LicenseRegistry` updated if dependencies or
       bundled assets changed
 - [ ] No new features added to the native `ReaderPane` fallback

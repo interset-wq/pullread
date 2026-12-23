@@ -1,0 +1,224 @@
+# PullRead Features
+
+This reference expands the summary in the [README](../README.md). It covers the
+reader, synchronization, local-folder and storage workflows supported by
+PullRead.
+
+## Why PullRead
+
+General-purpose mobile clients such as GitHub Mobile are built primarily around
+multi-factor authentication, issues and pull requests, so repository reading is
+an incidental, network-bound feature with limited Markdown rendering. PullRead
+focuses on reading repository content well: offline-first cloning and sync,
+browser-grade Markdown/HTML rendering, and structure-aware navigation. Issue/PR
+management, account workflows, builds and Git writes are intentionally out of
+scope.
+
+| | Traditional online reading | PullRead |
+| --- | --- | --- |
+| Content organisation | Copy, export, re-layout | Original repository tree, never flattened |
+| Updates | Manual copying | Incremental `pull`, changes are marked |
+| Network | Online every time | Offline after cloning |
+| Data ownership | Platform account | Repository and `.meta` stay on the device |
+| Reading experience | Generic web layout | Browser-grade HTML + repository-aware navigation |
+
+## Core workflow
+
+```text
+clone ──▶ read ──▶ pull ──▶ read ──▶ pull ──▶ …
+```
+
+- **clone**: put a complete repository on the device, preserving its directory
+  structure.
+- **read**: read offline — rendering, search, bookmarks, progress and image
+  export all happen locally.
+- **pull**: fetch only incremental commits; new and updated files are marked in
+  lists.
+- **repeat**: the repository keeps evolving while progress and favourites stay
+  valid.
+
+This is what separates PullRead from "copy articles into a reader": you still
+maintain a Git repository, and PullRead simply gives it a comfortable reading
+surface.
+
+## Rendering
+
+### WebView frontend (default)
+
+- The offline WebView frontend renders Markdown, GFM and raw HTML the way a
+  browser does. GFM alerts, task lists, footnotes, details blocks, nested
+  tables, `<picture>`, `<video>` and inline SVG need no special-casing.
+- **Math**: KaTeX inline `$...$` and block `$$...$$`. A `|` inside a table cell
+  does not split a formula, and currencies such as `$100` are not misdetected as
+  math.
+- **Code highlighting**: highlight.js with 190+ bundled languages, including
+  Dart, Dockerfile, Nginx, PowerShell, Groovy, CMake, protobuf, Elixir, Scala,
+  Haskell and Julia. The language is shown on the code block, and the source can
+  be copied in one tap.
+- **Mermaid**: `mermaid@10.9.8` is bundled. Fenced diagrams load and render on
+  demand, switch/redraw with light and dark themes, and preserve the source with
+  a notice on load or syntax errors. No CDN is involved. Code blocks and diagrams
+  both offer one-tap source copy (the Web engine uses the Flutter clipboard
+  bridge).
+- **Obsidian compatibility (optional)**: enable **Settings → Reading & Display
+  → Reading behaviour** to render `[[note]]`, `[[note|alias]]` and
+  `[[note#heading]]` links, `![[image]]` embeds and inline `#tags` in the WebView
+  engine and Pages mode. Inline tags are tappable and open the tag page; code
+  blocks and raw source stay untouched.
+- **Jupyter notebooks**: `.ipynb` is converted to Markdown. ANSI escapes are
+  stripped from stdout/stderr, unsupported rich outputs show placeholders, and
+  notebook images are kept in a local side store.
+
+### Ebook Pages mode
+
+The book root `README.md` (falling back to `readme.md` or `index.md`) becomes
+the `#/` home page and the whole book is read lazily, chapter by chapter, in the
+same WebView.
+
+- A persistent book header shows the title, chapter position and overall
+  progress.
+- A sidebar table of contents highlights and scrolls to the current chapter.
+- Book-wide search supports jump-to-hit, and a previous/next chapter pager sits
+  at the bottom.
+- Bookmarks, annotations and reading appearance controls are scoped to the book
+  or shared with the article reader.
+- Cross-chapter links and Android back stay inside the book; the next chapter is
+  preloaded, and book covers/remote images can be cached for offline reading.
+- Per-chapter scroll positions and book-level "last read" progress are stored in
+  `.meta`, so pull updates or missing chapters do not lose the reader's place.
+
+### Legacy native renderer (planned for removal)
+
+An older Flutter-widget renderer remains selectable in **Settings → Reading &
+Display → Body rendering → Native** only while split view and `.ipynb` migrate to
+the WebView frontend. It receives no new features and is planned for removal
+before 3.0.
+
+## Clone, branches and sync
+
+- **Any Git host**: GitHub, Gitee, GitCode, GitLab and self-hosted Gitea
+  repositories all work from their full repository URL. The platform enum is used
+  only for source display and short-URL expansion; no platform REST API is
+  called.
+- **Private repositories**: enable **Private repository** in the Add repository
+  dialog and enter a read-only personal access token (GitHub/GitLab can use
+  default usernames; self-hosted servers accept your username). Credentials live
+  in system secure storage (Keychain / Keystore) and never appear in URLs,
+  `.git/config`, `.meta` or backups. Clone, branch listing, pull and update
+  checks authenticate automatically. Saved credentials show only host and
+  username in **Settings → Repositories & Sync** and can be deleted there.
+- **Full clone and auto-pull**: cloning puts a complete repository on the
+  device. Optional background auto-pull at startup is off by default; the
+  repository page also supports pull-to-refresh and button sync.
+- **Choose a branch when cloning**: leave the branch empty to follow the remote
+  default, or fetch the remote branch list and pick one. Cloning checks out the
+  remote HEAD first and then switches to the selected branch; if the switch
+  fails, the default branch is kept with a notice.
+- **Repository capability notices**: the repository page flags uninitialised
+  submodules (empty or missing `.gitmodules` paths) and Git LFS usage
+  (`.gitattributes`). Opening an LFS pointer shows a notice instead of treating
+  the pointer as content, and the code viewer shows a banner above the pointer
+  text. Submodule and LFS content are never fetched automatically while offline.
+- **Background clone and notifications**: cloning does not block the app; the
+  dialog closes after confirmation and you can keep browsing or switch apps. On
+  Android a foreground service keeps a progress notification with a cancel
+  button and turns it into a tappable "back to app" notification when done.
+  In-app banners on the home and repository pages show the same progress;
+  platforms without notification channels (iOS) fall back to the in-app banner.
+- **Clone progress and cancellation**: progress reports objects and size, and
+  the clone can be cancelled. Cancelled or timed-out clones clean up partial
+  directories.
+- **Switch branches**: **Repository page → More → Switch branch** lists local
+  `origin/*` refs and works offline. It is a read-only checkout (no commit or
+  push), and progress and favourites are preserved by path.
+- **Visible sync**: repository cards show the last sync time; files added or
+  updated by a pull are badged, and the "update inbox" collects unread changes on
+  a single page.
+- **Diverged history**: if the remote rewrote history and a fast-forward is
+  impossible, PullRead asks you to re-clone instead of overwriting local
+  progress and favourites.
+
+## Browsing and retrieval
+
+- Browse the original directory structure (never flattened). Sort files by name
+  or modification time and see reading status at a glance.
+- Non-Markdown files open read-only with syntax highlighting, synchronised line
+  numbers, outline jumps, in-file search and word wrap.
+- **In-repository search**: filename or body mode. Body results are grouped by
+  file with hit counts and highlighted snippets, and paginate with "load more"
+  beyond 60 matching files.
+- **Cross-repository search**: query every repository and local source at once,
+  with search history, source multi-select, title-only mode and per-source
+  pagination.
+- **Tags**: aggregate front-matter `tags` (including YAML block lists) and, with
+  Obsidian compatibility enabled, inline `#tags` in the body. Filter across
+  repositories with AND semantics and optionally treat directory names as
+  implicit tags.
+- **Front matter metadata**: show `cover`, `author` / `date`, `description` and
+  tags above the body in the WebView engine and Pages mode.
+- **Broken-link check**: list dead relative links and images, including
+  reference-style links and in-page anchor validation (heading slugs, duplicate
+  headings, explicit HTML `id`/`name`), with a copyable report.
+
+## Reading and annotations
+
+- A floating article table of contents (TOC) supports keyword filtering and
+  hierarchical numbering.
+- Reading progress is saved per file and restored automatically.
+- Previous/next file in the same directory uses one ordering across modes, with
+  a persistent pager at the bottom.
+- In-file search shows a hit count and previous/next controls; opening a search
+  result jumps to the first hit.
+- **Highlights and annotations**: select text in the reader to create highlights
+  with optional notes, browse annotations per note or across the library, and
+  export annotations as Markdown or JSON. Search and backups include
+  annotations.
+- **Paragraph bookmarks**: add bookmarks from the reader menu and reach them
+  from the home page and the bookmarks page across repositories.
+- **Reading appearance**: configure font family, size, line height, page
+  margins, alignment, paragraph spacing/indent and extra text scaling globally
+  or override them per repository or book. A separate code font is available for
+  code blocks.
+- **Favourites and history**: the home page aggregates favourites and continue
+  reading; recent reading is available in Settings.
+- Raw source view and copy full text (Markdown / plain text).
+- Image actions: long-press to save to the gallery, share or copy the address;
+  remote images reuse the disk cache.
+- **Keep screen on** applies while reading and releases when you leave.
+
+## Local folders
+
+- Read without Git: on Android, authorise any folder through SAF (one
+  authorisation persists).
+- Authorised folders are **incrementally mirrored** into app-private storage and
+  reuse the same browsing, rendering, search, progress and export pipeline as
+  repositories.
+- Supports Markdown, `.ipynb`, code and images. `.txt` files are detected as
+  UTF-8 (with BOM), UTF-16 LE/BE or GBK, and the original encoding is preserved
+  when saving.
+- Local Markdown is editable: source and preview toggle, manual save and an
+  unsaved-changes warning on exit. Source editing supports Markdown syntax
+  highlighting and find/replace (find, next, previous, case-sensitive, replace
+  current/all); saving writes back to both the mirror and the original folder.
+- Create notes inside the mirror (**More → New note**) and long-press to rename
+  Markdown notes; mirror and original folder change together. Failed writes or
+  renames in the source folder are rolled back or queued for write-back.
+- Failed write-backs are queued and retried automatically on the next sync under
+  **Settings → Storage & Data → Pending write-backs**.
+
+## Data, backup and storage
+
+- **Repository metadata**: reading progress, favourites, recent reading, update
+  markers, bookmarks, annotations and book data live in `.meta/` next to the
+  repository. `pull` never touches them.
+- **Backup and restore**: export or import a `.zip` backup of `.meta/` records
+  (progress, bookmarks, annotations, favourites and allowlisted settings; never
+  local-folder authorization). Imports validate the archive and merge records,
+  and create a rotating safety snapshot first. Optional weekly local auto-backup
+  keeps the latest five snapshots.
+- **Remote image cache**: instant display on a cache hit (including offline),
+  capped at 200 MB with least-recently-used eviction.
+- **Storage usage**: separate totals for repositories, local mirrors, image
+  cache and metadata, with one-tap image cache cleanup.
+- **Diagnostics**: an in-app diagnostics log can be viewed, copied, exported or
+  cleared for troubleshooting.

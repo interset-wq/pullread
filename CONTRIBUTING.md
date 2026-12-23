@@ -78,8 +78,9 @@ Release CI builds the universal APK sequentially after the arm64-v8a APK.
 - **Commits**: English [Conventional Commits](https://www.conventionalcommits.org/)
   (`feat`, `fix`, `docs`, `chore`, `test`, …), atomic and focused.
 - **Documentation**: repository documentation is written in English.
-  `README.zh-CN.md` must stay in sync with `README.md`. Update docs in the
-  same change when behaviour or setup changes.
+  `README.zh-CN.md` must stay in sync with `README.md`; detailed feature and
+  architecture references live in `docs/`. Update the relevant docs in the same
+  change when behaviour or setup changes.
 - **Interface language**: English is the default locale; Simplified Chinese
   is selectable in Settings. Add every user-facing string to both the English
   and Simplified Chinese tables in `lib/src/i18n/` and access it through
