@@ -7,7 +7,10 @@ import 'package:git2dart/git2dart.dart' hide GitCredential;
 import '../i18n/app_strings.dart';
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
+import '../review/change_review.dart';
 import 'git_credentials.dart';
+
+export '../review/change_review.dart' show RepoChange, ChangeKind;
 
 /// Local repository sync service: wraps git2dart clone / pull / fetch.
 /// Supports public repositories anonymously and private HTTPS repositories with
@@ -726,15 +729,16 @@ class GitSyncService {
             );
           case 1:
             final rawChanges = (msg[2] as List?) ?? const [];
+            final changes = <RepoChange>[];
+            for (final raw in rawChanges) {
+              final parsed = RepoChange.fromJson(raw);
+              if (parsed != null) changes.add(parsed);
+            }
             return PullOutcome(
               msg[1] == 'ff' ? PullResult.fastForwarded : PullResult.upToDate,
-              changes: [
-                for (final c in rawChanges)
-                  RepoChange(
-                    path: (c as List)[0] as String,
-                    added: c[1] as bool,
-                  ),
-              ],
+              changes: changes,
+              fromCommit: msg.length > 3 ? msg[3] as String? : null,
+              toCommit: msg.length > 4 ? msg[4] as String? : null,
             );
           case 2:
             throw SyncException(msg[1] as String, diverged: msg[2] == true);
@@ -762,9 +766,9 @@ class GitSyncService {
       send.send(<Object?>[
         1,
         outcome.result == PullResult.fastForwarded ? 'ff' : 'same',
-        [
-          for (final c in outcome.changes) [c.path, c.added],
-        ],
+        [for (final c in outcome.changes) c.toJson()],
+        outcome.fromCommit,
+        outcome.toCommit,
       ]);
     } on SyncException catch (e) {
       send.send(<Object?>[2, e.message, e.diverged]);
@@ -827,43 +831,113 @@ class GitSyncService {
       return PullOutcome(
         PullResult.fastForwarded,
         changes: _changedFiles(r, from: localOid, to: remoteOid),
+        fromCommit: localOid.sha,
+        toCommit: remoteOid.sha,
       );
     } finally {
       r.free();
     }
   }
 
-  /// 两个提交间的文件变更清单（新增/修改，不含删除——删除的文件列表里
-  /// 本来就不会再出现）。isolate 内执行，返回纯数据可跨 isolate 传递。
+  /// 两个提交间的文件变更清单（新增/修改/删除），附带行数摘要和经过大小
+  /// 限制的 unified diff 文本，供更新收件箱离线审阅。isolate 内执行，返回
+  /// 纯数据可跨 isolate 传递；diff 生成失败时静默跳过详情，不影响 pull。
   static List<RepoChange> _changedFiles(
     Repository r, {
     required Oid from,
     required Oid to,
   }) {
     final changes = <RepoChange>[];
+    Diff? diff;
     try {
       final oldCommit = Commit.lookup(repo: r, oid: from);
       final newCommit = Commit.lookup(repo: r, oid: to);
-      final diff = Diff.treeToTree(
+      diff = Diff.treeToTree(
         repo: r,
         oldTree: oldCommit.tree,
         newTree: newCommit.tree,
       );
-      for (final delta in diff.deltas) {
-        final path = delta.newFile.path;
+      final deltas = diff.deltas;
+      var totalDiffChars = 0;
+      for (var i = 0; i < deltas.length; i++) {
+        final delta = deltas[i];
+        final status = delta.status;
+        if (status == GitDelta.unmodified) continue;
+        final added = status == GitDelta.added;
+        final deleted = status == GitDelta.deleted;
+        final rawPath = deleted ? delta.oldFile.path : delta.newFile.path;
+        final path = rawPath.replaceAll('\\', '/');
         if (path.isEmpty) continue;
+
+        final binary = deleted
+            ? delta.oldFile.flags.contains(GitDiffFlag.binary)
+            : delta.newFile.flags.contains(GitDiffFlag.binary);
+        var additions = 0;
+        var deletions = 0;
+        var diffText = '';
+        var truncated = false;
+        Patch? patch;
+        try {
+          patch = Patch.fromDiff(diff: diff, index: i);
+          final stats = patch.stats;
+          additions = stats.insertions;
+          deletions = stats.deletions;
+          if (!binary && additions + deletions > 0) {
+            final remaining = kMaxReviewTotalDiffChars - totalDiffChars;
+            if (remaining <= 0) {
+              truncated = true;
+            } else {
+              final full = patch.printedText;
+              final limit = kMaxReviewDiffChars < remaining
+                  ? kMaxReviewDiffChars
+                  : remaining;
+              if (full.length > limit) {
+                diffText = _truncateDiffText(full, limit);
+                truncated = true;
+              } else {
+                diffText = full;
+              }
+              totalDiffChars += diffText.length;
+            }
+          }
+        } on Object {
+          // 单个文件的 diff 详情失败不应影响其他文件或 pull 本身
+        } finally {
+          patch?.free();
+        }
+
         changes.add(
           RepoChange(
-            path: path.replaceAll('\\', '/'),
-            added: delta.status == GitDelta.added,
+            path: path,
+            added: added,
+            deleted: deleted,
+            additions: additions,
+            deletions: deletions,
+            diff: diffText,
+            diffTruncated: truncated,
+            binary: binary,
           ),
         );
       }
-      diff.free();
     } on Object {
-      // 变更清单只用于展示打标，算不出来时静默跳过，不影响 pull 本身
+      // 变更清单只用于展示与审阅，算不出来时静默跳过，不影响 pull 本身
+    } finally {
+      diff?.free();
     }
     return changes;
+  }
+
+  /// 按字符上限截断 diff 文本，尽量在换行处结束且不拆开 UTF-16 代理对。
+  static String _truncateDiffText(String text, int limit) {
+    if (limit <= 0) return '';
+    var cut = limit < text.length ? limit : text.length;
+    if (cut < text.length) {
+      final last = text.codeUnitAt(cut - 1);
+      if (last >= 0xD800 && last <= 0xDBFF) cut--;
+      final newline = text.lastIndexOf('\n', cut - 1);
+      if (newline > limit ~/ 2) cut = newline + 1;
+    }
+    return text.substring(0, cut);
   }
 
   static String _currentBranch(Repository r) {
@@ -959,20 +1033,21 @@ class RepoBranches {
 
 /// pull 的完整结果：结果类型 + fast-forward 时本次变更的文件清单。
 class PullOutcome {
-  const PullOutcome(this.result, {this.changes = const <RepoChange>[]});
+  const PullOutcome(
+    this.result, {
+    this.changes = const <RepoChange>[],
+    this.fromCommit,
+    this.toCommit,
+  });
 
   final PullResult result;
 
-  /// 本次 pull 新增/修改的文件（相对仓库根，`/` 分隔）；仅展示用。
+  /// 本次 pull 新增/修改/删除的文件（相对仓库根，`/` 分隔），附带审阅摘要。
   final List<RepoChange> changes;
-}
 
-/// 一条文件变更：[added] 为 true 表示新文件，否则为修改。
-class RepoChange {
-  const RepoChange({required this.path, required this.added});
-
-  final String path;
-  final bool added;
+  /// fast-forward 前后的提交 SHA，用于审阅快照记录提交范围。
+  final String? fromCommit;
+  final String? toCommit;
 }
 
 /// 远端相对本地的状态（[behind] 上限 101，超过按 101 返回即可）。

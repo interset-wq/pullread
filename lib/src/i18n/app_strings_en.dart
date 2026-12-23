@@ -155,6 +155,7 @@ const _enValues = <String, String>{
   'repo.recloneFailedShort': 'Re-cloning failed',
   'repo.recentChangeAdded': 'New',
   'repo.recentChangeUpdated': 'Updated',
+  'repo.recentChangeDeleted': 'Deleted',
   'repo.readFinished': 'Finished',
   'repo.readProgress': '{percent}% read',
   'repo.submoduleMore': ' and {count} more',
@@ -1151,6 +1152,32 @@ const _enValues = <String, String>{
   'updates.emptyTitle': 'No unread updates',
   'updates.emptyHint':
       'Notes added or changed after a repository pull will appear here.',
+  'updates.binaryFile': 'Binary',
+  'updates.reviewRepo': 'Review',
+  'updates.reviewFile': 'View changes',
+
+  'review.title': 'Review changes',
+  'review.summary': '{files} files · +{added} -{deleted}',
+  'review.stats': '+{added} -{deleted}',
+  'review.reviewedProgress': '{reviewed} of {total} reviewed',
+  'review.markReviewed': 'Mark reviewed',
+  'review.reviewed': 'Reviewed',
+  'review.openFile': 'Open file',
+  'review.previousChange': 'Previous change',
+  'review.nextChange': 'Next change',
+  'review.previousFile': 'Previous file',
+  'review.nextFile': 'Next file',
+  'review.noChangesTitle': 'No review snapshot',
+  'review.noChangesHint':
+      'Pull a repository update to review changed files here.',
+  'review.noDiff': 'No line diff available for this file.',
+  'review.binaryDiff': 'Binary file — line diff is not available.',
+  'review.truncatedDiff':
+      'Preview truncated because the diff is large. Open the file for the '
+      'full content.',
+  'review.deletedNotice': 'This file was deleted in this update.',
+  'review.fileMarkedReviewed': 'Marked as reviewed',
+  'review.changePosition': 'Change {current}/{total}',
 
   'search.hintTitleOnly': 'Search file names across all sources',
   'search.hintContent': 'Search content across all sources',

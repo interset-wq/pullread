@@ -340,7 +340,12 @@ class _HomePageState extends State<HomePage> {
         );
         RepoMeta.touchSynced(repo.path);
         if (outcome.result != PullResult.upToDate) {
-          RepoMeta.setRecentChanges(repo.path, outcome.changes);
+          RepoMeta.setRecentChanges(
+            repo.path,
+            outcome.changes,
+            fromCommit: outcome.fromCommit,
+            toCommit: outcome.toCommit,
+          );
           await BookIndex.refresh(repo.path);
         }
       } on Exception {
@@ -780,7 +785,12 @@ class _HomePageState extends State<HomePage> {
               );
               RepoMeta.touchSynced(repo.path);
               if (outcome.result != PullResult.upToDate) {
-                RepoMeta.setRecentChanges(repo.path, outcome.changes);
+                RepoMeta.setRecentChanges(
+                  repo.path,
+                  outcome.changes,
+                  fromCommit: outcome.fromCommit,
+                  toCommit: outcome.toCommit,
+                );
                 await BookIndex.refresh(repo.path);
                 updated++;
               }

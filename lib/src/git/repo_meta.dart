@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'sync_service.dart' show RepoChange;
+import '../review/change_review.dart';
 
 /// 一条段落级书签：记住文章里的某个位置（标题 + 全篇滚动比例）。
 ///
@@ -309,28 +309,44 @@ class RepoMeta {
     _write(repoRoot, raw);
   }
 
-  /// 记录 pull 带来的文件变更（「更新后的阅读感知」打标数据）。
-  /// 覆盖同名条目；超过 [_maxRecentChanges] 条时整体清空——打标只是
+  /// 记录 pull 带来的文件变更（「更新后的阅读感知」打标数据）与本次变更
+  /// 审阅快照。覆盖同名打标；超过 [_maxRecentChanges] 条时整体清空——打标只是
   /// 提示，不是账本，与其算淘汰不如提示"这轮更新很多"。
-  static void setRecentChanges(String repoRoot, Iterable<RepoChange> changes) {
+  static void setRecentChanges(
+    String repoRoot,
+    Iterable<RepoChange> changes, {
+    String? fromCommit,
+    String? toCommit,
+    DateTime? at,
+  }) {
     final raw = _readRaw(repoRoot);
+    final list = changes.toList();
     final map = <String, String>{
       if (raw['recentChanges'] is Map)
         for (final e in (raw['recentChanges'] as Map).entries)
           if (e.key is String && e.value is String)
             e.key as String: e.value as String,
     };
-    for (final c in changes) {
-      map[c.path] = c.added ? 'a' : 'm';
+    for (final c in list) {
+      map[c.path] = c.code;
     }
     if (map.length > _maxRecentChanges) {
       map.clear();
     }
     raw['recentChanges'] = map;
+    if (list.isNotEmpty) {
+      final review = ChangeReview(
+        createdAt: at ?? DateTime.now(),
+        fromCommit: fromCommit,
+        toCommit: toCommit,
+        files: list.take(kMaxReviewFiles).toList(),
+      );
+      raw['review'] = review.toJson();
+    }
     _write(repoRoot, raw);
   }
 
-  /// 未读的更新标记：相对路径（`/` 分隔）→ 'a' 新增 / 'm' 修改。
+  /// 未读的更新标记：相对路径（`/` 分隔）→ 'a' 新增 / 'm' 修改 / 'd' 删除。
   static Map<String, String> readRecentChanges(String repoRoot) {
     final raw = _readRaw(repoRoot)['recentChanges'];
     if (raw is! Map) return const {};
@@ -341,20 +357,48 @@ class RepoMeta {
     };
   }
 
-  /// 打开/阅读某文件后清除它的更新标记。
+  /// 最近一次 pull 的变更审阅快照（含行数摘要、diff 与已审阅状态）。
+  static ChangeReview? readReview(String repoRoot) =>
+      ChangeReview.fromJson(_readRaw(repoRoot)['review']);
+
+  /// 打开/阅读某文件后清除它的更新标记，并在审阅快照中标记为已查看。
   static void clearRecentChange(String repoRoot, String relativePath) {
+    final path = relativePath.replaceAll('\\', '/');
     final raw = _readRaw(repoRoot);
+    var changed = false;
     final map = raw['recentChanges'];
-    if (map is! Map || map.remove(relativePath) == null) return;
-    raw['recentChanges'] = map;
-    _write(repoRoot, raw);
+    if (map is Map && map.remove(path) != null) {
+      raw['recentChanges'] = map;
+      changed = true;
+    }
+    final review = ChangeReview.fromJson(raw['review']);
+    if (review != null &&
+        review.fileFor(path) != null &&
+        !review.isReviewed(path)) {
+      raw['review'] = review
+          .copyWith(reviewed: {...review.reviewed, path})
+          .toJson();
+      changed = true;
+    }
+    if (changed) _write(repoRoot, raw);
   }
 
-  /// 一次清空本仓库的全部更新标记（更新收件箱的「全部已读」）。
+  /// 一次清空本仓库的全部更新标记（更新收件箱的「全部已读」），并将快照里的
+  /// 所有文件标记为已查看。
   static void clearRecentChanges(String repoRoot) {
     final raw = _readRaw(repoRoot);
-    if (raw.remove('recentChanges') == null) return;
-    _write(repoRoot, raw);
+    var changed = false;
+    if (raw.remove('recentChanges') != null) changed = true;
+    final review = ChangeReview.fromJson(raw['review']);
+    if (review != null && review.reviewedCount < review.files.length) {
+      raw['review'] = review
+          .copyWith(
+            reviewed: {...review.reviewed, ...review.files.map((f) => f.path)},
+          )
+          .toJson();
+      changed = true;
+    }
+    if (changed) _write(repoRoot, raw);
   }
 
   /// 单仓库书签上限：超出丢弃最旧的。

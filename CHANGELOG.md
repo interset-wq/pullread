@@ -11,6 +11,11 @@ body.
 - Code viewer: go to line (toolbar button or Ctrl/Cmd+G) with range validation,
   and find options for match case, whole word and regular expressions with an
   invalid-pattern hint in both English and Simplified Chinese.
+- Update review: pulls now capture changed-file line summaries and size-limited
+  unified diffs in `.meta` (including deletions), and the update inbox links to
+  an offline **Review changes** page with file switching, previous/next change
+  navigation, deleted/binary/truncated states and local reviewed markers in
+  English and Simplified Chinese.
 
 ### Fixed
 

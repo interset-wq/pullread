@@ -89,7 +89,11 @@ class _RepoPageState extends State<RepoPage> {
       ),
       child: Text(
         context.s(
-          kind == 'a' ? 'repo.recentChangeAdded' : 'repo.recentChangeUpdated',
+          kind == 'a'
+              ? 'repo.recentChangeAdded'
+              : kind == 'd'
+              ? 'repo.recentChangeDeleted'
+              : 'repo.recentChangeUpdated',
         ),
         style: theme.textTheme.labelSmall?.copyWith(
           color: theme.colorScheme.primary,

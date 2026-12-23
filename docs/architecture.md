@@ -47,9 +47,10 @@ engineering rules for changing the code live in
 ## Data storage
 
 - User preferences use `shared_preferences`.
-- Reading progress, favourites, recent reading, update markers, bookmarks,
-  annotations and book metadata are stored as JSON in `.meta/` next to each
-  repository. Pulls never overwrite this directory.
+- Reading progress, favourites, recent reading, update markers, the latest
+  pull review snapshot (line summaries, size-limited diff text and reviewed
+  state), bookmarks, annotations and book metadata are stored as JSON in
+  `.meta/` next to each repository. Pulls never overwrite this directory.
 - Private repository credentials are stored through `flutter_secure_storage` in
   the platform Keychain / Keystore and are excluded from repository files,
   `.meta/` and backups.
