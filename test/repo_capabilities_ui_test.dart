@@ -2,10 +2,18 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/repo_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 仓库页能力提示条：未初始化子模块与 Git LFS。
+Widget _zhApp(Widget home) => MaterialApp(
+  locale: const Locale('zh', 'CN'),
+  supportedLocales: AppStrings.supportedLocales,
+  localizationsDelegates: AppStrings.localizationsDelegates,
+  home: home,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -38,7 +46,7 @@ void main() {
     File('${repo.path}${Platform.pathSeparator}.gitattributes')
         .writeAsStringSync('*.bin filter=lfs diff=lfs merge=lfs -text\n');
 
-    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.pumpWidget(_zhApp(RepoPage(repoDir: repo)));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );
@@ -63,7 +71,7 @@ void main() {
     File('${repo.path}${Platform.pathSeparator}.gitattributes')
         .writeAsStringSync('*.bin filter=lfs diff=lfs merge=lfs -text\n');
 
-    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.pumpWidget(_zhApp(RepoPage(repoDir: repo)));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );
@@ -102,7 +110,7 @@ void main() {
   });
 
   testWidgets('plain folder root shows no capability hints', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.pumpWidget(_zhApp(RepoPage(repoDir: repo)));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );

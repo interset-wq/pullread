@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 
 /// 「最近阅读」聚合与展示组件（首页「继续阅读」与设置 → 最近阅读共用）。
 ///
@@ -172,18 +173,24 @@ String homeChapterLabel(String relativePath) {
   return homeMonogram(base);
 }
 
-String homeRelativeTime(DateTime time) {
+String homeRelativeTime(DateTime time, AppStrings strings) {
   final diff = DateTime.now().difference(time);
-  if (diff.inMinutes < 1) return '刚刚';
-  if (diff.inHours < 1) return '${diff.inMinutes} 分钟前';
-  if (diff.inDays < 1) return '${diff.inHours} 小时前';
-  if (diff.inDays < 30) return '${diff.inDays} 天前';
+  if (diff.inMinutes < 1) return strings.get('time.justNow');
+  if (diff.inHours < 1) {
+    return strings.get('time.minutesAgo', args: {'count': diff.inMinutes});
+  }
+  if (diff.inDays < 1) {
+    return strings.get('time.hoursAgo', args: {'count': diff.inHours});
+  }
+  if (diff.inDays < 30) {
+    return strings.get('time.daysAgo', args: {'count': diff.inDays});
+  }
   return '${time.year}-${time.month.toString().padLeft(2, '0')}-'
       '${time.day.toString().padLeft(2, '0')}';
 }
 
-String homeRecentTimeLabel(DateTime? at) =>
-    at == null ? '' : homeRelativeTime(at);
+String homeRecentTimeLabel(DateTime? at, AppStrings strings) =>
+    at == null ? '' : homeRelativeTime(at, strings);
 
 /// 用文件体积粗估剩余阅读时间（按每 1600 字节约 1 分钟），仅作氛围数据。
 int? estimateRemainingMinutes(int sizeBytes, double fraction) {
@@ -282,19 +289,20 @@ class HomeSectionHeader extends StatelessWidget {
   const HomeSectionHeader({
     super.key,
     required this.title,
-    this.actionLabel = '全部 ›',
+    this.actionLabel,
     this.onAction,
     this.padding = EdgeInsets.zero,
   });
 
   final String title;
-  final String actionLabel;
+  final String? actionLabel;
   final VoidCallback? onAction;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
+    final action = actionLabel ?? context.s('home.seeAll');
     return Padding(
       padding: padding,
       child: Row(
@@ -316,7 +324,7 @@ class HomeSectionHeader extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Text(
-                  actionLabel,
+                  action,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -349,6 +357,7 @@ class HomeContinueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
+    final strings = context.strings;
     final percent = (fraction * 100).round();
     return Material(
       color: Colors.transparent,
@@ -368,7 +377,10 @@ class HomeContinueRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '继续阅读 · $repo · 已读 $percent%',
+                      strings(
+                        'home.continueReadingProgress',
+                        args: {'repo': repo, 'percent': percent},
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -432,10 +444,14 @@ class HomeContinueHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
+    final strings = context.strings;
     final percent = (fraction * 100).round();
     final position = headingIndex == null
-        ? '已读 $percent%'
-        : '上次读到 第 ${headingIndex! + 1} 节 · 已读 $percent%';
+        ? strings('home.readPercent', args: {'percent': percent})
+        : strings(
+            'home.lastAtSection',
+            args: {'section': headingIndex! + 1, 'percent': percent},
+          );
     final playSize = compact ? 54.0 : 64.0;
     return Material(
       color: tokens.card,
@@ -472,7 +488,7 @@ class HomeContinueHero extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '继续阅读 · $repo',
+                      strings('home.continueReadingRepo', args: {'repo': repo}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -513,7 +529,10 @@ class HomeContinueHero extends StatelessWidget {
                         ),
                         if (!compact)
                           Text(
-                            '已读 $percent%',
+                            strings(
+                              'home.readPercent',
+                              args: {'percent': percent},
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -533,7 +552,7 @@ class HomeContinueHero extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '剩余约',
+                        strings('home.remainingApprox'),
                         style: TextStyle(fontSize: 13, color: tokens.section),
                       ),
                       const SizedBox(height: 2),
@@ -550,7 +569,7 @@ class HomeContinueHero extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            ' 分钟',
+                            ' ${strings('home.minuteUnit')}',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -659,11 +678,17 @@ class HomeRepoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
+    final strings = context.strings;
     final last = lastOpened;
     final fileName = last == null ? null : homeFileBase(last);
     final subtitleParts = <String>[
-      if (syncedAt != null) '同步于 ${homeRelativeTime(syncedAt!)}',
-      if (fileName != null) '最近 $fileName',
+      if (syncedAt != null)
+        strings(
+          'home.syncedAt',
+          args: {'time': homeRelativeTime(syncedAt!, strings)},
+        ),
+      if (fileName != null)
+        strings('home.recentFile', args: {'file': fileName}),
     ];
     return Material(
       color: tokens.card,
@@ -720,7 +745,11 @@ class HomeRepoCard extends StatelessWidget {
                         Text(
                           [
                             source!,
-                            if (fileCount != null) '$fileCount 个文件',
+                            if (fileCount != null)
+                              strings(
+                                'home.fileCount',
+                                args: {'count': fileCount},
+                              ),
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -742,7 +771,15 @@ class HomeRepoCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                '已同步 · ${homeRelativeTime(syncedAt!)}',
+                                strings(
+                                  'home.synced',
+                                  args: {
+                                    'time': homeRelativeTime(
+                                      syncedAt!,
+                                      strings,
+                                    ),
+                                  },
+                                ),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: tokens.green,
@@ -754,7 +791,10 @@ class HomeRepoCard extends StatelessWidget {
                             if (fileName != null)
                               Flexible(
                                 child: Text(
-                                  '最近读 $fileName',
+                                  strings(
+                                    'home.lastReadFile',
+                                    args: {'file': fileName},
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -780,7 +820,7 @@ class HomeRepoCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               PopupMenuButton<String>(
-                tooltip: '更多操作',
+                tooltip: strings('common.moreActions'),
                 icon: Icon(Icons.more_vert, size: 20, color: tokens.section),
                 onSelected: (value) {
                   switch (value) {
@@ -797,7 +837,9 @@ class HomeRepoCard extends StatelessWidget {
                       children: [
                         Icon(Icons.push_pin_outlined, size: 20),
                         SizedBox(width: 12),
-                        Text(pinned ? '取消置顶' : '置顶仓库'),
+                        Text(
+                          strings(pinned ? 'home.unpinRepo' : 'home.pinRepo'),
+                        ),
                       ],
                     ),
                   ),
@@ -807,7 +849,10 @@ class HomeRepoCard extends StatelessWidget {
                       children: [
                         Icon(Icons.delete_outline, size: 20, color: tokens.red),
                         SizedBox(width: 12),
-                        Text('删除仓库', style: TextStyle(color: tokens.red)),
+                        Text(
+                          strings('home.deleteRepo'),
+                          style: TextStyle(color: tokens.red),
+                        ),
                       ],
                     ),
                   ),
@@ -842,6 +887,7 @@ class HomeLocalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
+    final strings = context.strings;
     return Material(
       color: tokens.card,
       borderRadius: BorderRadius.circular(16),
@@ -883,7 +929,12 @@ class HomeLocalCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      fileCount == null ? '本地文件夹' : '本地文件夹 · $fileCount 篇',
+                      fileCount == null
+                          ? strings('home.localFolder')
+                          : strings(
+                              'home.localFolderCount',
+                              args: {'count': fileCount},
+                            ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12, color: tokens.meta),
@@ -893,7 +944,7 @@ class HomeLocalCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               PopupMenuButton<String>(
-                tooltip: '更多操作',
+                tooltip: strings('common.moreActions'),
                 icon: Icon(Icons.more_vert, size: 20, color: tokens.section),
                 onSelected: (value) {
                   switch (value) {
@@ -904,13 +955,13 @@ class HomeLocalCard extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'refresh',
                     child: Row(
                       children: [
                         Icon(Icons.sync, size: 20),
                         SizedBox(width: 12),
-                        Text('刷新镜像'),
+                        Text(strings('home.refreshMirror')),
                       ],
                     ),
                   ),
@@ -920,7 +971,10 @@ class HomeLocalCard extends StatelessWidget {
                       children: [
                         Icon(Icons.delete_outline, size: 20, color: tokens.red),
                         SizedBox(width: 12),
-                        Text('移除文件夹', style: TextStyle(color: tokens.red)),
+                        Text(
+                          strings('home.removeFolder'),
+                          style: TextStyle(color: tokens.red),
+                        ),
                       ],
                     ),
                   ),
@@ -976,7 +1030,7 @@ class HomeAddLocalCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '添加本地文件夹',
+                        context.s('home.addLocalFolder'),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -1019,8 +1073,13 @@ class HomeSegmentedTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
-    final repoLabel = repoCount > 0 ? '仓库 · $repoCount' : '仓库';
-    final localLabel = localCount > 0 ? '本地文件夹 · $localCount' : '本地文件夹';
+    final strings = context.strings;
+    final repoLabel = repoCount > 0
+        ? strings('home.reposTabCount', args: {'count': repoCount})
+        : strings('home.reposTab');
+    final localLabel = localCount > 0
+        ? strings('home.localsTabCount', args: {'count': localCount})
+        : strings('home.localsTab');
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(

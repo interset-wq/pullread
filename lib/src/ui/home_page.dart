@@ -207,13 +207,22 @@ class _HomePageState extends State<HomePage> {
   /// 添加本地文件夹（系统选择器授权 + 首次镜像）。
   Future<void> _addLocalFolder() async {
     final messenger = ScaffoldMessenger.of(context);
+    final strings = context.strings;
     try {
       final folder = await LocalFolderService.addFolder();
       if (folder != null) {
-        messenger.showSnackBar(SnackBar(content: Text('已添加「${folder.name}」')));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              strings('home.localAdded', args: {'name': folder.name}),
+            ),
+          ),
+        );
       }
     } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('添加失败: $e')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings('home.addFailure', args: {'error': e}))),
+      );
     }
     await _loadLocals();
   }
@@ -221,10 +230,15 @@ class _HomePageState extends State<HomePage> {
   /// 打开本地文件夹：先重镜像拿到最新内容，再进仓库页（复用）。
   Future<void> _openLocal(LocalFolder folder) async {
     final messenger = ScaffoldMessenger.of(context);
+    final strings = context.strings;
     try {
       await LocalFolderService.syncFolder(folder);
     } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('刷新失败: $e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings('home.refreshFailure', args: {'error': e})),
+        ),
+      );
       // 镜像失败仍打开旧内容
     }
     final dir = await LocalFolderService.mirrorDir(folder.name);
@@ -234,7 +248,11 @@ class _HomePageState extends State<HomePage> {
     final pending = LocalFolderService.pendingCount(dir.path);
     if (pending > 0) {
       messenger.showSnackBar(
-        SnackBar(content: Text('$pending 个修改尚未写回原文件夹（设置 → 存储与数据 → 未写回的修改）')),
+        SnackBar(
+          content: Text(
+            strings('home.pendingWritesHint', args: {'count': pending}),
+          ),
+        ),
       );
     }
     Navigator.push(
@@ -249,38 +267,52 @@ class _HomePageState extends State<HomePage> {
   /// 仅重镜像（本地卡片上的刷新按钮）。
   Future<void> _syncLocal(LocalFolder folder) async {
     final messenger = ScaffoldMessenger.of(context);
+    final strings = context.strings;
     try {
       await LocalFolderService.syncFolder(folder);
       final dir = await LocalFolderService.mirrorDir(folder.name);
       final pending = LocalFolderService.pendingCount(dir.path);
       messenger.showSnackBar(
         SnackBar(
-          content: Text(pending > 0 ? '已刷新；$pending 个修改尚未写回' : '已刷新'),
+          content: Text(
+            pending > 0
+                ? strings('home.refreshedPending', args: {'count': pending})
+                : strings('home.refreshed'),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
     } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('刷新失败: $e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings('home.refreshFailure', args: {'error': e})),
+        ),
+      );
     }
   }
 
   Future<void> _confirmRemoveLocal(LocalFolder folder) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('移除本地文件夹'),
-        content: Text('将移除「${folder.name}」的访问授权与镜像，原文件夹不受影响。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+      builder: (dialogContext) {
+        final strings = dialogContext.strings;
+        return AlertDialog(
+          title: Text(strings('home.removeLocalFolderTitle')),
+          content: Text(
+            strings('home.removeLocalFolderBody', args: {'name': folder.name}),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('移除'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(strings('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(strings('common.remove')),
+            ),
+          ],
+        );
+      },
     );
     if (ok != true) return;
     await LocalFolderService.removeFolder(folder);
@@ -342,8 +374,8 @@ class _HomePageState extends State<HomePage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => _FileListPage(
-          title: '收藏',
-          emptyText: '还没有收藏',
+          title: context.s('home.starredTitle'),
+          emptyText: context.s('home.starredEmpty'),
           entries: entries,
           onOpen: _openRecentEntry,
         ),
@@ -667,20 +699,23 @@ class _HomePageState extends State<HomePage> {
     final name = repo.path.split(Platform.pathSeparator).last;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('删除仓库'),
-        content: Text('将从本地删除 $name 及其全部内容，远端仓库不受影响。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final strings = dialogContext.strings;
+        return AlertDialog(
+          title: Text(strings('home.deleteRepo')),
+          content: Text(strings('home.deleteRepoBody', args: {'name': name})),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(strings('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(strings('common.delete')),
+            ),
+          ],
+        );
+      },
     );
     if (ok != true) return;
     try {
@@ -692,8 +727,11 @@ class _HomePageState extends State<HomePage> {
       await _loadRepos();
     } on Exception catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('删除失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.s('home.deleteFailure', args: {'error': e})),
+          ),
+        );
       }
     }
   }
@@ -702,6 +740,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _pullAll() async {
     final repos = _repos;
     if (repos == null || repos.isEmpty) return;
+    final strings = context.strings;
     setState(() => _updatingAll = true);
     var updated = 0;
     var failed = 0;
@@ -710,7 +749,7 @@ class _HomePageState extends State<HomePage> {
     try {
       await runWithPullProgress<void>(
         context,
-        title: '正在更新全部仓库',
+        title: strings('home.updatingAllTitle'),
         action: (onProgress) async {
           for (var i = 0; i < repos.length; i++) {
             final repo = repos[i];
@@ -722,7 +761,10 @@ class _HomePageState extends State<HomePage> {
               final outcome = await sync.pull(
                 repoDir: repo,
                 credential: credential,
-                onProgress: (p) => onProgress('$label · 正在拉取（不可取消）', p),
+                onProgress: (p) => onProgress(
+                  strings('home.pullingRepo', args: {'label': label}),
+                  p,
+                ),
               );
               RepoMeta.touchSynced(repo.path);
               if (outcome.result != PullResult.upToDate) {
@@ -732,7 +774,7 @@ class _HomePageState extends State<HomePage> {
               }
             } on Object catch (e) {
               failed++;
-              firstFailure ??= '$name：$e';
+              firstFailure ??= '$name: $e';
             }
           }
         },
@@ -741,12 +783,17 @@ class _HomePageState extends State<HomePage> {
     } finally {
       if (mounted) {
         setState(() => _updatingAll = false);
-        final detail = firstFailure == null ? '' : '（$firstFailure）';
+        final detail = firstFailure == null
+            ? ''
+            : strings('home.failureDetail', args: {'failure': firstFailure});
         final msg = failed > 0
-            ? '更新完成：$updated 个有更新，$failed 个失败$detail'
+            ? strings(
+                'home.updateSummaryMixed',
+                args: {'updated': updated, 'failed': failed, 'detail': detail},
+              )
             : updated > 0
-            ? '已更新 $updated 个仓库'
-            : '所有仓库均已是最新';
+            ? strings('home.updateSummaryUpdated', args: {'count': updated})
+            : strings('home.updateSummaryUpToDate');
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(msg)));
       }

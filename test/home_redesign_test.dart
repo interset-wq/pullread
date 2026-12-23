@@ -126,6 +126,8 @@ void main() {
   }
 
   testWidgets('手机：区块顺序、去重截断、仓库/本地互斥', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('zh', 'CN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     tester.view.physicalSize = const Size(500, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -161,6 +163,8 @@ void main() {
   });
 
   testWidgets('平板横屏：双栏 + 单仓库热门目录', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('zh', 'CN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

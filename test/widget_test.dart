@@ -62,7 +62,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('标签'), findsOneWidget);
+    expect(find.text('Tags'), findsOneWidget);
   });
 
   testWidgets('书架与多开 tab 显示页面标题', (tester) async {

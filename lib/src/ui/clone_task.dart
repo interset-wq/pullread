@@ -4,21 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../git/sync_service.dart';
+import '../i18n/app_strings.dart';
 import '../utils/dir_size.dart';
 import 'home_feed.dart';
 
 /// 克隆进度的展示文案（通知栏、应用内横幅、测试共用）。
-String formatCloneProgress(CloneProgress progress) {
+String formatCloneProgress(CloneProgress progress, AppStrings strings) {
   final bytes = formatBytes(progress.receivedBytes);
   final fraction = progress.fraction;
   if (fraction == null) {
     return progress.receivedObjects > 0
-        ? '${progress.receivedObjects} 个对象 · $bytes'
+        ? strings(
+            'clone.objects',
+            args: {'objects': progress.receivedObjects, 'bytes': bytes},
+          )
         : bytes;
   }
   final percent = (fraction * 100).round();
-  return '$percent% · ${progress.receivedObjects} / '
-      '${progress.totalObjects} 个对象 · $bytes';
+  return '$percent% · ${strings('clone.transfer', args: {'received': progress.receivedObjects, 'total': progress.totalObjects, 'bytes': bytes})}';
 }
 
 /// 原生后台克隆通知通道。
@@ -161,6 +164,7 @@ class CloneTaskController extends ChangeNotifier {
   static const Duration notificationInterval = Duration(milliseconds: 250);
 
   final DateTime Function() _now;
+  AppStrings _strings = AppStrings.en;
   CloneTaskStatus? _active;
   CloneCancelToken? _cancelToken;
   CloneTaskHandle? _handle;
@@ -182,14 +186,17 @@ class CloneTaskController extends ChangeNotifier {
     required String repoName,
     required CloneCancelToken cancelToken,
     bool cancellable = true,
-    String initialDetail = '连接中…',
+    AppStrings? strings,
+    String? initialDetail,
   }) {
     if (_active != null) {
       throw StateError('已有克隆任务在进行中');
     }
+    _strings = strings ?? AppStrings.en;
+    final detail = initialDetail ?? _strings('common.connecting');
     final status = CloneTaskStatus(
       repoName: repoName,
-      detail: initialDetail,
+      detail: detail,
       cancellable: cancellable,
     );
     final handle = CloneTaskHandle._(this, repoName, cancelToken);
@@ -204,7 +211,7 @@ class CloneTaskController extends ChangeNotifier {
       _enqueueNative(
         () => CloneNotificationChannel.start(
           repo: repoName,
-          detail: initialDetail,
+          detail: detail,
           cancellable: cancellable,
         ),
       ),
@@ -218,7 +225,7 @@ class CloneTaskController extends ChangeNotifier {
     if (status == null || status.cancelling || !status.cancellable) return;
     _cancelToken?.cancel();
     final updated = status.copyWith(
-      detail: '正在取消…',
+      detail: _strings('clone.cancelling'),
       clearFraction: true,
       cancellable: false,
       cancelling: true,
@@ -250,7 +257,7 @@ class CloneTaskController extends ChangeNotifier {
     if (status == null) return;
     // 取消后保留「正在取消…」文案，等 clone 在下一次进度回调处收尾。
     if (status.cancelling) return;
-    final detail = formatCloneProgress(progress);
+    final detail = formatCloneProgress(progress, _strings);
     final fraction = progress.fraction;
     _active = status.copyWith(detail: detail, fraction: fraction);
     notifyListeners();
@@ -347,6 +354,7 @@ class CloneProgressBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final taskController = controller ?? CloneTaskController.instance;
     final tokens = HomeTokens.of(context);
+    final strings = context.strings;
     return ListenableBuilder(
       listenable: taskController,
       builder: (context, _) {
@@ -379,7 +387,10 @@ class CloneProgressBanner extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '正在克隆 ${task.repoName}',
+                            strings(
+                              'clone.bannerTitle',
+                              args: {'name': task.repoName},
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -403,7 +414,7 @@ class CloneProgressBanner extends StatelessWidget {
                         onPressed: task.cancelling
                             ? null
                             : (onCancel ?? taskController.requestCancel),
-                        child: const Text('取消'),
+                        child: Text(strings('common.cancel')),
                       ),
                   ],
                 ),

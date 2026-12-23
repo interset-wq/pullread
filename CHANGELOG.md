@@ -19,6 +19,11 @@ body.
   and localizes book sidebar/search/pager, selection toolbar, footnote label,
   alerts, copy buttons, image placeholders, Mermaid status/errors and reader
   annotation/link hints while keeping Chinese behaviour.
+- Localized the home feed and repository browsing surfaces: continue-reading
+  cards, repository/local-folder tabs and menus, clone progress banner and
+  pull-progress dialog, repository file browser and search, branch/re-clone
+  dialogs, capability hints and guidance dialogs, offline image pre-cache, and
+  recent-reading timestamps now follow the active interface language.
 
 ### Startup
 

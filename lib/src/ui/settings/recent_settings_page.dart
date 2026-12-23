@@ -98,7 +98,7 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
 
   String _subtitle(BuildContext context, HomeRecentEntry entry) {
     final dir = p.posix.dirname(entry.relativePath);
-    final time = homeRecentTimeLabel(entry.at);
+    final time = homeRecentTimeLabel(entry.at, context.strings);
     return [
       _sourceLabel(context, entry),
       if (dir != '.') dir,
@@ -109,7 +109,7 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final strings = context.s;
+    final strings = context.strings;
     final entries = _entries;
     final visible = entries ?? const <HomeRecentEntry>[];
     return SettingsSubpage(

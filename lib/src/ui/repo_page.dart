@@ -88,7 +88,9 @@ class _RepoPageState extends State<RepoPage> {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        kind == 'a' ? '新增' : '更新',
+        context.s(
+          kind == 'a' ? 'repo.recentChangeAdded' : 'repo.recentChangeUpdated',
+        ),
         style: theme.textTheme.labelSmall?.copyWith(
           color: theme.colorScheme.primary,
         ),
@@ -112,7 +114,12 @@ class _RepoPageState extends State<RepoPage> {
     final progress = _progress[note.relativePath];
     String? label;
     if (progress != null && progress > 0.005) {
-      label = progress >= 0.98 ? '已读完' : '读到 ${(progress * 100).round()}%';
+      label = progress >= 0.98
+          ? context.s('repo.readFinished')
+          : context.s(
+              'repo.readProgress',
+              args: {'percent': (progress * 100).round()},
+            );
     }
     if (badge == null && label == null) return null;
     final children = <Widget>[];
@@ -160,6 +167,9 @@ class _RepoPageState extends State<RepoPage> {
         .replaceAll(RegExp(r'[/\\]+$'), ''),
   );
 
+  /// 供 part 文件里的 extension 触发重建（setState 是受保护成员）。
+  void _setStateInPart(VoidCallback fn) => setState(fn);
+
   @override
   void initState() {
     super.initState();
@@ -170,224 +180,6 @@ class _RepoPageState extends State<RepoPage> {
     _progress = RepoMeta.readAllProgress(widget.repoDir.path);
     _scanNotes();
     if (widget.subPath.isEmpty) unawaited(_loadCapabilities());
-  }
-
-  /// 后台检测子模块/LFS 提示；失败静默忽略，不影响文件列表。
-  Future<void> _loadCapabilities() async {
-    final root = widget.repoDir.path;
-    try {
-      final caps = await detectRepoCapabilitiesInBackground(root);
-      if (mounted) setState(() => _capabilities = caps);
-    } on Object {
-      // 只读提示属于增强信息，检测失败时保持空提示
-    }
-  }
-
-  /// 仓库能力提示条：未初始化子模块与 Git LFS。
-  Widget _buildCapabilityHints(ThemeData theme) {
-    final caps = _capabilities;
-    if (!caps.hasNotices) return const SizedBox.shrink();
-    final hints = <Widget>[];
-    if (caps.uninitializedSubmodules.isNotEmpty) {
-      final subs = caps.uninitializedSubmodules;
-      final shown = subs.take(3).join('、');
-      final more = subs.length > 3 ? ' 等 ${subs.length} 个' : '';
-      hints.add(
-        _capabilityHint(
-          key: const ValueKey('repo-submodule-hint'),
-          theme: theme,
-          icon: Icons.account_tree_outlined,
-          text:
-              '包含 ${subs.length} 个未初始化的子模块（$shown$more）：子模块内容未下载，离线仅显示主仓库文件（点击查看处理方式）',
-          onTap: () => showSubmoduleGuidanceDialog(context, caps),
-        ),
-      );
-    }
-    if (caps.usesLfs) {
-      hints.add(
-        _capabilityHint(
-          key: const ValueKey('repo-lfs-hint'),
-          theme: theme,
-          icon: Icons.cloud_off_outlined,
-          text: '仓库使用 Git LFS：大文件可能只包含指针，离线无法获取实际内容（点击查看处理方式）',
-          onTap: () => showLfsGuidanceDialog(context),
-        ),
-      );
-    }
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-      child: Column(mainAxisSize: MainAxisSize.min, children: hints),
-    );
-  }
-
-  Widget _capabilityHint({
-    required Key key,
-    required ThemeData theme,
-    required IconData icon,
-    required String text,
-    VoidCallback? onTap,
-  }) {
-    return Padding(
-      key: key,
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: theme.colorScheme.secondaryContainer.withAlpha(140),
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: theme.colorScheme.onSecondaryContainer,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSecondaryContainer,
-                    ),
-                  ),
-                ),
-                if (onTap != null) ...[
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.info_outline,
-                    size: 16,
-                    color: theme.colorScheme.onSecondaryContainer,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 上次 pull 之后新增/修改且尚未打开过的文件（path → 'a'/'m'）。
-  void _loadRecentChanges() {
-    setState(() {
-      _recentChanges = RepoMeta.readRecentChanges(widget.repoDir.path);
-    });
-  }
-
-  /// Opens a detected book reader; returning refreshes shelf state.
-  Future<void> _openDetectedBook(BookRoot book) async {
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => BookReaderPage(
-          repoRoot: widget.repoDir.path,
-          rootPath: book.path,
-          files: _allNotes,
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
-  /// Materializes a detected book into the user's shelf.
-  Future<void> _addDetectedBook(BookRoot book) async {
-    final added = BookShelf.addDetected(
-      widget.repoDir.path,
-      book,
-      files: _allNotes,
-    );
-    if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    if (added == null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(context.s('books.addFailed'))),
-      );
-    } else {
-      messenger.showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 2),
-          content: Text(
-            context.s('books.addedToShelf', args: {'title': added.title}),
-          ),
-        ),
-      );
-    }
-    setState(() {});
-  }
-
-  Widget _buildDetectedBooks(ThemeData theme) {
-    final prefs = AppPrefs.instance;
-    if (prefs == null) return const SizedBox.shrink();
-    return AnimatedBuilder(
-      animation: prefs,
-      builder: (context, _) => prefs.showRepoBooks
-          ? _buildDetectedBookCards(theme)
-          : const SizedBox.shrink(),
-    );
-  }
-
-  Widget _buildDetectedBookCards(ThemeData theme) {
-    if (_bookCandidates.isEmpty) return const SizedBox.shrink();
-    final repoName = widget.repoDir.path.split(Platform.pathSeparator).last;
-    final shelvedRoots = {
-      for (final book in UserBookStore.read(widget.repoDir.path))
-        BookOutlineReader.normalizeRoot(book.rootPath),
-    };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              context.s('books.inRepoSection'),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cardWidth = math.min(constraints.maxWidth - 32, 380.0);
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final book in _bookCandidates)
-                      SizedBox(
-                        width: cardWidth,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: BookCandidateCard(
-                            book: book,
-                            repoRoot: widget.repoDir.path,
-                            repoName: repoName,
-                            showRepo: false,
-                            onTap: () => _openDetectedBook(book),
-                            onAdd:
-                                shelvedRoots.contains(
-                                  BookOutlineReader.normalizeRoot(book.path),
-                                )
-                                ? null
-                                : () => _addDetectedBook(book),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _refresh() => _scanNotes();
@@ -550,15 +342,16 @@ class _RepoPageState extends State<RepoPage> {
   /// 检查远端是否有新提交：先告知数量，再决定是否 pull（不改本地分支）。
   Future<void> _checkUpdates() async {
     if (!mounted) return;
+    final strings = context.strings;
     final RemoteStatus status;
     final credential = await credentialForRepo(widget.repoDir.path);
     if (!mounted) return;
     try {
       status = await runWithPullProgress<RemoteStatus>(
         context,
-        title: '正在检查远端更新',
+        title: strings('repo.checkingRemoteTitle'),
         action: (onProgress) async {
-          onProgress('正在连接远端并获取引用…', null);
+          onProgress(strings('repo.connectingRemoteRefs'), null);
           return GitSyncService().checkRemote(
             repoDir: widget.repoDir,
             credential: credential,
@@ -567,21 +360,29 @@ class _RepoPageState extends State<RepoPage> {
       );
     } on SyncException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('检查失败：${e.message}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              strings('repo.checkFailed', args: {'error': e.message}),
+            ),
+          ),
+        );
       }
       return;
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('检查失败：$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings('repo.checkFailed', args: {'error': e})),
+          ),
+        );
       }
       return;
     }
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     if (status.upToDate) {
-      messenger.showSnackBar(const SnackBar(content: Text('已是最新')));
+      messenger.showSnackBar(SnackBar(content: Text(strings('repo.upToDate'))));
       return;
     }
     if (status.diverged && mounted) {
@@ -592,20 +393,23 @@ class _RepoPageState extends State<RepoPage> {
     final go = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('发现更新'),
+        title: Text(dialogContext.s('repo.updateAvailableTitle')),
         content: Text(
           status.behind > 100
-              ? '远端有 100+ 个新提交，是否立即更新？'
-              : '远端有 ${status.behind} 个新提交，是否立即更新？',
+              ? dialogContext.s('repo.updateAvailableMany')
+              : dialogContext.s(
+                  'repo.updateAvailableCount',
+                  args: {'count': status.behind},
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('稍后'),
+            child: Text(dialogContext.s('repo.later')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('立即更新'),
+            child: Text(dialogContext.s('repo.updateNow')),
           ),
         ],
       ),
@@ -647,8 +451,11 @@ class _RepoPageState extends State<RepoPage> {
       );
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('检查失败：$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.s('repo.checkFailed', args: {'error': e})),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _linkChecking = false);
@@ -751,6 +558,7 @@ class _RepoPageState extends State<RepoPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     final searching = _query.isNotEmpty;
     // 正文搜索：搜索框输入的内容去 md/ipynb/txt 正文里找（后台 isolate）
     final contentSearch = _contentMode && searching;
@@ -798,15 +606,17 @@ class _RepoPageState extends State<RepoPage> {
                 );
               },
               icon: const Icon(Icons.menu_book_outlined),
-              tooltip: '电子书模式',
+              tooltip: strings('repo.ebookModeTooltip'),
             ),
             IconButton(
               onPressed: _pull,
               icon: const Icon(Icons.sync),
-              tooltip: '同步',
+              tooltip: strings('repo.syncTooltip'),
             ),
             IconButton(
-              tooltip: _sortByModified ? '按名称排序' : '按修改时间排序',
+              tooltip: strings(
+                _sortByModified ? 'repo.sortByName' : 'repo.sortByModified',
+              ),
               icon: Icon(
                 _sortByModified ? Icons.sort_by_alpha : Icons.schedule,
               ),
@@ -814,7 +624,7 @@ class _RepoPageState extends State<RepoPage> {
                   setState(() => _sortByModified = !_sortByModified),
             ),
             PopupMenuButton<String>(
-              tooltip: '更多',
+              tooltip: strings('common.more'),
               onSelected: (value) {
                 switch (value) {
                   case 'new-note':
@@ -841,33 +651,33 @@ class _RepoPageState extends State<RepoPage> {
               },
               itemBuilder: (_) => [
                 if (LocalFolderService.isLocalMirror(widget.repoDir.path))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'new-note',
                     child: Row(
                       children: [
-                        Icon(Icons.note_add_outlined, size: 20),
-                        SizedBox(width: 12),
-                        Text('新建笔记'),
+                        const Icon(Icons.note_add_outlined, size: 20),
+                        const SizedBox(width: 12),
+                        Text(strings('repo.menuNewNote')),
                       ],
                     ),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'create-book',
                   child: Row(
                     children: [
-                      Icon(Icons.menu_book_outlined, size: 20),
-                      SizedBox(width: 12),
-                      Text('创建电子书'),
+                      const Icon(Icons.menu_book_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Text(strings('repo.menuCreateBook')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'precache',
                   child: Row(
                     children: [
-                      Icon(Icons.download_for_offline_outlined, size: 20),
-                      SizedBox(width: 12),
-                      Text('预缓存网络图片'),
+                      const Icon(Icons.download_for_offline_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Text(strings('repo.menuPrecacheImages')),
                     ],
                   ),
                 ),
@@ -882,51 +692,55 @@ class _RepoPageState extends State<RepoPage> {
                         size: 20,
                       ),
                       const SizedBox(width: 12),
-                      Text(_unreadOnly ? '显示全部文件' : '仅看未读'),
+                      Text(
+                        strings(
+                          _unreadOnly ? 'repo.showAllFiles' : 'repo.unreadOnly',
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 if (widget.subPath.isNotEmpty)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'home',
                     child: Row(
                       children: [
-                        Icon(Icons.home_outlined, size: 20),
-                        SizedBox(width: 12),
-                        Text('回到根目录'),
+                        const Icon(Icons.home_outlined, size: 20),
+                        const SizedBox(width: 12),
+                        Text(strings('repo.backToRoot')),
                       ],
                     ),
                   ),
                 const PopupMenuDivider(),
                 if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'updates',
                     child: Row(
                       children: [
-                        Icon(Icons.system_update_alt, size: 20),
-                        SizedBox(width: 12),
-                        Text('检查远端更新'),
+                        const Icon(Icons.system_update_alt, size: 20),
+                        const SizedBox(width: 12),
+                        Text(strings('repo.menuCheckUpdates')),
                       ],
                     ),
                   ),
                 if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'branch',
                     child: Row(
                       children: [
-                        Icon(Icons.alt_route, size: 20),
-                        SizedBox(width: 12),
-                        Text('切换分支'),
+                        const Icon(Icons.alt_route, size: 20),
+                        const SizedBox(width: 12),
+                        Text(strings('repo.switchBranch')),
                       ],
                     ),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'links',
                   child: Row(
                     children: [
-                      Icon(Icons.link_off, size: 20),
-                      SizedBox(width: 12),
-                      Text('检查断链'),
+                      const Icon(Icons.link_off, size: 20),
+                      const SizedBox(width: 12),
+                      Text(strings('repo.menuCheckLinks')),
                     ],
                   ),
                 ),
@@ -947,14 +761,22 @@ class _RepoPageState extends State<RepoPage> {
                     controller: _searchController,
                     focusNode: _searchFocus,
                     hintText: _contentMode
-                        ? (searching ? '搜索正文…' : '搜索正文')
-                        : (searching ? '搜索中…' : '搜索文件'),
+                        ? (searching
+                              ? strings('repo.searchContentActive')
+                              : strings('repo.searchContent'))
+                        : (searching
+                              ? strings('repo.searching')
+                              : strings('repo.searchFiles')),
                     leading: const Icon(Icons.search),
                     elevation: const WidgetStatePropertyAll(0),
                     constraints: const BoxConstraints(minHeight: 44),
                     trailing: [
                       IconButton(
-                        tooltip: _contentMode ? '搜索文件名' : '搜索正文',
+                        tooltip: strings(
+                          _contentMode
+                              ? 'repo.searchFilesTooltip'
+                              : 'repo.searchContent',
+                        ),
                         icon: Icon(
                           _contentMode ? Icons.title : Icons.subject,
                           size: 20,
@@ -988,7 +810,7 @@ class _RepoPageState extends State<RepoPage> {
                                     Center(
                                       child: _allNotes == null
                                           ? const CircularProgressIndicator()
-                                          : const Text('这里没有文件'),
+                                          : Text(strings('repo.emptyFolder')),
                                     ),
                                   ],
                                 )
@@ -1092,7 +914,7 @@ class _RepoPageState extends State<RepoPage> {
                                             bottom: 6,
                                           ),
                                           child: Text(
-                                            '空目录',
+                                            strings('repo.emptyDir'),
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
                                                   color: theme
@@ -1218,8 +1040,9 @@ class _RepoPageState extends State<RepoPage> {
 
   /// 正文搜索结果：文件分组 + 命中摘要 + 命中次数。
   Widget _buildContentResults(ThemeData theme) {
+    final strings = context.strings;
     if (_query.trim().length < 2) {
-      return const Center(child: Text('输入至少 2 个字符搜索正文'));
+      return Center(child: Text(strings('repo.contentSearchMinChars')));
     }
     if (_contentSearching && _contentResults == null) {
       return const Center(child: CircularProgressIndicator());
@@ -1229,7 +1052,13 @@ class _RepoPageState extends State<RepoPage> {
         ? _contentTotal
         : results.length;
     if (results.isEmpty) {
-      return Center(child: Text(_contentSearching ? '搜索中…' : '没有匹配的正文'));
+      return Center(
+        child: Text(
+          strings(
+            _contentSearching ? 'repo.searching' : 'repo.contentNoMatches',
+          ),
+        ),
+      );
     }
     final hasMore = results.length < total;
     return ListView.separated(
@@ -1242,8 +1071,11 @@ class _RepoPageState extends State<RepoPage> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Text(
               hasMore
-                  ? '共 $total 个命中文件，已显示 ${results.length} 个'
-                  : '共 $total 个命中文件',
+                  ? strings(
+                      'repo.contentHitFilesShown',
+                      args: {'total': total, 'shown': results.length},
+                    )
+                  : strings('repo.contentHitFiles', args: {'total': total}),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -1263,7 +1095,12 @@ class _RepoPageState extends State<RepoPage> {
                   : OutlinedButton.icon(
                       onPressed: () => _runContentSearch(append: true),
                       icon: const Icon(Icons.expand_more),
-                      label: Text('加载更多（已显示 ${results.length} / $total）'),
+                      label: Text(
+                        strings(
+                          'repo.loadMore',
+                          args: {'shown': results.length, 'total': total},
+                        ),
+                      ),
                     ),
             ),
           );
@@ -1282,7 +1119,7 @@ class _RepoPageState extends State<RepoPage> {
                 ),
               ),
               Text(
-                '${result.matches} 处',
+                strings('repo.matchCount', args: {'count': result.matches}),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.primary,
                 ),
@@ -1382,7 +1219,10 @@ class _RepoPageState extends State<RepoPage> {
   Future<void> _createLocalNote() async {
     final raw = await showDialog<String>(
       context: context,
-      builder: (_) => const _NoteNameDialog(title: '新建笔记', confirmLabel: '创建'),
+      builder: (dialogContext) => _NoteNameDialog(
+        title: dialogContext.s('repo.newNote'),
+        confirmLabel: dialogContext.s('repo.create'),
+      ),
     );
     if (!mounted || raw == null) return;
     final name = LocalFolderService.normalizeNoteFileName(raw);
@@ -1404,8 +1244,11 @@ class _RepoPageState extends State<RepoPage> {
     );
     if (!mounted) return;
     if (!result.mirrorOk) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result.error ?? '新建笔记失败')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.error ?? context.s('repo.newNoteFailed')),
+        ),
+      );
       return;
     }
     await _refresh();
@@ -1437,9 +1280,9 @@ class _RepoPageState extends State<RepoPage> {
     final currentName = note.relativePath.split('/').last;
     final raw = await showDialog<String>(
       context: context,
-      builder: (_) => _NoteNameDialog(
-        title: '重命名笔记',
-        confirmLabel: '重命名',
+      builder: (dialogContext) => _NoteNameDialog(
+        title: dialogContext.s('repo.renameNote'),
+        confirmLabel: dialogContext.s('repo.rename'),
         initialName: currentName,
       ),
     );
@@ -1458,15 +1301,16 @@ class _RepoPageState extends State<RepoPage> {
     );
     if (!mounted) return;
     if (!result.ok) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result.error ?? '重命名失败')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.error ?? context.s('repo.renameFailed'))),
+      );
       return;
     }
     await _refresh();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('已重命名为 $name'),
+        content: Text(context.s('repo.renamed', args: {'name': name})),
         duration: const Duration(seconds: 1),
       ),
     );

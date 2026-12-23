@@ -44,7 +44,7 @@ void main() {
     await tester.pump();
     expect(find.text('正在拉取'), findsOneWidget);
     expect(find.text('notes'), findsOneWidget);
-    expect(find.textContaining('5 / 10 个对象'), findsOneWidget);
+    expect(find.textContaining('5 / 10 objects'), findsOneWidget);
     expect(find.textContaining('2.0 KB'), findsOneWidget);
 
     await tester.pump(const Duration(milliseconds: 200));
@@ -76,7 +76,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('正在更新全部仓库'), findsOneWidget);
-    expect(find.text('连接中…'), findsOneWidget);
+    expect(find.text('Connecting…'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(milliseconds: 300));

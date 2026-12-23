@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../diagnostics/app_log.dart';
+import '../i18n/app_strings.dart';
 import 'image_prefetch.dart';
 
 /// 打开仓库「离线图片预缓存」对话框：先扫描笔记中的远程图片，再带进度
@@ -100,7 +101,7 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
       if (_disposed || !mounted) return;
       setState(() {
         _scanning = false;
-        _error = '扫描失败：$e';
+        _error = context.s('imagePrefetch.scanFailed', args: {'error': e});
       });
     }
   }
@@ -152,26 +153,27 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     return AlertDialog(
-      title: const Text('离线图片预缓存'),
+      title: Text(strings('imagePrefetch.title')),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: _content(theme),
+          children: _content(theme, strings),
         ),
       ),
-      actions: _actions(context),
+      actions: _actions(context, strings),
     );
   }
 
-  List<Widget> _content(ThemeData theme) {
+  List<Widget> _content(ThemeData theme, AppStrings strings) {
     if (_scanning) {
       return [
         const LinearProgressIndicator(),
         const SizedBox(height: 12),
-        const Text('正在扫描笔记中的网络图片…'),
+        Text(strings('imagePrefetch.scanning')),
       ];
     }
     final error = _error;
@@ -181,18 +183,24 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton(onPressed: _scan, child: const Text('重新扫描')),
+          child: OutlinedButton(
+            onPressed: _scan,
+            child: Text(strings('imagePrefetch.rescan')),
+          ),
         ),
       ];
     }
     final plan = _plan;
-    if (plan == null) return const [Text('暂无内容')];
+    if (plan == null) return [Text(strings('imagePrefetch.noContent'))];
     if (plan.isEmpty) {
       return [
-        const Text('这个仓库的笔记里没有需要缓存的网络图片。'),
+        Text(strings('imagePrefetch.none')),
         const SizedBox(height: 6),
         Text(
-          '已扫描 ${plan.fileCount} 个文件；本地图片随仓库离线可用，无需预缓存。',
+          strings(
+            'imagePrefetch.scannedFiles',
+            args: {'count': plan.fileCount},
+          ),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -208,18 +216,38 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
           ? theme.colorScheme.error
           : theme.colorScheme.primary;
       final summary = cancelled
-          ? '已取消：已处理 ${result.completed} / ${result.total} 张'
+          ? strings(
+              'imagePrefetch.resultCancelled',
+              args: {'completed': result.completed, 'total': result.total},
+            )
           : result.failed > 0
-          ? '完成：成功 ${result.downloaded + result.reused} 张，失败 ${result.failed} 张'
-          : '全部 ${result.total} 张网络图片已缓存，离线可读';
+          ? strings(
+              'imagePrefetch.resultFailed',
+              args: {
+                'ok': result.downloaded + result.reused,
+                'failed': result.failed,
+              },
+            )
+          : strings('imagePrefetch.resultAll', args: {'total': result.total});
       children.add(
         Text(summary, style: theme.textTheme.bodyMedium?.copyWith(color: tone)),
       );
       children.add(const SizedBox(height: 6));
       children.add(
         Text(
-          '新缓存 ${result.downloaded} 张 · 复用已有 ${result.reused} 张'
-          '${result.failed > 0 ? ' · 失败 ${result.failed} 张' : ''}',
+          strings(
+                'imagePrefetch.stats',
+                args: {
+                  'downloaded': result.downloaded,
+                  'reused': result.reused,
+                },
+              ) +
+              (result.failed > 0
+                  ? strings(
+                      'imagePrefetch.statsFailed',
+                      args: {'failed': result.failed},
+                    )
+                  : ''),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -245,15 +273,32 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
       children.add(
         Text(
           _cancelling
-              ? '正在取消，等待当前图片结束…'
-              : '已处理 ${progress.completed} / ${progress.total} 张',
+              ? strings('imagePrefetch.cancellingWait')
+              : strings(
+                  'imagePrefetch.progress',
+                  args: {
+                    'completed': progress.completed,
+                    'total': progress.total,
+                  },
+                ),
         ),
       );
       children.add(const SizedBox(height: 4));
       children.add(
         Text(
-          '新缓存 ${progress.downloaded} 张 · 复用 ${progress.reused} 张'
-          '${progress.failed > 0 ? ' · 失败 ${progress.failed} 张' : ''}',
+          strings(
+                'imagePrefetch.progressStats',
+                args: {
+                  'downloaded': progress.downloaded,
+                  'reused': progress.reused,
+                },
+              ) +
+              (progress.failed > 0
+                  ? strings(
+                      'imagePrefetch.statsFailed',
+                      args: {'failed': progress.failed},
+                    )
+                  : ''),
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -283,13 +328,17 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
     return children;
   }
 
-  List<Widget> _actions(BuildContext context) {
+  List<Widget> _actions(BuildContext context, AppStrings strings) {
     final plan = _plan;
     if (_running) {
       return [
         TextButton(
           onPressed: _cancelling ? null : _cancel,
-          child: Text(_cancelling ? '正在取消…' : '取消缓存'),
+          child: Text(
+            _cancelling
+                ? strings('imagePrefetch.cancelling')
+                : strings('imagePrefetch.cancelCache'),
+          ),
         ),
       ];
     }
@@ -297,7 +346,11 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
       return [
         TextButton(
           onPressed: _scanning ? null : () => Navigator.pop(context),
-          child: Text(_scanning ? '请稍候' : '关闭'),
+          child: Text(
+            _scanning
+                ? strings('imagePrefetch.pleaseWait')
+                : strings('common.close'),
+          ),
         ),
       ];
     }
@@ -305,19 +358,25 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
       return [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: Text(strings('common.close')),
         ),
       ];
     }
     final result = _result;
     return [
       if (result != null && result.cancelled)
-        TextButton(onPressed: _run, child: const Text('继续缓存')),
+        TextButton(
+          onPressed: _run,
+          child: Text(strings('imagePrefetch.continueCache')),
+        ),
       if (result != null && result.failed > 0)
-        FilledButton(onPressed: _run, child: const Text('重试失败')),
+        FilledButton(
+          onPressed: _run,
+          child: Text(strings('imagePrefetch.retryFailed')),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('关闭'),
+        child: Text(strings('common.close')),
       ),
     ];
   }
