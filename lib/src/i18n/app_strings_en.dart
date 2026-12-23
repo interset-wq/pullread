@@ -12,6 +12,264 @@ const _enValues = <String, String>{
   'common.add': 'Add',
   'common.copy': 'Copy',
   'common.continue': 'Continue',
+  'common.remove': 'Remove',
+  'common.more': 'More',
+  'common.moreActions': 'More actions',
+  'common.connecting': 'Connecting…',
+
+  'time.justNow': 'Just now',
+  'time.minutesAgo': '{count} min ago',
+  'time.hoursAgo': '{count} h ago',
+  'time.daysAgo': '{count} d ago',
+
+  'home.seeAll': 'All ›',
+  'home.continueReadingRepo': 'Continue reading · {repo}',
+  'home.continueReadingProgress': 'Continue reading · {repo} · {percent}% read',
+  'home.readPercent': '{percent}% read',
+  'home.lastAtSection': 'Last read: section {section} · {percent}% read',
+  'home.remainingApprox': 'About',
+  'home.minuteUnit': 'min',
+  'home.syncedAt': 'Synced {time}',
+  'home.synced': 'Synced · {time}',
+  'home.recentFile': 'Recent: {file}',
+  'home.lastReadFile': 'Last read: {file}',
+  'home.fileCount': '{count} files',
+  'home.pinRepo': 'Pin repository',
+  'home.unpinRepo': 'Unpin',
+  'home.deleteRepo': 'Delete repository',
+  'home.deleteRepoBody':
+      'Delete {name} and all its local content? The remote repository is not '
+      'affected.',
+  'home.localFolder': 'Local folder',
+  'home.localFolderCount': 'Local folder · {count} notes',
+  'home.addLocalFolder': 'Add local folder',
+  'home.refreshMirror': 'Refresh mirror',
+  'home.removeFolder': 'Remove folder',
+  'home.reposTab': 'Repositories',
+  'home.reposTabCount': 'Repositories · {count}',
+  'home.localsTab': 'Local folders',
+  'home.localsTabCount': 'Local folders · {count}',
+  'home.localSource': 'Local · {name}',
+  'home.localAdded': 'Added “{name}”',
+  'home.addFailure': 'Could not add: {error}',
+  'home.refreshFailure': 'Refresh failed: {error}',
+  'home.pendingWritesHint':
+      '{count} changes have not been written back to the source folder '
+      '(Settings → Storage & Data → Pending writes)',
+  'home.refreshed': 'Refreshed',
+  'home.refreshedPending':
+      'Refreshed; {count} changes have not been written back',
+  'home.removeLocalFolderTitle': 'Remove local folder',
+  'home.removeLocalFolderBody':
+      'Remove access and the mirror for “{name}”? The original folder is not '
+      'affected.',
+  'home.starredTitle': 'Favorites',
+  'home.starredEmpty': 'No favorites yet',
+  'home.deleteFailure': 'Delete failed: {error}',
+  'home.updatingAllTitle': 'Updating all repositories',
+  'home.pullingRepo': '{label} · Pulling (cannot be cancelled)',
+  'home.failureDetail': ' ({failure})',
+  'home.updateSummaryMixed':
+      'Update complete: {updated} updated, {failed} failed{detail}',
+  'home.updateSummaryUpdated': 'Updated {count} repositories',
+  'home.updateSummaryUpToDate': 'All repositories are up to date',
+  'home.emptyReposTitle': 'No repositories yet',
+  'home.emptyReposBodyLandscape':
+      'Tap + at the top right to add a repository and start reading offline.',
+  'home.emptyReposBodyPortrait':
+      'Tap + at the bottom right to add a repository and start reading '
+      'offline.',
+  'home.addRepo': 'Add repository',
+  'home.hotDirectories': 'Popular directories',
+  'home.hotDirSubtitle': '{count} notes · latest {file}',
+  'home.moreToReadTitle': 'Looking for something new?',
+  'home.moreToReadBody':
+      'Tap + at the top right to add a repository, or switch to Local folders '
+      'to open local notes.',
+  'home.emptyLocalsTitle': 'No local folders yet',
+  'home.emptyLocalsBody':
+      'Choose a Markdown folder on your phone or computer; once authorized '
+      'it is available offline.',
+  'home.searchAllTooltip': 'Search all repositories and local folders',
+  'home.updatesInboxTooltip': 'Update inbox',
+  'home.menuTags': 'Tags',
+  'home.menuStarred': 'Favorites',
+  'home.menuBookmarks': 'Bookmarks',
+  'home.menuAnnotations': 'Annotations',
+  'home.menuUpdatingAll': 'Updating…',
+  'home.menuUpdateAll': 'Update all',
+  'home.menuTheme': 'Theme',
+
+  'repo.brokenLinksNone': 'No broken links found',
+  'repo.brokenLinksCount': '{count} broken links',
+  'repo.brokenLinksCopied': 'Broken link list copied',
+  'repo.copyList': 'Copy list',
+  'repo.brokenLinksEmptyHint':
+      'All relative links, images and in-page anchors resolve inside this '
+      'repository',
+  'repo.invalidFileName':
+      'Enter a valid file name (cannot contain / \\ : * ? " < > |)',
+  'repo.fileName': 'File name',
+  'repo.fileNameHint': 'e.g. Reading notes',
+  'repo.branchLoadFailed': 'Could not load branches: {error}',
+  'repo.noBranches': 'This repository has no branches to switch to',
+  'repo.switchBranch': 'Switch branch',
+  'repo.currentBranch': 'Current branch',
+  'repo.switchingBranch': 'Switching branch',
+  'repo.branchSwitchFailed': 'Could not switch branch: {error}',
+  'repo.branchSwitched': 'Switched to {branch}',
+  'repo.localFolderRemoved': 'Local folder authorization removed',
+  'repo.pullingTitle': 'Pulling',
+  'repo.pullingDetail': 'Pulling {name} (cannot be cancelled)',
+  'repo.upToDate': 'Already up to date',
+  'repo.updatedFiles': 'Updated ({count} files)',
+  'repo.syncFailed': 'Sync failed: {error}',
+  'repo.cloneBusy':
+      'Another repository is already cloning; wait for it to finish or cancel '
+      'it before trying again',
+  'repo.recloneTitle': 'Remote commit history was rewritten',
+  'repo.recloneBody':
+      'The remote rewrote its commit history, so local updates cannot be '
+      'applied directly. Re-cloning deletes the local repository and downloads '
+      'everything again; reading progress and favorites are kept.',
+  'repo.recloneBodyBehind':
+      'The remote rewrote its commit history, so local updates cannot be '
+      'applied directly ({behind} new commits behind). Re-cloning deletes the '
+      'local repository and downloads everything again; reading progress and '
+      'favorites are kept.',
+  'repo.later': 'Later',
+  'repo.reclone': 'Re-clone',
+  'repo.missingOrigin':
+      'Repository origin is missing; delete this repository and add it again',
+  'repo.preparingReclone': 'Preparing to re-clone…',
+  'repo.recloneStarted':
+      'Background re-clone started; progress is shown in notifications',
+  'repo.deletingLocal': 'Deleting local repository…',
+  'repo.connectingRemote': 'Connecting to remote…',
+  'repo.checkingOut': 'Checking out files…',
+  'repo.recloned': 'Re-cloned “{name}”',
+  'repo.recloneCancelled':
+      'Re-clone cancelled; the local repository was deleted. You can add it '
+      'again from Home (reading progress and favorites are kept)',
+  'repo.recloneFailed': 'Re-clone failed: {error}',
+  'repo.recloneFailedShort': 'Re-cloning failed',
+  'repo.recentChangeAdded': 'New',
+  'repo.recentChangeUpdated': 'Updated',
+  'repo.readFinished': 'Finished',
+  'repo.readProgress': '{percent}% read',
+  'repo.submoduleMore': ' and {count} more',
+  'repo.listSeparator': ', ',
+  'repo.capabilitySubmoduleHint':
+      'Contains {count} uninitialized submodules ({shown}{more}): submodule '
+      'content is not downloaded, so offline mode shows only the main '
+      'repository files (tap for details)',
+  'repo.capabilityLfsHint':
+      'This repository uses Git LFS: large files may contain only pointers, so '
+      'the actual content is not available offline (tap for details)',
+  'repo.ebookModeTooltip': 'Ebook mode',
+  'repo.syncTooltip': 'Sync',
+  'repo.sortByName': 'Sort by name',
+  'repo.sortByModified': 'Sort by modified time',
+  'repo.menuNewNote': 'New note',
+  'repo.menuCreateBook': 'Create ebook',
+  'repo.menuPrecacheImages': 'Pre-cache network images',
+  'repo.showAllFiles': 'Show all files',
+  'repo.unreadOnly': 'Unread only',
+  'repo.backToRoot': 'Back to root',
+  'repo.menuCheckUpdates': 'Check for remote updates',
+  'repo.menuCheckLinks': 'Check broken links',
+  'repo.searchContentActive': 'Search content…',
+  'repo.searchContent': 'Search content',
+  'repo.searching': 'Searching…',
+  'repo.searchFiles': 'Search files',
+  'repo.searchFilesTooltip': 'Search file names',
+  'repo.emptyFolder': 'No files here',
+  'repo.emptyDir': 'Empty folder',
+  'repo.contentSearchMinChars': 'Enter at least 2 characters to search content',
+  'repo.contentNoMatches': 'No content matches',
+  'repo.contentHitFiles': '{total} files matched',
+  'repo.contentHitFilesShown': '{total} files matched, showing {shown}',
+  'repo.loadMore': 'Load more ({shown} / {total})',
+  'repo.matchCount': '{count} matches',
+  'repo.newNote': 'New note',
+  'repo.create': 'Create',
+  'repo.newNoteFailed': 'Could not create note',
+  'repo.renameNote': 'Rename note',
+  'repo.rename': 'Rename',
+  'repo.renameFailed': 'Rename failed',
+  'repo.renamed': 'Renamed to {name}',
+  'repo.checkFailed': 'Check failed: {error}',
+  'repo.checkingRemoteTitle': 'Checking for remote updates',
+  'repo.connectingRemoteRefs': 'Connecting to remote and fetching refs…',
+  'repo.updateAvailableTitle': 'Updates available',
+  'repo.updateAvailableMany': 'The remote has 100+ new commits. Update now?',
+  'repo.updateAvailableCount':
+      'The remote has {count} new commits. Update now?',
+  'repo.updateNow': 'Update now',
+  'repo.submoduleDialogTitle': 'Submodules not initialized',
+  'repo.submoduleDialogBody':
+      'This repository declares {count} submodules that were not downloaded. '
+      'PullRead’s read-only clone does not initialize submodules or fetch them '
+      'over the network, so offline reading only shows files from the main '
+      'repository.',
+  'repo.submoduleListLabel': 'Uninitialized submodules:',
+  'repo.submoduleRemotesLabel': 'Declared remotes:',
+  'repo.submoduleHowTo':
+      'How to handle this:\n'
+      '1. If a submodule is an independent public repository, add it separately '
+      'from the PullRead Home page to read it.\n'
+      '2. If you need the full directory structure, initialize submodules on a '
+      'computer and push the repository again:',
+  'repo.submoduleCloneCommand':
+      'git clone --recurse-submodules <repository-url>',
+  'repo.clipboardSubmoduleCopied': 'Initialization command copied',
+  'repo.copyCommand': 'Copy command',
+  'repo.gotIt': 'Got it',
+  'repo.lfsDialogTitle': 'Git LFS content not downloaded',
+  'repo.lfsDialogBody':
+      'This repository uses Git LFS (filter=lfs). PullRead’s offline clone only '
+      'receives pointer files of roughly 130 bytes and does not download the '
+      'real content of large files.',
+  'repo.lfsDialogNote':
+      'The reader and code viewer mark LFS pointer files explicitly, so '
+      'pointers are not mistaken for the document text.',
+  'repo.lfsDialogRun': 'To view the real files, run this on a computer:',
+  'repo.lfsDialogOffline':
+      'For offline reading on the phone, replace the large files with ordinary '
+      'Git files or use regular links/images.',
+  'repo.clipboardLfsCopied': 'LFS command copied',
+
+  'imagePrefetch.title': 'Offline image pre-cache',
+  'imagePrefetch.scanning': 'Scanning notes for network images…',
+  'imagePrefetch.scanFailed': 'Scan failed: {error}',
+  'imagePrefetch.rescan': 'Scan again',
+  'imagePrefetch.noContent': 'Nothing to show',
+  'imagePrefetch.none':
+      'No network images need caching in this repository’s notes.',
+  'imagePrefetch.scannedFiles':
+      'Scanned {count} files; local images are available offline with the '
+      'repository and do not need pre-caching.',
+  'imagePrefetch.resultCancelled': 'Cancelled: processed {completed} / {total}',
+  'imagePrefetch.resultFailed': 'Done: {ok} succeeded, {failed} failed',
+  'imagePrefetch.resultAll':
+      'All {total} network images are cached and available offline',
+  'imagePrefetch.stats': 'Newly cached {downloaded} · reused {reused}',
+  'imagePrefetch.statsFailed': ' · failed {failed}',
+  'imagePrefetch.cancellingWait':
+      'Cancelling; waiting for the current image to finish…',
+  'imagePrefetch.progress': 'Processed {completed} / {total}',
+  'imagePrefetch.progressStats': 'Newly cached {downloaded} · reused {reused}',
+  'imagePrefetch.cancelCache': 'Cancel caching',
+  'imagePrefetch.cancelling': 'Cancelling…',
+  'imagePrefetch.pleaseWait': 'Please wait',
+  'imagePrefetch.continueCache': 'Continue caching',
+  'imagePrefetch.retryFailed': 'Retry failed',
+
+  'clone.bannerTitle': 'Cloning {name}',
+  'clone.cancelling': 'Cancelling…',
+  'clone.stageCheckingOut': 'Checking out files…',
+  'clone.objects': '{objects} objects · {bytes}',
+  'clone.transfer': '{received} / {total} objects · {bytes}',
 
   'nav.repos': 'Repositories',
   'nav.books': 'Bookshelf',

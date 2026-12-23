@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/git/sync_service.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/clone_task.dart';
 
 void main() {
@@ -37,15 +38,19 @@ void main() {
     receivedBytes: bytes,
   );
 
-  test('进度文案包含百分比、对象数与体积', () {
-    final text = formatCloneProgress(
-      progress(received: 5, total: 10, bytes: 2048),
-    );
-    expect(text, '50% · 5 / 10 个对象 · 2.0 KB');
+  test('进度文案包含百分比、对象数与体积（中英文）', () {
+    final full = progress(received: 5, total: 10, bytes: 2048);
+    final partial = progress(received: 3, total: 0, bytes: 512);
     expect(
-      formatCloneProgress(progress(received: 3, total: 0, bytes: 512)),
-      '3 个对象 · 512 B',
+      formatCloneProgress(full, AppStrings.zh),
+      '50% · 5 / 10 个对象 · 2.0 KB',
     );
+    expect(formatCloneProgress(partial, AppStrings.zh), '3 个对象 · 512 B');
+    expect(
+      formatCloneProgress(full, AppStrings.en),
+      '50% · 5 / 10 objects · 2.0 KB',
+    );
+    expect(formatCloneProgress(partial, AppStrings.en), '3 objects · 512 B');
   });
 
   test('后台任务把开始、节流进度、阶段切换与完成同步到原生通知', () async {
@@ -55,6 +60,7 @@ void main() {
     final handle = controller.begin(
       repoName: 'notes',
       cancelToken: cancelToken,
+      strings: AppStrings.zh,
     );
     addTearDown(() async {
       await handle.finish(kind: CloneFinishKind.cancelled);
@@ -122,6 +128,7 @@ void main() {
     final handle = controller.begin(
       repoName: 'notes',
       cancelToken: cancelToken,
+      strings: AppStrings.zh,
     );
     await controller.whenNotificationsSent();
 
@@ -152,10 +159,7 @@ void main() {
     expect(controller.active!.detail, '正在取消…');
 
     await handle.finish(kind: CloneFinishKind.cancelled);
-    expect(nativeCalls.last.arguments, {
-      'repo': 'notes',
-      'kind': 'cancelled',
-    });
+    expect(nativeCalls.last.arguments, {'repo': 'notes', 'kind': 'cancelled'});
   });
 
   test('阶段已撤销取消按钮时忽略取消请求', () async {
@@ -164,6 +168,7 @@ void main() {
     final handle = controller.begin(
       repoName: 'notes',
       cancelToken: cancelToken,
+      strings: AppStrings.zh,
     );
     await handle.setStage('正在检出文件…', cancellable: false);
     controller.requestCancel();
@@ -182,6 +187,7 @@ void main() {
     final handle = controller.begin(
       repoName: 'notes',
       cancelToken: CloneCancelToken(),
+      strings: AppStrings.zh,
     );
     handle.updateProgress(progress(received: 1, total: 2, bytes: 10));
     await handle.finish(kind: CloneFinishKind.success);
@@ -210,19 +216,19 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const ValueKey('clone-progress-banner')), findsOneWidget);
-    expect(find.text('正在克隆 notes'), findsOneWidget);
-    expect(find.text('连接中…'), findsOneWidget);
-    expect(find.text('取消'), findsOneWidget);
+    expect(find.text('Cloning notes'), findsOneWidget);
+    expect(find.text('Connecting…'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
 
     handle.updateProgress(progress(received: 5, total: 10, bytes: 2048));
     await tester.pump();
-    expect(find.text('50% · 5 / 10 个对象 · 2.0 KB'), findsOneWidget);
+    expect(find.text('50% · 5 / 10 objects · 2.0 KB'), findsOneWidget);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text('Cancel'));
     await tester.pump();
     expect(cancelToken.isCancelled, isTrue);
-    expect(find.text('正在取消…'), findsOneWidget);
-    expect(find.text('取消'), findsNothing);
+    expect(find.text('Cancelling…'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
 
     await handle.finish(kind: CloneFinishKind.cancelled);
     await tester.pump();

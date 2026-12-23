@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/markdown_editor.dart';
 import 'package:pullread/src/ui/repo_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,7 +66,14 @@ void main() {
   });
 
   Future<void> pumpRepo(WidgetTester tester, Directory repo) async {
-    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: RepoPage(repoDir: repo),
+      ),
+    );
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );

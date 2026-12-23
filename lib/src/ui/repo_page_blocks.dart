@@ -40,6 +40,7 @@ class _BrokenLinksSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     final height = MediaQuery.of(context).size.height * 0.6;
     return SizedBox(
       height: height,
@@ -51,7 +52,12 @@ class _BrokenLinksSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    broken.isEmpty ? '没有发现断链' : '断链 ${broken.length} 处',
+                    broken.isEmpty
+                        ? strings('repo.brokenLinksNone')
+                        : strings(
+                            'repo.brokenLinksCount',
+                            args: {'count': broken.length},
+                          ),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -67,14 +73,16 @@ class _BrokenLinksSheet extends StatelessWidget {
                       await Clipboard.setData(ClipboardData(text: text));
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('已复制断链清单')),
+                          SnackBar(
+                            content: Text(strings('repo.brokenLinksCopied')),
+                          ),
                         );
                       }
                     },
-                    child: const Text('复制清单'),
+                    child: Text(strings('repo.copyList')),
                   ),
                 IconButton(
-                  tooltip: '关闭',
+                  tooltip: strings('common.close'),
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -86,7 +94,7 @@ class _BrokenLinksSheet extends StatelessWidget {
             child: broken.isEmpty
                 ? Center(
                     child: Text(
-                      '所有相对链接、图片与页内锚点都能在仓库里找到',
+                      strings('repo.brokenLinksEmptyHint'),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -161,7 +169,7 @@ class _NoteNameDialogState extends State<_NoteNameDialog> {
     final raw = _controller.text;
     final name = LocalFolderService.normalizeNoteFileName(raw);
     if (name == null) {
-      setState(() => _error = '请输入有效的文件名（不能包含 / \\ : * ? " < > |）');
+      setState(() => _error = context.s('repo.invalidFileName'));
       return;
     }
     Navigator.pop(context, name);
@@ -169,14 +177,15 @@ class _NoteNameDialogState extends State<_NoteNameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.strings;
     return AlertDialog(
       title: Text(widget.title),
       content: TextField(
         controller: _controller,
         autofocus: true,
         decoration: InputDecoration(
-          labelText: '文件名',
-          hintText: '例如：读书笔记',
+          labelText: strings('repo.fileName'),
+          hintText: strings('repo.fileNameHint'),
           suffixText: '.md',
           errorText: _error,
         ),
@@ -185,7 +194,7 @@ class _NoteNameDialogState extends State<_NoteNameDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(strings('common.cancel')),
         ),
         FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
       ],
@@ -203,58 +212,70 @@ extension _RepoPageGitOps on _RepoPageState {
   /// 当前分支，只提示错误。
   Future<void> _switchBranch() async {
     final messenger = ScaffoldMessenger.of(context);
+    final strings = context.strings;
     RepoBranches info;
     try {
       info = await GitSyncService().listBranches(repoDir: widget.repoDir);
     } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('读取分支失败：$e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings('repo.branchLoadFailed', args: {'error': e})),
+        ),
+      );
       return;
     }
     if (!mounted) return;
     if (info.branches.isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('这个仓库暂时没有可切换的分支')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings('repo.noBranches'))),
+      );
       return;
     }
     final theme = Theme.of(context);
     final selected = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('切换分支'),
-        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final b in info.branches)
-                ListTile(
-                  leading: Icon(
-                    b == info.current ? Icons.check_circle : Icons.alt_route,
-                    color: b == info.current
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
+      builder: (dialogContext) {
+        final dialogStrings = dialogContext.strings;
+        return AlertDialog(
+          title: Text(dialogStrings('repo.switchBranch')),
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final b in info.branches)
+                  ListTile(
+                    leading: Icon(
+                      b == info.current ? Icons.check_circle : Icons.alt_route,
+                      color: b == info.current
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    title: Text(b),
+                    subtitle: b == info.current
+                        ? Text(dialogStrings('repo.currentBranch'))
+                        : null,
+                    onTap: () => Navigator.pop(dialogContext, b),
                   ),
-                  title: Text(b),
-                  subtitle: b == info.current ? const Text('当前分支') : null,
-                  onTap: () => Navigator.pop(dialogContext, b),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(dialogStrings('common.cancel')),
+            ),
+          ],
+        );
+      },
     );
     if (selected == null || selected == info.current) return;
     if (!mounted) return;
     try {
       await runWithPullProgress<void>(
         context,
-        title: '正在切换分支',
+        title: strings('repo.switchingBranch'),
         action: (_) async {
           await GitSyncService().switchBranch(
             repoDir: widget.repoDir,
@@ -276,7 +297,11 @@ extension _RepoPageGitOps on _RepoPageState {
         '切换分支异常: ${widget.repoDir.path} -> $selected',
         details: '$e\n$st',
       );
-      messenger.showSnackBar(SnackBar(content: Text('切换分支失败：$e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings('repo.branchSwitchFailed', args: {'error': e})),
+        ),
+      );
       return;
     }
     // 索引缓存和更新打标都是旧分支的快照，直接失效；进度/收藏按路径保存
@@ -290,7 +315,9 @@ extension _RepoPageGitOps on _RepoPageState {
     if (!mounted) return;
     messenger.showSnackBar(
       SnackBar(
-        content: Text('已切换到 $selected'),
+        content: Text(
+          strings('repo.branchSwitched', args: {'branch': selected}),
+        ),
         duration: const Duration(seconds: 1),
       ),
     );
@@ -308,13 +335,15 @@ extension _RepoPageGitOps on _RepoPageState {
   }
 
   Future<void> _pull() async {
+    final strings = context.strings;
     // 本地文件夹镜像：没有 git 远端，「同步」= 重新镜像授权文件夹的最新内容
     if (LocalFolderService.isLocalMirror(widget.repoDir.path)) {
       final folder = await LocalFolderService.matchMirror(widget.repoDir.path);
       if (folder == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('本地文件夹授权已移除')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(strings('repo.localFolderRemoved'))),
+          );
         }
         return;
       }
@@ -323,32 +352,35 @@ extension _RepoPageGitOps on _RepoPageState {
         await _refresh();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('已刷新'),
-              duration: Duration(seconds: 1),
+            SnackBar(
+              content: Text(strings('home.refreshed')),
+              duration: const Duration(seconds: 1),
             ),
           );
         }
       } on Object catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('刷新失败: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(strings('home.refreshFailure', args: {'error': e})),
+            ),
+          );
         }
       }
       return;
     }
     final credential = await credentialForRepo(widget.repoDir.path);
     if (!mounted) return;
+    final repoName = widget.repoDir.path.split(Platform.pathSeparator).last;
     try {
       final outcome = await runWithPullProgress<PullOutcome>(
         context,
-        title: '正在拉取',
+        title: strings('repo.pullingTitle'),
         action: (onProgress) => GitSyncService().pull(
           repoDir: widget.repoDir,
           credential: credential,
           onProgress: (p) => onProgress(
-            '正在拉取 ${widget.repoDir.path.split(Platform.pathSeparator).last}'
-            '（不可中途取消）',
+            strings('repo.pullingDetail', args: {'name': repoName}),
             p,
           ),
         ),
@@ -365,8 +397,11 @@ extension _RepoPageGitOps on _RepoPageState {
           SnackBar(
             content: Text(
               outcome.result == PullResult.upToDate
-                  ? '已是最新'
-                  : '已更新（${outcome.changes.length} 个文件）',
+                  ? strings('repo.upToDate')
+                  : strings(
+                      'repo.updatedFiles',
+                      args: {'count': outcome.changes.length},
+                    ),
             ),
             duration: const Duration(seconds: 1),
           ),
@@ -384,8 +419,11 @@ extension _RepoPageGitOps on _RepoPageState {
         // 远端改写了提交历史，本地永远无法 fast-forward：询问是否重新克隆
         await _offerReclone();
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('同步失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings('repo.syncFailed', args: {'error': e})),
+          ),
+        );
       }
     } on Exception catch (e, st) {
       AppLog.instance.error(
@@ -395,8 +433,11 @@ extension _RepoPageGitOps on _RepoPageState {
         stackTrace: st,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('同步失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(strings('repo.syncFailed', args: {'error': e})),
+          ),
+        );
       }
     }
   }
@@ -406,28 +447,27 @@ extension _RepoPageGitOps on _RepoPageState {
   Future<void> _offerReclone({int behind = 0}) async {
     final go = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('远端提交历史已被改写'),
-        content: Text(
-          behind > 0
-              ? '远端重写了提交记录，本地无法直接更新（落后 $behind 个新提交）。'
-                    '重新克隆会删除本地仓库并重新下载全部内容；'
-                    '阅读进度与收藏会保留。'
-              : '远端重写了提交记录，本地无法直接更新。'
-                    '重新克隆会删除本地仓库并重新下载全部内容；'
-                    '阅读进度与收藏会保留。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('稍后'),
+      builder: (dialogContext) {
+        final strings = dialogContext.strings;
+        return AlertDialog(
+          title: Text(strings('repo.recloneTitle')),
+          content: Text(
+            behind > 0
+                ? strings('repo.recloneBodyBehind', args: {'behind': behind})
+                : strings('repo.recloneBody'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('重新克隆'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(strings('repo.later')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(strings('repo.reclone')),
+            ),
+          ],
+        );
+      },
     );
     if (go == true && mounted) await _reclone();
   }
@@ -438,13 +478,14 @@ extension _RepoPageGitOps on _RepoPageState {
   /// 系统通知与页面顶部横幅；完成后首页自动刷新。重新克隆期间本地内容暂时
   /// 不可读，先清空当前列表避免点到已被删除的旧文件。
   Future<void> _reclone() async {
+    final strings = context.strings;
     final repoPath = widget.repoDir.path;
     final parent = widget.repoDir.parent;
     final meta = RepoMeta.read(repoPath);
     final url = meta?.url;
     if (url == null || url.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('缺少仓库来源信息，请删除该仓库后重新添加')));
+          .showSnackBar(SnackBar(content: Text(strings('repo.missingOrigin'))));
       return;
     }
     final sanitizedUrl = stripUrlUserInfo(url);
@@ -465,7 +506,7 @@ extension _RepoPageGitOps on _RepoPageState {
     final cloneTasks = CloneTaskController.instance;
     if (cloneTasks.isCloning) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已有仓库正在克隆，请等待完成或取消后再试')));
+          .showSnackBar(SnackBar(content: Text(strings('repo.cloneBusy'))));
       return;
     }
     final name = repoPath.split(Platform.pathSeparator).last;
@@ -489,21 +530,22 @@ extension _RepoPageGitOps on _RepoPageState {
     final task = cloneTasks.begin(
       repoName: name,
       cancelToken: cancelToken,
-      initialDetail: '正在准备重新克隆…',
+      strings: strings,
+      initialDetail: strings('repo.preparingReclone'),
     );
     _clearSearch();
     _clearNotesForReclone();
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('已开始后台重新克隆，进度显示在通知栏'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(strings('repo.recloneStarted')),
+        duration: const Duration(seconds: 2),
       ),
     );
     try {
-      await task.setStage('正在删除本地仓库…', cancellable: false);
+      await task.setStage(strings('repo.deletingLocal'), cancellable: false);
       await GitSyncService().deleteRepo(repoPath, reposRoot: parent.path);
       if (task.isCancelled) throw const SyncException('已取消克隆');
-      await task.setStage('正在连接远端…', cancellable: true);
+      await task.setStage(strings('repo.connectingRemote'), cancellable: true);
       await GitSyncService().clone(
         repo: info,
         parentDir: parent,
@@ -515,7 +557,7 @@ extension _RepoPageGitOps on _RepoPageState {
         await GitSyncService().deleteRepo(repoPath, reposRoot: parent.path);
         throw const SyncException('已取消克隆');
       }
-      await task.setStage('正在检出文件…', cancellable: false);
+      await task.setStage(strings('repo.checkingOut'), cancellable: false);
       RepoMeta.writeClone(
         repoPath,
         url: sanitizedUrl,
@@ -527,7 +569,7 @@ extension _RepoPageGitOps on _RepoPageState {
       if (mounted) await _refresh();
       messenger.showSnackBar(
         SnackBar(
-          content: Text('已重新克隆「$name」'),
+          content: Text(strings('repo.recloned', args: {'name': name})),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -549,13 +591,17 @@ extension _RepoPageGitOps on _RepoPageState {
       );
       if (cancelled) {
         messenger.showSnackBar(
-          const SnackBar(
-            content: Text('已取消重新克隆；本地仓库已删除，可在首页重新添加（阅读进度与收藏保留）'),
-            duration: Duration(seconds: 5),
+          SnackBar(
+            content: Text(strings('repo.recloneCancelled')),
+            duration: const Duration(seconds: 5),
           ),
         );
       } else {
-        messenger.showSnackBar(SnackBar(content: Text('重新克隆失败: $e')));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings('repo.recloneFailed', args: {'error': e})),
+          ),
+        );
       }
       unawaited(() async {
         await GitSyncService.waitForCleanup(repoPath);
@@ -564,13 +610,246 @@ extension _RepoPageGitOps on _RepoPageState {
     } on Exception catch (e, st) {
       AppLog.instance.error('clone', '重新克隆异常: $name', error: e, stackTrace: st);
       await task.finish(kind: CloneFinishKind.failed, message: '$e');
-      messenger.showSnackBar(SnackBar(content: Text('重新克隆失败: $e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(strings('repo.recloneFailed', args: {'error': e})),
+        ),
+      );
       unawaited(() async {
         await GitSyncService.waitForCleanup(repoPath);
         cloneTasks.markReposChanged();
       }());
     } finally {
-      await task.finish(kind: CloneFinishKind.failed, message: '重新克隆失败');
+      await task.finish(
+        kind: CloneFinishKind.failed,
+        message: strings('repo.recloneFailedShort'),
+      );
     }
+  }
+}
+
+/// 仓库能力提示与仓库内检测到的电子书卡片。
+extension _RepoPageBookHelpers on _RepoPageState {
+  /// 后台检测子模块/LFS 提示；失败静默忽略，不影响文件列表。
+  Future<void> _loadCapabilities() async {
+    final root = widget.repoDir.path;
+    try {
+      final caps = await detectRepoCapabilitiesInBackground(root);
+      if (mounted) _setStateInPart(() => _capabilities = caps);
+    } on Object {
+      // 只读提示属于增强信息，检测失败时保持空提示
+    }
+  }
+
+  /// 仓库能力提示条：未初始化子模块与 Git LFS。
+  Widget _buildCapabilityHints(ThemeData theme) {
+    final caps = _capabilities;
+    if (!caps.hasNotices) return const SizedBox.shrink();
+    final strings = context.strings;
+    final hints = <Widget>[];
+    if (caps.uninitializedSubmodules.isNotEmpty) {
+      final subs = caps.uninitializedSubmodules;
+      final shown = subs.take(3).join(strings('repo.listSeparator'));
+      final more = subs.length > 3
+          ? strings('repo.submoduleMore', args: {'count': subs.length})
+          : '';
+      hints.add(
+        _capabilityHint(
+          key: const ValueKey('repo-submodule-hint'),
+          theme: theme,
+          icon: Icons.account_tree_outlined,
+          text: strings(
+            'repo.capabilitySubmoduleHint',
+            args: {'count': subs.length, 'shown': shown, 'more': more},
+          ),
+          onTap: () => showSubmoduleGuidanceDialog(context, caps),
+        ),
+      );
+    }
+    if (caps.usesLfs) {
+      hints.add(
+        _capabilityHint(
+          key: const ValueKey('repo-lfs-hint'),
+          theme: theme,
+          icon: Icons.cloud_off_outlined,
+          text: strings('repo.capabilityLfsHint'),
+          onTap: () => showLfsGuidanceDialog(context),
+        ),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Column(mainAxisSize: MainAxisSize.min, children: hints),
+    );
+  }
+
+  Widget _capabilityHint({
+    required Key key,
+    required ThemeData theme,
+    required IconData icon,
+    required String text,
+    VoidCallback? onTap,
+  }) {
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: theme.colorScheme.secondaryContainer.withAlpha(140),
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: theme.colorScheme.onSecondaryContainer,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 上次 pull 之后新增/修改且尚未打开过的文件（path → 'a'/'m'）。
+  void _loadRecentChanges() {
+    _setStateInPart(() {
+      _recentChanges = RepoMeta.readRecentChanges(widget.repoDir.path);
+    });
+  }
+
+  /// Opens a detected book reader; returning refreshes shelf state.
+  Future<void> _openDetectedBook(BookRoot book) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => BookReaderPage(
+          repoRoot: widget.repoDir.path,
+          rootPath: book.path,
+          files: _allNotes,
+        ),
+      ),
+    );
+    if (mounted) _setStateInPart(() {});
+  }
+
+  /// Materializes a detected book into the user's shelf.
+  Future<void> _addDetectedBook(BookRoot book) async {
+    final added = BookShelf.addDetected(
+      widget.repoDir.path,
+      book,
+      files: _allNotes,
+    );
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (added == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.s('books.addFailed'))),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            context.s('books.addedToShelf', args: {'title': added.title}),
+          ),
+        ),
+      );
+    }
+    _setStateInPart(() {});
+  }
+
+  Widget _buildDetectedBooks(ThemeData theme) {
+    final prefs = AppPrefs.instance;
+    if (prefs == null) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: prefs,
+      builder: (context, _) => prefs.showRepoBooks
+          ? _buildDetectedBookCards(theme)
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildDetectedBookCards(ThemeData theme) {
+    if (_bookCandidates.isEmpty) return const SizedBox.shrink();
+    final repoName = widget.repoDir.path.split(Platform.pathSeparator).last;
+    final shelvedRoots = {
+      for (final book in UserBookStore.read(widget.repoDir.path))
+        BookOutlineReader.normalizeRoot(book.rootPath),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              context.s('books.inRepoSection'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = math.min(constraints.maxWidth - 32, 380.0);
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final book in _bookCandidates)
+                      SizedBox(
+                        width: cardWidth,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: BookCandidateCard(
+                            book: book,
+                            repoRoot: widget.repoDir.path,
+                            repoName: repoName,
+                            showRepo: false,
+                            onTap: () => _openDetectedBook(book),
+                            onAdd:
+                                shelvedRoots.contains(
+                                  BookOutlineReader.normalizeRoot(book.path),
+                                )
+                                ? null
+                                : () => _addDetectedBook(book),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -36,6 +36,9 @@ class AppStrings {
   static AppStrings of(BuildContext context) =>
       Localizations.of<AppStrings>(context, AppStrings) ?? en;
 
+  /// Allows shorthand invocation alongside [get].
+  String call(String key, {Map<String, Object?>? args}) => get(key, args: args);
+
   /// Looks up [key] and substitutes `{name}` placeholders from [args].
   String get(String key, {Map<String, Object?>? args}) {
     final template = _values[key] ?? _enValues[key];

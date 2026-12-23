@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../git/sync_service.dart';
+import '../i18n/app_strings.dart';
 import '../utils/dir_size.dart';
 
 /// 拉取进度：一行说明（第几个仓库/哪个仓库）+ 可选的对象传输快照。
@@ -26,8 +27,9 @@ Future<T> runWithPullProgress<T>(
   )
   action,
 }) async {
+  final strings = AppStrings.of(context);
   final notifier = ValueNotifier<PullProgressState>(
-    const PullProgressState('连接中…'),
+    PullProgressState(strings('common.connecting')),
   );
   var dialogOpen = false;
   late BuildContext dialogContext;
@@ -59,8 +61,14 @@ Future<T> runWithPullProgress<T>(
                     Text(
                       fraction == null
                           ? formatBytes(p.receivedBytes)
-                          : '${p.receivedObjects} / ${p.totalObjects} 个对象 · '
-                                '${formatBytes(p.receivedBytes)}',
+                          : strings(
+                              'clone.transfer',
+                              args: {
+                                'received': p.receivedObjects,
+                                'total': p.totalObjects,
+                                'bytes': formatBytes(p.receivedBytes),
+                              },
+                            ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

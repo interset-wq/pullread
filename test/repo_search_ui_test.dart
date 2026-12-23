@@ -3,10 +3,18 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/repo_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 仓库页搜索框：文件名过滤与「文件名 / 正文」切换。
+Widget _zhApp(Widget home) => MaterialApp(
+  locale: const Locale('zh', 'CN'),
+  supportedLocales: AppStrings.supportedLocales,
+  localizationsDelegates: AppStrings.localizationsDelegates,
+  home: home,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -26,7 +34,7 @@ void main() {
     File('${repo.path}${Platform.pathSeparator}beta.md')
         .writeAsStringSync('# beta\n\n别的正文');
 
-    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.pumpWidget(_zhApp(RepoPage(repoDir: repo)));
     // 后台 isolate 扫描需要真实异步时间
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
@@ -74,7 +82,7 @@ void main() {
           .writeAsStringSync('# $name\n\nneedle content');
     }
 
-    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.pumpWidget(_zhApp(RepoPage(repoDir: repo)));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );
@@ -119,7 +127,7 @@ void main() {
     File('${repo.path}${Platform.pathSeparator}beta.md')
         .writeAsStringSync('# beta\n');
 
-    await tester.pumpWidget(MaterialApp(home: RepoPage(repoDir: repo)));
+    await tester.pumpWidget(_zhApp(RepoPage(repoDir: repo)));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 400)),
     );

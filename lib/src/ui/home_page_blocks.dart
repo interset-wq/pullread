@@ -80,7 +80,10 @@ class _FileListPage extends StatelessWidget {
                 return HomeRecentRow(
                   title: entry.fileName,
                   repo: entry.isLocal
-                      ? '本地 · ${entry.repoName}'
+                      ? context.s(
+                          'home.localSource',
+                          args: {'name': entry.repoName},
+                        )
                       : entry.repoName,
                   onTap: () => onOpen(entry),
                 );
@@ -275,7 +278,7 @@ extension _HomePageCloneDialog on _HomePageState {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        final strings = dialogContext.s;
+        final strings = dialogContext.strings;
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: Text(strings('clone.title')),
@@ -397,7 +400,7 @@ extension _HomePageCloneDialog on _HomePageState {
     final remember = rememberCredential;
     if (ok != true) return;
     if (!mounted) return;
-    final strings = context.s;
+    final strings = context.strings;
 
     final url = prefs == null
         ? rawUrlInput.trim()
@@ -483,6 +486,7 @@ extension _HomePageCloneDialog on _HomePageState {
     final task = cloneTasks.begin(
       repoName: info.name,
       cancelToken: cancelToken,
+      strings: strings,
     );
     // 非阻塞：对话框已关闭，克隆在后台 isolate 继续；进度显示在系统通知
     // 与首页顶部横幅，用户可继续浏览、阅读或离开应用。
@@ -506,7 +510,10 @@ extension _HomePageCloneDialog on _HomePageState {
         await _sync.deleteRepo(clonePath, reposRoot: root.path);
         throw const SyncException('已取消克隆');
       }
-      await task.setStage('正在检出文件…', cancellable: false);
+      await task.setStage(
+        strings('clone.stageCheckingOut'),
+        cancellable: false,
+      );
       // 克隆始终先检出远端 HEAD（不传 checkoutBranch）；用户选了别的分支时
       // 再用既有的 switchBranch 切换。切换失败保留已克隆仓库并提示。
       var branch = GitSyncService.readHeadBranch(clonePath);
@@ -774,14 +781,17 @@ extension _HomePageLayout on _HomePageState {
     required double contentWidth,
     bool landscape = false,
   }) {
+    final strings = context.strings;
     if (_tab == _HomeTab.repos) {
       if (repos.isEmpty) {
         return [
           HomeEmptyCard(
-            title: '还没有仓库',
-            body: landscape ? '右上角 + 添加一个仓库，开始离线阅读。' : '点右下角 + 添加一个仓库，开始离线阅读。',
+            title: strings('home.emptyReposTitle'),
+            body: landscape
+                ? strings('home.emptyReposBodyLandscape')
+                : strings('home.emptyReposBodyPortrait'),
             icon: Icons.folder_special_outlined,
-            actionLabel: '添加仓库',
+            actionLabel: strings('home.addRepo'),
             onAction: _showCloneDialog,
           ),
         ];
@@ -794,7 +804,9 @@ extension _HomePageLayout on _HomePageState {
           final hot = _hotDirectories(repo);
           if (hot.isNotEmpty) {
             children.add(const SizedBox(height: 20));
-            children.add(const HomeSectionHeader(title: '仓库内热门目录'));
+            children.add(
+              HomeSectionHeader(title: strings('home.hotDirectories')),
+            );
             children.add(const SizedBox(height: 10));
             children.add(
               _twoColumn(
@@ -804,7 +816,10 @@ extension _HomePageLayout on _HomePageState {
                   for (final dir in hot)
                     HomeHotDirectoryCard(
                       name: dir.name,
-                      subtitle: '${dir.count} 篇 · 最近 ${dir.recentFile}',
+                      subtitle: strings(
+                        'home.hotDirSubtitle',
+                        args: {'count': dir.count, 'file': dir.recentFile},
+                      ),
                       onTap: () => _openHotDirectory(repo, dir.name),
                     ),
                 ],
@@ -814,10 +829,10 @@ extension _HomePageLayout on _HomePageState {
           children.add(const SizedBox(height: 16));
           children.add(
             HomeEmptyCard(
-              title: '想读点新的？',
-              body: '右上角 + 添加一个仓库，或切到「本地文件夹」打开本地笔记。',
+              title: strings('home.moreToReadTitle'),
+              body: strings('home.moreToReadBody'),
               icon: Icons.auto_stories_outlined,
-              actionLabel: '添加仓库',
+              actionLabel: strings('home.addRepo'),
               onAction: _showCloneDialog,
             ),
           );
@@ -845,8 +860,8 @@ extension _HomePageLayout on _HomePageState {
     if (locals.isEmpty) {
       children.add(
         HomeEmptyCard(
-          title: '还没有本地文件夹',
-          body: '选择手机或电脑上的 Markdown 文件夹，授权后即可离线阅读。',
+          title: strings('home.emptyLocalsTitle'),
+          body: strings('home.emptyLocalsBody'),
           icon: Icons.folder_open,
         ),
       );
@@ -927,8 +942,9 @@ extension _HomePageLayout on _HomePageState {
     return null;
   }
 
-  String _sourceLabel(HomeRecentEntry entry) =>
-      entry.isLocal ? '本地 · ${entry.repoName}' : entry.repoName;
+  String _sourceLabel(HomeRecentEntry entry) => entry.isLocal
+      ? context.s('home.localSource', args: {'name': entry.repoName})
+      : entry.repoName;
 
   /// 「继续阅读」候选：最近阅读里第一篇文章，且进度在 (2%, 98%) 之间
   /// （刚开始读的 0% 和已读完的不值得单独占一栏）。
@@ -1037,16 +1053,17 @@ extension _HomePageChrome on _HomePageState {
     List<LocalFolder> locals, {
     required bool includeOverflow,
   }) {
+    final strings = context.strings;
     return [
       IconButton(
-        tooltip: '搜索全部仓库和本地文件夹',
+        tooltip: strings('home.searchAllTooltip'),
         icon: const Icon(Icons.search),
         onPressed: repos.isEmpty && locals.isEmpty
             ? null
             : () => _openGlobalSearch(repos, locals),
       ),
       IconButton(
-        tooltip: '更新收件箱',
+        tooltip: strings('home.updatesInboxTooltip'),
         icon: Badge(
           isLabelVisible: _updateCount > 0,
           backgroundColor: tokens.red,
@@ -1076,8 +1093,9 @@ extension _HomePageChrome on _HomePageState {
     List<Directory> repos,
     List<LocalFolder> locals,
   ) {
+    final strings = context.strings;
     return PopupMenuButton<String>(
-      tooltip: '更多',
+      tooltip: strings('common.more'),
       icon: Icon(Icons.more_vert, color: tokens.icon),
       onSelected: (value) {
         final prefs = AppPrefs.instance;
@@ -1100,44 +1118,44 @@ extension _HomePageChrome on _HomePageState {
         PopupMenuItem(
           value: 'tags',
           enabled: !(repos.isEmpty && locals.isEmpty),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.sell_outlined, size: 20),
               SizedBox(width: 12),
-              Text('标签'),
+              Text(strings('home.menuTags')),
             ],
           ),
         ),
         PopupMenuItem(
           value: 'starred',
           enabled: !(repos.isEmpty && locals.isEmpty),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.star_outline_rounded, size: 20),
-              SizedBox(width: 12),
-              Text('收藏'),
+              const Icon(Icons.star_outline_rounded, size: 20),
+              const SizedBox(width: 12),
+              Text(strings('home.menuStarred')),
             ],
           ),
         ),
         PopupMenuItem(
           value: 'bookmarks',
           enabled: !(repos.isEmpty && locals.isEmpty),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.bookmark_outline, size: 20),
-              SizedBox(width: 12),
-              Text('书签'),
+              const Icon(Icons.bookmark_outline, size: 20),
+              const SizedBox(width: 12),
+              Text(strings('home.menuBookmarks')),
             ],
           ),
         ),
         PopupMenuItem(
           value: 'annotations',
           enabled: !(repos.isEmpty && locals.isEmpty),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.highlight_alt, size: 20),
-              SizedBox(width: 12),
-              Text('批注'),
+              const Icon(Icons.highlight_alt, size: 20),
+              const SizedBox(width: 12),
+              Text(strings('home.menuAnnotations')),
             ],
           ),
         ),
@@ -1148,7 +1166,11 @@ extension _HomePageChrome on _HomePageState {
             children: [
               const Icon(Icons.cloud_sync_outlined, size: 20),
               const SizedBox(width: 12),
-              Text(_updatingAll ? '正在更新…' : '全部更新'),
+              Text(
+                strings(
+                  _updatingAll ? 'home.menuUpdatingAll' : 'home.menuUpdateAll',
+                ),
+              ),
             ],
           ),
         ),
@@ -1156,11 +1178,11 @@ extension _HomePageChrome on _HomePageState {
         PopupMenuItem(
           value: 'theme',
           enabled: AppPrefs.instance != null,
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.brightness_auto, size: 20),
-              SizedBox(width: 12),
-              Text('主题'),
+              const Icon(Icons.brightness_auto, size: 20),
+              const SizedBox(width: 12),
+              Text(strings('home.menuTheme')),
             ],
           ),
         ),
