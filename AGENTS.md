@@ -1,12 +1,13 @@
 # AGENTS.md
 
-**PullRead** is a mobile-first, offline reader for note repositories. It clones a
-Git repository (or mirrors an authorized local folder) onto the device and
-renders it with an **offline WebView frontend bundled in `assets/reader/`**:
-Markdown, GFM, raw HTML, Jupyter notebooks, math, highlighted code and mermaid
-diagrams, plus article TOC, the original directory tree, tags, bookmarks, reading
-progress and full-text search. A native Flutter renderer (`ReaderPane`) remains as a
-compatibility fallback.
+**PullRead** is a mobile-first, offline reader for Git knowledge repositories,
+including human-maintained note/learning repositories and repositories written by
+coding agents. It clones a Git repository (or mirrors an authorized local folder)
+onto the device and renders it with an **offline WebView frontend bundled in
+`assets/reader/`**: Markdown, GFM, raw HTML, Jupyter notebooks, math, highlighted
+code and mermaid diagrams, plus article TOC, the original directory tree, tags,
+bookmarks, reading progress and full-text search. Repository content is read-only;
+a native Flutter renderer (`ReaderPane`) remains as a compatibility fallback.
 
 This file is the engineering contract for agent changing the
 code. It is descriptive *and* prescriptive: rules marked **must** exist because

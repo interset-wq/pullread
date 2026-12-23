@@ -5,14 +5,15 @@ document: update the checkboxes and dates as work lands.
 
 ## Vision
 
-PullRead should be the best mobile reader for Git-backed Markdown knowledge bases.
-**Product gap:** general-purpose mobile clients such as GitHub Mobile are designed
-primarily around multi-factor authentication, issues and pull requests; repository
-content reading is incidental, heavily network-dependent and has limited Markdown
-rendering. PullRead targets that gap with offline-first cloning/sync, browser-grade
-Markdown/HTML rendering, and dedicated note/docs/ebook/code reading workflows.
-Issue/PR management, account MFA and social workflows are intentionally out of
-scope.
+PullRead should be the best mobile reader for Git-backed knowledge repositories,
+whether they are maintained by people or by coding agents. **Product gap:**
+general-purpose mobile clients such as GitHub Mobile are designed primarily
+around multi-factor authentication, issues and pull requests; repository
+content reading is incidental, heavily network-dependent and has limited
+Markdown rendering. PullRead targets that gap with offline-first cloning/sync,
+browser-grade Markdown/HTML rendering, and dedicated note/docs/ebook/code
+reading workflows. Issue/PR management, account MFA, builds, Git writes and
+social workflows are intentionally out of scope.
 
 - **One rendering stack**: offline WebView frontend is the only Markdown renderer.
   Markdown rendering by hand-written Flutter widgets is too fragile and is being
@@ -21,6 +22,11 @@ scope.
   notes, docs, ebooks and documentation sites, while still browsing repository
   trees and viewing source code/other text files offline; a repository does not
   have to be a book to be useful.
+- **Agent-output reading**: repositories where coding agents write code, docs,
+  diagrams, notebooks and HTML are a first-class reading case. PullRead should
+  make their latest changes reviewable offline on a phone or tablet — what
+  changed, readable code and rendered documents, highlights and annotations —
+  without turning into an IDE, build runner or Git client.
 - **A real reading experience**: highlights, excerpts, annotations, typography,
   accessibility and long-form comfort — not just file browsing.
 - **First-class ebook mode**: book-shaped repos (docsify, mdBook/GitBook,
@@ -472,6 +478,34 @@ Release: **v2.7.0** (English-first interface and localization completion).
       types.
 
 Release: **v2.8.0**.
+
+## Phase 6.5 — Agent-written code and document reading
+
+Goal: repositories maintained by coding agents are a first-class reading case,
+not a side effect of note reading. PullRead should make agent output comfortable
+to review on a phone or tablet while staying offline-first and read-only toward
+repository content.
+
+- [ ] Review what changed after pull: surface changed files in the update inbox
+      with a before/after or diff view, a changed-line summary and jump-to-change
+      navigation; keep review state local in `.meta`.
+- [ ] Code reading depth: go-to-line, whole-word/regex find options, broader and
+      more accurate code outlines/language coverage, encoding and line-ending
+      status with reopen/save conversion, and clear large-file safeguards.
+- [ ] Live HTML and SVG preview: render standalone `.html`/`.svg` files with
+      source/preview switching; JavaScript disabled by default with explicit
+      per-document permission, a strict navigation policy and external links
+      opened outside the preview.
+- [ ] Common repository artifacts: show rather than hide PDF, Office documents,
+      audio/video and other binaries in the file tree; preview through platform
+      viewers where possible and fall back to a hex view.
+- [ ] Immersive reading chrome: hide bars while scrolling, tap to toggle full
+      screen, and keep an explicit exit control across note, book and code views.
+- [ ] Loose-file entry: accept a single Markdown/notebook/HTML file from the
+      system share sheet or Files app for temporary offline reading without
+      requiring a repository clone.
+
+Release: **v2.9.0** (agent-written code and document reading).
 
 ## Phase 7 — WebView-only rendering (native renderer removal)
 
