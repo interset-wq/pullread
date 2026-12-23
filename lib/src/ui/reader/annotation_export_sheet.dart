@@ -69,7 +69,11 @@ Future<void> showAnnotationExportSheet(
         messenger.showSnackBar(SnackBar(content: Text(done)));
       }
 
-      final markdown = annotationExportMarkdown(annotations, title: title);
+      final markdown = annotationExportMarkdown(
+        annotations,
+        title: title,
+        strings: strings,
+      );
       final json = annotationExportJson(annotations, source: source);
       return SafeArea(
         child: SingleChildScrollView(

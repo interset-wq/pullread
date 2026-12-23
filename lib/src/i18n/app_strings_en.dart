@@ -1220,6 +1220,8 @@ const _enValues = <String, String>{
   'reader.noBookmarksHint':
       'No bookmarks in this note yet: use “Bookmark this position” in the '
       'menu to save your place',
+  'reader.readFailedMessage':
+      'Could not read file: {message} ({reason})\n{path}',
   'reader.contentNotReady': 'Content is still loading',
   'reader.markdownSource': 'Markdown source',
   'reader.plainText': 'Plain text',
@@ -1235,4 +1237,112 @@ const _enValues = <String, String>{
   'translate.title': 'Translate excerpt',
   'translate.copyExcerpt': 'Copy excerpt',
   'translate.openBrowser': 'Translate in browser',
+
+  'code.edit': 'Edit',
+  'code.save': 'Save',
+  'code.closeFind': 'Close find',
+  'code.outline': 'Outline',
+  'code.find': 'Find',
+  'code.disableWrap': 'Disable line wrap',
+  'code.enableWrap': 'Enable line wrap',
+  'code.readFailed': 'Could not read file: {error}',
+  'code.first5Mb': 'First 5 MB',
+  'code.lfsBannerWithSize':
+      'This is a Git LFS pointer file: the actual content ({size} bytes) was '
+      'not downloaded with the repository and is unavailable offline; the '
+      'pointer text is shown below. On a computer, run '
+      'git lfs install && git lfs pull to fetch the real file.',
+  'code.lfsBanner':
+      'This is a Git LFS pointer file: the actual content was not downloaded '
+      'with the repository and is unavailable offline; the pointer text is '
+      'shown below. On a computer, run git lfs install && git lfs pull to '
+      'fetch the real file.',
+  'code.truncatedBanner':
+      'File too large ({size}); showing only the first 5 MB',
+  'code.noSymbols': 'No navigable symbols found',
+  'code.copiedLines': 'Copied lines {start}–{end}',
+  'code.copySelectedLines': 'Copy selected lines',
+  'code.shareSelectedLines': 'Share selected lines',
+  'code.cancelSelection': 'Cancel selection',
+  'code.noMatches': 'No matches',
+  'code.findInCode': 'Find in code',
+  'code.previousMatch': 'Previous match',
+  'code.nextMatch': 'Next match',
+  'code.lineCount': '{count} lines',
+  'code.findReplace': 'Find and replace',
+  'code.preview': 'Preview',
+  'code.caseSensitive': 'Match case',
+  'code.replaceHint': 'Replace with',
+  'code.replace': 'Replace',
+  'code.replaceAll': 'Replace all',
+  'code.replacedCount': 'Replaced {count} occurrences',
+  'code.saved': 'Saved',
+  'code.mirrorSavedSourceFailed':
+      'Mirror saved, but writing back to the original folder failed; '
+      'recorded and can be retried in Settings',
+  'code.writeBackFailed':
+      'Failed to write back to the original folder: {error} '
+      '(recorded; can be retried in Settings)',
+  'code.unsavedTitle': 'Unsaved changes',
+  'code.unsavedBody':
+      'Your changes have not been saved and will be lost if you leave.',
+  'code.keepEditing': 'Keep editing',
+  'code.discard': 'Discard',
+  'code.saveAndLeave': 'Save and leave',
+
+  'books.createTitle': 'Create ebook',
+  'books.createHint':
+      'Browse the repository tree and select notes or whole folders '
+      '(folders include all supported documents recursively)',
+  'books.selectedCount': '{count} chapters selected',
+  'books.createButton': 'Create ebook ({selected})',
+  'books.selectFirst': 'Select notes or folders first',
+  'books.scanning': 'Scanning repository documents…',
+  'books.noSupportedDocs': 'No supported documents in this repository',
+  'books.docCount': '{count} docs',
+  'books.bookTitle': 'Book title',
+  'books.create': 'Create',
+  'books.createFailed':
+      'Could not create: the book list file could not be written',
+  'books.renameChapter': 'Rename chapter',
+  'books.confirm': 'OK',
+  'books.addChapters': 'Add chapters',
+  'books.alreadyAdded': 'In book',
+  'books.addCount': 'Add {count} chapters',
+  'books.deleteEbook': 'Delete ebook',
+  'books.deleteEbookBody':
+      'Only the book list will be deleted; no files in the repository are '
+      'removed. Delete?',
+  'books.deleteFailed':
+      'Could not delete: the book list file could not be written',
+  'books.noChaptersPreview': '(No chapters yet)',
+  'books.sidebarCopied': 'Sidebar content copied',
+  'books.editEbook': 'Edit ebook',
+  'books.viewTocFile': 'View contents file',
+  'books.labelSource': 'Source',
+  'books.loadingFiles': 'Reading file list…',
+  'books.noMarkdownFiles': 'No Markdown files in this source',
+  'books.chaptersHint':
+      '{count} chapters · tap a title to rename; ⋮ to reorder or change level',
+  'books.emptyChaptersHint': 'No chapters yet; tap + to add',
+  'books.chapterActions': 'Chapter actions',
+  'books.rename': 'Rename',
+
+  'annotationExport.docTitle': 'PullRead annotations',
+  'annotationExport.docTitleWith': 'PullRead annotations · {title}',
+  'annotationExport.exportedLineOne': '_Exported {when} · 1 annotation_',
+  'annotationExport.exportedLine': '_Exported {when} · {count} annotations_',
+  'annotationExport.notePrefix': '**Note:** {note}',
+  'annotationExport.highlight.yellow': 'Yellow highlight',
+  'annotationExport.highlight.green': 'Green highlight',
+  'annotationExport.highlight.blue': 'Blue highlight',
+  'annotationExport.highlight.pink': 'Pink highlight',
+
+  'lfs.noticeTitle': '**Git LFS pointer file**',
+  'lfs.noticeBody':
+      'This file only stores a Git LFS pointer; the actual file content was not '
+      'cloned with the repository and cannot be read offline. On a computer, run '
+      '`git lfs install && git lfs pull` to fetch the real file.',
+  'lfs.noticeSize': 'Original file size: {size} bytes',
+  'lfs.noticeOid': 'OID: `{oid}`',
 };

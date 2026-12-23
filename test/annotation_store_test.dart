@@ -7,6 +7,7 @@ import 'package:pullread/src/annotations/annotation.dart';
 import 'package:pullread/src/annotations/annotation_export.dart';
 import 'package:pullread/src/annotations/annotation_store.dart';
 import 'package:pullread/src/git/repo_meta.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 
 void main() {
   late Directory root;
@@ -148,6 +149,7 @@ void main() {
       annotations,
       title: '读书笔记',
       exportedAt: DateTime(2026, 12, 20, 8, 30),
+      strings: AppStrings.zh,
     );
     expect(markdown, contains('# PullRead 批注 · 读书笔记'));
     expect(markdown, contains('2 条批注'));

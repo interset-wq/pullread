@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
 
 /// 阅读字号选择表单：两套渲染引擎（WebView / 原生）共用的字号设置入口。
@@ -19,7 +20,10 @@ Future<void> showReadingFontSheet(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(padding: EdgeInsets.all(16), child: Text('字号')),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(context.s('reader.fontSize')),
+          ),
           for (var i = 0; i < AppPrefs.kReadingFontSizes.length; i++)
             ListTile(
               title: Text(

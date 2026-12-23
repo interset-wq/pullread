@@ -11,6 +11,7 @@ import 'package:highlight/highlight.dart' show Node, highlight;
 import 'package:markdown_widget/markdown_widget.dart';
 import 'package:mermaid_flutter/mermaid_flutter.dart';
 
+import '../i18n/app_strings.dart';
 import '../local/local_folder_service.dart';
 import '../notes/math_render.dart';
 import '../theme/app_prefs.dart';
@@ -260,7 +261,9 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     _recomputeMatches(anchor: newCaret, selectMatch: true);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('已替换 ${matches.length} 处'),
+        content: Text(
+          context.s('code.replacedCount', args: {'count': matches.length}),
+        ),
         duration: const Duration(seconds: 1),
       ),
     );
@@ -321,15 +324,15 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     });
     if (sourceOk) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已保存')));
+          .showSnackBar(SnackBar(content: Text(context.s('code.saved'))));
       return true;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           sourceError == null
-              ? '镜像已保存，写回原文件夹失败；已记录，可在设置里重试'
-              : '写回原文件夹失败：$sourceError（已记录，可在设置里重试）',
+              ? context.s('code.mirrorSavedSourceFailed')
+              : context.s('code.writeBackFailed', args: {'error': sourceError}),
         ),
       ),
     );
@@ -347,20 +350,20 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('未保存的修改'),
-        content: const Text('修改尚未保存，离开会丢失。'),
+        title: Text(context.s('code.unsavedTitle')),
+        content: Text(context.s('code.unsavedBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'stay'),
-            child: const Text('继续编辑'),
+            child: Text(context.s('code.keepEditing')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('不保存'),
+            child: Text(context.s('code.discard')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('保存并离开'),
+            child: Text(context.s('code.saveAndLeave')),
           ),
         ],
       ),
@@ -434,20 +437,20 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
             ),
             actions: [
               IconButton(
-                tooltip: '查找替换',
+                tooltip: context.s('code.findReplace'),
                 icon: Icon(_findOpen ? Icons.search_off : Icons.search),
                 isSelected: _findOpen,
                 onPressed: _findOpen ? _closeFind : _openFind,
               ),
               IconButton(
-                tooltip: _preview ? '编辑' : '预览',
+                tooltip: context.s(_preview ? 'code.edit' : 'code.preview'),
                 icon: Icon(
                   _preview ? Icons.edit_outlined : Icons.visibility_outlined,
                 ),
                 onPressed: () => setState(() => _preview = !_preview),
               ),
               IconButton(
-                tooltip: '保存',
+                tooltip: context.s('code.save'),
                 icon: _saving
                     ? const SizedBox(
                         width: 18,
@@ -509,11 +512,12 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
   Widget _buildFindBar(ThemeData theme) {
     final hasQuery = _findQuery.isNotEmpty;
     final hasMatches = _matches.isNotEmpty;
+    final strings = context.strings;
     final countLabel = !hasQuery
         ? ''
         : hasMatches
         ? '${_matchIndex + 1}/${_matches.length}'
-        : '无匹配';
+        : strings('code.noMatches');
     final compact = IconButton.styleFrom(
       minimumSize: const Size(36, 36),
       fixedSize: const Size(36, 36),
@@ -535,10 +539,10 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                     controller: _findController,
                     focusNode: _findFocus,
                     textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
                       border: InputBorder.none,
-                      hintText: '查找',
+                      hintText: strings('code.find'),
                     ),
                     onChanged: _onFindChanged,
                     onSubmitted: (_) => _findNext(),
@@ -557,7 +561,7 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                     ),
                   ),
                 IconButton(
-                  tooltip: '区分大小写',
+                  tooltip: strings('code.caseSensitive'),
                   style: compact,
                   icon: Text(
                     'Aa',
@@ -572,19 +576,19 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                   onPressed: _onCaseSensitiveChanged,
                 ),
                 IconButton(
-                  tooltip: '上一处',
+                  tooltip: strings('code.previousMatch'),
                   style: compact,
                   icon: const Icon(Icons.keyboard_arrow_up, size: 22),
                   onPressed: hasMatches ? _findPrev : null,
                 ),
                 IconButton(
-                  tooltip: '下一处',
+                  tooltip: strings('code.nextMatch'),
                   style: compact,
                   icon: const Icon(Icons.keyboard_arrow_down, size: 22),
                   onPressed: hasMatches ? _findNext : null,
                 ),
                 IconButton(
-                  tooltip: '关闭查找',
+                  tooltip: strings('code.closeFind'),
                   style: compact,
                   icon: const Icon(Icons.close, size: 20),
                   onPressed: _closeFind,
@@ -599,21 +603,21 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                     controller: _replaceController,
                     focusNode: _replaceFocus,
                     textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
                       border: InputBorder.none,
-                      hintText: '替换为',
+                      hintText: strings('code.replaceHint'),
                     ),
                     onSubmitted: (_) => _replaceCurrent(),
                   ),
                 ),
                 TextButton(
                   onPressed: hasMatches ? _replaceCurrent : null,
-                  child: const Text('替换'),
+                  child: Text(strings('code.replace')),
                 ),
                 TextButton(
                   onPressed: hasMatches ? _replaceAll : null,
-                  child: const Text('全部替换'),
+                  child: Text(strings('code.replaceAll')),
                 ),
               ],
             ),

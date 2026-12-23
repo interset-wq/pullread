@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../i18n/app_strings.dart';
 import '../notes/code_outline.dart';
 import '../notes/lfs_pointer.dart';
 import '../theme/app_prefs.dart';
@@ -246,21 +247,25 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
             // 平板横屏大纲侧栏常驻（规范 2.3），大纲钮只在窄屏出现
             if (MediaQuery.sizeOf(context).width < 1000)
               IconButton(
-                tooltip: '大纲',
+                tooltip: context.s('code.outline'),
                 icon: const Icon(Icons.toc_outlined),
                 onPressed: _symbols.isEmpty
                     ? null
                     : () => _controller.showOutline(context),
               ),
             IconButton(
-              tooltip: _controller.findOpen ? '关闭查找' : '查找',
+              tooltip: context.s(
+                _controller.findOpen ? 'code.closeFind' : 'code.find',
+              ),
               icon: Icon(
                 _controller.findOpen ? Icons.search_off : Icons.search,
               ),
               onPressed: _controller.toggleFind,
             ),
             IconButton(
-              tooltip: _controller.wrap ? '关闭自动换行' : '自动换行',
+              tooltip: context.s(
+                _controller.wrap ? 'code.disableWrap' : 'code.enableWrap',
+              ),
               icon: Icon(
                 Icons.wrap_text,
                 color: _controller.wrap ? theme.colorScheme.primary : null,
@@ -273,7 +278,11 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
           future: _content,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return Center(child: Text('无法读取文件: ${snapshot.error}'));
+              return Center(
+                child: Text(
+                  context.s('code.readFailed', args: {'error': snapshot.error}),
+                ),
+              );
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -283,7 +292,9 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
               language: _language,
               outline: _symbols,
               controller: _controller,
-              sizeLabel: _truncated ? '前 5 MB' : formatBytes(_totalBytes),
+              sizeLabel: _truncated
+                  ? context.s('code.first5Mb')
+                  : formatBytes(_totalBytes),
             );
             final page = Column(
               children: [
@@ -306,8 +317,11 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                     ),
                     child: Text(
                       lfs.size != null
-                          ? '这是 Git LFS 指针文件：实际内容（${lfs.size} 字节）未随仓库下载，离线无法获取；下方显示的是指针原文。在电脑上执行 git lfs install && git lfs pull 可获取真实文件'
-                          : '这是 Git LFS 指针文件：实际内容未随仓库下载，离线无法获取；下方显示的是指针原文。在电脑上执行 git lfs install && git lfs pull 可获取真实文件',
+                          ? context.s(
+                              'code.lfsBannerWithSize',
+                              args: {'size': lfs.size},
+                            )
+                          : context.s('code.lfsBanner'),
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -320,7 +334,10 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                       vertical: 8,
                     ),
                     child: Text(
-                      '文件过大（${formatBytes(_totalBytes)}），仅显示前 5 MB',
+                      context.s(
+                        'code.truncatedBanner',
+                        args: {'size': formatBytes(_totalBytes)},
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ),

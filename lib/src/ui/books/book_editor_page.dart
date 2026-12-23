@@ -7,6 +7,7 @@ import '../../books/book.dart';
 import '../../books/book_index.dart';
 import '../../books/book_outline.dart';
 import '../../books/user_books.dart';
+import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 
@@ -229,8 +230,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
     books.add(book);
     if (!UserBookStore.save(source.path, books)) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('保存失败：书单文件无法写入')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.s('books.saveFailed'))));
       }
     }
   }
@@ -271,7 +273,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('重命名章节'),
+        title: Text(dialogContext.s('books.renameChapter')),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -280,11 +282,11 @@ class _BookEditorPageState extends State<BookEditorPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            child: Text(dialogContext.s('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('确定'),
+            child: Text(dialogContext.s('books.confirm')),
           ),
         ],
       ),
@@ -351,7 +353,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
             rows.clear();
             walk('', 0);
             return AlertDialog(
-              title: const Text('添加章节'),
+              title: Text(context.s('books.addChapters')),
               content: SizedBox(
                 width: 480,
                 height: 460,
@@ -397,7 +399,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: added ? const Text('已入书') : null,
+                      subtitle: added
+                          ? Text(context.s('books.alreadyAdded'))
+                          : null,
                     );
                   },
                 ),
@@ -405,13 +409,18 @@ class _BookEditorPageState extends State<BookEditorPage> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('取消'),
+                  child: Text(dialogContext.s('common.cancel')),
                 ),
                 FilledButton(
                   onPressed: selected.isEmpty
                       ? null
                       : () => Navigator.pop(dialogContext, selected),
-                  child: Text('添加 ${selected.length} 章'),
+                  child: Text(
+                    dialogContext.s(
+                      'books.addCount',
+                      args: {'count': selected.length},
+                    ),
+                  ),
                 ),
               ],
             );
@@ -446,12 +455,12 @@ class _BookEditorPageState extends State<BookEditorPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除电子书'),
-        content: const Text('只删除书单，不删除仓库里的任何文件。确定删除？'),
+        title: Text(dialogContext.s('books.deleteEbook')),
+        content: Text(dialogContext.s('books.deleteEbookBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(dialogContext.s('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -459,7 +468,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
               foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
+            child: Text(dialogContext.s('common.delete')),
           ),
         ],
       ),
@@ -469,8 +478,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
     books.removeWhere((book) => book.id == id);
     if (!UserBookStore.save(source.path, books)) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('删除失败：书单文件无法写入')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.s('books.deleteFailed'))));
       return;
     }
     if (mounted) Navigator.pop(context);
@@ -495,7 +505,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
           width: 480,
           child: SingleChildScrollView(
             child: SelectableText(
-              preview.isEmpty ? '（还没有章节）' : preview,
+              preview.isEmpty
+                  ? dialogContext.s('books.noChaptersPreview')
+                  : preview,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
             ),
           ),
@@ -508,16 +520,18 @@ class _BookEditorPageState extends State<BookEditorPage> {
                     await Clipboard.setData(ClipboardData(text: preview));
                     if (dialogContext.mounted) {
                       ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        const SnackBar(content: Text('已复制 sidebar 内容')),
+                        SnackBar(
+                          content: Text(dialogContext.s('books.sidebarCopied')),
+                        ),
                       );
                     }
                   },
             icon: const Icon(Icons.copy_outlined, size: 18),
-            label: const Text('复制'),
+            label: Text(dialogContext.s('common.copy')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('关闭'),
+            child: Text(dialogContext.s('common.close')),
           ),
         ],
       ),
@@ -531,27 +545,29 @@ class _BookEditorPageState extends State<BookEditorPage> {
       canPop: true,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(editing ? '编辑电子书' : '创建电子书'),
+          title: Text(
+            context.s(editing ? 'books.editEbook' : 'books.createTitle'),
+          ),
           actions: [
             if (editing)
               IconButton(
-                tooltip: '删除电子书',
+                tooltip: context.s('books.deleteEbook'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: _deleteBook,
               ),
             IconButton(
-              tooltip: '查看目录文件',
+              tooltip: context.s('books.viewTocFile'),
               icon: const Icon(Icons.description_outlined),
               onPressed: _chapters.isEmpty ? null : _showSidebarDialog,
             ),
           ],
         ),
         body: widget.sources.isEmpty
-            ? const Center(child: Text('还没有可用的仓库或本地文件夹'))
+            ? Center(child: Text(context.s('books.noSources')))
             : _buildBody(),
         floatingActionButton: FloatingActionButton(
           heroTag: 'book-editor-add',
-          tooltip: '添加章节',
+          tooltip: context.s('books.addChapters'),
           onPressed: _files.isEmpty ? null : _addChapters,
           child: const Icon(Icons.add),
         ),
@@ -567,9 +583,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: TextField(
             controller: _titleController,
-            decoration: const InputDecoration(
-              labelText: '书名',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.s('books.bookTitle'),
+              border: const OutlineInputBorder(),
             ),
             onChanged: (_) {
               _titleTouched = true;
@@ -582,9 +598,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: DropdownButtonFormField<Directory>(
               initialValue: _source,
-              decoration: const InputDecoration(
-                labelText: '来源',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.s('books.labelSource'),
+                border: const OutlineInputBorder(),
               ),
               items: [
                 for (final source in widget.sources)
@@ -618,10 +634,13 @@ class _BookEditorPageState extends State<BookEditorPage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           child: Text(
             _loadingFiles
-                ? '正在读取文件列表…'
+                ? context.s('books.loadingFiles')
                 : _files.isEmpty
-                ? '来源里没有 Markdown 文件'
-                : '共 ${_chapters.length} 章 · 点标题改名，⋮ 调整顺序与层级',
+                ? context.s('books.noMarkdownFiles')
+                : context.s(
+                    'books.chaptersHint',
+                    args: {'count': _chapters.length},
+                  ),
             style: TextStyle(
               fontSize: 12.5,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -630,7 +649,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
         ),
         Expanded(
           child: _chapters.isEmpty
-              ? const Center(child: Text('目录还没有章节，点 + 添加'))
+              ? Center(child: Text(context.s('books.emptyChaptersHint')))
               : ReorderableListView.builder(
                   // 只通过默认拖拽柄拖动，列表本身保留滚动（整行拖拽会吃掉滑动）
                   buildDefaultDragHandles: true,
@@ -673,7 +692,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
                         ),
                         onTap: () => setState(() => _selectedIndex = i),
                         trailing: PopupMenuButton<String>(
-                          tooltip: '章节操作',
+                          tooltip: context.s('books.chapterActions'),
                           icon: const Icon(Icons.more_vert, size: 20),
                           onSelected: (value) {
                             switch (value) {
@@ -691,21 +710,33 @@ class _BookEditorPageState extends State<BookEditorPage> {
                                 _removeChapter(i);
                             }
                           },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'up', child: Text('上移')),
-                            PopupMenuItem(value: 'down', child: Text('下移')),
-                            PopupMenuDivider(),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'up',
+                              child: Text(context.s('books.moveUp')),
+                            ),
+                            PopupMenuItem(
+                              value: 'down',
+                              child: Text(context.s('books.moveDown')),
+                            ),
+                            const PopupMenuDivider(),
                             PopupMenuItem(
                               value: 'promote',
-                              child: Text('升级（减少缩进）'),
+                              child: Text(context.s('books.promoteIndent')),
                             ),
                             PopupMenuItem(
                               value: 'demote',
-                              child: Text('降级（增加缩进）'),
+                              child: Text(context.s('books.demoteIndent')),
                             ),
-                            PopupMenuDivider(),
-                            PopupMenuItem(value: 'rename', child: Text('重命名')),
-                            PopupMenuItem(value: 'remove', child: Text('删除')),
+                            const PopupMenuDivider(),
+                            PopupMenuItem(
+                              value: 'rename',
+                              child: Text(context.s('books.rename')),
+                            ),
+                            PopupMenuItem(
+                              value: 'remove',
+                              child: Text(context.s('common.delete')),
+                            ),
                           ],
                         ),
                       ),
