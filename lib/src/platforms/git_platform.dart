@@ -1,3 +1,5 @@
+import '../i18n/app_strings.dart';
+
 /// 支持的 git 托管平台。
 enum GitPlatform {
   github('GitHub', 'https://api.github.com', 'https://github.com'),
@@ -7,7 +9,7 @@ enum GitPlatform {
   gitlab('GitLab', 'https://gitlab.com/api/v4', 'https://gitlab.com'),
   // 自建 Gitea/Gogs 等：没有可枚举的网页域名，只用于「来源展示 / 短名拼接」
   // 之外的兜底——克隆本身只依赖用户输入的完整 URL。
-  other('其他', '', '');
+  other('Other', '', '');
 
   const GitPlatform(this.displayName, this.apiBase, this.webBase);
 
@@ -16,6 +18,10 @@ enum GitPlatform {
 
   /// 网页域名：拼接 `owner/repo.git` 形式的克隆地址；未知平台为空串。
   final String webBase;
+
+  /// Localized display label (brand names stay the same; `other` is translated).
+  String label(AppStrings strings) =>
+      this == other ? strings('platform.other') : displayName;
 }
 
 /// 按 URL 猜平台：识别不出时返回 [GitPlatform.other]。

@@ -151,18 +151,13 @@ class UserBookStore {
   static void _syncSidebarFiles(String sourceRoot, List<UserBook> books) {
     final dir = _file(sourceRoot).parent;
     for (final book in books) {
-      File(_sidebarPath(sourceRoot, book.id)).writeAsStringSync(
-        book.toSidebarMarkdown(),
-        flush: true,
-      );
+      File(_sidebarPath(sourceRoot, book.id))
+          .writeAsStringSync(book.toSidebarMarkdown(), flush: true);
     }
     for (final entity in dir.listSync()) {
       final name = entity.path.split(Platform.pathSeparator).last;
       if (!name.endsWith('.sidebar.md') || entity is! File) continue;
-      final id = name.substring(
-        0,
-        name.length - '.sidebar.md'.length,
-      );
+      final id = name.substring(0, name.length - '.sidebar.md'.length);
       if (books.any((book) => book.id == id)) continue;
       try {
         entity.deleteSync();
@@ -190,7 +185,7 @@ class UserBookStore {
         // 继续尝试下一个候选
       }
     }
-    throw FileSystemException('书单文件不存在');
+    throw FileSystemException('User book file not found');
   }
 
   static File _file(String sourceRoot) {

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/notes/ipynb.dart';
 import 'package:pullread/src/notes/ipynb_images.dart';
 
@@ -191,6 +192,7 @@ void main() {
           ],
         ),
       ]),
+      strings: AppStrings.zh,
     );
     expect(md, contains('*[暂不支持的输出：application/json]*'));
     expect(md, contains('*[HTML 输出，暂不支持显示]*'));

@@ -57,14 +57,19 @@ class _BookReaderPageState extends State<BookReaderPage> {
   /// 避免每行 build 都做同步 IO。打开章节时仍会再校验一次。
   Set<String> _missingPaths = const {};
   bool _rescanning = false;
+  bool _loadStarted = false;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loadStarted) {
+      _loadStarted = true;
+      _load();
+    }
   }
 
   Future<void> _load() async {
+    final strings = context.strings;
     // 书单切换器先用 .meta 缓存即时显示（若文件扫描较慢，用户已能看到候选）
     if (_roots.isEmpty) {
       final cached = BookOutlineReader.readCachedRoots(widget.repoRoot);
@@ -91,7 +96,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
     }
     BookIndex.refreshFromFiles(widget.repoRoot, files);
     if (!mounted) return;
-    final state = _resolve(files, _rootPath);
+    final state = _resolve(files, _rootPath, strings);
     BookOutlineReader.cacheRoots(widget.repoRoot, state.roots);
     if (!mounted) return;
     setState(() {
@@ -118,7 +123,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
       await NoteIndexCache.write(widget.repoRoot, files);
       BookIndex.refreshFromFiles(widget.repoRoot, files);
       if (!mounted) return;
-      final state = _resolve(files, _rootPath);
+      final state = _resolve(files, _rootPath, context.strings);
       BookOutlineReader.cacheRoots(widget.repoRoot, state.roots);
       if (!mounted) return;
       setState(() {
@@ -366,8 +371,14 @@ class _BookReaderPageState extends State<BookReaderPage> {
   ({BookOutline? outline, List<BookRoot> roots}) _resolve(
     List<NoteFile> files,
     String rootPath,
+    AppStrings strings,
   ) {
-    final outline = BookOutlineReader.read(widget.repoRoot, rootPath, files);
+    final outline = BookOutlineReader.read(
+      widget.repoRoot,
+      rootPath,
+      files,
+      strings: strings,
+    );
     var roots = BookOutlineReader.discover(widget.repoRoot, files);
     if (outline != null &&
         !roots.any((root) => root.path == outline.rootPath)) {
@@ -391,7 +402,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
   void _switchRoot(String path) {
     final files = _files;
     if (files == null) return;
-    final state = _resolve(files, path);
+    final state = _resolve(files, path, context.strings);
     setState(() {
       _rootPath = path;
       _outline = state.outline;
@@ -444,6 +455,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
       homePath: _homePathFor(outline),
       numbering: _numbering,
       initialPath: chapter.path,
+      strings: context.strings,
     );
     await Navigator.push<void>(
       context,

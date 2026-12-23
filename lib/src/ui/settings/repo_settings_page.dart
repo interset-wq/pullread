@@ -319,7 +319,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                           RadioListTile<GitPlatform>(
                             value: platform,
                             contentPadding: EdgeInsets.zero,
-                            title: Text(platform.displayName),
+                            title: Text(platform.label(context.strings)),
                             subtitle: Text(platform.webBase),
                           ),
                     ],

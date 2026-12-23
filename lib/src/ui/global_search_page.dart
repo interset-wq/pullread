@@ -139,6 +139,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           repoRoot: source.root.path,
           query: query,
           titleOnly: titleOnly,
+          strings: context.strings,
         );
       } on Object {
         page = const RepoSearchPage(results: [], totalHitFiles: 0, offset: 0);
@@ -175,6 +176,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         query: query,
         titleOnly: titleOnly,
         offset: shown,
+        strings: context.strings,
       );
     } on Object {
       if (mounted && seq == _seq) {

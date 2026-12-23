@@ -433,7 +433,7 @@ Goal: every user-visible surface follows the system language by default with
 complete English and Simplified Chinese parity, with no hardcoded display
 strings left in new code.
 
-- [ ] Migrate the remaining Flutter UI strings to `AppStrings`: home/repository
+- [x] Migrate the remaining Flutter UI strings to `AppStrings`: home/repository
       feed, clone/add-repository dialogs, repository page and capability
       guidance, file browser, search (in-repo and global), tags, bookmarks,
       annotations, update inbox, recent reading, image/photo actions, editor and
@@ -441,20 +441,20 @@ strings left in new code.
 - [x] Migrate all Settings subpages (reading/display, appearance, repository and
       sync, file display, storage and data, about, diagnostics, backup/restore)
       and the settings search index so both English and Chinese queries resolve.
-- [ ] Migrate error, snackbar and diagnostics strings from services (sync
+- [x] Migrate error, snackbar and diagnostics strings from services (sync
       errors, backup/import validation, local folder write-back, storage) to
       localizable messages instead of pre-formatted Chinese text.
 - [x] Localize the bundled WebView frontend (`assets/reader/reader.js` and
       `reader.css`): pass the active language to the reader, translate sidebar,
       search, pager, TOC, selection toolbar, annotation, image/offline
       placeholders and Mermaid error messages, and keep Chinese behaviour.
-- [ ] Migrate ebook/book-mode chrome and bookshelf strings (phase 4 additions)
+- [x] Migrate ebook/book-mode chrome and bookshelf strings (phase 4 additions)
       and the WebView `<html lang>` metadata; ensure code/math/number formatting
       stays locale-neutral.
-- [ ] Tests: key parity plus a lint-like audit that fails on new hardcoded CJK
-      display literals in `lib/src/ui` and `assets/reader/reader.js`; widget
-      tests for English/Chinese switching across major pages; screenshot/manual
-      checks for long English labels (overflow and truncation).
+- [x] Tests: key parity plus a lint-like audit that fails on new hardcoded CJK
+      display literals in `lib/src` and `assets/reader/reader.js`; widget tests
+      for English/Chinese switching across major pages; screenshot/manual checks
+      for long English labels (overflow and truncation).
 - [ ] Keep `README.md` / `README.zh-CN.md` and `THIRD_PARTY_NOTICES.md` in sync
       as features land; every release note is written in English.
 

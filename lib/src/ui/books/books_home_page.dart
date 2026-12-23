@@ -723,7 +723,12 @@ class _BooksHomePageState extends State<BooksHomePage>
         files = await scanNotesInBackground(repoRoot);
         await NoteIndexCache.write(repoRoot, files);
       }
-      final outline = BookOutlineReader.read(repoRoot, rootPath, files);
+      final outline = BookOutlineReader.read(
+        repoRoot,
+        rootPath,
+        files,
+        strings: context.strings,
+      );
       if (outline == null || outline.chapters.isEmpty) {
         if (mounted) await _openContents(book);
         return;
@@ -784,6 +789,7 @@ class _BooksHomePageState extends State<BooksHomePage>
         homePath: homePath,
         numbering: numbering,
         initialPath: target,
+        strings: context.strings,
       );
       if (!mounted) return;
       await Navigator.push<void>(

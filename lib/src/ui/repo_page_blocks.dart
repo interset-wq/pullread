@@ -290,7 +290,7 @@ extension _RepoPageGitOps on _RepoPageState {
     } on SyncException catch (e) {
       AppLog.instance.warn(
         'branch',
-        '切换分支失败: ${widget.repoDir.path} -> $selected',
+        'Switch branch failed: ${widget.repoDir.path} -> $selected',
         details: '$e',
       );
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -298,7 +298,7 @@ extension _RepoPageGitOps on _RepoPageState {
     } on Object catch (e, st) {
       AppLog.instance.warn(
         'branch',
-        '切换分支异常: ${widget.repoDir.path} -> $selected',
+        'Switch branch error: ${widget.repoDir.path} -> $selected',
         details: '$e\n$st',
       );
       messenger.showSnackBar(
@@ -415,7 +415,7 @@ extension _RepoPageGitOps on _RepoPageState {
     } on SyncException catch (e, st) {
       AppLog.instance.error(
         'sync',
-        '拉取失败: ${widget.repoDir.path}',
+        'Pull failed: ${widget.repoDir.path}',
         error: e,
         stackTrace: st,
       );
@@ -433,7 +433,7 @@ extension _RepoPageGitOps on _RepoPageState {
     } on Exception catch (e, st) {
       AppLog.instance.error(
         'sync',
-        '拉取异常: ${widget.repoDir.path}',
+        'Pull error: ${widget.repoDir.path}',
         error: e,
         stackTrace: st,
       );
@@ -590,11 +590,11 @@ extension _RepoPageGitOps on _RepoPageState {
     } on SyncException catch (e, st) {
       final cancelled = e.message == '已取消克隆';
       if (cancelled) {
-        AppLog.instance.info('clone', '已取消重新克隆: $name');
+        AppLog.instance.info('clone', 'Re-clone cancelled: $name');
       } else {
         AppLog.instance.error(
           'clone',
-          '重新克隆失败: $name',
+          'Re-clone failed: $name',
           error: e,
           stackTrace: st,
         );
@@ -622,7 +622,12 @@ extension _RepoPageGitOps on _RepoPageState {
         cloneTasks.markReposChanged();
       }());
     } on Exception catch (e, st) {
-      AppLog.instance.error('clone', '重新克隆异常: $name', error: e, stackTrace: st);
+      AppLog.instance.error(
+        'clone',
+        'Re-clone error: $name',
+        error: e,
+        stackTrace: st,
+      );
       await task.finish(kind: CloneFinishKind.failed, message: '$e');
       messenger.showSnackBar(
         SnackBar(

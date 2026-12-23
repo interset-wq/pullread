@@ -3,16 +3,16 @@ library;
 
 /// GFM 告警类型及其展示样式。
 enum GfmAlertType {
-  note('NOTE', '注', 0xff0969da),
-  tip('TIP', '提示', 0xff1a7f37),
-  important('IMPORTANT', '重要', 0xff8250df),
-  warning('WARNING', '警告', 0xff9a6700),
-  caution('CAUTION', '注意', 0xffcf222e);
+  note('NOTE', 'alerts.note', 0xff0969da),
+  tip('TIP', 'alerts.tip', 0xff1a7f37),
+  important('IMPORTANT', 'alerts.important', 0xff8250df),
+  warning('WARNING', 'alerts.warning', 0xff9a6700),
+  caution('CAUTION', 'alerts.caution', 0xffcf222e);
 
-  const GfmAlertType(this.tag, this.title, this.color);
+  const GfmAlertType(this.tag, this.labelKey, this.color);
 
   final String tag;
-  final String title;
+  final String labelKey;
   final int color;
 }
 

@@ -1,4 +1,5 @@
 import '../utils/uri_text.dart';
+import '../i18n/app_strings.dart';
 import 'book.dart';
 import 'docsify_config.dart';
 
@@ -53,6 +54,7 @@ class BookSite {
     required this.initialPath,
     required this.contentBasePath,
     required this.aliases,
+    required this.strings,
     this.homepageRoute,
   });
 
@@ -61,6 +63,7 @@ class BookSite {
     String? homePath,
     bool numbering = false,
     String? initialPath,
+    AppStrings strings = AppStrings.en,
   }) {
     final root = outline.rootPath;
     final docsify = outline.docsify;
@@ -116,7 +119,12 @@ class BookSite {
         outline.chapters.any((chapter) => chapter.path == resolvedHomePath);
     if (resolvedHomePath != null && !homeInChapters) {
       pages.add(
-        BookPage(path: resolvedHomePath, title: '首页', route: '', isHome: true),
+        BookPage(
+          path: resolvedHomePath,
+          title: strings('books.homeTitle'),
+          route: '',
+          isHome: true,
+        ),
       );
       usedRoutes.add('');
     }
@@ -158,6 +166,7 @@ class BookSite {
       initialPath: initial,
       contentBasePath: contentBase,
       aliases: docsify?.alias ?? const {},
+      strings: strings,
       homepageRoute: homepageRoute,
     );
   }
@@ -178,6 +187,9 @@ class BookSite {
 
   /// docsify alias 路由映射（alias 的 key → value 均为 docsify 路由）。
   final Map<String, String> aliases;
+
+  /// Localization bundle captured for fallback labels during construction.
+  final AppStrings strings;
 
   /// homepage 对应的实际路由（可能不是 ''）。
   final String? homepageRoute;
@@ -290,7 +302,7 @@ class BookSite {
     final page = pageForPath(initialPath);
     if (page != null) return page;
     if (pages.isEmpty) {
-      throw StateError('书单没有可读页面');
+      throw StateError(strings('books.noReadablePages'));
     }
     return pages.first;
   }

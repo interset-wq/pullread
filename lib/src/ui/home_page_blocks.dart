@@ -298,7 +298,7 @@ extension _HomePageCloneDialog on _HomePageState {
                           : strings(
                               'clone.urlHelper',
                               args: {
-                                'platform': prefs.platform.displayName,
+                                'platform': prefs.platform.label(strings),
                                 'owner': prefs.defaultOwner.isEmpty
                                     ? strings('clone.defaultOwnerPlaceholder')
                                     : prefs.defaultOwner,
@@ -536,7 +536,7 @@ extension _HomePageCloneDialog on _HomePageState {
           switchError = '$e';
           AppLog.instance.warn(
             'clone',
-            '克隆后切换分支失败: ${info.name} -> $branchInput',
+            'Switch branch after clone failed: ${info.name} -> $branchInput',
             details: '$e\n$st',
           );
         }
@@ -578,7 +578,11 @@ extension _HomePageCloneDialog on _HomePageState {
         );
       }
     } on TimeoutException catch (e, st) {
-      AppLog.instance.warn('clone', '克隆超时: ${info.name}', details: '$e\n$st');
+      AppLog.instance.warn(
+        'clone',
+        'Clone timed out: ${info.name}',
+        details: '$e\n$st',
+      );
       await task.finish(
         kind: CloneFinishKind.failed,
         message: strings('clone.timeout'),
@@ -594,11 +598,11 @@ extension _HomePageCloneDialog on _HomePageState {
     } on SyncException catch (e, st) {
       final cancelled = e.message == '已取消克隆';
       if (cancelled) {
-        AppLog.instance.info('clone', '已取消克隆: ${info.name}');
+        AppLog.instance.info('clone', 'Clone cancelled: ${info.name}');
       } else {
         AppLog.instance.error(
           'clone',
-          '克隆失败: ${info.name}',
+          'Clone failed: ${info.name}',
           error: e,
           stackTrace: st,
         );
@@ -634,7 +638,7 @@ extension _HomePageCloneDialog on _HomePageState {
     } on Exception catch (e, st) {
       AppLog.instance.error(
         'clone',
-        '克隆异常: ${info.name}',
+        'Clone error: ${info.name}',
         error: e,
         stackTrace: st,
       );

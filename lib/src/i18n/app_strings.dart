@@ -3,7 +3,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 part 'app_strings_en.dart';
+part 'app_strings_extra_en.dart';
 part 'app_strings_zh.dart';
+part 'app_strings_extra_zh.dart';
+
+const _enAllValues = <String, String>{..._enValues, ..._enValuesExtra};
+const _zhAllValues = <String, String>{..._zhValues, ..._zhValuesExtra};
 
 /// In-app localization layer.
 ///
@@ -46,7 +51,7 @@ class AppStrings {
 
   /// Looks up [key] and substitutes `{name}` placeholders from [args].
   String get(String key, {Map<String, Object?>? args}) {
-    final template = _values[key] ?? _enValues[key];
+    final template = _values[key] ?? _enAllValues[key];
     assert(template != null, 'Missing AppStrings key: $key');
     if (template == null) return key;
     if (args == null || args.isEmpty) return template;
@@ -58,13 +63,13 @@ class AppStrings {
   }
 
   @visibleForTesting
-  static const Map<String, String> enValues = _enValues;
+  static const Map<String, String> enValues = _enAllValues;
 
   @visibleForTesting
-  static const Map<String, String> zhValues = _zhValues;
+  static const Map<String, String> zhValues = _zhAllValues;
 
-  static const en = AppStrings._(Locale('en'), _enValues);
-  static const zh = AppStrings._(Locale('zh', 'CN'), _zhValues);
+  static const en = AppStrings._(Locale('en'), _enAllValues);
+  static const zh = AppStrings._(Locale('zh', 'CN'), _zhAllValues);
 }
 
 class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {

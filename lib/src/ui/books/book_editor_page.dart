@@ -177,6 +177,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
         source.path,
         widget.initialRootPath,
         files,
+        strings: context.strings,
       );
       if (outline != null && outline.source != BookOutlineSource.user) {
         setState(() {

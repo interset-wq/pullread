@@ -190,7 +190,7 @@ class CloneTaskController extends ChangeNotifier {
     String? initialDetail,
   }) {
     if (_active != null) {
-      throw StateError('已有克隆任务在进行中');
+      throw StateError('A clone task is already running');
     }
     _strings = strings ?? AppStrings.en;
     final detail = initialDetail ?? _strings('common.connecting');

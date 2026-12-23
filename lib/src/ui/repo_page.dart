@@ -313,6 +313,7 @@ class _RepoPageState extends State<RepoPage> {
         useDefaults: _scanner.useDefaults,
         customRules: _scanner.customRules,
         offset: offset,
+        strings: context.strings,
       );
       if (!mounted || seq != _contentSeq) return;
       setState(() {

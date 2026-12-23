@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import '../utils/uri_text.dart';
 import 'book.dart';
@@ -26,8 +27,9 @@ class BookOutlineReader {
   static BookOutline? read(
     String repoRoot,
     String rootPath,
-    List<NoteFile> files,
-  ) {
+    List<NoteFile> files, {
+    AppStrings strings = AppStrings.en,
+  }) {
     final root = normalizeRoot(rootPath);
     final existing = <String>{
       for (final file in files) file.relativePath.replaceAll('\\', '/'),
@@ -69,7 +71,7 @@ class BookOutlineReader {
       final outline = parseManifest(
         manifest,
         rootPath: root,
-        titleFallback: _fallbackTitle(repoRoot, root),
+        titleFallback: _fallbackTitle(repoRoot, root, strings),
       );
       if (outline != null) return outline;
     }
@@ -117,7 +119,7 @@ class BookOutlineReader {
       final preferredTitle = preferred?.trim() ?? '';
       if (preferredTitle.isNotEmpty) return preferredTitle;
       if (metadata.title.isNotEmpty) return metadata.title;
-      return _fallbackTitle(repoRoot, root);
+      return _fallbackTitle(repoRoot, root, strings);
     }
 
     // docsify repos may keep index.html in a nested directory (docs/index.html)
@@ -142,7 +144,7 @@ class BookOutlineReader {
         return BookOutline(
           rootPath: root,
           title: resolveTitle(preferred: _headingTitle(summary)),
-          chapters: _ensureHomepageFirst(chapters, homepage),
+          chapters: _ensureHomepageFirst(chapters, homepage, strings),
           source: BookOutlineSource.summary,
           author: author,
           description: description,
@@ -204,7 +206,7 @@ class BookOutlineReader {
         final homepage = docsify == null
             ? null
             : resolveDocsifyHomepage(repoRoot, contentBase, docsify, existing);
-        final withHome = _ensureHomepageFirst(chapters, homepage);
+        final withHome = _ensureHomepageFirst(chapters, homepage, strings);
         return BookOutline(
           rootPath: root,
           title: resolveTitle(preferred: _headingTitle(sidebar)),
@@ -240,7 +242,7 @@ class BookOutlineReader {
       return BookOutline(
         rootPath: root,
         title: resolveTitle(),
-        chapters: _ensureHomepageFirst(linked, homepage),
+        chapters: _ensureHomepageFirst(linked, homepage, strings),
         source: BookOutlineSource.inferred,
         author: author,
         description: description,
@@ -253,12 +255,12 @@ class BookOutlineReader {
       );
     }
 
-    final inferred = infer(repoRoot, contentBase, files);
+    final inferred = infer(repoRoot, contentBase, files, strings: strings);
     if (inferred.isEmpty) return null;
     final homepage = docsify == null
         ? null
         : resolveDocsifyHomepage(repoRoot, contentBase, docsify, existing);
-    final withHome = _ensureHomepageFirst(inferred.chapters, homepage);
+    final withHome = _ensureHomepageFirst(inferred.chapters, homepage, strings);
     return BookOutline(
       rootPath: root,
       title: resolveTitle(),
@@ -538,11 +540,19 @@ class BookOutlineReader {
   static List<BookChapter> _ensureHomepageFirst(
     List<BookChapter> chapters,
     String? homepage,
+    AppStrings strings,
   ) {
     if (homepage == null) return chapters;
     final index = chapters.indexWhere((chapter) => chapter.path == homepage);
     if (index < 0) {
-      return [BookChapter(title: '首页', path: homepage, depth: 0), ...chapters];
+      return [
+        BookChapter(
+          title: strings('books.homeTitle'),
+          path: homepage,
+          depth: 0,
+        ),
+        ...chapters,
+      ];
     }
     if (index == 0) return chapters;
     // 保留章节在侧边栏里的顺序与标题，只把首页标记交给 BookSite 处理；
@@ -738,8 +748,9 @@ class BookOutlineReader {
   static BookOutline infer(
     String repoRoot,
     String rootPath,
-    List<NoteFile> files,
-  ) {
+    List<NoteFile> files, {
+    AppStrings strings = AppStrings.en,
+  }) {
     final root = normalizeRoot(rootPath);
     final prefix = root.isEmpty ? '' : '$root/';
     final docs = <NoteFile>[];
@@ -780,7 +791,7 @@ class BookOutlineReader {
     if (homeIndex > 0) chapters.insert(0, chapters.removeAt(homeIndex));
     return BookOutline(
       rootPath: root,
-      title: _fallbackTitle(repoRoot, root),
+      title: _fallbackTitle(repoRoot, root, strings),
       chapters: chapters,
       source: BookOutlineSource.inferred,
       format: BookFormat.inferred,
@@ -1321,13 +1332,17 @@ class BookOutlineReader {
     return '$dir$sep$name';
   }
 
-  static String _fallbackTitle(String repoRoot, String rootPath) {
+  static String _fallbackTitle(
+    String repoRoot,
+    String rootPath,
+    AppStrings strings,
+  ) {
     if (rootPath.isEmpty) {
       final name = repoRoot.split(RegExp(r'[\\/]')).last;
-      return name.isEmpty ? '书单' : name;
+      return name.isEmpty ? strings('books.untitled') : name;
     }
     final name = rootPath.split('/').last;
-    return name.isEmpty ? '书单' : name;
+    return name.isEmpty ? strings('books.untitled') : name;
   }
 
   static String? _headingTitle(String text) {
