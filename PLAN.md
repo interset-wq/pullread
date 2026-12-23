@@ -486,7 +486,7 @@ not a side effect of note reading. PullRead should make agent output comfortable
 to review on a phone or tablet while staying offline-first and read-only toward
 repository content.
 
-- [ ] Review what changed after pull: surface changed files in the update inbox
+- [x] Review what changed after pull: surface changed files in the update inbox
       with a before/after or diff view, a changed-line summary and jump-to-change
       navigation; keep review state local in `.meta`.
 - [ ] Code reading depth: go-to-line, whole-word/regex find options, broader and
@@ -504,6 +504,14 @@ repository content.
 - [ ] Loose-file entry: accept a single Markdown/notebook/HTML file from the
       system share sheet or Files app for temporary offline reading without
       requiring a repository clone.
+
+Implemented review: `lib/src/review/change_review.dart` stores the latest pull
+snapshot (paths, added/deleted state, line summary, size-limited diff and
+reviewed set) in the repository `.meta` JSON; `diff_parser.dart` parses unified
+diffs into numbered lines and hunk jump points; `GitSyncService` captures the
+snapshot in the pull isolate and reports deletions too; `updates_page.dart`
+shows file stats with review actions and `change_review_page.dart` provides the
+diff viewer, file/change navigation and reviewed markers.
 
 Release: **v2.9.0** (agent-written code and document reading).
 

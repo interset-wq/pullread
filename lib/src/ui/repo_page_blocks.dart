@@ -393,7 +393,12 @@ extension _RepoPageGitOps on _RepoPageState {
       RepoMeta.touchSynced(widget.repoDir.path);
       if (outcome.result != PullResult.upToDate) {
         // 记录本次 pull 带来的新增/修改，供列表打标（打开文件后清除）
-        RepoMeta.setRecentChanges(widget.repoDir.path, outcome.changes);
+        RepoMeta.setRecentChanges(
+          widget.repoDir.path,
+          outcome.changes,
+          fromCommit: outcome.fromCommit,
+          toCommit: outcome.toCommit,
+        );
         _loadRecentChanges();
       }
       await _refresh();

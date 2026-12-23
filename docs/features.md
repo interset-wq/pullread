@@ -131,9 +131,12 @@ before 3.0.
 - **Switch branches**: **Repository page → More → Switch branch** lists local
   `origin/*` refs and works offline. It is a read-only checkout (no commit or
   push), and progress and favourites are preserved by path.
-- **Visible sync**: repository cards show the last sync time; files added or
-  updated by a pull are badged, and the "update inbox" collects unread changes on
-  a single page.
+- **Visible sync**: repository cards show the last sync time; files added,
+  updated or deleted by a pull are badged, and the "update inbox" collects unread
+  changes on a single page. Each source in the inbox shows changed-line totals
+  and links to an offline **Review changes** page with a unified diff view,
+  previous/next change jumps, deleted/binary/truncated states and local
+  reviewed markers stored in `.meta`.
 - **Diverged history**: if the remote rewrote history and a fast-forward is
   impossible, PullRead asks you to re-clone instead of overwriting local
   progress and favourites.

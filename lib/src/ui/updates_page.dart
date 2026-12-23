@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
+import '../review/change_review.dart';
+import 'change_review_page.dart';
 import 'open_note.dart';
 
 /// 更新收件箱：把各仓库/本地镜像里「上次拉取后新增或修改、且尚未打开」的
@@ -23,13 +25,16 @@ class UpdatesPage extends StatefulWidget {
 }
 
 class _UpdateGroup {
-  _UpdateGroup(this.name, this.root, this.changes);
+  _UpdateGroup(this.name, this.root, this.changes, this.review);
 
   final String name;
   final Directory root;
 
-  /// 相对路径 → 'a'（新增）/ 'm'（修改）。
+  /// 相对路径 → 'a'（新增）/ 'm'（修改）/ 'd'（删除）。
   final Map<String, String> changes;
+
+  /// 最近一次 pull 的审阅快照（行数摘要、diff 与已查看状态）。
+  final ChangeReview? review;
 }
 
 class _UpdatesPageState extends State<UpdatesPage> {
@@ -47,7 +52,14 @@ class _UpdatesPageState extends State<UpdatesPage> {
     for (final source in widget.sources) {
       final changes = RepoMeta.readRecentChanges(source.root.path);
       if (changes.isEmpty) continue;
-      groups.add(_UpdateGroup(source.name, source.root, Map.of(changes)));
+      groups.add(
+        _UpdateGroup(
+          source.name,
+          source.root,
+          Map.of(changes),
+          RepoMeta.readReview(source.root.path),
+        ),
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -67,7 +79,26 @@ class _UpdatesPageState extends State<UpdatesPage> {
         .showSnackBar(SnackBar(content: Text(context.s('updates.allRead'))));
   }
 
+  Future<void> _openReview(_UpdateGroup group, String? relativePath) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ChangeReviewPage(
+          repoRoot: group.root.path,
+          repoName: group.name,
+          initialPath: relativePath,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _load();
+  }
+
   Future<void> _open(_UpdateGroup group, String relativePath) async {
+    if (group.changes[relativePath] == 'd') {
+      await _openReview(group, relativePath);
+      return;
+    }
     final file = File(
       '${group.root.path}${Platform.pathSeparator}'
       '${relativePath.replaceAll('/', Platform.pathSeparator)}',
@@ -161,6 +192,10 @@ class _UpdatesPageState extends State<UpdatesPage> {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        TextButton(
+          onPressed: () => _openReview(group, null),
+          child: Text(context.s('updates.reviewRepo')),
+        ),
       ],
     ),
   );
@@ -169,30 +204,64 @@ class _UpdatesPageState extends State<UpdatesPage> {
     final name = relativePath.split('/').last;
     final slash = relativePath.lastIndexOf('/');
     final dir = slash < 0 ? '' : relativePath.substring(0, slash);
-    final added = group.changes[relativePath] == 'a';
+    final code = group.changes[relativePath];
+    final change = group.review?.fileFor(relativePath);
+    final subtitleParts = <String>[
+      if (dir.isNotEmpty) dir,
+      if (change != null && (change.additions > 0 || change.deletions > 0))
+        context.s(
+          'review.stats',
+          args: {'added': change.additions, 'deleted': change.deletions},
+        ),
+      if (change?.binary == true) context.s('updates.binaryFile'),
+    ];
+    final badgeKey = code == 'a'
+        ? 'updates.added'
+        : code == 'd'
+        ? 'repo.recentChangeDeleted'
+        : 'updates.updated';
+    final badgeColor = code == 'd'
+        ? theme.colorScheme.error
+        : theme.colorScheme.primary;
     return ListTile(
       dense: true,
       leading: Icon(
-        _iconFor(relativePath),
+        code == 'd' ? Icons.delete_outline : _iconFor(relativePath),
         size: 20,
-        color: theme.colorScheme.primary,
+        color: badgeColor,
       ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: dir.isEmpty
+      subtitle: subtitleParts.isEmpty
           ? null
-          : Text(dir, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primary.withAlpha(30),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          context.s(added ? 'updates.added' : 'updates.updated'),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.primary,
+          : Text(
+              subtitleParts.join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: badgeColor.withAlpha(30),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              context.s(badgeKey),
+              style: theme.textTheme.labelSmall?.copyWith(color: badgeColor),
+            ),
           ),
-        ),
+          IconButton(
+            key: ValueKey('updates-review-$relativePath'),
+            tooltip: context.s('updates.reviewFile'),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.difference_outlined, size: 20),
+            onPressed: () => _openReview(group, relativePath),
+          ),
+        ],
       ),
       onTap: () => _open(group, relativePath),
     );
