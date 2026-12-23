@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/git/sync_service.dart';
 import 'package:pullread/src/ui/updates_page.dart';
@@ -41,7 +42,12 @@ void main() {
     ]);
 
     await tester.pumpWidget(
-      MaterialApp(home: UpdatesPage(sources: [(name: 'notes', root: repoA)])),
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: UpdatesPage(sources: [(name: 'notes', root: repoA)]),
+      ),
     );
     await tester.pump();
 
@@ -76,7 +82,12 @@ void main() {
     ]);
 
     await tester.pumpWidget(
-      MaterialApp(home: UpdatesPage(sources: [(name: 'notes', root: repoA)])),
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: UpdatesPage(sources: [(name: 'notes', root: repoA)]),
+      ),
     );
     await tester.pump();
 

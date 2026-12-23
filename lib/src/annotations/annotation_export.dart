@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../i18n/app_strings.dart';
 import 'annotation.dart';
 import 'annotation_store.dart';
 
@@ -8,16 +9,23 @@ String annotationExportMarkdown(
   Iterable<Annotation> annotations, {
   String? title,
   DateTime? exportedAt,
+  AppStrings strings = AppStrings.en,
 }) {
   final list = annotations.toList();
   final heading = (title == null || title.trim().isEmpty)
-      ? 'PullRead 批注'
-      : 'PullRead 批注 · ${title.trim()}';
+      ? strings('annotationExport.docTitle')
+      : strings('annotationExport.docTitleWith', args: {'title': title.trim()});
   final when = _formatDate(exportedAt ?? DateTime.now());
+  final exportedLine = list.length == 1
+      ? strings('annotationExport.exportedLineOne', args: {'when': when})
+      : strings(
+          'annotationExport.exportedLine',
+          args: {'when': when, 'count': list.length},
+        );
   final buffer = StringBuffer()
     ..writeln('# $heading')
     ..writeln()
-    ..writeln('_导出于 $when · ${list.length} 条批注_');
+    ..writeln(exportedLine);
 
   String? currentPath;
   for (final annotation in list) {
@@ -41,11 +49,16 @@ String annotationExportMarkdown(
       ..writeln();
     if (annotation.note.trim().isNotEmpty) {
       buffer
-        ..writeln('**批注：** ${annotation.note.trim()}')
+        ..writeln(
+          strings(
+            'annotationExport.notePrefix',
+            args: {'note': annotation.note.trim()},
+          ),
+        )
         ..writeln();
     }
     buffer.writeln(
-      '— ${_colorLabel(annotation.color)} · '
+      '— ${_colorLabel(annotation.color, strings)} · '
       '${_formatDate(annotation.createdAt)}',
     );
   }
@@ -67,12 +80,13 @@ String annotationExportJson(
   return const JsonEncoder.withIndent('  ').convert(payload);
 }
 
-String _colorLabel(AnnotationColor color) => switch (color) {
-  AnnotationColor.yellow => '黄色高亮',
-  AnnotationColor.green => '绿色高亮',
-  AnnotationColor.blue => '蓝色高亮',
-  AnnotationColor.pink => '粉色高亮',
-};
+String _colorLabel(AnnotationColor color, AppStrings strings) =>
+    switch (color) {
+      AnnotationColor.yellow => strings('annotationExport.highlight.yellow'),
+      AnnotationColor.green => strings('annotationExport.highlight.green'),
+      AnnotationColor.blue => strings('annotationExport.highlight.blue'),
+      AnnotationColor.pink => strings('annotationExport.highlight.pink'),
+    };
 
 String _formatDate(DateTime time) {
   String two(int v) => v.toString().padLeft(2, '0');

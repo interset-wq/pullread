@@ -1,3 +1,5 @@
+import '../i18n/app_strings.dart';
+
 /// Git LFS 指针文件识别：`git-lfs` 在克隆时若未拉取大文件内容，工作区里留下的
 /// 是一个约 130 字节的文本指针（`version https://git-lfs.github.com/spec/v1`）。
 ///
@@ -51,20 +53,23 @@ LfsPointer? parseLfsPointer(String text) {
 ///
 /// 两套渲染引擎（Web markdown-it 与原生 markdown_widget）都能正常展示
 /// blockquote，因此这段提示在两处外观一致；原始指针仍保留在 Raw 源码里。
-String lfsPointerNoticeMarkdown(LfsPointer pointer) {
+String lfsPointerNoticeMarkdown(
+  LfsPointer pointer, {
+  AppStrings strings = AppStrings.en,
+}) {
   final buffer = StringBuffer()
-    ..writeln('> **Git LFS 指针文件**')
+    ..writeln('> ${strings('lfs.noticeTitle')}')
     ..writeln('>')
-    ..writeln('> 这个文件只保存了 Git LFS 指针，实际文件内容没有随仓库克隆到本地，')
-    ..writeln('> 离线状态下无法读取真实内容。')
-    ..writeln('> 在电脑上执行 `git lfs install && git lfs pull` 可获取真实文件。');
+    ..writeln('> ${strings('lfs.noticeBody')}');
   if (pointer.size != null && pointer.size! >= 0) {
     buffer.writeln('>');
-    buffer.writeln('> 原始文件大小：${pointer.size} 字节');
+    buffer.writeln(
+      '> ${strings('lfs.noticeSize', args: {'size': pointer.size})}',
+    );
   }
   if (pointer.oid != null && pointer.oid!.isNotEmpty) {
     buffer.writeln('>');
-    buffer.writeln('> OID：`${pointer.oid}`');
+    buffer.writeln('> ${strings('lfs.noticeOid', args: {'oid': pointer.oid})}');
   }
   return buffer.toString();
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:pullread/src/ui/bookmarks_page.dart';
@@ -46,6 +47,9 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: AppStrings.localizationsDelegates,
           home: MarkdownViewerPage(note: note, repoRoot: repo.path),
         ),
       );
@@ -82,6 +86,9 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: AppStrings.localizationsDelegates,
           home: MarkdownViewerPage(
             note: note,
             repoRoot: repo.path,
@@ -118,6 +125,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: BookmarksPage(
           sources: [BookmarkSource(name: 'notes', root: repo)],
         ),

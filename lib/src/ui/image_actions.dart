@@ -10,6 +10,7 @@ import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../i18n/app_strings.dart';
 import '../notes/ipynb_images.dart';
 import 'repo_image.dart';
 
@@ -22,6 +23,7 @@ Future<void> showImageActions(
   required String baseDir,
 }) async {
   final clean = src.trim();
+  final strings = context.strings;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final isIpynb = IpynbImageStore.isIpynbImage(clean);
   final isNetwork = clean.startsWith('http://') || clean.startsWith('https://');
@@ -34,18 +36,22 @@ Future<void> showImageActions(
         children: [
           ListTile(
             leading: const Icon(Icons.download_outlined),
-            title: const Text('保存到相册'),
+            title: Text(strings('imageActions.saveToGallery')),
             onTap: () => Navigator.pop(sheet, ImageAction.save),
           ),
           ListTile(
             leading: const Icon(Icons.share_outlined),
-            title: const Text('分享图片'),
+            title: Text(strings('imageActions.share')),
             onTap: () => Navigator.pop(sheet, ImageAction.share),
           ),
           if (!isIpynb)
             ListTile(
               leading: const Icon(Icons.link),
-              title: Text(isNetwork ? '复制图片链接' : '复制图片路径'),
+              title: Text(
+                strings(
+                  isNetwork ? 'imageActions.copyLink' : 'imageActions.copyPath',
+                ),
+              ),
               onTap: () => Navigator.pop(sheet, ImageAction.copyLink),
             ),
         ],
@@ -57,14 +63,22 @@ Future<void> showImageActions(
   if (action == ImageAction.copyLink) {
     await Clipboard.setData(ClipboardData(text: clean));
     messenger?.showSnackBar(
-      SnackBar(content: Text(isNetwork ? '已复制图片链接' : '已复制图片路径')),
+      SnackBar(
+        content: Text(
+          strings(
+            isNetwork ? 'imageActions.linkCopied' : 'imageActions.pathCopied',
+          ),
+        ),
+      ),
     );
     return;
   }
 
   final bytes = await loadRepoImageBytes(clean, baseDir: baseDir);
   if (bytes == null) {
-    messenger?.showSnackBar(const SnackBar(content: Text('图片读取失败，请稍后重试')));
+    messenger?.showSnackBar(
+      SnackBar(content: Text(strings('imageActions.loadFailed'))),
+    );
     return;
   }
 
@@ -80,7 +94,11 @@ Future<void> showImageActions(
       messenger?.showSnackBar(
         SnackBar(
           content: Text(
-            ext == '.svg' ? 'SVG 转换失败，暂不能存入相册，请使用分享' : '暂不支持保存这种图片格式，请使用分享',
+            strings(
+              ext == '.svg'
+                  ? 'imageActions.svgSaveUnsupported'
+                  : 'imageActions.formatSaveUnsupported',
+            ),
           ),
         ),
       );
@@ -92,16 +110,11 @@ Future<void> showImageActions(
     );
     messenger?.showSnackBar(
       SnackBar(
-        content: Text(switch (outcome) {
-          GallerySaveOutcome.saved => '已保存到相册「PullRead」',
-          GallerySaveOutcome.denied => '未获得相册权限，保存失败',
-          GallerySaveOutcome.unsupported => '该图片格式无法存入相册，请使用分享',
-          GallerySaveOutcome.failed => '保存失败，请稍后重试',
-        }),
+        content: Text(gallerySaveOutcomeMessage(outcome, strings)),
         // iOS/Android 权限被拒后 SnackBar 里给一条直接出路，避免死胡同
         action: outcome == GallerySaveOutcome.denied
             ? SnackBarAction(
-                label: '去设置',
+                label: strings('imageActions.openSettings'),
                 onPressed: () => AppSettings.openAppSettings(),
               )
             : null,
@@ -113,7 +126,11 @@ Future<void> showImageActions(
   try {
     await shareImageBytes(payload, name: imageBaseName(clean), extension: ext);
   } on Object catch (e) {
-    messenger?.showSnackBar(SnackBar(content: Text('分享失败：$e')));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(strings('imageActions.shareFailed', args: {'error': e})),
+      ),
+    );
   }
 }
 
@@ -153,6 +170,16 @@ Future<Uint8List?> svgToPng(Uint8List bytes, {int maxSide = 2048}) async {
 enum ImageAction { save, share, copyLink }
 
 enum GallerySaveOutcome { saved, denied, unsupported, failed }
+
+String gallerySaveOutcomeMessage(
+  GallerySaveOutcome outcome,
+  AppStrings strings,
+) => switch (outcome) {
+  GallerySaveOutcome.saved => strings('imageActions.saved'),
+  GallerySaveOutcome.denied => strings('imageActions.permissionDenied'),
+  GallerySaveOutcome.unsupported => strings('imageActions.unsupported'),
+  GallerySaveOutcome.failed => strings('imageActions.saveFailed'),
+};
 
 /// 存入系统相册「PullRead」；权限/格式失败都转成结果枚举，不向上抛。
 Future<GallerySaveOutcome> saveImageBytesToGallery(

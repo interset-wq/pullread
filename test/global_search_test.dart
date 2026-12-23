@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/global_search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,7 +35,12 @@ void main() {
 
   Future<void> pumpPage(WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: GlobalSearchPage(repos: [repoA, repoB])),
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: GlobalSearchPage(repos: [repoA, repoB]),
+      ),
     );
     await tester.pump();
   }
@@ -105,6 +111,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: GlobalSearchPage(repos: [repoA], locals: [mirror]),
       ),
     );

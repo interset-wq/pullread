@@ -1110,4 +1110,239 @@ const _enValues = <String, String>{
   'reader.linkMissing': 'Link target not found: {name}',
   'reader.noAppForLink': 'No app on this device can open this link',
   'reader.openLinkFailed': 'Could not open link',
+
+  'annotations.title': 'Annotations',
+  'annotations.titleCount': 'Annotations ({count})',
+  'annotations.fileMissing':
+      'This file no longer exists; you can delete this annotation.',
+  'annotations.exportAll': 'Export all annotations',
+  'annotations.allTitle': 'All annotations',
+  'annotations.emptyTitle': 'No annotations yet',
+  'annotations.emptyHint':
+      'Long-press text while reading and add a highlight or note from the '
+      'selection toolbar to see it here.',
+
+  'bookmarks.title': 'Bookmarks',
+  'bookmarks.titleCount': 'Bookmarks ({count})',
+  'bookmarks.fileMissing':
+      'This file no longer exists; delete this bookmark from the list.',
+  'bookmarks.deleted': 'Bookmark deleted',
+  'bookmarks.emptyTitle': 'No bookmarks yet',
+  'bookmarks.emptyHint':
+      'Use “Bookmark this position” in the reader menu to add one here.',
+
+  'tags.title': 'Tags',
+  'tags.dirTagsOn': 'Use folder names as tags: on',
+  'tags.dirTagsOff': 'Use folder names as tags: off',
+  'tags.clearFilter': 'Clear filter',
+  'tags.loadFailed': 'Could not load tags: {error}',
+  'tags.empty': 'No tags available',
+  'tags.emptyWithoutDir':
+      'No tags in notes;\nuse “Use folder names as tags” from the top right.',
+  'tags.count': '{count} notes with tags',
+  'tags.noMatch': 'No notes contain all selected tags',
+
+  'updates.title': 'Update inbox',
+  'updates.markAllRead': 'Mark all read',
+  'updates.allRead': 'All marked as read',
+  'updates.fileMissing': 'File no longer exists; removed its mark',
+  'updates.added': 'New',
+  'updates.updated': 'Updated',
+  'updates.emptyTitle': 'No unread updates',
+  'updates.emptyHint':
+      'Notes added or changed after a repository pull will appear here.',
+
+  'search.hintTitleOnly': 'Search file names across all sources',
+  'search.hintContent': 'Search content across all sources',
+  'search.modeContent': 'Content',
+  'search.modeTitleOnly': 'Title only',
+  'search.allSources': 'All',
+  'search.noSources': 'No repositories or local folders yet',
+  'search.sourcesHint': 'Search across {count} sources',
+  'search.history': 'Search history',
+  'search.historyHint': 'Tap a past search to run it; tap ✕ to remove it',
+  'search.noFileMatches': 'No matching file names',
+  'search.noContentMatches': 'No matching content',
+  'search.loadMore': 'Load more ({shown} / {total} shown)',
+  'search.matchCount': '{count} matches',
+
+  'imageActions.saveToGallery': 'Save to gallery',
+  'imageActions.share': 'Share image',
+  'imageActions.copyLink': 'Copy image link',
+  'imageActions.copyPath': 'Copy image path',
+  'imageActions.linkCopied': 'Image link copied',
+  'imageActions.pathCopied': 'Image path copied',
+  'imageActions.loadFailed': 'Could not load the image. Please try again.',
+  'imageActions.svgSaveUnsupported':
+      'Could not convert the SVG for the gallery; use Share instead',
+  'imageActions.formatSaveUnsupported':
+      'This image format cannot be saved to the gallery; use Share instead',
+  'imageActions.saved': 'Saved to the PullRead album',
+  'imageActions.permissionDenied': 'Photo access was denied; save failed',
+  'imageActions.unsupported':
+      'This image format cannot be saved to the gallery; use Share instead',
+  'imageActions.saveFailed': 'Save failed. Please try again.',
+  'imageActions.openSettings': 'Open Settings',
+  'imageActions.shareFailed': 'Share failed: {error}',
+  'imageActions.saveShare': 'Save / Share',
+  'image.loadFailedRetry': 'Could not load. Tap to retry',
+
+  'file.previewUnsupported': 'Preview is not supported for {extension} files',
+
+  'annotation.color.yellow': 'Yellow',
+  'annotation.color.green': 'Green',
+  'annotation.color.blue': 'Blue',
+  'annotation.color.pink': 'Pink',
+  'annotation.highlightColorLabel': '{color} highlight',
+  'annotation.noteLabel': 'Note (optional)',
+  'annotation.noteHint': 'Write down your thoughts…',
+  'annotation.color': 'Color',
+  'annotation.detailTitle': 'Annotation · {color}',
+  'annotation.noteSheetTitle': 'Annotations in this note · {count}',
+
+  'annotationExport.empty': 'No annotations to export yet',
+  'annotationExport.failed': 'Export failed: {error}',
+  'annotationExport.titleCount': 'Export annotations · {count}',
+  'annotationExport.copyMarkdown': 'Copy as Markdown',
+  'annotationExport.copyMarkdownSubtitle':
+      'Quotes and notes, ready to paste into any notes app',
+  'annotationExport.markdownCopied': 'Annotation Markdown copied',
+  'annotationExport.copyJson': 'Copy as JSON',
+  'annotationExport.copyJsonSubtitle':
+      'Keeps anchors and colors for backup or migration',
+  'annotationExport.jsonCopied': 'Annotation JSON copied',
+  'annotationExport.shareMarkdown': 'Share Markdown file',
+  'annotationExport.shareJson': 'Share JSON backup',
+  'annotationExport.shareMarkdownLabel': 'PullRead annotations',
+  'annotationExport.shareJsonLabel': 'PullRead annotations backup',
+
+  'reader.addAnnotation': 'Add annotation',
+  'reader.noBookmarksHint':
+      'No bookmarks in this note yet: use “Bookmark this position” in the '
+      'menu to save your place',
+  'reader.readFailedMessage':
+      'Could not read file: {message} ({reason})\n{path}',
+  'reader.contentNotReady': 'Content is still loading',
+  'reader.markdownSource': 'Markdown source',
+  'reader.plainText': 'Plain text',
+  'reader.copiedPlainText': 'Copied full text (plain text)',
+  'reader.copiedMarkdown': 'Copied full text (Markdown)',
+  'reader.mermaidExportFailed':
+      'Could not export the diagram. Please try again.',
+  'reader.mermaidTitle': 'Diagram',
+  'reader.mermaidSaveShare': 'Save or share',
+  'reader.firstNote': 'Already at the first note',
+  'reader.lastNote': 'Already at the last note',
+
+  'translate.title': 'Translate excerpt',
+  'translate.copyExcerpt': 'Copy excerpt',
+  'translate.openBrowser': 'Translate in browser',
+
+  'code.edit': 'Edit',
+  'code.save': 'Save',
+  'code.closeFind': 'Close find',
+  'code.outline': 'Outline',
+  'code.find': 'Find',
+  'code.disableWrap': 'Disable line wrap',
+  'code.enableWrap': 'Enable line wrap',
+  'code.readFailed': 'Could not read file: {error}',
+  'code.first5Mb': 'First 5 MB',
+  'code.lfsBannerWithSize':
+      'This is a Git LFS pointer file: the actual content ({size} bytes) was '
+      'not downloaded with the repository and is unavailable offline; the '
+      'pointer text is shown below. On a computer, run '
+      'git lfs install && git lfs pull to fetch the real file.',
+  'code.lfsBanner':
+      'This is a Git LFS pointer file: the actual content was not downloaded '
+      'with the repository and is unavailable offline; the pointer text is '
+      'shown below. On a computer, run git lfs install && git lfs pull to '
+      'fetch the real file.',
+  'code.truncatedBanner':
+      'File too large ({size}); showing only the first 5 MB',
+  'code.noSymbols': 'No navigable symbols found',
+  'code.copiedLines': 'Copied lines {start}–{end}',
+  'code.copySelectedLines': 'Copy selected lines',
+  'code.shareSelectedLines': 'Share selected lines',
+  'code.cancelSelection': 'Cancel selection',
+  'code.noMatches': 'No matches',
+  'code.findInCode': 'Find in code',
+  'code.previousMatch': 'Previous match',
+  'code.nextMatch': 'Next match',
+  'code.lineCount': '{count} lines',
+  'code.findReplace': 'Find and replace',
+  'code.preview': 'Preview',
+  'code.caseSensitive': 'Match case',
+  'code.replaceHint': 'Replace with',
+  'code.replace': 'Replace',
+  'code.replaceAll': 'Replace all',
+  'code.replacedCount': 'Replaced {count} occurrences',
+  'code.saved': 'Saved',
+  'code.mirrorSavedSourceFailed':
+      'Mirror saved, but writing back to the original folder failed; '
+      'recorded and can be retried in Settings',
+  'code.writeBackFailed':
+      'Failed to write back to the original folder: {error} '
+      '(recorded; can be retried in Settings)',
+  'code.unsavedTitle': 'Unsaved changes',
+  'code.unsavedBody':
+      'Your changes have not been saved and will be lost if you leave.',
+  'code.keepEditing': 'Keep editing',
+  'code.discard': 'Discard',
+  'code.saveAndLeave': 'Save and leave',
+
+  'books.createTitle': 'Create ebook',
+  'books.createHint':
+      'Browse the repository tree and select notes or whole folders '
+      '(folders include all supported documents recursively)',
+  'books.selectedCount': '{count} chapters selected',
+  'books.createButton': 'Create ebook ({selected})',
+  'books.selectFirst': 'Select notes or folders first',
+  'books.scanning': 'Scanning repository documents…',
+  'books.noSupportedDocs': 'No supported documents in this repository',
+  'books.docCount': '{count} docs',
+  'books.bookTitle': 'Book title',
+  'books.create': 'Create',
+  'books.createFailed':
+      'Could not create: the book list file could not be written',
+  'books.renameChapter': 'Rename chapter',
+  'books.confirm': 'OK',
+  'books.addChapters': 'Add chapters',
+  'books.alreadyAdded': 'In book',
+  'books.addCount': 'Add {count} chapters',
+  'books.deleteEbook': 'Delete ebook',
+  'books.deleteEbookBody':
+      'Only the book list will be deleted; no files in the repository are '
+      'removed. Delete?',
+  'books.deleteFailed':
+      'Could not delete: the book list file could not be written',
+  'books.noChaptersPreview': '(No chapters yet)',
+  'books.sidebarCopied': 'Sidebar content copied',
+  'books.editEbook': 'Edit ebook',
+  'books.viewTocFile': 'View contents file',
+  'books.labelSource': 'Source',
+  'books.loadingFiles': 'Reading file list…',
+  'books.noMarkdownFiles': 'No Markdown files in this source',
+  'books.chaptersHint':
+      '{count} chapters · tap a title to rename; ⋮ to reorder or change level',
+  'books.emptyChaptersHint': 'No chapters yet; tap + to add',
+  'books.chapterActions': 'Chapter actions',
+  'books.rename': 'Rename',
+
+  'annotationExport.docTitle': 'PullRead annotations',
+  'annotationExport.docTitleWith': 'PullRead annotations · {title}',
+  'annotationExport.exportedLineOne': '_Exported {when} · 1 annotation_',
+  'annotationExport.exportedLine': '_Exported {when} · {count} annotations_',
+  'annotationExport.notePrefix': '**Note:** {note}',
+  'annotationExport.highlight.yellow': 'Yellow highlight',
+  'annotationExport.highlight.green': 'Green highlight',
+  'annotationExport.highlight.blue': 'Blue highlight',
+  'annotationExport.highlight.pink': 'Pink highlight',
+
+  'lfs.noticeTitle': '**Git LFS pointer file**',
+  'lfs.noticeBody':
+      'This file only stores a Git LFS pointer; the actual file content was not '
+      'cloned with the repository and cannot be read offline. On a computer, run '
+      '`git lfs install && git lfs pull` to fetch the real file.',
+  'lfs.noticeSize': 'Original file size: {size} bytes',
+  'lfs.noticeOid': 'OID: `{oid}`',
 };

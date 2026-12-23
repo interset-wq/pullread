@@ -4,6 +4,7 @@ import 'package:fast_gbk/fast_gbk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/code_viewer.dart';
 
 /// 代码查看器：大纲跳转 / 文内查找 / 自动换行。
@@ -44,6 +45,9 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: AppStrings.localizationsDelegates,
           home: CodeViewerPage(path: file.path, fileName: 'sample.dart'),
         ),
       );
@@ -116,6 +120,9 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: AppStrings.localizationsDelegates,
           home: CodeViewerPage(path: gbkFile.path, fileName: 'gbk.dart'),
         ),
       );

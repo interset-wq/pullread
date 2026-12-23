@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mermaid_flutter/mermaid_flutter.dart';
 
 import '../image_actions.dart';
+import '../../i18n/app_strings.dart';
 
 /// mermaid 图表的保存/分享菜单。抓图在用户选好动作后才做，避免每次
 /// 长按都渲染一遍 PNG。
@@ -10,6 +11,7 @@ Future<void> showMermaidExport(
   BuildContext context,
   GlobalKey captureKey,
 ) async {
+  final strings = context.strings;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final action = await showModalBottomSheet<String>(
     context: context,
@@ -20,12 +22,12 @@ Future<void> showMermaidExport(
         children: [
           ListTile(
             leading: const Icon(Icons.download_outlined),
-            title: const Text('保存到相册'),
+            title: Text(strings('imageActions.saveToGallery')),
             onTap: () => Navigator.pop(sheet, 'save'),
           ),
           ListTile(
             leading: const Icon(Icons.share_outlined),
-            title: const Text('分享图片'),
+            title: Text(strings('imageActions.share')),
             onTap: () => Navigator.pop(sheet, 'share'),
           ),
         ],
@@ -36,7 +38,9 @@ Future<void> showMermaidExport(
 
   final bytes = await captureRepaintBoundaryPng(captureKey);
   if (bytes == null) {
-    messenger?.showSnackBar(const SnackBar(content: Text('图表导出失败，请稍后重试')));
+    messenger?.showSnackBar(
+      SnackBar(content: Text(strings('reader.mermaidExportFailed'))),
+    );
     return;
   }
   final name = 'mermaid-${DateTime.now().millisecondsSinceEpoch}';
@@ -44,15 +48,10 @@ Future<void> showMermaidExport(
     final outcome = await saveImageBytesToGallery(bytes, name: name);
     messenger?.showSnackBar(
       SnackBar(
-        content: Text(switch (outcome) {
-          GallerySaveOutcome.saved => '已保存到相册「PullRead」',
-          GallerySaveOutcome.denied => '未获得相册权限，保存失败',
-          GallerySaveOutcome.unsupported => '该图片格式无法存入相册，请使用分享',
-          GallerySaveOutcome.failed => '保存失败，请稍后重试',
-        }),
+        content: Text(gallerySaveOutcomeMessage(outcome, strings)),
         action: outcome == GallerySaveOutcome.denied
             ? SnackBarAction(
-                label: '去设置',
+                label: strings('imageActions.openSettings'),
                 onPressed: () => AppSettings.openAppSettings(),
               )
             : null,
@@ -63,7 +62,11 @@ Future<void> showMermaidExport(
   try {
     await shareImageBytes(bytes, name: name, extension: '.png');
   } on Object catch (e) {
-    messenger?.showSnackBar(SnackBar(content: Text('分享失败：$e')));
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(strings('imageActions.shareFailed', args: {'error': e})),
+      ),
+    );
   }
 }
 
@@ -92,11 +95,11 @@ class _MermaidFullscreenPageState extends State<MermaidFullscreenPage> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('图表'),
+        title: Text(context.s('reader.mermaidTitle')),
         actions: [
           IconButton(
             icon: const Icon(Icons.ios_share),
-            tooltip: '保存或分享',
+            tooltip: context.s('reader.mermaidSaveShare'),
             onPressed: () => showMermaidExport(context, _captureKey),
           ),
         ],

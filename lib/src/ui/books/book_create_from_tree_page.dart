@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../books/book_index.dart';
 import '../../books/user_books.dart';
+import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../reader/book_reader_page.dart';
@@ -100,6 +101,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
+    final strings = context.strings;
     final count = _selectedCount();
     return Scaffold(
       backgroundColor: tokens.paper,
@@ -110,7 +112,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
         elevation: 0,
         iconTheme: IconThemeData(color: tokens.icon),
         title: Text(
-          '创建电子书',
+          strings('books.createTitle'),
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w600,
@@ -127,7 +129,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
               children: [
                 Expanded(
                   child: Text(
-                    '浏览仓库目录树，勾选文章或整个目录（目录 = 递归其下全部文档）',
+                    strings('books.createHint'),
                     style: TextStyle(fontSize: 12.5, color: tokens.meta),
                   ),
                 ),
@@ -143,7 +145,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    '已选 $count 章',
+                    strings('books.selectedCount', args: {'count': count}),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -179,7 +181,12 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
                 onPressed: _canCreate ? _create : null,
                 icon: const Icon(Icons.auto_stories_outlined),
                 label: Text(
-                  _canCreate ? '创建电子书（$_selectedCountText）' : '先勾选文章或目录',
+                  _canCreate
+                      ? strings(
+                          'books.createButton',
+                          args: {'selected': _selectedCountText(strings)},
+                        )
+                      : strings('books.selectFirst'),
                 ),
               ),
             ),
@@ -189,7 +196,8 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
     );
   }
 
-  String get _selectedCountText => '已选 ${_selectedCount()} 章';
+  String _selectedCountText(AppStrings strings) =>
+      strings('books.selectedCount', args: {'count': _selectedCount()});
 
   int _selectedCount() {
     final paths = <String>{};
@@ -201,7 +209,11 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
 
   Widget _buildTree(HomeTokens tokens) {
     if (_supported.isEmpty) {
-      return Center(child: Text(_scanning ? '正在扫描仓库文档…' : '仓库里没有受支持的文档'));
+      return Center(
+        child: Text(
+          context.s(_scanning ? 'books.scanning' : 'books.noSupportedDocs'),
+        ),
+      );
     }
     final rows = <({String? dir, String? name, String? path, int depth})>[];
     void walk(String dirRel, int depth) {
@@ -261,7 +273,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
               ),
             ),
             subtitle: Text(
-              '$docCount 篇',
+              context.s('books.docCount', args: {'count': docCount}),
               style: TextStyle(fontSize: 11.5, color: tokens.meta),
             ),
             trailing: AnimatedRotation(
@@ -337,7 +349,7 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
       builder: (dialogContext) {
         final controller = TextEditingController(text: defaultName);
         return AlertDialog(
-          title: const Text('书名'),
+          title: Text(dialogContext.s('books.bookTitle')),
           content: TextField(
             controller: controller,
             autofocus: true,
@@ -346,11 +358,11 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
+              child: Text(dialogContext.s('common.cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, controller.text),
-              child: const Text('创建'),
+              child: Text(dialogContext.s('books.create')),
             ),
           ],
         );
@@ -375,8 +387,9 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
     );
     if (!UserBookStore.save(widget.repoRoot.path, [book])) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('创建失败：书单文件无法写入')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.s('books.createFailed'))),
+        );
       }
       return;
     }

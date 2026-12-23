@@ -4,6 +4,7 @@ import 'package:fast_gbk/fast_gbk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_highlight/themes/github.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/local/local_folder_service.dart';
 import 'package:pullread/src/ui/markdown_editor.dart';
 import 'package:pullread/src/utils/text_encoding.dart';
@@ -40,6 +41,9 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -257,6 +261,9 @@ void main() {
     late BuildContext ctx;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Builder(
           builder: (context) {
             ctx = context;

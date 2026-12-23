@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../annotations/annotation.dart';
 import '../../annotations/annotation_export.dart';
+import '../../i18n/app_strings.dart';
 
 /// 批注导出面板：复制/分享 Markdown 或带 schema 版本的 JSON。
 Future<void> showAnnotationExportSheet(
@@ -15,9 +16,11 @@ Future<void> showAnnotationExportSheet(
   String? title,
   String? source,
 }) async {
+  final strings = context.strings;
   if (annotations.isEmpty) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('还没有可导出的批注')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(strings('annotationExport.empty'))));
     return;
   }
   await showModalBottomSheet<void>(
@@ -49,7 +52,13 @@ Future<void> showAnnotationExportSheet(
             ),
           );
         } on Object catch (e) {
-          messenger.showSnackBar(SnackBar(content: Text('导出失败：$e')));
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(
+                strings('annotationExport.failed', args: {'error': e}),
+              ),
+            ),
+          );
         }
       }
 
@@ -60,7 +69,11 @@ Future<void> showAnnotationExportSheet(
         messenger.showSnackBar(SnackBar(content: Text(done)));
       }
 
-      final markdown = annotationExportMarkdown(annotations, title: title);
+      final markdown = annotationExportMarkdown(
+        annotations,
+        title: title,
+        strings: strings,
+      );
       final json = annotationExportJson(annotations, source: source);
       return SafeArea(
         child: SingleChildScrollView(
@@ -71,40 +84,49 @@ Future<void> showAnnotationExportSheet(
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(
-                  '导出批注 · ${annotations.length} 条',
+                  strings(
+                    'annotationExport.titleCount',
+                    args: {'count': annotations.length},
+                  ),
                   style: theme.textTheme.titleMedium,
                 ),
               ),
               ListTile(
                 leading: const Icon(Icons.copy_outlined),
-                title: const Text('复制为 Markdown'),
-                subtitle: const Text('引用原文与笔记，适合贴进任何笔记软件'),
-                onTap: () => copyText(markdown, '已复制批注 Markdown'),
+                title: Text(strings('annotationExport.copyMarkdown')),
+                subtitle: Text(
+                  strings('annotationExport.copyMarkdownSubtitle'),
+                ),
+                onTap: () => copyText(
+                  markdown,
+                  strings('annotationExport.markdownCopied'),
+                ),
               ),
               ListTile(
                 leading: const Icon(Icons.data_object),
-                title: const Text('复制为 JSON'),
-                subtitle: const Text('保留锚点与颜色，适合备份或迁移'),
-                onTap: () => copyText(json, '已复制批注 JSON'),
+                title: Text(strings('annotationExport.copyJson')),
+                subtitle: Text(strings('annotationExport.copyJsonSubtitle')),
+                onTap: () =>
+                    copyText(json, strings('annotationExport.jsonCopied')),
               ),
               ListTile(
                 leading: const Icon(Icons.description_outlined),
-                title: const Text('分享 Markdown 文件'),
+                title: Text(strings('annotationExport.shareMarkdown')),
                 onTap: () => shareText(
                   content: markdown,
                   extension: '.md',
                   mime: 'text/markdown',
-                  label: 'PullRead 批注',
+                  label: strings('annotationExport.shareMarkdownLabel'),
                 ),
               ),
               ListTile(
                 leading: const Icon(Icons.file_download_outlined),
-                title: const Text('分享 JSON 备份'),
+                title: Text(strings('annotationExport.shareJson')),
                 onTap: () => shareText(
                   content: json,
                   extension: '.json',
                   mime: 'application/json',
-                  label: 'PullRead 批注备份',
+                  label: strings('annotationExport.shareJsonLabel'),
                 ),
               ),
               const SizedBox(height: 8),

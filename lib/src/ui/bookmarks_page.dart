@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import 'open_note.dart';
 
@@ -68,8 +69,9 @@ class _BookmarksPageState extends State<BookmarksPage> {
     );
     if (!file.existsSync()) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('文件已不存在，可点右侧删除这条书签')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.s('bookmarks.fileMissing'))),
+      );
       return;
     }
     final stat = file.statSync();
@@ -97,15 +99,25 @@ class _BookmarksPageState extends State<BookmarksPage> {
       _groups = _groups.where((g) => g.items.isNotEmpty).toList();
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已删除书签'), duration: Duration(seconds: 1)),
+      SnackBar(
+        content: Text(context.s('bookmarks.deleted')),
+        duration: const Duration(seconds: 1),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     return Scaffold(
-      appBar: AppBar(title: Text(_total > 0 ? '书签（$_total）' : '书签')),
+      appBar: AppBar(
+        title: Text(
+          _total > 0
+              ? strings('bookmarks.titleCount', args: {'count': _total})
+              : strings('bookmarks.title'),
+        ),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _groups.isEmpty
@@ -183,7 +195,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
         ],
       ),
       trailing: IconButton(
-        tooltip: '删除书签',
+        tooltip: context.s('reader.deleteBookmark'),
         icon: const Icon(Icons.delete_outline, size: 20),
         onPressed: () => _delete(group, bookmark),
       ),
@@ -203,10 +215,13 @@ class _BookmarksPageState extends State<BookmarksPage> {
             color: theme.colorScheme.outline,
           ),
           const SizedBox(height: 12),
-          Text('还没有书签', style: theme.textTheme.titleMedium),
+          Text(
+            context.s('bookmarks.emptyTitle'),
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 6),
           Text(
-            '在阅读页菜单里点「在此处加书签」，就会出现在这里。',
+            context.s('bookmarks.emptyHint'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

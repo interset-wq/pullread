@@ -250,6 +250,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     final controller = ReaderController(
       note: widget.note,
       repoRoot: widget.repoRoot,
+      strings: context.strings,
     );
     try {
       final markdown = await controller.load(normalizeHtml: false);

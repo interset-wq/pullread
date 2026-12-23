@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/notes/lfs_pointer.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:pullread/src/ui/code_viewer.dart';
@@ -49,7 +50,10 @@ void main() {
   });
 
   test('notice markdown carries size and oid', () {
-    final notice = lfsPointerNoticeMarkdown(parseLfsPointer(pointerText)!);
+    final notice = lfsPointerNoticeMarkdown(
+      parseLfsPointer(pointerText)!,
+      strings: AppStrings.zh,
+    );
     expect(notice, contains('Git LFS 指针文件'));
     expect(notice, contains('12345 字节'));
     expect(notice, contains('sha256:'));
@@ -66,7 +70,11 @@ void main() {
       final notes = NoteScanner().scan(repo.path);
       final note = notes.firstWhere((n) => n.relativePath == 'video.md');
 
-      final controller = ReaderController(note: note, repoRoot: repo.path);
+      final controller = ReaderController(
+        note: note,
+        repoRoot: repo.path,
+        strings: AppStrings.zh,
+      );
       final body = await controller.load(normalizeHtml: false);
       expect(controller.lfsPointer, isNotNull);
       expect(controller.lfsPointer!.size, 12345);
@@ -97,6 +105,9 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: AppStrings.localizationsDelegates,
           home: CodeViewerPage(path: file.path, fileName: 'large.png'),
         ),
       );

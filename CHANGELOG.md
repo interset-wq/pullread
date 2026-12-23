@@ -24,6 +24,14 @@ body.
   pull-progress dialog, repository file browser and search, branch/re-clone
   dialogs, capability hints and guidance dialogs, offline image pre-cache, and
   recent-reading timestamps now follow the active interface language.
+- Localized content pages and shared actions: global search, tags, bookmarks,
+  annotations and export sheets, update inbox, image save/share menus,
+  Mermaid export, annotation editor/detail widgets, bookmark sheets and
+  reader copy-full-text/previous-next controls.
+- Localized the Markdown editor, code viewer and shared code view (find,
+  replace, outline, wrap, selection tools and limit banners), ebook creation
+  and chapter editing pages, reader font-size sheet, LFS pointer notice and
+  annotation export content (Markdown titles, labels and highlight color names).
 
 ### Startup
 

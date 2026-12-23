@@ -5,6 +5,7 @@ import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/github.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../i18n/app_strings.dart';
 import '../notes/code_outline.dart';
 import '../search/text_search.dart';
 import 'code_font.dart';
@@ -306,9 +307,9 @@ class _CodeViewState extends State<CodeView> {
   void _showOutline(BuildContext context) {
     if (_outline.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('没有识别到可跳转的符号'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(context.s('code.noSymbols')),
+          duration: const Duration(seconds: 2),
         ),
       );
       return;
@@ -449,9 +450,16 @@ class _CodeViewState extends State<CodeView> {
       _selFocus = null;
     });
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已复制 ${start + 1}–${end + 1} 行')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.s(
+              'code.copiedLines',
+              args: {'start': start + 1, 'end': end + 1},
+            ),
+          ),
+        ),
+      );
     }
   }
 
@@ -479,13 +487,13 @@ class _CodeViewState extends State<CodeView> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                tooltip: '复制选中行',
+                tooltip: context.s('code.copySelectedLines'),
                 icon: const Icon(Icons.copy_all),
                 color: iconColor,
                 onPressed: () => _copySelection(selStart, selEnd),
               ),
               IconButton(
-                tooltip: '分享选中行',
+                tooltip: context.s('code.shareSelectedLines'),
                 icon: const Icon(Icons.share_outlined),
                 color: iconColor,
                 onPressed: () async {
@@ -494,7 +502,7 @@ class _CodeViewState extends State<CodeView> {
                 },
               ),
               IconButton(
-                tooltip: '取消选区',
+                tooltip: context.s('code.cancelSelection'),
                 icon: const Icon(Icons.close),
                 color: iconColor,
                 onPressed: () => setState(() {
@@ -510,8 +518,9 @@ class _CodeViewState extends State<CodeView> {
   }
 
   Widget _buildFindBar(ThemeData theme) {
+    final strings = context.strings;
     final counter = _matches.isEmpty
-        ? (_findQuery.isEmpty ? '' : '无匹配')
+        ? (_findQuery.isEmpty ? '' : strings('code.noMatches'))
         : '${_findIndex + 1}/${_matches.length}';
     return Container(
       color: theme.colorScheme.surfaceContainerHighest.withAlpha(80),
@@ -522,9 +531,9 @@ class _CodeViewState extends State<CodeView> {
             child: TextField(
               controller: _findController,
               autofocus: true,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                hintText: '在代码中查找',
+                hintText: strings('code.findInCode'),
                 border: InputBorder.none,
               ),
               onChanged: _onFindChanged,
@@ -532,17 +541,17 @@ class _CodeViewState extends State<CodeView> {
           ),
           Text(counter, style: theme.textTheme.bodySmall),
           IconButton(
-            tooltip: '上一处',
+            tooltip: strings('code.previousMatch'),
             icon: const Icon(Icons.keyboard_arrow_up),
             onPressed: _matches.isEmpty ? null : () => _stepMatch(-1),
           ),
           IconButton(
-            tooltip: '下一处',
+            tooltip: strings('code.nextMatch'),
             icon: const Icon(Icons.keyboard_arrow_down),
             onPressed: _matches.isEmpty ? null : () => _stepMatch(1),
           ),
           IconButton(
-            tooltip: '关闭',
+            tooltip: strings('common.close'),
             icon: const Icon(Icons.close),
             onPressed: _closeFind,
           ),
@@ -599,7 +608,7 @@ class _CodeViewState extends State<CodeView> {
           const SizedBox(width: 8),
           chip(
             Text(
-              '${_lines.length} 行',
+              context.s('code.lineCount', args: {'count': _lines.length}),
               style: currentCodeFontStyle().copyWith(
                 fontSize: 12,
                 color: chipFg,

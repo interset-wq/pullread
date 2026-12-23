@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import 'code_viewer.dart';
 import 'image_gallery.dart';
@@ -89,8 +90,16 @@ Future<void> openNoteFile(
     );
   }
   if (_unsupportedExtensions.contains(note.extension.toLowerCase())) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('暂不支持预览 ${note.extension} 文件')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.s(
+            'file.previewUnsupported',
+            args: {'extension': note.extension},
+          ),
+        ),
+      ),
+    );
     return Future.value();
   }
   return Navigator.push<void>(

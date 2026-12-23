@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../../git/repo_meta.dart';
+import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
 import '../../notes/code_outline.dart';
 import '../../notes/ipynb.dart';
@@ -17,10 +18,15 @@ import '../../utils/text_encoding.dart';
 /// 只负责“把文件变成可渲染的正文 + 元数据”，不碰 Scaffold、滚动、查找条等
 /// 视图状态；[ReaderPane] 继续持有这些 UI 状态，分屏/电子书共用同一份解析。
 class ReaderController {
-  ReaderController({required this.note, required this.repoRoot});
+  ReaderController({
+    required this.note,
+    required this.repoRoot,
+    this.strings = AppStrings.en,
+  });
 
   final NoteFile note;
   final String repoRoot;
+  final AppStrings strings;
 
   String? title;
   List<String> tags = const [];
@@ -69,8 +75,14 @@ class ReaderController {
     } on FileSystemException catch (error) {
       // 带上路径与 OS 原因：长路径、权限、文件消失等在报错里能直接分辨
       throw FileSystemException(
-        '读取文件失败：${error.message}（${error.osError?.message ?? error.message}）\n'
-        '${note.absolutePath}',
+        strings(
+          'reader.readFailedMessage',
+          args: {
+            'message': error.message,
+            'reason': error.osError?.message ?? error.message,
+            'path': note.absolutePath,
+          },
+        ),
         note.absolutePath,
         error.osError,
       );
@@ -96,7 +108,7 @@ class ReaderController {
       frontMatter = null;
       title = null;
       tags = const [];
-      body = lfsPointerNoticeMarkdown(pointer);
+      body = lfsPointerNoticeMarkdown(pointer, strings: strings);
     } else if (rawIsNotebook) {
       frontMatter = null;
       title = null;
