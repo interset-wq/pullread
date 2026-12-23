@@ -325,13 +325,19 @@ class _HomePageState extends State<HomePage> {
     if (!(AppPrefs.instance?.silentPull ?? false)) return;
     // 等首轮仓库列表就绪再更新，避免与克隆/手动更新并发
     await _loadRepos();
+    if (!mounted) return;
     final repos = _repos;
     if (repos == null || repos.isEmpty) return;
+    final strings = context.strings;
     final sync = GitSyncService();
     for (final repo in repos) {
       try {
         final credential = await credentialForRepo(repo.path);
-        final outcome = await sync.pull(repoDir: repo, credential: credential);
+        final outcome = await sync.pull(
+          repoDir: repo,
+          credential: credential,
+          strings: strings,
+        );
         RepoMeta.touchSynced(repo.path);
         if (outcome.result != PullResult.upToDate) {
           RepoMeta.setRecentChanges(repo.path, outcome.changes);
@@ -696,6 +702,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _confirmDelete(Directory repo) async {
+    final pageStrings = context.strings;
     final name = repo.path.split(Platform.pathSeparator).last;
     final ok = await showDialog<bool>(
       context: context,
@@ -720,7 +727,11 @@ class _HomePageState extends State<HomePage> {
     if (ok != true) return;
     try {
       final root = await _reposRoot;
-      await _sync.deleteRepo(repo.path, reposRoot: root.path);
+      await _sync.deleteRepo(
+        repo.path,
+        reposRoot: root.path,
+        strings: pageStrings,
+      );
       RepoMeta.remove(repo.path);
       NoteIndexCache.remove(repo.path);
       BookIndex.remove(repo.path);
@@ -761,6 +772,7 @@ class _HomePageState extends State<HomePage> {
               final outcome = await sync.pull(
                 repoDir: repo,
                 credential: credential,
+                strings: strings,
                 onProgress: (p) => onProgress(
                   strings('home.pullingRepo', args: {'label': label}),
                   p,

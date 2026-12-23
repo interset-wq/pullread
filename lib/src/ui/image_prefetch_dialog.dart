@@ -95,7 +95,7 @@ class _ImagePrefetchDialogState extends State<ImagePrefetchDialog> {
     } on Object catch (e, st) {
       AppLog.instance.warn(
         'image-prefetch',
-        '扫描远程图片失败: ${widget.repoRoot}',
+        'Scanning remote images failed: ${widget.repoRoot}',
         details: '$e\n$st',
       );
       if (_disposed || !mounted) return;

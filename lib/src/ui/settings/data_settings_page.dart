@@ -216,14 +216,17 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
 
   Future<void> _exportBackup() async {
     if (_busy) return;
-    final strings = context.s;
+    final strings = context.strings;
     if (_docsRoot.isEmpty) {
       _snack(strings('settings.data.docsDirMissing'));
       return;
     }
     setState(() => _busy = true);
     try {
-      final result = await MetaBackup.exportToFile(docsRoot: _docsRoot);
+      final result = await MetaBackup.exportToFile(
+        docsRoot: _docsRoot,
+        strings: strings,
+      );
       if (!mounted) return;
       _snack(
         strings(
@@ -272,7 +275,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
 
   Future<void> _importBackup() async {
     if (_busy) return;
-    final strings = context.s;
+    final strings = context.strings;
     if (_docsRoot.isEmpty) {
       _snack(strings('settings.data.docsDirMissing'));
       return;
@@ -334,6 +337,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         docsRoot: _docsRoot,
         bytes: bytes,
         prefs: _prefs,
+        strings: strings,
       );
       await _loadCounts();
       if (!mounted) return;

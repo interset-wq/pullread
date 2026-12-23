@@ -118,7 +118,7 @@ class _SettingsPageState extends State<SettingsPage> {
         title: context.s('settings.repo.title'),
         subtitle: context.s('settings.repo.subtitle'),
         tone: SettingsTone.pine,
-        value: prefs.platform.displayName,
+        value: prefs.platform.label(context.strings),
         page: RepoSettingsPage(prefs: prefs),
       ),
       _SettingsCategory(

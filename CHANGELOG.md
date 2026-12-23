@@ -32,6 +32,15 @@ body.
   replace, outline, wrap, selection tools and limit banners), ebook creation
   and chapter editing pages, reader font-size sheet, LFS pointer notice and
   annotation export content (Markdown titles, labels and highlight color names).
+- Localized sync, clone, branch, pull and delete errors, local-folder note
+  create/rename errors, backup export/import validation errors, Jupyter notebook
+  parser/output placeholders, GFM alert labels, book outline/site fallback
+  titles, the self-hosted platform label and annotation export content; callers
+  now pass the active `AppStrings` through background isolates.
+- Added an audit test that fails on new hardcoded Chinese display literals in
+  `lib/src` and the bundled WebView reader JavaScript (with documented
+  exclusions for localization tables, the bilingual settings search catalog,
+  the legacy native reader pane and the internal clone-cancel sentinel).
 
 ### Startup
 

@@ -142,7 +142,7 @@ void main() {
         relativePath: 'sub/新笔记.md',
       );
       expect(dup.ok, isFalse);
-      expect(dup.error, '同名笔记已存在');
+      expect(dup.error, contains('same name'));
     });
 
     test('没有授权时新建保留镜像并记入待写回', () async {
@@ -233,7 +233,7 @@ void main() {
         toRelativePath: 'sub/a.md',
       );
       expect(cross.ok, isFalse);
-      expect(cross.error, '重命名只能在同一个目录内进行');
+      expect(cross.error, contains('within the same folder'));
 
       final conflict = await LocalFolderService.renameNote(
         folder: folder,

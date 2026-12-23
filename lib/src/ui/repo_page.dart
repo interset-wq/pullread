@@ -313,6 +313,7 @@ class _RepoPageState extends State<RepoPage> {
         useDefaults: _scanner.useDefaults,
         customRules: _scanner.customRules,
         offset: offset,
+        strings: context.strings,
       );
       if (!mounted || seq != _contentSeq) return;
       setState(() {
@@ -355,6 +356,7 @@ class _RepoPageState extends State<RepoPage> {
           return GitSyncService().checkRemote(
             repoDir: widget.repoDir,
             credential: credential,
+            strings: strings,
           );
         },
       );
@@ -1225,6 +1227,7 @@ class _RepoPageState extends State<RepoPage> {
       ),
     );
     if (!mounted || raw == null) return;
+    final strings = context.strings;
     final name = LocalFolderService.normalizeNoteFileName(raw);
     if (name == null) return;
     final rel = widget.subPath.isEmpty ? name : '${widget.subPath}/$name';
@@ -1241,6 +1244,7 @@ class _RepoPageState extends State<RepoPage> {
       mirrorRoot: widget.repoDir.path,
       relativePath: mirroredRel,
       bytes: bytes,
+      strings: strings,
     );
     if (!mounted) return;
     if (!result.mirrorOk) {
@@ -1287,6 +1291,7 @@ class _RepoPageState extends State<RepoPage> {
       ),
     );
     if (!mounted || raw == null) return;
+    final strings = context.strings;
     final name = LocalFolderService.normalizeNoteFileName(raw);
     if (name == null || name == currentName) return;
     final slash = note.relativePath.lastIndexOf('/');
@@ -1298,6 +1303,7 @@ class _RepoPageState extends State<RepoPage> {
       mirrorRoot: widget.repoDir.path,
       fromRelativePath: note.relativePath,
       toRelativePath: to,
+      strings: strings,
     );
     if (!mounted) return;
     if (!result.ok) {

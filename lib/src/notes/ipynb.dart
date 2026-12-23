@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../i18n/app_strings.dart';
 import 'ipynb_images.dart';
 
 /// Jupyter Notebook（.ipynb）→ Markdown 的轻量转换。
@@ -19,15 +20,21 @@ class IpynbConverter {
   ///
   /// [includeImages] 为 false 时跳过内嵌图片（正文检索只需文字）：
   /// 不解 base64、不占内存，也不会把图片引用当成可搜索文本。
-  static String toMarkdown(String source, {bool includeImages = true}) {
+  static String toMarkdown(
+    String source, {
+    bool includeImages = true,
+    AppStrings strings = AppStrings.en,
+  }) {
     final Object? json;
     try {
       json = jsonDecode(source);
     } on FormatException catch (e) {
-      throw FormatException('无法解析 .ipynb JSON: ${e.message}');
+      throw FormatException(
+        strings('ipynb.parseFailed', args: {'message': e.message}),
+      );
     }
     if (json is! Map<String, dynamic> || json['cells'] is! List) {
-      throw const FormatException('.ipynb 结构无效：缺少 cells');
+      throw FormatException(strings('ipynb.invalidStructure'));
     }
     final cells = json['cells'] as List;
     final out = <String>[];
@@ -44,6 +51,7 @@ class IpynbConverter {
           final outputMd = _outputsToMarkdown(
             cell['outputs'],
             includeImages: includeImages,
+            strings: strings,
           );
           if (outputMd.isNotEmpty) out.add(outputMd);
         case 'raw':
@@ -87,6 +95,7 @@ class IpynbConverter {
   static String _outputsToMarkdown(
     Object? outputs, {
     required bool includeImages,
+    required AppStrings strings,
   }) {
     if (outputs is! List) return '';
     final blocks = <String>[];
@@ -100,7 +109,11 @@ class IpynbConverter {
         case 'execute_result' || 'display_data':
           final data = output['data'];
           if (data is Map<String, dynamic>) {
-            final block = _dataToMarkdown(data, includeImages: includeImages);
+            final block = _dataToMarkdown(
+              data,
+              includeImages: includeImages,
+              strings: strings,
+            );
             if (block != null) blocks.add(block);
           }
         case 'error':
@@ -109,7 +122,9 @@ class IpynbConverter {
           blocks.add('> [!WARNING]\n> **$ename**: $evalue');
         default:
           if (type != null && type.isNotEmpty) {
-            blocks.add('*[暂不支持的输出类型：$type]*');
+            blocks.add(
+              strings('ipynb.unsupportedOutputType', args: {'type': type}),
+            );
           }
       }
     }
@@ -119,10 +134,11 @@ class IpynbConverter {
   static String? _dataToMarkdown(
     Map<String, dynamic> data, {
     required bool includeImages,
+    required AppStrings strings,
   }) {
     if (data.isEmpty) return null;
     if (includeImages) {
-      final image = _imageMarkdown(data);
+      final image = _imageMarkdown(data, strings);
       if (image != null) return image;
     }
     final table = _htmlTableMarkdown(data['text/html']);
@@ -145,9 +161,12 @@ class IpynbConverter {
     }
     if (unsupported.isEmpty) return null;
     if (unsupported.length == 1 && unsupported.first == 'text/html') {
-      return '*[HTML 输出，暂不支持显示]*';
+      return strings('ipynb.htmlUnsupported');
     }
-    return '*[暂不支持的输出：${unsupported.join('、')}]*';
+    return strings(
+      'ipynb.unsupportedOutput',
+      args: {'types': unsupported.join(strings('ipynb.listSeparator'))},
+    );
   }
 
   static bool _isImageMime(String mime) =>
@@ -168,7 +187,7 @@ class IpynbConverter {
 
   /// 内嵌图片：优先位图（base64），svg 输出是文本。
   /// 返回 Markdown 图片语法；没有图片返回 null。
-  static String? _imageMarkdown(Map<String, dynamic> data) {
+  static String? _imageMarkdown(Map<String, dynamic> data, AppStrings strings) {
     for (final (mime, ext) in _imageTypes) {
       final raw = data[mime];
       if (raw == null) continue;
@@ -181,7 +200,7 @@ class IpynbConverter {
       }
       if (bytes == null || bytes.isEmpty) continue;
       final url = IpynbImageStore.put(bytes, ext: ext);
-      return '![notebook 输出图]($url)';
+      return '![${strings('ipynb.imageAlt')}]($url)';
     }
     return null;
   }

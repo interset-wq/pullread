@@ -29,7 +29,7 @@ void main() {
       expect(site.pages, hasLength(3));
       final home = site.pages.first;
       expect(home.path, 'docs/README.md');
-      expect(home.title, '首页');
+      expect(home.title, 'Home');
       expect(home.route, '');
       expect(home.isHome, isTrue);
       expect(site.pages[1].route, 'start');

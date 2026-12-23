@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/git/git_credentials.dart';
 import 'package:pullread/src/git/repo_auth.dart';
 import 'package:pullread/src/git/repo_meta.dart';
@@ -216,6 +217,7 @@ void main() {
     final auth = GitSyncService.friendlyErrorMessage(
       'authentication required',
       usedCredential: true,
+      strings: AppStrings.zh,
     );
     expect(auth, contains('Token'));
     expect(auth, contains('无法访问仓库'));
@@ -223,6 +225,7 @@ void main() {
     final notFound = GitSyncService.friendlyErrorMessage(
       'repository not found',
       usedCredential: true,
+      strings: AppStrings.zh,
     );
     expect(notFound, contains('无权访问'));
 

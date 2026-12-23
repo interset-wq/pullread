@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../books/book_site.dart';
+import '../../i18n/app_strings.dart';
 import '../../notes/ipynb.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
@@ -514,7 +515,11 @@ class LocalReaderServer {
           ? const FrontMatter(body: '')
           : FrontMatter.parse(raw);
       var body = isNotebook
-          ? IpynbConverter.toMarkdown(raw, includeImages: false)
+          ? IpynbConverter.toMarkdown(
+              raw,
+              includeImages: false,
+              strings: AppStrings.forLanguageCode(_lang),
+            )
           : frontMatter.body;
       if (page.path.toLowerCase().endsWith('.mdx')) {
         body = stripMdxModuleSyntax(body);

@@ -13,8 +13,8 @@ import 'package:mermaid_flutter/mermaid_flutter.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../utils/uri_text.dart';
-
 import '../../git/repo_meta.dart';
 import '../../local/local_folder_service.dart';
 import '../../notes/code_outline.dart';
@@ -1822,7 +1822,7 @@ class ReaderPaneState extends State<ReaderPane> {
               Icon(_alertIcon(type), size: 16, color: color),
               const SizedBox(width: 6),
               Text(
-                type.title,
+                context.s(type.labelKey),
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: color,
                   fontWeight: FontWeight.bold,

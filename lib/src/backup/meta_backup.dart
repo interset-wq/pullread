@@ -7,6 +7,7 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/app_strings.dart';
 import '../theme/app_prefs.dart';
 
 /// `.meta` 备份/恢复失败（面向用户的中文提示）。
@@ -138,9 +139,11 @@ class MetaBackup {
   static Future<BackupExportResult> exportToFile({
     required String docsRoot,
     DateTime? now,
+    AppStrings strings = AppStrings.en,
   }) async {
     final settings = await readBackupSettings();
     final ms = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
+    final languageCode = strings.locale.languageCode;
     try {
       return await Isolate.run(
         () => _exportToFileSync(
@@ -150,12 +153,15 @@ class MetaBackup {
           _exportSubdir,
           'pullread-backup',
           exportKeep,
+          AppStrings.forLanguageCode(languageCode),
         ),
       );
     } on BackupException {
       rethrow;
     } on Object catch (e) {
-      throw BackupException('导出备份失败：$e');
+      throw BackupException(
+        strings('backup.error.exportFailed', args: {'error': e}),
+      );
     }
   }
 
@@ -166,23 +172,31 @@ class MetaBackup {
     required Uint8List bytes,
     required AppPrefs prefs,
     DateTime? now,
+    AppStrings strings = AppStrings.en,
   }) async {
-    if (bytes.isEmpty) throw const BackupException('备份文件为空');
+    if (bytes.isEmpty) {
+      throw BackupException(strings('backup.error.empty'));
+    }
     if (bytes.length > maxArchiveBytes) {
-      throw const BackupException('备份文件过大（超过 64MB），已拒绝导入');
+      throw BackupException(strings('backup.error.tooLarge'));
     }
     final ms = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
     final currentSettings = await readBackupSettings();
+    final languageCode = strings.locale.languageCode;
     final Map<String, Object?> outcome;
     try {
       outcome = await Isolate.run(
-        () => _importSync(docsRoot, bytes, currentSettings, ms),
+        () => _importSync(docsRoot, bytes, currentSettings, ms, languageCode),
       );
     } on Object catch (e) {
-      throw BackupException('导入失败：$e');
+      throw BackupException(
+        strings('backup.error.importFailed', args: {'error': e}),
+      );
     }
     if (outcome['ok'] != true) {
-      throw BackupException((outcome['error'] as String?) ?? '导入失败：备份文件不可用');
+      throw BackupException(
+        (outcome['error'] as String?) ?? strings('backup.error.unusable'),
+      );
     }
     final importedSettings =
         (outcome['settings'] as Map?)?.cast<String, Object?>() ??
@@ -192,7 +206,9 @@ class MetaBackup {
       applied = await _applyBackupSettings(importedSettings);
       await prefs.reloadFromPreferences();
     } on Object catch (e) {
-      throw BackupException('应用设置失败：$e');
+      throw BackupException(
+        strings('backup.error.applySettingsFailed', args: {'error': e}),
+      );
     }
     final createdRaw = outcome['createdAt'] as String?;
     return BackupImportResult(
@@ -261,9 +277,10 @@ BackupExportResult _exportToFileSync(
   int ms,
   String subdir,
   String prefix,
-  int keep,
-) {
-  final built = _buildBackupArchive(docsRoot, settings, ms);
+  int keep, [
+  AppStrings strings = AppStrings.en,
+]) {
+  final built = _buildBackupArchive(docsRoot, settings, ms, strings);
   final archiveBytes = built.bytes;
   final dir = Directory(p.joinAll([docsRoot, ...subdir.split('/')]))
     ..createSync(recursive: true);
@@ -291,6 +308,7 @@ BackupExportResult _exportToFileSync(
   String docsRoot,
   Map<String, Object?> settings,
   int ms,
+  AppStrings strings,
 ) {
   final archive = Archive();
   final files = <String>[];
@@ -306,7 +324,9 @@ BackupExportResult _exportToFileSync(
     try {
       entities = metaDir.listSync(recursive: true, followLinks: false);
     } on Object catch (e) {
-      throw BackupException('读取元数据目录失败：$e');
+      throw BackupException(
+        strings('backup.error.readMetaFailed', args: {'error': e}),
+      );
     }
     final filesInRoot = <File>[];
     for (final entity in entities) {
@@ -323,7 +343,7 @@ BackupExportResult _exportToFileSync(
       final bytes = file.readAsBytesSync();
       total += bytes.length;
       if (total > MetaBackup.maxArchiveBytes) {
-        throw const BackupException('元数据内容过大（超过 64MB），无法生成备份');
+        throw BackupException(strings('backup.error.metaTooLarge'));
       }
       final name = '${entry.$2}/$rel';
       files.add(name);
@@ -361,13 +381,15 @@ Map<String, Object?> _importSync(
   String docsRoot,
   Uint8List bytes,
   Map<String, Object?> currentSettings,
-  int ms,
-) {
+  int ms, [
+  String? languageCode,
+]) {
+  final strings = AppStrings.forLanguageCode(languageCode);
   try {
-    final parsed = _parseBackup(bytes);
-    final safety = _buildBackupArchive(docsRoot, currentSettings, ms);
+    final parsed = _parseBackup(bytes, strings);
+    final safety = _buildBackupArchive(docsRoot, currentSettings, ms, strings);
     final safetyPath = _writeSafetySnapshot(docsRoot, safety.bytes, ms);
-    _applyMetaEntries(docsRoot, parsed.metaEntries);
+    _applyMetaEntries(docsRoot, parsed.metaEntries, strings);
     return {
       'ok': true,
       'metaFiles': parsed.metaEntries.length,
@@ -378,7 +400,10 @@ Map<String, Object?> _importSync(
   } on BackupException catch (e) {
     return {'ok': false, 'error': e.message};
   } on Object catch (e) {
-    return {'ok': false, 'error': '导入失败：$e'};
+    return {
+      'ok': false,
+      'error': strings('backup.error.importFailed', args: {'error': e}),
+    };
   }
 }
 
@@ -394,18 +419,18 @@ class _ParsedBackup {
   final DateTime? createdAt;
 }
 
-_ParsedBackup _parseBackup(Uint8List bytes) {
+_ParsedBackup _parseBackup(Uint8List bytes, AppStrings strings) {
   Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(bytes, verify: true);
   } on Object {
-    throw const BackupException('备份文件不是有效的 ZIP，或已损坏');
+    throw BackupException(strings('backup.error.invalidZip'));
   }
   if (archive.isEmpty) {
-    throw const BackupException('备份文件不是有效的 ZIP，或已损坏');
+    throw BackupException(strings('backup.error.invalidZip'));
   }
   if (archive.length > MetaBackup.maxEntries) {
-    throw const BackupException('备份文件条目过多，已拒绝导入');
+    throw BackupException(strings('backup.error.tooManyEntries'));
   }
   final seen = <String>{};
   final entries = <({String scope, String rel, Uint8List bytes})>[];
@@ -415,27 +440,27 @@ _ParsedBackup _parseBackup(Uint8List bytes) {
 
   for (final file in archive) {
     if (file.isSymbolicLink) {
-      throw const BackupException('备份文件包含符号链接，已拒绝导入');
+      throw BackupException(strings('backup.error.symlinkEntry'));
     }
     final rawName = file.name;
     final normalized = _normalizeArchiveName(rawName);
     if (normalized == null) {
-      throw const BackupException('备份文件包含非法路径，已拒绝导入');
+      throw BackupException(strings('backup.error.invalidPath'));
     }
     if (!seen.add(normalized)) {
-      throw const BackupException('备份文件包含重复条目，已拒绝导入');
+      throw BackupException(strings('backup.error.duplicateEntry'));
     }
     if (file.isDirectory || rawName.endsWith('/')) continue;
     if (!file.isFile) {
-      throw const BackupException('备份文件包含不支持的文件类型，已拒绝导入');
+      throw BackupException(strings('backup.error.unsupportedType'));
     }
     final size = file.size;
     if (size < 0 || size > MetaBackup.maxArchiveBytes) {
-      throw const BackupException('备份内单个文件过大，已拒绝导入');
+      throw BackupException(strings('backup.error.entryTooLarge'));
     }
     declaredTotal += size;
     if (declaredTotal > MetaBackup.maxArchiveBytes) {
-      throw const BackupException('备份解压后内容过大（超过 64MB），已拒绝导入');
+      throw BackupException(strings('backup.error.unpackedTooLarge'));
     }
 
     String scope = '';
@@ -455,16 +480,16 @@ _ParsedBackup _parseBackup(Uint8List bytes) {
       continue;
     }
     if (scope.isNotEmpty && !_isSafeRelative(rel)) {
-      throw const BackupException('备份文件包含非法元数据路径，已拒绝导入');
+      throw BackupException(strings('backup.error.invalidMetaPath'));
     }
     final Uint8List data;
     try {
       data = Uint8List.fromList(file.readBytes() ?? const []);
     } on Object {
-      throw const BackupException('备份文件解压失败，已拒绝导入');
+      throw BackupException(strings('backup.error.extractFailed'));
     }
     if (data.length > MetaBackup.maxArchiveBytes) {
-      throw const BackupException('备份解压后内容过大（超过 64MB），已拒绝导入');
+      throw BackupException(strings('backup.error.unpackedTooLarge'));
     }
     if (normalized == 'manifest.json') {
       manifestBytes = data;
@@ -476,31 +501,31 @@ _ParsedBackup _parseBackup(Uint8List bytes) {
   }
 
   if (manifestBytes == null || settingsBytes == null) {
-    throw const BackupException('备份文件缺少 manifest.json 或 settings.json');
+    throw BackupException(strings('backup.error.missingManifest'));
   }
-  final manifestRaw = _decodeJson(manifestBytes, 'manifest.json');
+  final manifestRaw = _decodeJson(manifestBytes, 'manifest.json', strings);
   if (manifestRaw is! Map || manifestRaw['format'] != MetaBackup.format) {
-    throw const BackupException('不是 PullRead 备份文件');
+    throw BackupException(strings('backup.error.notBackup'));
   }
   final version = manifestRaw['version'];
   if (version is! int || version < 1) {
-    throw const BackupException('备份文件版本无效');
+    throw BackupException(strings('backup.error.invalidVersion'));
   }
   if (version > MetaBackup.version) {
-    throw const BackupException('备份文件来自更新版本的应用，请先升级 PullRead');
+    throw BackupException(strings('backup.error.newerVersion'));
   }
   final expectedFiles = manifestRaw['metaFiles'];
   if (expectedFiles is int && expectedFiles != entries.length) {
-    throw const BackupException('备份文件元数据数量不一致，可能不完整或被修改');
+    throw BackupException(strings('backup.error.countMismatch'));
   }
   final createdAtRaw = manifestRaw['createdAt'];
   final createdAt = createdAtRaw is String
       ? DateTime.tryParse(createdAtRaw)
       : null;
 
-  final settingsRaw = _decodeJson(settingsBytes, 'settings.json');
+  final settingsRaw = _decodeJson(settingsBytes, 'settings.json', strings);
   if (settingsRaw is! Map) {
-    throw const BackupException('备份设置文件格式无效');
+    throw BackupException(strings('backup.error.invalidSettings'));
   }
   final settings = <String, Object?>{};
   for (final entry in settingsRaw.entries) {
@@ -518,17 +543,20 @@ _ParsedBackup _parseBackup(Uint8List bytes) {
   );
 }
 
-Object? _decodeJson(Uint8List bytes, String name) {
+Object? _decodeJson(Uint8List bytes, String name, AppStrings strings) {
   try {
     return jsonDecode(utf8.decode(bytes));
   } on Object {
-    throw BackupException('$name 不是有效的 JSON');
+    throw BackupException(
+      strings('backup.error.invalidJson', args: {'name': name}),
+    );
   }
 }
 
 void _applyMetaEntries(
   String docsRoot,
   List<({String scope, String rel, Uint8List bytes})> entries,
+  AppStrings strings,
 ) {
   // 先对所有目标路径做完整预检：任何符号链接或文件/目录冲突都在写入
   // 第一个文件前中止，避免备份恢复到一半破坏现有元数据。
@@ -537,7 +565,11 @@ void _applyMetaEntries(
   for (final entry in entries) {
     final rootParts = <String>[docsRoot, entry.scope, '.meta'];
     for (var i = 1; i < rootParts.length; i++) {
-      _checkTargetComponent(p.joinAll(rootParts.sublist(0, i + 1)), entry.rel);
+      _checkTargetComponent(
+        p.joinAll(rootParts.sublist(0, i + 1)),
+        entry.rel,
+        strings,
+      );
     }
     final parts = entry.rel.split('/');
     var current = rootParts;
@@ -546,31 +578,43 @@ void _applyMetaEntries(
       final path = p.joinAll(current);
       final isLast = i == parts.length - 1;
       if (isLast) {
-        _checkTargetComponent(path, entry.rel);
+        _checkTargetComponent(path, entry.rel, strings);
         final type = FileSystemEntity.typeSync(path, followLinks: false);
         if (type == FileSystemEntityType.directory ||
             type == FileSystemEntityType.link) {
-          throw BackupException('目标元数据路径冲突：${entry.rel}');
+          throw BackupException(
+            strings('backup.error.targetConflict', args: {'path': entry.rel}),
+          );
         }
         if (!targets.add(path.toLowerCase())) {
-          throw BackupException('备份包含重复目标路径：${entry.rel}');
+          throw BackupException(
+            strings('backup.error.duplicateTarget', args: {'path': entry.rel}),
+          );
         }
         if (dirPrefixes.contains(path.toLowerCase())) {
-          throw BackupException('目标元数据路径冲突：${entry.rel}');
+          throw BackupException(
+            strings('backup.error.targetConflict', args: {'path': entry.rel}),
+          );
         }
       } else {
         final type = FileSystemEntity.typeSync(path, followLinks: false);
         if (type != FileSystemEntityType.notFound &&
             type != FileSystemEntityType.directory) {
           if (type == FileSystemEntityType.link) {
-            throw BackupException('目标元数据路径包含符号链接，已中止导入：${entry.rel}');
+            throw BackupException(
+              strings('backup.error.targetSymlink', args: {'path': entry.rel}),
+            );
           }
-          throw BackupException('目标元数据路径冲突：${entry.rel}');
+          throw BackupException(
+            strings('backup.error.targetConflict', args: {'path': entry.rel}),
+          );
         }
         final key = path.toLowerCase();
         dirPrefixes.add(key);
         if (targets.contains(key)) {
-          throw BackupException('目标元数据路径冲突：${entry.rel}');
+          throw BackupException(
+            strings('backup.error.targetConflict', args: {'path': entry.rel}),
+          );
         }
       }
     }
@@ -583,15 +627,19 @@ void _applyMetaEntries(
     final parent = Directory(p.dirname(targetPath))
       ..createSync(recursive: true);
     if (FileSystemEntity.isLinkSync(parent.path)) {
-      throw BackupException('目标元数据目录是符号链接：${entry.rel}');
+      throw BackupException(
+        strings('backup.error.targetDirSymlink', args: {'path': entry.rel}),
+      );
     }
     _writeAtomic(File(targetPath), entry.bytes);
   }
 }
 
-void _checkTargetComponent(String path, String rel) {
+void _checkTargetComponent(String path, String rel, AppStrings strings) {
   if (FileSystemEntity.isLinkSync(path)) {
-    throw BackupException('目标元数据路径包含符号链接，已中止导入：$rel');
+    throw BackupException(
+      strings('backup.error.targetSymlink', args: {'path': rel}),
+    );
   }
 }
 

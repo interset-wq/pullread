@@ -11,6 +11,7 @@ import '../books/book_index.dart';
 import '../notes/note_index.dart';
 import '../notes/note_scanner.dart';
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 import 'ios_folder_access.dart';
 import 'mirror_state.dart';
 
@@ -621,33 +622,38 @@ class LocalFolderService {
     required String mirrorRoot,
     required String relativePath,
     List<int> bytes = const [],
+    AppStrings strings = AppStrings.en,
   }) async {
     final rel = normalizeRelativeNotePath(relativePath);
     if (rel == null) {
-      return const LocalNoteResult(error: '文件名无效');
+      return LocalNoteResult(error: strings('localNote.error.filenameInvalid'));
     }
     final mirror = Directory(mirrorRoot);
     final target = File(_abs(mirror, rel));
     if (FileSystemEntity.typeSync(target.path, followLinks: false) !=
         FileSystemEntityType.notFound) {
-      return const LocalNoteResult(error: '同名笔记已存在');
+      return LocalNoteResult(error: strings('localNote.error.alreadyExists'));
     }
     if (folder != null && await _sourceExists(folder, rel)) {
-      return const LocalNoteResult(error: '原文件夹里已有同名笔记');
+      return LocalNoteResult(
+        error: strings('localNote.error.sourceAlreadyExists'),
+      );
     }
     try {
       await target.create(recursive: true);
       await target.writeAsBytes(bytes, flush: true);
     } on Object catch (e) {
-      return LocalNoteResult(error: '新建笔记失败：$e');
+      return LocalNoteResult(
+        error: strings('localNote.error.createFailed', args: {'error': e}),
+      );
     }
     var sourceOk = false;
     String? error;
     if (folder == null) {
-      error = '找不到本地文件夹授权，已保存到本地镜像';
+      error = strings('localNote.error.noFolderSavedToMirror');
     } else {
       sourceOk = await _createInSource(folder, rel, bytes);
-      if (!sourceOk) error = '写入原文件夹失败';
+      if (!sourceOk) error = strings('localNote.error.writeSourceFailed');
     }
     if (sourceOk) {
       clearPending(mirrorRoot, rel);
@@ -670,33 +676,38 @@ class LocalFolderService {
     required String mirrorRoot,
     required String fromRelativePath,
     required String toRelativePath,
+    AppStrings strings = AppStrings.en,
   }) async {
     final from = normalizeRelativeNotePath(fromRelativePath);
     final to = normalizeRelativeNotePath(toRelativePath);
     if (from == null || to == null) {
-      return const LocalNoteResult(error: '文件名无效');
+      return LocalNoteResult(error: strings('localNote.error.filenameInvalid'));
     }
     if (from == to) {
       return const LocalNoteResult(mirrorOk: true, sourceOk: true);
     }
     if (_parentOf(from) != _parentOf(to)) {
-      return const LocalNoteResult(error: '重命名只能在同一个目录内进行');
+      return LocalNoteResult(
+        error: strings('localNote.error.renameSameDirOnly'),
+      );
     }
     if (folder == null) {
-      return const LocalNoteResult(error: '找不到本地文件夹授权，请重新添加');
+      return LocalNoteResult(error: strings('localNote.error.noFolderReadd'));
     }
     final mirror = Directory(mirrorRoot);
     final oldFile = File(_abs(mirror, from));
     final newFile = File(_abs(mirror, to));
     if (!oldFile.existsSync()) {
-      return const LocalNoteResult(error: '原笔记不存在');
+      return LocalNoteResult(error: strings('localNote.error.sourceMissing'));
     }
     if (FileSystemEntity.typeSync(newFile.path, followLinks: false) !=
         FileSystemEntityType.notFound) {
-      return const LocalNoteResult(error: '同名笔记已存在');
+      return LocalNoteResult(error: strings('localNote.error.alreadyExists'));
     }
     if (await _sourceExists(folder, to)) {
-      return const LocalNoteResult(error: '原文件夹里已有同名笔记');
+      return LocalNoteResult(
+        error: strings('localNote.error.sourceAlreadyExists'),
+      );
     }
     final manifest = _readManifest(mirror);
     final pending = _readPending(mirror);
@@ -705,7 +716,12 @@ class LocalFolderService {
     try {
       oldFile.renameSync(newFile.path);
     } on Object catch (e) {
-      return LocalNoteResult(error: '重命名镜像失败：$e');
+      return LocalNoteResult(
+        error: strings(
+          'localNote.error.mirrorRenameFailed',
+          args: {'error': e},
+        ),
+      );
     }
     final sourceFromExists = await _sourceExists(folder, from);
     var pendingResolved = false;
@@ -742,7 +758,9 @@ class LocalFolderService {
       } on Object {
         // 回滚失败也尽量返回错误；下次同步会按清单处理
       }
-      return const LocalNoteResult(error: '重命名原文件夹失败（可能没有权限或目标已存在）');
+      return LocalNoteResult(
+        error: strings('localNote.error.sourceRenameFailed'),
+      );
     }
     if (stamp != null) {
       manifest.remove(from);

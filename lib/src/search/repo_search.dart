@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import '../annotations/annotation_store.dart';
+import '../i18n/app_strings.dart';
 import '../notes/ipynb.dart';
 import '../notes/markdown_source.dart';
 import '../notes/note_scanner.dart';
@@ -57,6 +58,7 @@ class RepoSearchService {
     bool useDefaults = true,
     List<String> customRules = const [],
     bool titleOnly = false,
+    AppStrings strings = AppStrings.en,
   }) async {
     final page = await searchPage(
       repoRoot: repoRoot,
@@ -65,6 +67,7 @@ class RepoSearchService {
       useDefaults: useDefaults,
       customRules: customRules,
       titleOnly: titleOnly,
+      strings: strings,
     );
     return page.results;
   }
@@ -79,7 +82,9 @@ class RepoSearchService {
     bool titleOnly = false,
     int offset = 0,
     int limit = maxHitFiles,
+    AppStrings strings = AppStrings.en,
   }) {
+    final languageCode = strings.locale.languageCode;
     final q = query.trim();
     final start = offset < 0 ? 0 : offset;
     if (q.isEmpty) {
@@ -97,6 +102,7 @@ class RepoSearchService {
         titleOnly: titleOnly,
         offset: start,
         limit: limit,
+        strings: AppStrings.forLanguageCode(languageCode),
       ),
     );
   }
@@ -111,6 +117,7 @@ class RepoSearchService {
     bool titleOnly = false,
     int offset = 0,
     int limit = maxHitFiles,
+    AppStrings strings = AppStrings.en,
   }) {
     return searchPageSync(
       repoRoot: repoRoot,
@@ -121,6 +128,7 @@ class RepoSearchService {
       titleOnly: titleOnly,
       offset: offset,
       limit: limit,
+      strings: strings,
     ).results;
   }
 
@@ -135,6 +143,7 @@ class RepoSearchService {
     bool titleOnly = false,
     int offset = 0,
     int limit = maxHitFiles,
+    AppStrings strings = AppStrings.en,
   }) {
     final q = query.trim();
     final start = offset < 0 ? 0 : offset;
@@ -175,7 +184,11 @@ class RepoSearchService {
           );
           content = note.extension == '.ipynb'
               // 检索只要文字：跳过内嵌图片的解码与内存占用
-              ? IpynbConverter.toMarkdown(raw, includeImages: false)
+              ? IpynbConverter.toMarkdown(
+                  raw,
+                  includeImages: false,
+                  strings: strings,
+                )
               // 与阅读页保持同一段正文：剥掉 front matter（否则搜 tags/date
               // 能命中，但打开文章后文内查找为 0 处），`.mdx` 还要剥掉
               // import/export，最后做 HTML 图片归一化。

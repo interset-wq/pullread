@@ -113,7 +113,7 @@ class ReaderController {
       frontMatter = null;
       title = null;
       tags = const [];
-      body = IpynbConverter.toMarkdown(raw);
+      body = IpynbConverter.toMarkdown(raw, strings: strings);
     } else {
       final fm = FrontMatter.parse(raw);
       frontMatter = fm;
