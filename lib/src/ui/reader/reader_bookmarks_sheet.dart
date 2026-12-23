@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../git/repo_meta.dart';
+import '../../i18n/app_strings.dart';
 
 /// 构造并持久化一条文章书签；引擎各自负责提示与列表刷新。
 ///
@@ -43,9 +44,9 @@ Future<void> showNoteBookmarksSheet(
   ];
   if (list.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('本文还没有书签：菜单「在此处加书签」可以记下当前位置'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(context.s('reader.noBookmarksHint')),
+        duration: const Duration(seconds: 2),
       ),
     );
     return;
@@ -86,7 +87,7 @@ Future<void> showNoteBookmarksSheet(
                   ],
                 ),
                 trailing: IconButton(
-                  tooltip: '删除书签',
+                  tooltip: context.s('reader.deleteBookmark'),
                   icon: const Icon(Icons.delete_outline, size: 20),
                   onPressed: () {
                     RepoMeta.removeBookmark(repoRoot, bookmark);

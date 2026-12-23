@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:pullread/src/ui/reader/reader_nav.dart';
 
@@ -16,6 +17,9 @@ void main() {
     NoteFile? opened;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Scaffold(
           body: ReaderPrevNextNav(
             siblings: siblings,
@@ -42,6 +46,9 @@ void main() {
   testWidgets('labels 覆盖文件名（电子书章节）', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Scaffold(
           body: ReaderPrevNextNav(
             siblings: [note('c1.md'), note('c2.md'), note('c3.md')],

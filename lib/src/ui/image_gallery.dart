@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_strings.dart';
 import 'image_actions.dart';
 import 'repo_image.dart';
 
@@ -82,7 +83,7 @@ class _ImageGalleryPageState extends State<ImageGalleryPage> {
         ),
         actions: [
           IconButton(
-            tooltip: '保存 / 分享',
+            tooltip: context.s('imageActions.saveShare'),
             icon: const Icon(Icons.ios_share),
             onPressed: _showActions,
           ),

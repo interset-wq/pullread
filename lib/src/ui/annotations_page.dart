@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../annotations/annotation.dart';
 import '../annotations/annotation_store.dart';
+import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import 'open_note.dart';
 import 'reader/annotation_export_sheet.dart';
@@ -71,8 +72,9 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
     );
     if (!file.existsSync()) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('文件已不存在，可删除这条批注')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.s('annotations.fileMissing'))),
+      );
       return;
     }
     final stat = file.statSync();
@@ -95,16 +97,16 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除批注'),
-        content: const Text('删除后无法恢复，确定要删除这条批注吗？'),
+        title: Text(dialogContext.s('reader.deleteAnnotationTitle')),
+        content: Text(dialogContext.s('reader.deleteAnnotationBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(dialogContext.s('common.cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
+            child: Text(dialogContext.s('common.delete')),
           ),
         ],
       ),
@@ -116,25 +118,33 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
       _groups = _groups.where((g) => g.items.isNotEmpty).toList();
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已删除批注'), duration: Duration(seconds: 1)),
+      SnackBar(
+        content: Text(context.s('reader.annotationDeleted')),
+        duration: const Duration(seconds: 1),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_total > 0 ? '批注（$_total）' : '批注'),
+        title: Text(
+          _total > 0
+              ? strings('annotations.titleCount', args: {'count': _total})
+              : strings('annotations.title'),
+        ),
         actions: [
           if (_all.isNotEmpty)
             IconButton(
-              tooltip: '导出全部批注',
+              tooltip: strings('annotations.exportAll'),
               icon: const Icon(Icons.ios_share_outlined),
               onPressed: () => showAnnotationExportSheet(
                 context,
                 annotations: _all,
-                title: '全部批注',
+                title: strings('annotations.allTitle'),
               ),
             ),
         ],
@@ -239,7 +249,7 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
         ],
       ),
       trailing: IconButton(
-        tooltip: '删除批注',
+        tooltip: context.s('reader.deleteAnnotation'),
         icon: const Icon(Icons.delete_outline, size: 20),
         onPressed: () => _delete(group, annotation),
       ),
@@ -255,10 +265,13 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
         children: [
           Icon(Icons.highlight_alt, size: 48, color: theme.colorScheme.outline),
           const SizedBox(height: 12),
-          Text('还没有批注', style: theme.textTheme.titleMedium),
+          Text(
+            context.s('annotations.emptyTitle'),
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 6),
           Text(
-            '阅读时长按选中正文，用选区工具条添加高亮或笔记，就会汇总到这里。',
+            context.s('annotations.emptyHint'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

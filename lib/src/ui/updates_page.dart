@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../git/repo_meta.dart';
+import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import 'open_note.dart';
 
@@ -63,7 +64,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
     }
     setState(() => _groups = const []);
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已全部标记为已读')));
+        .showSnackBar(SnackBar(content: Text(context.s('updates.allRead'))));
   }
 
   Future<void> _open(_UpdateGroup group, String relativePath) async {
@@ -75,8 +76,9 @@ class _UpdatesPageState extends State<UpdatesPage> {
       RepoMeta.clearRecentChange(group.root.path, relativePath);
       if (!mounted) return;
       setState(() => _drop(group, relativePath));
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('文件已不存在，已清除该标记')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.s('updates.fileMissing'))));
       return;
     }
     final stat = file.statSync();
@@ -103,12 +105,16 @@ class _UpdatesPageState extends State<UpdatesPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('更新收件箱'),
+        title: Text(strings('updates.title')),
         actions: [
           if (_total > 0)
-            TextButton(onPressed: _markAllRead, child: const Text('全部已读')),
+            TextButton(
+              onPressed: _markAllRead,
+              child: Text(strings('updates.markAllRead')),
+            ),
         ],
       ),
       body: _loading
@@ -182,7 +188,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
-          added ? '新增' : '更新',
+          context.s(added ? 'updates.added' : 'updates.updated'),
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.primary,
           ),
@@ -223,10 +229,13 @@ class _UpdatesPageState extends State<UpdatesPage> {
             color: theme.colorScheme.outline,
           ),
           const SizedBox(height: 12),
-          Text('没有未读的更新', style: theme.textTheme.titleMedium),
+          Text(
+            context.s('updates.emptyTitle'),
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 6),
           Text(
-            '在仓库里拉取更新后，新增和修改的笔记会出现在这里。',
+            context.s('updates.emptyHint'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,

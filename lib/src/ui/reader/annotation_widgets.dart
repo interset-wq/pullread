@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../annotations/annotation.dart';
 import '../../annotations/annotation_store.dart';
+import '../../i18n/app_strings.dart';
 import 'annotation_export_sheet.dart';
 
 Color annotationSwatch(AnnotationColor color) => switch (color) {
@@ -12,12 +13,13 @@ Color annotationSwatch(AnnotationColor color) => switch (color) {
   AnnotationColor.pink => const Color(0xFFF48FB1),
 };
 
-String annotationColorLabel(AnnotationColor color) => switch (color) {
-  AnnotationColor.yellow => '黄色',
-  AnnotationColor.green => '绿色',
-  AnnotationColor.blue => '蓝色',
-  AnnotationColor.pink => '粉色',
-};
+String annotationColorLabel(AnnotationColor color, AppStrings strings) =>
+    switch (color) {
+      AnnotationColor.yellow => strings('annotation.color.yellow'),
+      AnnotationColor.green => strings('annotation.color.green'),
+      AnnotationColor.blue => strings('annotation.color.blue'),
+      AnnotationColor.pink => strings('annotation.color.pink'),
+    };
 
 String annotationTimeLabel(DateTime time) {
   final now = DateTime.now();
@@ -37,8 +39,9 @@ Future<AnnotationEditResult?> showAnnotationEditorSheet(
   required String quote,
   String initialNote = '',
   AnnotationColor initialColor = AnnotationColor.yellow,
-  String title = '添加批注',
+  String? title,
 }) {
+  final resolvedTitle = title ?? context.strings('reader.addAnnotation');
   return showModalBottomSheet<AnnotationEditResult>(
     context: context,
     isScrollControlled: true,
@@ -47,7 +50,7 @@ Future<AnnotationEditResult?> showAnnotationEditorSheet(
       quote: quote,
       initialNote: initialNote,
       initialColor: initialColor,
-      title: title,
+      title: resolvedTitle,
     ),
   );
 }
@@ -84,6 +87,7 @@ class _AnnotationEditorSheetState extends State<_AnnotationEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + bottom),
@@ -115,23 +119,29 @@ class _AnnotationEditorSheetState extends State<_AnnotationEditorSheet> {
             autofocus: true,
             minLines: 2,
             maxLines: 5,
-            decoration: const InputDecoration(
-              labelText: '笔记（可选）',
-              hintText: '写下你的想法…',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: strings('annotation.noteLabel'),
+              hintText: strings('annotation.noteHint'),
+              border: const OutlineInputBorder(),
               isDense: true,
             ),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Text('颜色', style: theme.textTheme.labelMedium),
+              Text(
+                strings('annotation.color'),
+                style: theme.textTheme.labelMedium,
+              ),
               const SizedBox(width: 10),
               for (final color in AnnotationColor.values)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Semantics(
-                    label: '${annotationColorLabel(color)}高亮',
+                    label: strings(
+                      'annotation.highlightColorLabel',
+                      args: {'color': annotationColorLabel(color, strings)},
+                    ),
                     selected: _color == color,
                     button: true,
                     child: InkWell(
@@ -169,7 +179,7 @@ class _AnnotationEditorSheetState extends State<_AnnotationEditorSheet> {
             children: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
+                child: Text(strings('common.cancel')),
               ),
               const SizedBox(width: 8),
               FilledButton(
@@ -177,7 +187,7 @@ class _AnnotationEditorSheetState extends State<_AnnotationEditorSheet> {
                   note: _controller.text.trim(),
                   color: _color,
                 )),
-                child: const Text('保存'),
+                child: Text(strings('common.save')),
               ),
             ],
           ),
@@ -199,6 +209,7 @@ Future<AnnotationDetailAction?> showAnnotationDetailSheet(
     showDragHandle: true,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
+      final strings = sheetContext.strings;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -219,7 +230,15 @@ Future<AnnotationDetailAction?> showAnnotationDetailSheet(
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '批注 · ${annotationColorLabel(annotation.color)}',
+                      strings(
+                        'annotation.detailTitle',
+                        args: {
+                          'color': annotationColorLabel(
+                            annotation.color,
+                            strings,
+                          ),
+                        },
+                      ),
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -269,7 +288,7 @@ Future<AnnotationDetailAction?> showAnnotationDetailSheet(
                       AnnotationDetailAction.copy,
                     ),
                     icon: const Icon(Icons.copy_outlined, size: 18),
-                    label: const Text('复制'),
+                    label: Text(strings('common.copy')),
                   ),
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
@@ -278,7 +297,7 @@ Future<AnnotationDetailAction?> showAnnotationDetailSheet(
                       AnnotationDetailAction.edit,
                     ),
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('编辑'),
+                    label: Text(strings('reader.edit')),
                   ),
                   const Spacer(),
                   TextButton.icon(
@@ -292,7 +311,7 @@ Future<AnnotationDetailAction?> showAnnotationDetailSheet(
                       color: theme.colorScheme.error,
                     ),
                     label: Text(
-                      '删除',
+                      strings('common.delete'),
                       style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
@@ -323,6 +342,7 @@ Future<void> showNoteAnnotationsSheet(
       return StatefulBuilder(
         builder: (sheetContext, setSheetState) {
           final theme = Theme.of(sheetContext);
+          final strings = sheetContext.strings;
           void refresh() {
             list = AnnotationStore.readForPath(repoRoot, noteRelativePath);
             setSheetState(() {});
@@ -335,7 +355,7 @@ Future<void> showNoteAnnotationsSheet(
               quote: annotation.quote,
               initialNote: annotation.note,
               initialColor: annotation.color,
-              title: '编辑批注',
+              title: strings('reader.editAnnotation'),
             );
             if (result == null) return;
             AnnotationStore.update(
@@ -353,16 +373,16 @@ Future<void> showNoteAnnotationsSheet(
             final ok = await showDialog<bool>(
               context: sheetContext,
               builder: (dialogContext) => AlertDialog(
-                title: const Text('删除批注'),
-                content: const Text('删除后无法恢复，确定要删除这条批注吗？'),
+                title: Text(strings('reader.deleteAnnotationTitle')),
+                content: Text(strings('reader.deleteAnnotationBody')),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const Text('取消'),
+                    child: Text(strings('common.cancel')),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.pop(dialogContext, true),
-                    child: const Text('删除'),
+                    child: Text(strings('common.delete')),
                   ),
                 ],
               ),
@@ -384,12 +404,15 @@ Future<void> showNoteAnnotationsSheet(
                       children: [
                         Expanded(
                           child: Text(
-                            '本文批注 · ${list.length}',
+                            strings(
+                              'annotation.noteSheetTitle',
+                              args: {'count': list.length},
+                            ),
                             style: theme.textTheme.titleMedium,
                           ),
                         ),
                         IconButton(
-                          tooltip: '导出批注',
+                          tooltip: strings('reader.exportAnnotations'),
                           icon: const Icon(Icons.ios_share_outlined),
                           onPressed: list.isEmpty
                               ? null
@@ -407,7 +430,7 @@ Future<void> showNoteAnnotationsSheet(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
                               child: Text(
-                                '长按选中正文，用上方工具条添加高亮或批注',
+                                strings('reader.annotationEmptyHint'),
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
@@ -468,7 +491,7 @@ Future<void> showNoteAnnotationsSheet(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      tooltip: '编辑批注',
+                                      tooltip: strings('reader.editAnnotation'),
                                       icon: const Icon(
                                         Icons.edit_outlined,
                                         size: 20,
@@ -476,7 +499,9 @@ Future<void> showNoteAnnotationsSheet(
                                       onPressed: () => edit(annotation),
                                     ),
                                     IconButton(
-                                      tooltip: '删除批注',
+                                      tooltip: strings(
+                                        'reader.deleteAnnotation',
+                                      ),
                                       icon: const Icon(
                                         Icons.delete_outline,
                                         size: 20,
@@ -515,6 +540,7 @@ Future<TranslateAction?> showTranslateSelectionSheet(
     showDragHandle: true,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
+      final strings = sheetContext.strings;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -522,7 +548,10 @@ Future<TranslateAction?> showTranslateSelectionSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('翻译摘录', style: theme.textTheme.titleMedium),
+              Text(
+                strings('translate.title'),
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -546,14 +575,14 @@ Future<TranslateAction?> showTranslateSelectionSheet(
                   }
                 },
                 icon: const Icon(Icons.copy_outlined, size: 18),
-                label: const Text('复制摘录'),
+                label: Text(strings('translate.copyExcerpt')),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
                 onPressed: () =>
                     Navigator.pop(sheetContext, TranslateAction.browser),
                 icon: const Icon(Icons.translate, size: 18),
-                label: const Text('在浏览器中翻译'),
+                label: Text(strings('translate.openBrowser')),
               ),
             ],
           ),

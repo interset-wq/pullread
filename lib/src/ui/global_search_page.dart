@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import '../search/repo_search.dart';
 import '../search/text_search.dart';
@@ -56,19 +57,18 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   List<_SearchSource> get _sources => _sourcesCache ??= () {
     final out = <_SearchSource>[];
     for (final repo in widget.repos) {
-      out.add(
-        _SearchSource(
-          name: repo.path.split(Platform.pathSeparator).last,
-          root: repo,
-        ),
-      );
+      final label = repo.path.split(Platform.pathSeparator).last;
+      out.add(_SearchSource(id: label, label: label, root: repo));
     }
     for (final local in widget.locals) {
+      final label = local.path.split(Platform.pathSeparator).last;
       out.add(
         _SearchSource(
-          // 本地镜像总带「本地」前缀：与同名 Git 仓库区分。
-          name: '本地 · ${local.path.split(Platform.pathSeparator).last}',
+          // 本地镜像使用独立 id，与同名 Git 仓库区分；显示名走本地化。
+          id: 'local:$label',
+          label: label,
           root: local,
+          isLocal: true,
         ),
       );
     }
@@ -115,7 +115,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   /// 来源在当前过滤范围（全部 / 勾选集合）内才参与检索。
   bool _inScope(_SearchSource source) {
     if (_selectedRepos.isEmpty) return true;
-    return _selectedRepos.contains(source.name);
+    return _selectedRepos.contains(source.id);
   }
 
   Future<void> _run(String query) async {
@@ -150,7 +150,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       // 逐来源更新：先搜完的来源先出结果，不必等全部结束
       setState(() {
         _hits = List.of(merged);
-        _sourceTotals = {..._sourceTotals, source.name: page.totalHitFiles};
+        _sourceTotals = {..._sourceTotals, source.id: page.totalHitFiles};
       });
     }
     if (mounted && seq == _seq) setState(() => _searching = false);
@@ -160,14 +160,14 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   /// 结果追加在该来源分组的末尾。
   Future<void> _loadMore(_SearchSource source) async {
     final query = _query;
-    final total = _sourceTotals[source.name];
+    final total = _sourceTotals[source.id];
     if (query.isEmpty || total == null || _searching) return;
-    if (_loadingMoreSources.contains(source.name)) return;
-    final shown = _hits.where((hit) => hit.source.name == source.name).length;
+    if (_loadingMoreSources.contains(source.id)) return;
+    final shown = _hits.where((hit) => hit.source.id == source.id).length;
     if (shown >= total) return;
     final seq = _seq;
     final titleOnly = _titleOnly;
-    setState(() => _loadingMoreSources.add(source.name));
+    setState(() => _loadingMoreSources.add(source.id));
     RepoSearchPage page;
     try {
       page = await RepoSearchService.searchPage(
@@ -178,7 +178,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       );
     } on Object {
       if (mounted && seq == _seq) {
-        setState(() => _loadingMoreSources.remove(source.name));
+        setState(() => _loadingMoreSources.remove(source.id));
       }
       return;
     }
@@ -187,14 +187,14 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       return;
     }
     setState(() {
-      _loadingMoreSources.remove(source.name);
+      _loadingMoreSources.remove(source.id);
       _sourceTotals = {
         ..._sourceTotals,
-        source.name: page.results.isEmpty ? shown : page.totalHitFiles,
+        source.id: page.results.isEmpty ? shown : page.totalHitFiles,
       };
       var insertAt = _hits.length;
       for (var i = _hits.length - 1; i >= 0; i--) {
-        if (_hits[i].source.name == source.name) {
+        if (_hits[i].source.id == source.id) {
           insertAt = i + 1;
           break;
         }
@@ -211,6 +211,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     return Scaffold(
       appBar: AppBar(
         title: TextField(
@@ -219,14 +220,16 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             border: InputBorder.none,
-            hintText: _titleOnly ? '按文件名搜索全部来源' : '搜索全部来源的正文',
+            hintText: _titleOnly
+                ? strings('search.hintTitleOnly')
+                : strings('search.hintContent'),
           ),
           onChanged: _onChanged,
         ),
         actions: [
           if (_controller.text.isNotEmpty)
             IconButton(
-              tooltip: '清空',
+              tooltip: strings('common.clear'),
               icon: const Icon(Icons.close),
               onPressed: () {
                 _controller.clear();
@@ -242,9 +245,15 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
               children: [
                 // 「仅标题 / 仅正文」模式切换
                 SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('正文')),
-                    ButtonSegment(value: true, label: Text('仅标题')),
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(strings('search.modeContent')),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(strings('search.modeTitleOnly')),
+                    ),
                   ],
                   selected: {_titleOnly},
                   showSelectedIcon: false,
@@ -277,12 +286,13 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   Widget _repoFilterChips(ThemeData theme) {
     final sources = _sources;
     if (sources.length < 2) return const SizedBox.shrink();
+    final strings = context.strings;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           FilterChip(
-            label: const Text('全部'),
+            label: Text(strings('search.allSources')),
             selected: _selectedRepos.isEmpty,
             showCheckmark: false,
             visualDensity: VisualDensity.compact,
@@ -295,14 +305,14 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: FilterChip(
-                label: Text(source.name),
-                selected: _selectedRepos.contains(source.name),
+                label: Text(source.displayName(strings)),
+                selected: _selectedRepos.contains(source.id),
                 showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 onSelected: (selected) {
                   setState(() {
                     final next = Set.of(_selectedRepos);
-                    selected ? next.add(source.name) : next.remove(source.name);
+                    selected ? next.add(source.id) : next.remove(source.id);
                     _selectedRepos = next;
                   });
                   // 改过滤条件立即重跑，否则要再改一次查询才生效
@@ -316,6 +326,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   }
 
   Widget _buildBody(ThemeData theme) {
+    final strings = context.strings;
     if (_query.isEmpty) {
       final history = AppPrefs.instance?.searchHistory ?? const <String>[];
       if (history.isEmpty) {
@@ -324,8 +335,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             padding: const EdgeInsets.all(32),
             child: Text(
               widget.repos.isEmpty && widget.locals.isEmpty
-                  ? '还没有仓库或本地文件夹'
-                  : '在 ${_sources.length} 个来源中搜索',
+                  ? strings('search.noSources')
+                  : strings(
+                      'search.sourcesHint',
+                      args: {'count': _sources.length},
+                    ),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -338,7 +352,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           Text(
-            '搜索历史',
+            strings('search.history'),
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -362,7 +376,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '点击历史词直接搜索，长按 ✕ 删除',
+            strings('search.historyHint'),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -375,7 +389,9 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         child: _searching
             ? const CircularProgressIndicator()
             : Text(
-                _titleOnly ? '没有匹配的文件名' : '没有匹配的正文',
+                _titleOnly
+                    ? strings('search.noFileMatches')
+                    : strings('search.noContentMatches'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -385,27 +401,25 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     final visible = _hits
         .where(
           (hit) =>
-              _selectedRepos.isEmpty ||
-              _selectedRepos.contains(hit.source.name),
+              _selectedRepos.isEmpty || _selectedRepos.contains(hit.source.id),
         )
         .toList();
     final shownBySource = <String, int>{};
     for (final hit in visible) {
-      shownBySource[hit.source.name] =
-          (shownBySource[hit.source.name] ?? 0) + 1;
+      shownBySource[hit.source.id] = (shownBySource[hit.source.id] ?? 0) + 1;
     }
     final items = <Widget>[];
     String? lastSource;
     for (var i = 0; i < visible.length; i++) {
       final hit = visible[i];
-      final sourceName = hit.source.name;
-      if (sourceName != lastSource) {
-        lastSource = sourceName;
+      final sourceId = hit.source.id;
+      if (sourceId != lastSource) {
+        lastSource = sourceId;
         items.add(
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
-              sourceName,
+              hit.source.displayName(strings),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: theme.colorScheme.primary,
               ),
@@ -415,12 +429,12 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       }
       items.add(_hitTile(theme, hit));
       final lastInGroup =
-          i == visible.length - 1 || visible[i + 1].source.name != sourceName;
+          i == visible.length - 1 || visible[i + 1].source.id != sourceId;
       if (!lastInGroup) continue;
-      final total = _sourceTotals[sourceName];
-      final shown = shownBySource[sourceName] ?? 0;
+      final total = _sourceTotals[sourceId];
+      final shown = shownBySource[sourceId] ?? 0;
       if (total == null || shown >= total) continue;
-      final loadingMore = _loadingMoreSources.contains(sourceName);
+      final loadingMore = _loadingMoreSources.contains(sourceId);
       items.add(
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -435,7 +449,12 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                 : TextButton.icon(
                     onPressed: _searching ? null : () => _loadMore(hit.source),
                     icon: const Icon(Icons.expand_more, size: 18),
-                    label: Text('加载更多（已显示 $shown / $total）'),
+                    label: Text(
+                      strings(
+                        'search.loadMore',
+                        args: {'shown': shown, 'total': total},
+                      ),
+                    ),
                   ),
           ),
         ),
@@ -476,7 +495,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           ),
           if (!_titleOnly)
             Text(
-              '${result.matches} 处',
+              context.s('search.matchCount', args: {'count': result.matches}),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.primary,
               ),
@@ -547,11 +566,23 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
 }
 
 class _SearchSource {
-  const _SearchSource({required this.name, required this.root});
+  const _SearchSource({
+    required this.id,
+    required this.label,
+    required this.root,
+    this.isLocal = false,
+  });
 
-  /// 分组标题 / 过滤标签上的显示名（本地来源带「本地 · 」前缀）。
-  final String name;
+  /// 过滤/分组用的稳定标识（本地来源带 `local:` 前缀，避免与仓库同名冲突）。
+  final String id;
+
+  /// 显示名主体：仓库或文件夹名。
+  final String label;
   final Directory root;
+  final bool isLocal;
+
+  String displayName(AppStrings strings) =>
+      isLocal ? strings('home.localSource', args: {'name': label}) : label;
 }
 
 class _GlobalHit {

@@ -1110,4 +1110,129 @@ const _enValues = <String, String>{
   'reader.linkMissing': 'Link target not found: {name}',
   'reader.noAppForLink': 'No app on this device can open this link',
   'reader.openLinkFailed': 'Could not open link',
+
+  'annotations.title': 'Annotations',
+  'annotations.titleCount': 'Annotations ({count})',
+  'annotations.fileMissing':
+      'This file no longer exists; you can delete this annotation.',
+  'annotations.exportAll': 'Export all annotations',
+  'annotations.allTitle': 'All annotations',
+  'annotations.emptyTitle': 'No annotations yet',
+  'annotations.emptyHint':
+      'Long-press text while reading and add a highlight or note from the '
+      'selection toolbar to see it here.',
+
+  'bookmarks.title': 'Bookmarks',
+  'bookmarks.titleCount': 'Bookmarks ({count})',
+  'bookmarks.fileMissing':
+      'This file no longer exists; delete this bookmark from the list.',
+  'bookmarks.deleted': 'Bookmark deleted',
+  'bookmarks.emptyTitle': 'No bookmarks yet',
+  'bookmarks.emptyHint':
+      'Use “Bookmark this position” in the reader menu to add one here.',
+
+  'tags.title': 'Tags',
+  'tags.dirTagsOn': 'Use folder names as tags: on',
+  'tags.dirTagsOff': 'Use folder names as tags: off',
+  'tags.clearFilter': 'Clear filter',
+  'tags.loadFailed': 'Could not load tags: {error}',
+  'tags.empty': 'No tags available',
+  'tags.emptyWithoutDir':
+      'No tags in notes;\nuse “Use folder names as tags” from the top right.',
+  'tags.count': '{count} notes with tags',
+  'tags.noMatch': 'No notes contain all selected tags',
+
+  'updates.title': 'Update inbox',
+  'updates.markAllRead': 'Mark all read',
+  'updates.allRead': 'All marked as read',
+  'updates.fileMissing': 'File no longer exists; removed its mark',
+  'updates.added': 'New',
+  'updates.updated': 'Updated',
+  'updates.emptyTitle': 'No unread updates',
+  'updates.emptyHint':
+      'Notes added or changed after a repository pull will appear here.',
+
+  'search.hintTitleOnly': 'Search file names across all sources',
+  'search.hintContent': 'Search content across all sources',
+  'search.modeContent': 'Content',
+  'search.modeTitleOnly': 'Title only',
+  'search.allSources': 'All',
+  'search.noSources': 'No repositories or local folders yet',
+  'search.sourcesHint': 'Search across {count} sources',
+  'search.history': 'Search history',
+  'search.historyHint': 'Tap a past search to run it; tap ✕ to remove it',
+  'search.noFileMatches': 'No matching file names',
+  'search.noContentMatches': 'No matching content',
+  'search.loadMore': 'Load more ({shown} / {total} shown)',
+  'search.matchCount': '{count} matches',
+
+  'imageActions.saveToGallery': 'Save to gallery',
+  'imageActions.share': 'Share image',
+  'imageActions.copyLink': 'Copy image link',
+  'imageActions.copyPath': 'Copy image path',
+  'imageActions.linkCopied': 'Image link copied',
+  'imageActions.pathCopied': 'Image path copied',
+  'imageActions.loadFailed': 'Could not load the image. Please try again.',
+  'imageActions.svgSaveUnsupported':
+      'Could not convert the SVG for the gallery; use Share instead',
+  'imageActions.formatSaveUnsupported':
+      'This image format cannot be saved to the gallery; use Share instead',
+  'imageActions.saved': 'Saved to the PullRead album',
+  'imageActions.permissionDenied': 'Photo access was denied; save failed',
+  'imageActions.unsupported':
+      'This image format cannot be saved to the gallery; use Share instead',
+  'imageActions.saveFailed': 'Save failed. Please try again.',
+  'imageActions.openSettings': 'Open Settings',
+  'imageActions.shareFailed': 'Share failed: {error}',
+  'imageActions.saveShare': 'Save / Share',
+  'image.loadFailedRetry': 'Could not load. Tap to retry',
+
+  'file.previewUnsupported': 'Preview is not supported for {extension} files',
+
+  'annotation.color.yellow': 'Yellow',
+  'annotation.color.green': 'Green',
+  'annotation.color.blue': 'Blue',
+  'annotation.color.pink': 'Pink',
+  'annotation.highlightColorLabel': '{color} highlight',
+  'annotation.noteLabel': 'Note (optional)',
+  'annotation.noteHint': 'Write down your thoughts…',
+  'annotation.color': 'Color',
+  'annotation.detailTitle': 'Annotation · {color}',
+  'annotation.noteSheetTitle': 'Annotations in this note · {count}',
+
+  'annotationExport.empty': 'No annotations to export yet',
+  'annotationExport.failed': 'Export failed: {error}',
+  'annotationExport.titleCount': 'Export annotations · {count}',
+  'annotationExport.copyMarkdown': 'Copy as Markdown',
+  'annotationExport.copyMarkdownSubtitle':
+      'Quotes and notes, ready to paste into any notes app',
+  'annotationExport.markdownCopied': 'Annotation Markdown copied',
+  'annotationExport.copyJson': 'Copy as JSON',
+  'annotationExport.copyJsonSubtitle':
+      'Keeps anchors and colors for backup or migration',
+  'annotationExport.jsonCopied': 'Annotation JSON copied',
+  'annotationExport.shareMarkdown': 'Share Markdown file',
+  'annotationExport.shareJson': 'Share JSON backup',
+  'annotationExport.shareMarkdownLabel': 'PullRead annotations',
+  'annotationExport.shareJsonLabel': 'PullRead annotations backup',
+
+  'reader.addAnnotation': 'Add annotation',
+  'reader.noBookmarksHint':
+      'No bookmarks in this note yet: use “Bookmark this position” in the '
+      'menu to save your place',
+  'reader.contentNotReady': 'Content is still loading',
+  'reader.markdownSource': 'Markdown source',
+  'reader.plainText': 'Plain text',
+  'reader.copiedPlainText': 'Copied full text (plain text)',
+  'reader.copiedMarkdown': 'Copied full text (Markdown)',
+  'reader.mermaidExportFailed':
+      'Could not export the diagram. Please try again.',
+  'reader.mermaidTitle': 'Diagram',
+  'reader.mermaidSaveShare': 'Save or share',
+  'reader.firstNote': 'Already at the first note',
+  'reader.lastNote': 'Already at the last note',
+
+  'translate.title': 'Translate excerpt',
+  'translate.copyExcerpt': 'Copy excerpt',
+  'translate.openBrowser': 'Translate in browser',
 };

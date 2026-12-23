@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:path/path.dart' as p;
 import 'package:pullread/src/annotations/annotation.dart';
 import 'package:pullread/src/annotations/annotation_store.dart';
@@ -90,6 +91,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: AnnotationsPage(
           sources: [
             AnnotationSource(name: 'notes-a', root: repoA),
@@ -131,6 +135,9 @@ void main() {
     AnnotationEditResult? edited;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Scaffold(
           body: Builder(
             builder: (context) => Column(
@@ -173,6 +180,9 @@ void main() {
     AnnotationDetailAction? action;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -204,6 +214,9 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(

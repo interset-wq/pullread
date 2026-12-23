@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
 
+import '../i18n/app_strings.dart';
 import '../notes/ipynb_images.dart';
 import 'image_cache.dart';
 
@@ -335,7 +336,7 @@ class _ImageErrorBox extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '加载失败，点击重试',
+                    context.s('image.loadFailedRetry'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.outline,
                     ),

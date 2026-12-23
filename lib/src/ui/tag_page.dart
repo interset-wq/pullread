@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import '../notes/tag_index.dart';
 import '../theme/app_prefs.dart';
@@ -92,12 +93,15 @@ class _TagPageState extends State<TagPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('标签'),
+        title: Text(strings('tags.title')),
         actions: [
           IconButton(
-            tooltip: _useDirTags ? '目录名当标签：开' : '目录名当标签：关',
+            tooltip: _useDirTags
+                ? strings('tags.dirTagsOn')
+                : strings('tags.dirTagsOff'),
             icon: Icon(
               _useDirTags
                   ? Icons.folder_special_outlined
@@ -108,7 +112,7 @@ class _TagPageState extends State<TagPage> {
           if (_selected.isNotEmpty)
             TextButton(
               onPressed: () => setState(_selected.clear),
-              child: const Text('清除筛选'),
+              child: Text(strings('tags.clearFilter')),
             ),
         ],
       ),
@@ -122,7 +126,7 @@ class _TagPageState extends State<TagPage> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
-          child: Text('标签读取失败：$error'),
+          child: Text(context.s('tags.loadFailed', args: {'error': error})),
         ),
       );
     }
@@ -136,7 +140,7 @@ class _TagPageState extends State<TagPage> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Text(
-            _useDirTags ? '没有可用的标签' : '笔记里没有标签；\n右上角可开启「目录名当标签」',
+            context.s(_useDirTags ? 'tags.empty' : 'tags.emptyWithoutDir'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -148,7 +152,7 @@ class _TagPageState extends State<TagPage> {
     final filtered = _filtered;
     final children = <Widget>[
       Text(
-        '共 ${files.length} 篇带标签的笔记',
+        context.s('tags.count', args: {'count': files.length}),
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -178,7 +182,7 @@ class _TagPageState extends State<TagPage> {
           padding: const EdgeInsets.symmetric(vertical: 24),
           child: Center(
             child: Text(
-              '没有同时包含所选标签的笔记',
+              context.s('tags.noMatch'),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

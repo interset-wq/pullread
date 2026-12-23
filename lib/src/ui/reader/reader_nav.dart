@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_strings.dart';
 import '../../notes/note_scanner.dart';
 
 /// 同目录的「上一篇 / 下一篇」导航条：原生阅读页与 Web 阅读页共用。
@@ -31,6 +32,7 @@ class ReaderPrevNextNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = context.strings;
     final prev = index > 0 ? siblings[index - 1] : null;
     final next = index < siblings.length - 1 ? siblings[index + 1] : null;
     return Row(
@@ -40,7 +42,7 @@ class ReaderPrevNextNav extends StatelessWidget {
             onPressed: prev == null ? null : () => onOpen(prev),
             icon: const Icon(Icons.chevron_left),
             label: Text(
-              prev == null ? '已是第一篇' : _label(index - 1),
+              prev == null ? strings('reader.firstNote') : _label(index - 1),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -52,7 +54,7 @@ class ReaderPrevNextNav extends StatelessWidget {
             onPressed: next == null ? null : () => onOpen(next),
             icon: const Icon(Icons.chevron_right),
             label: Text(
-              next == null ? '已是最后一篇' : _label(index + 1),
+              next == null ? strings('reader.lastNote') : _label(index + 1),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
