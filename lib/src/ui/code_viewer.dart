@@ -212,6 +212,8 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true):
             _controller.toggleFind,
+        const SingleActivator(LogicalKeyboardKey.keyG, control: true): () =>
+            _controller.showGoToLine(context),
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (_controller.findOpen) _controller.closeFind();
         },
@@ -253,6 +255,11 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                     ? null
                     : () => _controller.showOutline(context),
               ),
+            IconButton(
+              tooltip: context.s('code.goToLine'),
+              icon: const Icon(Icons.numbers),
+              onPressed: () => _controller.showGoToLine(context),
+            ),
             IconButton(
               tooltip: context.s(
                 _controller.findOpen ? 'code.closeFind' : 'code.find',

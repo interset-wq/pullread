@@ -153,5 +153,24 @@ void main() {
       expect(matches.single.line, 3);
       expect(matches.single.lineText, '关键词');
     });
+
+    test('支持区分大小写、全词匹配与正则查找', () {
+      const text = 'Alpha\nalpha\nmethod1 method10\nalphaBeta';
+      expect(findTextMatches(text, 'alpha').length, 3);
+      expect(findTextMatches(text, 'alpha', caseSensitive: true).length, 2);
+      expect(findTextMatches(text, 'method1', wholeWord: true).length, 1);
+      expect(findTextMatches(text, 'method1').length, 2);
+      expect(findTextMatches(text, r'^method\d+', regex: true).length, 1);
+      expect(
+        findTextMatches(
+          text,
+          r'^alpha$',
+          regex: true,
+          caseSensitive: true,
+        ).length,
+        1,
+      );
+      expect(findTextMatches(text, '(', regex: true), isEmpty);
+    });
   });
 }

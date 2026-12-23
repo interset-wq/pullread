@@ -100,6 +100,67 @@ void main() {
     expect(find.text('在代码中查找'), findsNothing);
   });
 
+  testWidgets('find options support case, whole word and regex', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('查找'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField).first;
+
+    await tester.enterText(field, 'method1');
+    await tester.pump();
+    expect(find.text('1/11'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('全词匹配'));
+    await tester.pump();
+    expect(find.text('1/1'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('全词匹配'));
+    await tester.enterText(field, 'ALPHA');
+    await tester.pump();
+    expect(find.text('1/1'), findsOneWidget);
+    await tester.tap(find.byTooltip('区分大小写'));
+    await tester.pump();
+    expect(find.text('无匹配'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('使用正则表达式'));
+    await tester.enterText(field, '(');
+    await tester.pump();
+    expect(find.text('正则表达式无效'), findsOneWidget);
+  });
+
+  testWidgets('go to line validates range and jumps to the line', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('跳转到行'));
+    await tester.pumpAndSettle();
+    expect(find.text('行号'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '999');
+    await tester.tap(find.text('跳转'));
+    await tester.pump();
+    expect(find.text('请输入 1–39 之间的行号'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '15');
+    await tester.tap(find.text('跳转'));
+    await tester.pumpAndSettle();
+
+    final scrollable = tester.state<ScrollableState>(
+      find
+          .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+          .first,
+    );
+    expect(
+      scrollable.position.pixels,
+      closeTo(16.0 + 14 * 19.5, 60),
+      reason: '跳转到第 15 行应滚动到对应位置',
+    );
+  });
+
   testWidgets('wrap toggle switches line wrapping mode', (tester) async {
     await pumpPage(tester);
 
