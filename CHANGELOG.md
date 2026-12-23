@@ -4,7 +4,7 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
-## Unreleased
+## v2.7.0 (2026-12-23)
 
 ### Localization
 
