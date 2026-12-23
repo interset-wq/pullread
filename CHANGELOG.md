@@ -6,6 +6,12 @@ body.
 
 ## Unreleased
 
+### Added
+
+- Code viewer: go to line (toolbar button or Ctrl/Cmd+G) with range validation,
+  and find options for match case, whole word and regular expressions with an
+  invalid-pattern hint in both English and Simplified Chinese.
+
 ### Fixed
 
 - WebView Markdown task lists: multi-line checklist items no longer duplicate

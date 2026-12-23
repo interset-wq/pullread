@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, FilteringTextInputFormatter;
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_highlight/themes/atom-one-dark.dart';
 import 'package:flutter_highlight/themes/github.dart';
@@ -63,6 +64,7 @@ class CodeViewController extends ChangeNotifier {
   void closeFind() => _state?._closeFind();
   void toggleWrap() => _state?._toggleWrap();
   void showOutline(BuildContext context) => _state?._showOutline(context);
+  void showGoToLine(BuildContext context) => _state?._showGoToLine(context);
   void scrollToTop() => _state?._scrollToTop();
   void scrollToBottom() => _state?._scrollToBottom();
   void scrollByPage(double direction) => _state?._scrollByPage(direction);
@@ -96,6 +98,10 @@ class _CodeViewState extends State<CodeView> {
   String _findQuery = '';
   List<TextMatch> _matches = const [];
   int _findIndex = -1;
+  bool _findCaseSensitive = false;
+  bool _findWholeWord = false;
+  bool _findRegex = false;
+  bool _findInvalidRegex = false;
 
   // ---- 行选区复制：长按锚点行，点选扩展区间 ----
   int? _selAnchor;
@@ -131,6 +137,7 @@ class _CodeViewState extends State<CodeView> {
       _findQuery = '';
       _matches = const [];
       _findIndex = -1;
+      _findInvalidRegex = false;
       _findController.clear();
       _currentLine.value = 1;
       if (_verticalController.hasClients) _verticalController.jumpTo(0);
@@ -384,22 +391,51 @@ class _CodeViewState extends State<CodeView> {
       _findQuery = '';
       _matches = const [];
       _findIndex = -1;
+      _findInvalidRegex = false;
     });
     _findController.clear();
     _notifyHost();
   }
 
-  void _onFindChanged(String value) {
-    final query = value.trim();
-    final matches = query.isEmpty
+  void _updateFindMatches(String raw, {bool jumpToFirst = false}) {
+    final query = raw.trim();
+    var invalidRegex = false;
+    if (query.isNotEmpty && _findRegex) {
+      try {
+        RegExp(query);
+      } on FormatException {
+        invalidRegex = true;
+      }
+    }
+    final matches = query.isEmpty || invalidRegex
         ? const <TextMatch>[]
-        : findTextMatches(_text, query);
+        : findTextMatches(
+            _text,
+            query,
+            caseSensitive: _findCaseSensitive,
+            wholeWord: _findWholeWord,
+            regex: _findRegex,
+          );
     setState(() {
       _findQuery = query;
+      _findInvalidRegex = invalidRegex;
       _matches = matches;
       _findIndex = matches.isEmpty ? -1 : 0;
     });
-    if (matches.isNotEmpty) _jumpToLine(matches.first.line + 1);
+    if (jumpToFirst && matches.isNotEmpty) {
+      _jumpToLine(matches.first.line + 1);
+    }
+  }
+
+  void _onFindChanged(String value) {
+    _updateFindMatches(value, jumpToFirst: true);
+  }
+
+  void _toggleFindOption({bool? caseSensitive, bool? wholeWord, bool? regex}) {
+    if (caseSensitive != null) _findCaseSensitive = caseSensitive;
+    if (wholeWord != null) _findWholeWord = wholeWord;
+    if (regex != null) _findRegex = regex;
+    _updateFindMatches(_findController.text, jumpToFirst: true);
   }
 
   void _stepMatch(int delta) {
@@ -407,6 +443,19 @@ class _CodeViewState extends State<CodeView> {
     final next = (_findIndex + delta + _matches.length) % _matches.length;
     setState(() => _findIndex = next);
     _jumpToLine(_matches[next].line + 1);
+  }
+
+  // ---- 跳转到行 ----
+
+  Future<void> _showGoToLine(BuildContext context) async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (_) => _GoToLineDialog(
+        totalLines: _lines.length,
+        initialLine: _currentLine.value,
+      ),
+    );
+    if (result != null) _jumpToLine(result);
   }
 
   // ---- 行选区复制 ----
@@ -519,41 +568,115 @@ class _CodeViewState extends State<CodeView> {
 
   Widget _buildFindBar(ThemeData theme) {
     final strings = context.strings;
-    final counter = _matches.isEmpty
+    final counter = _findInvalidRegex
+        ? ''
+        : _matches.isEmpty
         ? (_findQuery.isEmpty ? '' : strings('code.noMatches'))
         : '${_findIndex + 1}/${_matches.length}';
+    final compact = IconButton.styleFrom(
+      minimumSize: const Size(36, 36),
+      fixedSize: const Size(36, 36),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    Widget optionButton({
+      required String tooltipKey,
+      required String label,
+      required bool selected,
+      required VoidCallback onPressed,
+    }) => IconButton(
+      tooltip: strings(tooltipKey),
+      style: compact,
+      icon: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: selected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      onPressed: onPressed,
+    );
     return Container(
       color: theme.colorScheme.surfaceContainerHighest.withAlpha(80),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: TextField(
-              controller: _findController,
-              autofocus: true,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: strings('code.findInCode'),
-                border: InputBorder.none,
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _findController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: strings('code.findInCode'),
+                    border: InputBorder.none,
+                  ),
+                  onChanged: _onFindChanged,
+                ),
               ),
-              onChanged: _onFindChanged,
-            ),
+              if (counter.isNotEmpty)
+                Text(counter, style: theme.textTheme.bodySmall),
+              IconButton(
+                tooltip: strings('code.previousMatch'),
+                style: compact,
+                icon: const Icon(Icons.keyboard_arrow_up, size: 22),
+                onPressed: _matches.isEmpty ? null : () => _stepMatch(-1),
+              ),
+              IconButton(
+                tooltip: strings('code.nextMatch'),
+                style: compact,
+                icon: const Icon(Icons.keyboard_arrow_down, size: 22),
+                onPressed: _matches.isEmpty ? null : () => _stepMatch(1),
+              ),
+              IconButton(
+                tooltip: strings('common.close'),
+                style: compact,
+                icon: const Icon(Icons.close, size: 20),
+                onPressed: _closeFind,
+              ),
+            ],
           ),
-          Text(counter, style: theme.textTheme.bodySmall),
-          IconButton(
-            tooltip: strings('code.previousMatch'),
-            icon: const Icon(Icons.keyboard_arrow_up),
-            onPressed: _matches.isEmpty ? null : () => _stepMatch(-1),
-          ),
-          IconButton(
-            tooltip: strings('code.nextMatch'),
-            icon: const Icon(Icons.keyboard_arrow_down),
-            onPressed: _matches.isEmpty ? null : () => _stepMatch(1),
-          ),
-          IconButton(
-            tooltip: strings('common.close'),
-            icon: const Icon(Icons.close),
-            onPressed: _closeFind,
+          Row(
+            children: [
+              optionButton(
+                tooltipKey: 'code.caseSensitive',
+                label: 'Aa',
+                selected: _findCaseSensitive,
+                onPressed: () =>
+                    _toggleFindOption(caseSensitive: !_findCaseSensitive),
+              ),
+              optionButton(
+                tooltipKey: 'code.wholeWord',
+                label: 'ab',
+                selected: _findWholeWord,
+                onPressed: () => _toggleFindOption(wholeWord: !_findWholeWord),
+              ),
+              optionButton(
+                tooltipKey: 'code.regex',
+                label: '.*',
+                selected: _findRegex,
+                onPressed: () => _toggleFindOption(regex: !_findRegex),
+              ),
+              if (_findInvalidRegex)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text(
+                      strings('code.invalidRegex'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -821,6 +944,79 @@ class _CodeViewState extends State<CodeView> {
             },
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _GoToLineDialog extends StatefulWidget {
+  const _GoToLineDialog({required this.totalLines, required this.initialLine});
+
+  final int totalLines;
+  final int initialLine;
+
+  @override
+  State<_GoToLineDialog> createState() => _GoToLineDialogState();
+}
+
+class _GoToLineDialogState extends State<_GoToLineDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.initialLine}');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final line = int.tryParse(_controller.text.trim());
+    if (line == null || line < 1 || line > widget.totalLines) {
+      setState(() {
+        _error = context.s(
+          'code.goToLineInvalid',
+          args: {'count': widget.totalLines},
+        );
+      });
+      return;
+    }
+    Navigator.of(context).pop(line);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(context.s('code.goToLine')),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          labelText: context.s('code.lineNumber'),
+          hintText: context.s(
+            'code.goToLineHint',
+            args: {'count': widget.totalLines},
+          ),
+          errorText: _error,
+        ),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.s('common.cancel')),
+        ),
+        TextButton(onPressed: _submit, child: Text(context.s('code.goTo'))),
       ],
     );
   }

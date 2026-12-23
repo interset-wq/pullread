@@ -139,19 +139,74 @@ class TextMatch {
   final String lineText;
 }
 
-/// 找出 [text] 中 [query] 的全部命中（大小写不敏感、按出现顺序）。
+/// 找出 [text] 中 [query] 的全部命中（默认大小写不敏感、按出现顺序）。
 ///
 /// 供阅读页「文内查找」使用：命中按行号返回，调用方再按 TOC 的
-/// `TocEntry.line` 定位到所在章节滚动。文内查找刻意不支持多词 AND——
+/// `TocEntry.line` 定位到所在章节滚动。默认文本模式刻意不支持多词 AND——
 /// 它要的是「定位这个词」，多词反而找不到用户要找的那一处。
-List<TextMatch> findTextMatches(String text, String query) {
+///
+/// 代码查看器可按需开启 [caseSensitive]、[wholeWord] 或 [regex]；
+/// 非法正则直接返回空列表，由调用方给出错误提示。
+List<TextMatch> findTextMatches(
+  String text,
+  String query, {
+  bool caseSensitive = false,
+  bool wholeWord = false,
+  bool regex = false,
+}) {
   final q = query.trim();
   if (q.isEmpty || text.isEmpty) return const [];
+  final lineStarts = _lineStarts(text);
+  final out = <TextMatch>[];
+
+  if (regex || wholeWord) {
+    final pattern = regex ? q : RegExp.escape(q);
+    final source = wholeWord ? r'\b(?:' + pattern + r')\b' : pattern;
+    final RegExp expression;
+    try {
+      expression = RegExp(
+        source,
+        caseSensitive: caseSensitive,
+        multiLine: true,
+      );
+    } on FormatException {
+      return const [];
+    }
+    for (final match in expression.allMatches(text)) {
+      if (match.end == match.start) continue;
+      final line = _lineOf(lineStarts, match.start);
+      out.add(
+        TextMatch(
+          offset: match.start,
+          line: line,
+          lineText: _lineText(text, lineStarts, line).trim(),
+        ),
+      );
+    }
+    return out;
+  }
+
+  if (caseSensitive) {
+    var from = 0;
+    while (from <= text.length - q.length) {
+      final at = text.indexOf(q, from);
+      if (at < 0) break;
+      final line = _lineOf(lineStarts, at);
+      out.add(
+        TextMatch(
+          offset: at,
+          line: line,
+          lineText: _lineText(text, lineStarts, line).trim(),
+        ),
+      );
+      from = at + q.length;
+    }
+    return out;
+  }
+
   final needle = q.toLowerCase();
   final haystack = text.toLowerCase();
   if (needle.length > haystack.length) return const [];
-  final lineStarts = _lineStarts(text);
-  final out = <TextMatch>[];
   var from = 0;
   while (from <= haystack.length - needle.length) {
     final at = haystack.indexOf(needle, from);
