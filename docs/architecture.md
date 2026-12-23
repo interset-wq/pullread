@@ -1,0 +1,95 @@
+# PullRead Architecture
+
+PullRead is a Flutter application with an offline WebView reading frontend. This
+document describes the main components, source layout and storage model. The
+engineering rules for changing the code live in
+[`AGENTS.md`](../AGENTS.md) and [`PLAN.md`](../PLAN.md).
+
+## Stack
+
+- **Framework**: Flutter / Dart 3 (Flutter 3.47+). Android and iOS/iPadOS share
+  the same UI and business code.
+- **Git layer**: libgit2 FFI (`git2dart`) uses only read-only capabilities such
+  as clone, fetch, pull and checkout. Git operations run in a background isolate,
+  and native errors are converted to ordinary exceptions before crossing the
+  isolate boundary.
+- **Body rendering**: the offline WebView frontend in `assets/reader/` renders
+  Markdown, GFM, raw HTML, notebooks, math, code and Mermaid diagrams. Notes and
+  repository images are served by a loopback HTTP server with a random token,
+  and repository content is sanitised with DOMPurify first. The legacy native
+  renderer (`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`) is
+  planned for removal before 3.0.
+- **Local capabilities**: `saf` (Android SAF), `path_provider`,
+  `shared_preferences`, `flutter_secure_storage` (Keychain / Keystore for
+  private repository tokens), `gal` / `share_plus` (image saving and sharing)
+  and `webview_flutter`.
+- **Localization**: all user-facing strings go through the in-app `AppStrings`
+  layer in `lib/src/i18n/` (English and Simplified Chinese, following the system
+  language by default). New UI must not hardcode display text.
+
+## Rendering pipeline
+
+1. A repository (or mirrored local folder) is stored in app-private storage with
+   its original directory tree.
+2. When a file is opened, PullRead starts or reuses the tokenised loopback HTTP
+   server and loads the bundled WebView frontend with the requested file.
+3. The frontend fetches content and assets from the loopback server. Markdown is
+   rendered with the bundled markdown-it setup, sanitised with DOMPurify and
+   highlighted with bundled highlight.js, KaTeX and Mermaid libraries (no CDN
+   requests).
+4. Reader settings and translations are served to the page as same-origin
+   configuration, and `webview_flutter` channels connect page actions back to
+   the Flutter host (selection, annotations, clipboard and navigation).
+5. The legacy native Flutter renderer remains only as a compatibility path for
+   split view and `.ipynb` while those cases move to the WebView frontend; it
+   receives no new features and is scheduled for removal before 3.0.
+
+## Data storage
+
+- User preferences use `shared_preferences`.
+- Reading progress, favourites, recent reading, update markers, bookmarks,
+  annotations and book metadata are stored as JSON in `.meta/` next to each
+  repository. Pulls never overwrite this directory.
+- Private repository credentials are stored through `flutter_secure_storage` in
+  the platform Keychain / Keystore and are excluded from repository files,
+  `.meta/` and backups.
+- The remote image cache lives in app-private storage with a 200 MB
+  least-recently-used limit; metadata backups are `.zip` archives validated on
+  import.
+
+## Source layout
+
+```text
+lib/
+├── main.dart               # entry point (libgit2 / CA init order: see AGENTS.md)
+└── src/
+    ├── git/                # clone / pull / branch switching, repository metadata (.meta/)
+    ├── platforms/          # platform detection and repository source display
+    ├── notes/              # scanning, TOC, GFM, ipynb, math, tags, broken links
+    ├── local/              # SAF / security-scoped bookmarks, incremental mirror, write-back queue
+    ├── search/             # in-repository and cross-repository body search
+    ├── books/              # book outline parsing and user book lists
+    ├── i18n/               # AppStrings, locale resolution and localization delegate
+    ├── ui/
+    │   ├── reader/         # WebReaderPage (default + Pages mode), ReaderPane (legacy, to be removed),
+    │   │                   # BookReaderPage library, loopback server, wakelock, split view
+    │   ├── books/          # ebook tab and book editor
+    │   └── …               # home, repository page, editor, code viewer, settings
+    ├── theme/              # theme and AppPrefs
+    ├── backup/             # metadata backup and restore
+    └── utils/              # sorting, text encoding, directory size, …
+assets/reader/              # offline web frontend (index.html / reader.js / vendor/)
+```
+
+## Third-party components
+
+- **pub dependencies**: mostly BSD-3-Clause, MIT and Apache-2.0; see
+  [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for the full inventory.
+- **Frontend libraries**: markdown-it (MIT), DOMPurify (Apache-2.0), highlight.js
+  (BSD-3-Clause) and KaTeX (MIT), bundled under `assets/reader/vendor/`; Mermaid
+  and other bundled assets are also registered in the license registry.
+- **libgit2**: packaged through `git2dart_binaries`, GPL-2.0 with a linking
+  exception; full text in
+  [`LICENSES/libgit2-COPYING.txt`](../LICENSES/libgit2-COPYING.txt).
+- **JetBrains Mono**: SIL OFL-1.1; full text in
+  [`LICENSES/JetBrainsMono-OFL.txt`](../LICENSES/JetBrainsMono-OFL.txt).
