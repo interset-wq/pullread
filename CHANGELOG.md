@@ -28,6 +28,10 @@ body.
   annotations and export sheets, update inbox, image save/share menus,
   Mermaid export, annotation editor/detail widgets, bookmark sheets and
   reader copy-full-text/previous-next controls.
+- Localized the Markdown editor, code viewer and shared code view (find,
+  replace, outline, wrap, selection tools and limit banners), ebook creation
+  and chapter editing pages, reader font-size sheet, LFS pointer notice and
+  annotation export content (Markdown titles, labels and highlight color names).
 
 ### Startup
 
