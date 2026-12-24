@@ -413,17 +413,6 @@ const _zhValues = <String, String>{
   'settings.repo.showBooks.help':
       '默认关闭。开启后在仓库根目录显示「本仓库中的书」区块；自动识别的书籍与'
       '文档站点仍会出现在书架标签页，切换后立即生效。',
-  'settings.reading.renderingSection': '渲染引擎',
-  'settings.reading.renderingHelp':
-      '网页渲染使用内置的 markdown-it + KaTeX 前端，复杂 HTML、表格与公式更接近'
-      '浏览器效果；旧版原生渲染器仅用于分屏与 .ipynb 等尚未迁移的场景，计划在 '
-      '3.0 前移除，不再新增功能。',
-  'settings.reading.renderingTitle': '正文渲染',
-  'settings.reading.renderingDetail':
-      '网页渲染：离线 WebView 前端，兼容任意 HTML、KaTeX 公式、Mermaid 图表与 '
-      'GitHub 提示块；电子书以 Pages 多页站点在 WebView 中打开。\n'
-      '旧版原生渲染器：Flutter 组件绘制，仅保留给分屏、.ipynb 等尚未迁移的路径，'
-      '计划在 3.0 前移除，不再新增功能。',
   'settings.language.title': '语言',
   'settings.language.subtitle': '界面语言',
   'settings.fileDisplay.title': '文件显示',
@@ -468,7 +457,6 @@ const _zhValues = <String, String>{
   'reader.annotations': '批注',
   'reader.copyFull': '复制全文',
   'reader.edit': '编辑',
-  'reader.nativeRender': '原生渲染',
   'reader.reload': '重新加载',
   'reader.back': '返回',
   'reader.more': '更多',
@@ -577,7 +565,6 @@ const _zhValues = <String, String>{
   'settings.search.entry.paragraphSpacing': '段落间距',
   'settings.search.entry.paragraphIndent': '首行缩进',
   'settings.search.entry.textScaleMultiplier': '字号额外缩放',
-  'settings.search.entry.readerEngine': '正文渲染引擎',
   'settings.search.entry.keepScreenOn': '屏幕常亮',
   'settings.search.entry.swipePaging': '手势翻页',
   'settings.search.entry.wideTable': '表格不换行',
@@ -608,7 +595,6 @@ const _zhValues = <String, String>{
   'settings.search.entry.clearStars': '清空收藏',
 
   'settings.search.section.typography': '排版',
-  'settings.search.section.rendering': '渲染引擎',
   'settings.search.section.readingBehavior': '阅读行为',
   'settings.search.section.codeBlocks': '代码块',
   'settings.search.section.recents': '最近打开',
@@ -651,8 +637,6 @@ const _zhValues = <String, String>{
   'settings.reading.textScale.help':
       '系统字体缩放始终生效，本项再乘一个 0.8–1.6 倍率；最终字号限幅 12–48 px，'
       '避免过大或过小。',
-  'settings.reading.engineWeb': '网页',
-  'settings.reading.engineNative': '原生',
   'settings.reading.behaviorSection': '阅读行为',
   'settings.reading.keepScreenOn.title': '屏幕常亮',
   'settings.reading.keepScreenOn.subtitle': '阅读文章时屏幕不会自动熄灭',

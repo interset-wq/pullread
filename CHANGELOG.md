@@ -49,6 +49,16 @@ body.
   local Markdown editor preserves CRLF and can convert encoding/line endings on
   save from the new **Encoding & line endings** dialog.
 
+### Changed
+
+- Jupyter notebooks (`.ipynb`) now render through the offline WebView frontend
+  in both single-note and book Pages modes, with embedded notebook images
+  served from a tokenised in-memory side store that supports image gallery,
+  saving and sharing. ANSI cleanup, table conversion and unsupported-output
+  placeholders are preserved.
+- Removed the legacy renderer choice from **Settings → Reading & Display** and
+  the reader menu; `.ipynb` notes no longer route to the native renderer.
+
 ### Fixed
 
 - WebView Markdown task lists: multi-line checklist items no longer duplicate

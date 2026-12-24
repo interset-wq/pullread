@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:pullread/src/books/book.dart';
 import 'package:pullread/src/books/book_outline.dart';
 import 'package:pullread/src/books/book_site.dart';
+import 'package:pullread/src/notes/ipynb.dart';
+import 'package:pullread/src/notes/ipynb_images.dart';
 import 'package:pullread/src/ui/reader/local_reader_server.dart';
 
 void main() {
@@ -198,6 +200,135 @@ void main() {
     });
     expect(json['noteBaseUrl'], '${server.origin}/repo/docs/');
     expect(json['repoBaseUrl'], '${server.origin}/repo/');
+  });
+
+  test('notebook 单篇内嵌图片改写到侧存储路由并受 token 保护', () async {
+    final pngBytes = [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3];
+    final markdown = IpynbConverter.toMarkdown(
+      jsonEncode({
+        'cells': [
+          {
+            'cell_type': 'code',
+            'source': ['plot()'],
+            'outputs': [
+              {
+                'output_type': 'display_data',
+                'data': {
+                  'image/png': base64Encode(pngBytes),
+                  'text/plain': ['<Figure size 640x480 with 1 Axes>'],
+                },
+              },
+              {
+                'output_type': 'display_data',
+                'data': {
+                  'image/svg+xml': [
+                    '<svg xmlns="http://www.w3.org/2000/svg">'
+                        '<rect width="1" height="1"/></svg>',
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        'metadata': {
+          'language_info': {'name': 'python'},
+        },
+        'nbformat': 4,
+      }),
+    );
+    final notebookServer = await LocalReaderServer.start(
+      repoRoot: repo.path,
+      noteRelativePath: 'docs/nb.ipynb',
+      markdown: markdown,
+      title: 'Notebook',
+    );
+    try {
+      final res = await _get(Uri.parse('${notebookServer.origin}/api/note'));
+      expect(res.status, HttpStatus.ok);
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final served = json['markdown'] as String;
+      expect(markdown, contains(IpynbImageStore.scheme));
+      expect(served, isNot(contains(IpynbImageStore.scheme)));
+      expect(served, isNot(contains('<Figure size')));
+      final refs = RegExp(r'!\[[^\]]*\]\(([^)]+)\)')
+          .allMatches(served)
+          .map((m) => m.group(1)!)
+          .toList();
+      expect(refs, hasLength(2));
+      expect(refs.every((ref) => ref.startsWith('../../ipynb/')), isTrue);
+
+      final base = Uri.parse(json['noteBaseUrl'] as String);
+      final pngRes = await _get(base.resolve(refs.first));
+      expect(pngRes.status, HttpStatus.ok);
+      expect(pngRes.headers['content-type'], startsWith('image/png'));
+      expect(pngRes.bytes, pngBytes);
+      expect(pngRes.headers['x-content-type-options'], 'nosniff');
+      expect(pngRes.headers['cache-control'], contains('no-store'));
+
+      final svgRes = await _get(base.resolve(refs.last));
+      expect(svgRes.status, HttpStatus.ok);
+      expect(svgRes.headers['content-type'], startsWith('image/svg+xml'));
+      expect(svgRes.headers['content-security-policy'], isNotNull);
+
+      for (final bad in [
+        'deadbeefdeadbeef.png',
+        '0000000000000000.svg',
+        'not-a-key.png',
+        '..%2F..%2Fetc%2Fpasswd',
+      ]) {
+        final response = await _get(
+          Uri.parse('${notebookServer.origin}/ipynb/$bad'),
+        );
+        expect(response.status, HttpStatus.notFound, reason: bad);
+      }
+    } finally {
+      await notebookServer.close();
+    }
+  });
+
+  test('notebook 根目录图片使用同级相对引用', () async {
+    final bytes = [4, 3, 2, 1, 9];
+    final markdown = IpynbConverter.toMarkdown(
+      jsonEncode({
+        'cells': [
+          {
+            'cell_type': 'code',
+            'source': ['img'],
+            'outputs': [
+              {
+                'output_type': 'display_data',
+                'data': {'image/png': base64Encode(bytes)},
+              },
+            ],
+          },
+        ],
+        'metadata': {
+          'language_info': {'name': 'python'},
+        },
+        'nbformat': 4,
+      }),
+    );
+    final notebookServer = await LocalReaderServer.start(
+      repoRoot: repo.path,
+      noteRelativePath: 'root.ipynb',
+      markdown: markdown,
+      title: 'Root Notebook',
+    );
+    try {
+      final res = await _get(Uri.parse('${notebookServer.origin}/api/note'));
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final served = json['markdown'] as String;
+      final ref = RegExp(r'!\[[^\]]*\]\(([^)]+)\)')
+          .firstMatch(served)!
+          .group(1)!;
+      expect(ref, startsWith('../ipynb/'));
+      final base = Uri.parse(json['noteBaseUrl'] as String);
+      final imgRes = await _get(base.resolve(ref));
+      expect(imgRes.status, HttpStatus.ok);
+      expect(imgRes.bytes, bytes);
+    } finally {
+      await notebookServer.close();
+    }
   });
 
   test('读取仓库内图片', () async {
@@ -652,7 +783,8 @@ void main() {
       }
     });
 
-    test('notebook 章节按 Markdown 转换后返回', () async {
+    test('notebook 章节按 Markdown 转换后返回并带内嵌图', () async {
+      final pngBytes = [137, 80, 78, 71, 7, 8, 9];
       await File(p.join(bookRepo.path, 'docs', 'nb.ipynb')).writeAsString(
         jsonEncode({
           'cells': [
@@ -667,6 +799,16 @@ void main() {
                 {
                   'output_type': 'stream',
                   'text': ['1\n'],
+                },
+              ],
+            },
+            {
+              'cell_type': 'code',
+              'source': ['plot()'],
+              'outputs': [
+                {
+                  'output_type': 'display_data',
+                  'data': {'image/png': base64Encode(pngBytes)},
                 },
               ],
             },
@@ -690,6 +832,17 @@ void main() {
         site: site,
       );
       try {
+        // 先检索（跳过图片解码），再打开页面（需要图片引用），验证缓存互不污染。
+        final searchRes = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/search?q='
+            '${Uri.encodeComponent('Notebook')}',
+          ),
+        );
+        expect(searchRes.status, HttpStatus.ok);
+        final searchJson = jsonDecode(searchRes.body) as Map<String, dynamic>;
+        expect(searchJson['results'], isNotEmpty);
+
         final res = await _get(
           Uri.parse('${bookServer.origin}/api/page?path=docs/nb.ipynb'),
         );
@@ -699,6 +852,16 @@ void main() {
         expect(markdown, contains('# Notebook 章节'));
         expect(markdown, contains('```python\nprint(1)\n```'));
         expect(markdown, contains('```\n1\n```'));
+        expect(markdown, isNot(contains(IpynbImageStore.scheme)));
+        final ref = RegExp(r'!\[[^\]]*\]\(([^)]+)\)')
+            .firstMatch(markdown)!
+            .group(1)!;
+        expect(ref, startsWith('../../ipynb/'));
+        final base = Uri.parse(json['noteBaseUrl'] as String);
+        final imageRes = await _get(base.resolve(ref));
+        expect(imageRes.status, HttpStatus.ok);
+        expect(imageRes.headers['content-type'], startsWith('image/png'));
+        expect(imageRes.bytes, pngBytes);
       } finally {
         await bookServer.close();
       }

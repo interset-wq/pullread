@@ -55,6 +55,8 @@ void main() {
     expect(find.text('Body line height'), findsOneWidget);
     expect(find.byType(Slider), findsAtLeastNWidgets(2));
     expect(find.text('Reset'), findsOneWidget);
+    expect(find.text('Body rendering'), findsNothing);
+    expect(find.text('Native'), findsNothing);
 
     await tester.scrollUntilVisible(find.text('Extra text scaling'), 400);
     await tester.pumpAndSettle();
@@ -155,6 +157,14 @@ void main() {
       expect(AppStrings.enValues.containsKey(entry.pageTitleKey), isTrue);
       expect(AppStrings.zhValues.containsKey(entry.pageTitleKey), isTrue);
     }
+  });
+
+  test('settings search no longer exposes the legacy renderer choice', () {
+    expect(
+      kSettingsEntries.any((entry) => entry.anchor == 'readerEngine'),
+      isFalse,
+    );
+    expect(searchSettings('rendering engine'), isEmpty);
   });
 
   test('settings search matches titles and aliases with AND terms', () {

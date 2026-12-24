@@ -37,8 +37,18 @@ extension _WebReaderPageLinks on _WebReaderPageState {
     );
   }
 
-  /// 把本地只读服务 URL 还原为仓库相对路径；外链图片保持原样。
+  /// 把本地只读服务 URL 还原为仓库相对路径或 notebook 侧存储引用；
+  /// 外链图片保持原样。
   String _gallerySource(String url) {
+    final ipynbPrefix = '${_originPrefix}ipynb/';
+    if (_originPrefix.isNotEmpty && url.startsWith(ipynbPrefix)) {
+      var key = url.substring(ipynbPrefix.length);
+      final query = key.indexOf('?');
+      if (query >= 0) key = key.substring(0, query);
+      final hash = key.indexOf('#');
+      if (hash >= 0) key = key.substring(0, hash);
+      return '${IpynbImageStore.scheme}$key';
+    }
     final prefix = '${_originPrefix}repo/';
     if (_originPrefix.isEmpty || !url.startsWith(prefix)) return url;
     var rest = url.substring(prefix.length);

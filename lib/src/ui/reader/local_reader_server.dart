@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../../books/book_site.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/ipynb.dart';
+import '../../notes/ipynb_images.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
 import '../../notes/obsidian_syntax.dart';
@@ -29,6 +30,8 @@ import 'standalone_preview_policy.dart';
 ///   元数据、按需读取的章节正文与全书检索；
 /// - `/t/<token>/repo/*`：当前仓库内的图片/音视频，带路径边界与扩展名
 ///   白名单，防止通过链接读到仓库外的文件。
+/// - `/t/<token>/ipynb/*`：当前打开 notebook 的内存侧存储图片（按内容哈希
+///   寻址，只提供已知的位图/SVG 键）。
 /// - `/t/<token>/img?url=...`：远程图片代理（读/写离线图片缓存，离线时
 ///   直接回放已缓存图片；缺失或失败返回 502 让前端展示可重试占位）。
 ///
@@ -359,6 +362,9 @@ class LocalReaderServer {
         case 'repo':
           await _serveRepo(request, segments.sublist(3));
           break;
+        case 'ipynb':
+          await _serveIpynbImage(request, segments.sublist(3));
+          break;
         case 'preview':
           await _serveStandalonePreview(request, segments.sublist(3));
           break;
@@ -393,13 +399,66 @@ class LocalReaderServer {
     final repoBase = '$origin/repo/';
     final noteBase = encodedDir.isEmpty ? repoBase : '$repoBase$encodedDir/';
     await _json(request, {
-      'markdown': document.markdown,
+      'markdown': _rewriteNotebookImages(document.markdown, _noteRelativePath),
       'title': document.title,
       'meta': document.meta,
       'notePath': _noteRelativePath,
       'noteBaseUrl': noteBase,
       'repoBaseUrl': repoBase,
     });
+  }
+
+  /// Notebook 内嵌图由 [IpynbImageStore] 按内容哈希暂存；正文只保留短引用，
+  /// 这里改写为相对当前笔记基准地址的同源 HTTP 路径，WebView 才能加载并
+  /// 经图片点按送回 Flutter 图库。
+  String _rewriteNotebookImages(String markdown, String relativePath) {
+    if (!markdown.contains(IpynbImageStore.scheme)) return markdown;
+    final normalized = relativePath.replaceAll('\\', '/');
+    final dir = p.url.dirname(normalized);
+    final depth = dir == '.' || dir.isEmpty
+        ? 0
+        : dir.split('/').where((segment) => segment.isNotEmpty).length;
+    final up = List.filled(depth + 1, '../').join();
+    return markdown.replaceAll(IpynbImageStore.scheme, '${up}ipynb/');
+  }
+
+  /// 只按固定 key 格式读取 notebook 内存图片；未知/被淘汰的图片返回 404，
+  /// 不暴露任意内存查表或文件路径。
+  Future<void> _serveIpynbImage(HttpRequest request, List<String> parts) async {
+    if (parts.length != 1 ||
+        !RegExp(r'^[0-9a-f]{16}\.(?:png|jpg|gif|svg)$')
+            .hasMatch(parts.single)) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    final key = parts.single;
+    final bytes = IpynbImageStore.bytesFor('${IpynbImageStore.scheme}$key');
+    if (bytes == null) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    final ext = p.url.extension(key).toLowerCase();
+    final contentType = switch (ext) {
+      '.png' => 'image/png',
+      '.jpg' => 'image/jpeg',
+      '.gif' => 'image/gif',
+      '.svg' => 'image/svg+xml',
+      _ => 'application/octet-stream',
+    };
+    final response = request.response
+      ..statusCode = HttpStatus.ok
+      ..headers.contentType = ContentType.parse(contentType)
+      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+      ..headers.set('X-Content-Type-Options', 'nosniff')
+      ..contentLength = bytes.length;
+    if (ext == '.svg') {
+      response.headers.set(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'",
+      );
+    }
+    response.add(bytes);
+    await response.close();
   }
 
   Future<void> _serveSite(HttpRequest request) async {
@@ -485,7 +544,7 @@ class LocalReaderServer {
     }
     await _json(request, {
       'mode': 'book',
-      'markdown': text.markdown,
+      'markdown': _rewriteNotebookImages(text.markdown, page.path),
       'title': text.title ?? page.title,
       'meta': text.meta,
       'chapterTitle': page.title,
@@ -519,7 +578,7 @@ class LocalReaderServer {
     final needle = query.toLowerCase();
     final results = <Map<String, Object?>>[];
     for (final page in site.pages) {
-      final text = await _readBookText(page);
+      final text = await _readBookText(page, includeImages: false);
       if (text == null) continue;
       final markdown = text.markdown;
       final lower = markdown.toLowerCase();
@@ -560,7 +619,10 @@ class LocalReaderServer {
     });
   }
 
-  Future<_CachedBookText?> _readBookText(BookPage page) async {
+  Future<_CachedBookText?> _readBookText(
+    BookPage page, {
+    bool includeImages = true,
+  }) async {
     final file = await _safeRepoFile(page.path);
     if (file == null) return null;
     FileStat stat;
@@ -570,7 +632,10 @@ class LocalReaderServer {
       return null;
     }
     if (stat.type != FileSystemEntityType.file) return null;
-    final cached = _bookTextCache[page.path];
+    // 检索与渲染使用不同缓存：检索跳过 notebook base64 图片解码，渲染章节
+    // 需要图片引用；两者互不污染（同一路径同一 stat 才命中）。
+    final cacheKey = '${includeImages ? 'img' : 'txt'}:${page.path}';
+    final cached = _bookTextCache[cacheKey];
     if (cached != null &&
         cached.modified == stat.modified &&
         cached.size == stat.size) {
@@ -585,7 +650,7 @@ class LocalReaderServer {
       var body = isNotebook
           ? IpynbConverter.toMarkdown(
               raw,
-              includeImages: false,
+              includeImages: includeImages,
               strings: AppStrings.forLanguageCode(_lang),
             )
           : frontMatter.body;
@@ -602,7 +667,7 @@ class LocalReaderServer {
         meta: frontMatter.toMetadataJson(),
         markdown: body,
       );
-      _bookTextCache[page.path] = text;
+      _bookTextCache[cacheKey] = text;
       return text;
     } on Object {
       return null;

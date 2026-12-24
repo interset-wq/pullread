@@ -499,20 +499,6 @@ const _enValues = <String, String>{
       'Off by default. Shows the “Books in this repository” section on '
       'repository roots. Detected books and docs sites still appear on the '
       'Bookshelf tab; changes take effect immediately.',
-  'settings.reading.renderingSection': 'Rendering',
-  'settings.reading.renderingHelp':
-      'Web rendering uses the built-in markdown-it + KaTeX frontend for '
-      'browser-accurate HTML, tables and formulas. The legacy native renderer '
-      'is only kept for split view and .ipynb while those cases move to the '
-      'WebView frontend; it is planned for removal before 3.0.',
-  'settings.reading.renderingTitle': 'Body rendering',
-  'settings.reading.renderingDetail':
-      'Web rendering: offline WebView frontend for arbitrary HTML, KaTeX '
-      'math, Mermaid diagrams and GitHub alerts; ebooks open as multi-page '
-      'Pages sites in WebView.\n'
-      'Legacy native renderer: older Flutter-widget renderer kept only for '
-      'split view, .ipynb and remaining migration paths; planned for removal '
-      'before 3.0 and receives no new features.',
   'settings.language.title': 'Language',
   'settings.language.subtitle': 'Interface language',
   'settings.fileDisplay.title': 'File Display',
@@ -558,7 +544,6 @@ const _enValues = <String, String>{
   'reader.annotations': 'Annotations',
   'reader.copyFull': 'Copy full text',
   'reader.edit': 'Edit',
-  'reader.nativeRender': 'Native renderer',
   'reader.reload': 'Reload',
   'reader.back': 'Back',
   'reader.exitFullscreen': 'Exit full screen',
@@ -678,7 +663,6 @@ const _enValues = <String, String>{
   'settings.search.entry.paragraphSpacing': 'Paragraph spacing',
   'settings.search.entry.paragraphIndent': 'First-line indent',
   'settings.search.entry.textScaleMultiplier': 'Extra text scaling',
-  'settings.search.entry.readerEngine': 'Rendering engine',
   'settings.search.entry.keepScreenOn': 'Keep screen on',
   'settings.search.entry.swipePaging': 'Swipe paging',
   'settings.search.entry.wideTable': 'Wide tables scroll',
@@ -709,7 +693,6 @@ const _enValues = <String, String>{
   'settings.search.entry.clearStars': 'Clear favorites',
 
   'settings.search.section.typography': 'Typography',
-  'settings.search.section.rendering': 'Rendering',
   'settings.search.section.readingBehavior': 'Reading behavior',
   'settings.search.section.codeBlocks': 'Code blocks',
   'settings.search.section.recents': 'Recently opened',
@@ -765,8 +748,6 @@ const _enValues = <String, String>{
   'settings.reading.textScale.help':
       'System text scaling always applies and this multiplies it by 0.8–1.6; '
       'the final font size is clamped to 12–48 px to avoid extremes.',
-  'settings.reading.engineWeb': 'Web',
-  'settings.reading.engineNative': 'Native',
   'settings.reading.behaviorSection': 'Reading behavior',
   'settings.reading.keepScreenOn.title': 'Keep screen on',
   'settings.reading.keepScreenOn.subtitle':

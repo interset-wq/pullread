@@ -16,6 +16,7 @@ import '../../books/book_site.dart';
 import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
+import '../../notes/ipynb_images.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
 import '../../reader/reader_typography.dart';
@@ -39,7 +40,6 @@ import 'reader_controller.dart';
 import 'reader_copy_full_text.dart';
 import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
-import 'reader_pane.dart';
 import 'reader_typography_sheet.dart';
 import 'reading_chrome.dart';
 import 'reading_wakelock.dart';
@@ -55,11 +55,11 @@ part 'web_reader_widgets.dart';
 /// Web 渲染阅读页：正文交给离线打包的 markdown-it + DOMPurify +
 /// highlight.js + KaTeX，Flutter 只保留标题栏、目录、查找与进度桥。
 ///
-/// 默认渲染引擎（设置「阅读与显示 → 正文渲染」）。仓库文件通过
-/// [LocalReaderServer] 的随机 token + 回环地址读取，不申请额外的文件
-/// 访问权限。传入 [book] 时进入 Pages 模式：整本书按章节懒加载，
-/// 书目录、全书搜索与上下章在 WebView 内完成；分屏与 mermaid 图表
-/// 仍由原生 [ReaderPane] 承担。
+/// 离线 WebView 前端（markdown-it + DOMPurify + highlight.js + KaTeX +
+/// Mermaid）是唯一正式渲染引擎。仓库文件通过 [LocalReaderServer] 的随机
+/// token + 回环地址读取，不申请额外的文件访问权限。传入 [book] 时进入
+/// Pages 模式：整本书按章节懒加载，书目录、全书搜索与上下章在 WebView
+/// 内完成；`.ipynb` 章节与单篇笔记也先转换为 Markdown 后交给同一前端。
 class WebReaderPage extends StatefulWidget {
   const WebReaderPage({
     required this.note,
@@ -608,20 +608,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
     if (saved == true && mounted) await _retry();
   }
 
-  /// 原生渲染：同一篇文档、同一阅读位置；电子书章节、分屏等原生专有能力从这里进。
-  void _openNativeReader() {
-    Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ReaderPane(
-          note: widget.note,
-          repoRoot: widget.repoRoot,
-          initialFraction: _fraction > 0.001 ? _fraction : null,
-        ),
-      ),
-    );
-  }
-
   /// 同目录文章列表：底部翻页条与「所在目录」共用。
   /// 与原生阅读页一样优先用文件索引缓存，缺失时才后台扫描并回写，
   /// 大仓库打开文章不会被全仓扫描拖慢首帧。
@@ -646,9 +632,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
   }
 
-  /// 上一篇/下一篇：与原生一致用 pushReplacement，连续翻页不堆路由，
-  /// 返回时直接回到打开阅读页的目录/列表。经 [MarkdownViewerPage] 路由，
-  /// 相邻的 `.ipynb` 仍会按规则回退到原生引擎。
+  /// 上一篇/下一篇：用 pushReplacement 连续翻页不堆路由，返回时直接回到
+  /// 打开阅读页的目录/列表；`.ipynb` 也经同一 WebView 阅读页打开。
   void _openSibling(NoteFile note) {
     if (!File(note.absolutePath).existsSync()) {
       _hint(context.s('reader.fileMissing', args: {'path': note.relativePath}));

@@ -55,7 +55,6 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     await _prefs.setCodeLineNumbers(true);
     await _prefs.setCodeFoldEnabled(true);
     await _prefs.setCodeFoldThreshold(30);
-    await _prefs.setReaderEngine(AppPrefs.kReaderEngineWeb);
     await _prefs.setObsidianCompat(false);
     await _prefs.setBodyFont(ReaderFontFamily.system);
     await _prefs.setReaderTextAlign(ReaderTextAlign.left);
@@ -284,68 +283,6 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 onChanged: (v) => setState(() => _textScaleMultiplier = v),
                 onChangeEnd: (v) => unawaited(_prefs.setTextScaleMultiplier(v)),
                 help: strings('settings.reading.textScale.help'),
-              ),
-            ],
-          ),
-          SettingsSection(
-            title: context.s('settings.reading.renderingSection'),
-            help: context.s('settings.reading.renderingHelp'),
-            children: [
-              SettingsAnchor(
-                id: 'readerEngine',
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.web_outlined,
-                            size: 20,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              context.s('settings.reading.renderingTitle'),
-                            ),
-                          ),
-                          SettingsHelpButton(
-                            title: context.s('settings.reading.renderingTitle'),
-                            message: context.s(
-                              'settings.reading.renderingDetail',
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<String>(
-                          showSelectedIcon: false,
-                          segments: [
-                            ButtonSegment(
-                              value: AppPrefs.kReaderEngineWeb,
-                              label: Text(
-                                strings('settings.reading.engineWeb'),
-                              ),
-                            ),
-                            ButtonSegment(
-                              value: AppPrefs.kReaderEngineNative,
-                              label: Text(
-                                strings('settings.reading.engineNative'),
-                              ),
-                            ),
-                          ],
-                          selected: {_prefs.readerEngine},
-                          onSelectionChanged: (s) =>
-                              unawaited(_prefs.setReaderEngine(s.first)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ],
           ),

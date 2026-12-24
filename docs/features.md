@@ -43,7 +43,7 @@ surface.
 
 ## Rendering
 
-### WebView frontend (default)
+### WebView frontend
 
 - The offline WebView frontend renders Markdown, GFM and raw HTML the way a
   browser does. GFM alerts, task lists, footnotes, details blocks, nested
@@ -78,9 +78,11 @@ surface.
   `[[note#heading]]` links, `![[image]]` embeds and inline `#tags` in the WebView
   engine and Pages mode. Inline tags are tappable and open the tag page; code
   blocks and raw source stay untouched.
-- **Jupyter notebooks**: `.ipynb` is converted to Markdown. ANSI escapes are
+- **Jupyter notebooks**: `.ipynb` files are converted to Markdown and rendered
+  in the same WebView, in single-note and book Pages modes. ANSI escapes are
   stripped from stdout/stderr, unsupported rich outputs show placeholders, and
-  notebook images are kept in a local side store.
+  embedded notebook images are kept in a tokenised in-memory side store and
+  served as same-origin images (tap to open the gallery, save or share).
 
 ### Ebook Pages mode
 
@@ -100,12 +102,13 @@ same WebView.
 - Per-chapter scroll positions and book-level "last read" progress are stored in
   `.meta`, so pull updates or missing chapters do not lose the reader's place.
 
-### Legacy native renderer (planned for removal)
+### Legacy native renderer (removal in progress)
 
-An older Flutter-widget renderer remains selectable in **Settings → Reading &
-Display → Body rendering → Native** only while split view and `.ipynb` migrate to
-the WebView frontend. It receives no new features and is planned for removal
-before 3.0.
+The legacy Flutter-widget renderer is no longer selectable in **Settings →
+Reading & Display** or from the reader menu, and `.ipynb` now renders in the
+WebView. Its code remains only as a temporary fallback for non-mobile test
+hosts and the Markdown editor preview while those migration paths are removed
+before 3.0; it receives no new features.
 
 ## Clone, branches and sync
 

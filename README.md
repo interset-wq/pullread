@@ -33,9 +33,11 @@ and account workflows are intentionally out of scope.
 
 Rendering uses the **WebView frontend bundled in the app** (markdown-it,
 DOMPurify, KaTeX, highlight.js and Mermaid; no CDN), so arbitrary HTML, complex
-tables, math, diagrams and code look the way a browser renders them. A legacy
-native Flutter renderer remains only for split view and `.ipynb` migration
-paths; it receives no new features and is planned for removal before 3.0.
+tables, math, diagrams and code look the way a browser renders them. Jupyter
+notebooks convert to Markdown and render in the same WebView with embedded
+images served from a tokenised side store. The legacy native Flutter renderer
+is no longer selectable in settings or reader menus and remains only as a
+temporary migration fallback until it is removed before 3.0.
 
 The interface follows the system language by default; English and Simplified
 Chinese can be selected in **Settings → Language**.
