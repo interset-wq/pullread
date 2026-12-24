@@ -163,8 +163,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_copyWithChoice());
       case 'edit':
         unawaited(_openEditor());
-      case 'native':
-        _openNativeReader();
       case 'reload':
         _reload();
       case 'top':
@@ -299,13 +297,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
           'precacheImages',
           Icons.download_for_offline_outlined,
           strings('reader.preCacheImages'),
-        ),
-      if (!_bookMode)
-        tile(
-          'native',
-          Icons.memory,
-          strings('reader.nativeRender'),
-          detail: strings('reader.webRender'),
         ),
       tile('reload', Icons.refresh, strings('reader.reload')),
       tile('close', Icons.arrow_back, strings('reader.back')),

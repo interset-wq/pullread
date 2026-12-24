@@ -16,10 +16,12 @@ engineering rules for changing the code live in
 - **Body rendering**: the offline WebView frontend in `assets/reader/` renders
   Markdown, GFM, raw HTML, notebooks, math, code and Mermaid diagrams. Notes and
   repository images are served by a loopback HTTP server with a random token;
-  standalone HTML/SVG preview uses a matching tokenised route with a whitelisted
-  static-asset set, permission-aware CSP and strict navigation policy; and
-  repository content is sanitised with DOMPurify first. The legacy native
-  renderer (`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`) is
+  embedded notebook images are exposed through a tokenised in-memory side-store
+  route with validated content-hash keys; standalone HTML/SVG preview uses a
+  matching tokenised route with a whitelisted static-asset set, permission-aware
+  CSP and strict navigation policy; and repository content is sanitised with
+  DOMPurify first. The legacy native renderer (`markdown_widget` +
+  `flutter_math_fork` + `mermaid_flutter`) is no longer selectable and is
   planned for removal before 3.0.
 - **Local capabilities**: `saf` (Android SAF), `path_provider`,
   `shared_preferences`, `flutter_secure_storage` (Keychain / Keystore for
@@ -53,9 +55,11 @@ engineering rules for changing the code live in
    taps and scroll direction). The shared reading-chrome controller hides and
    restores app chrome around the WebView and code view while keeping a
    floating localized exit control.
-5. The legacy native Flutter renderer remains only as a compatibility path for
-   split view and `.ipynb` while those cases move to the WebView frontend; it
-   receives no new features and is scheduled for removal before 3.0.
+5. `.ipynb` notebooks convert to Markdown in Dart and render through the same
+   WebView pipeline; embedded images use the tokenised side-store route. The
+   legacy native renderer is no longer selectable and remains only as a
+   temporary fallback for non-mobile test hosts and editor-preview migration;
+   it receives no new features and is scheduled for removal before 3.0.
 
 ## Data storage
 

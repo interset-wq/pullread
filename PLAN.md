@@ -579,11 +579,11 @@ Release: **v2.9.0** (agent-written code and document reading).
 Native renderer removal is a continuous track interleaved with the phases
 above; it must be complete before 3.0.
 
-- [ ] **7.1 Freeze and hide**: no new features in `ReaderPane`; remove the
+- [x] **7.1 Freeze and hide**: no new features in `ReaderPane`; remove the
       reading setting entry for choosing the native engine and the reader menu
       entry; make WebView the only normal path except remaining migration call
       sites.
-- [ ] **7.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
+- [x] **7.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
       (with notebook-specific sanitization and side-store images); verify math,
       images, ANSI cleanup and placeholders.
 - [ ] **7.3 Migrate split-view / book cases**: replace every remaining
@@ -605,6 +605,20 @@ above; it must be complete before 3.0.
 
 Release for deletion complete: **v3.0.0** (breaking internal cleanup; public
 behavior preserved).
+
+Implemented 7.1/7.2: removed the reading-settings rendering-engine section,
+its settings-search entry and the WebView reader menu's native-renderer action;
+mobile note reading always routes to `WebReaderPage` (including `.ipynb`) and
+the remaining `ReaderPane` use is a non-mobile/test-host fallback. Notebook
+Markdown now stays in the WebView pipeline: single notes and book chapters
+convert `.ipynb` cells with ANSI cleanup, table outputs, placeholders and
+embedded images; `LocalReaderServer` rewrites `pullread-ipynb://` references to
+relative same-origin `/t/<token>/ipynb/<hash>.<ext>` URLs served from
+`IpynbImageStore` with key validation, `nosniff`/`no-store` and SVG CSP, and
+book search keeps a separate text-only cache so base64 images are not decoded
+during full-book search. WebView image taps map side-store URLs back to
+`pullread-ipynb://` so gallery/save/share work; removed now-unused renderer
+choice strings and updated docs/tests.
 
 ## Phase 8 — Content sources, sync and distribution
 

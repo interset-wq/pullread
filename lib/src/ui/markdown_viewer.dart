@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../notes/note_scanner.dart';
-import '../theme/app_prefs.dart';
 import 'reader/reader_pane.dart';
 import 'reader/web_reader_page.dart';
 
@@ -11,7 +10,8 @@ import 'reader/web_reader_page.dart';
 /// 移动端优先：舒适边距、字号调节、顶栏菜单。
 ///
 /// 页面壳同时是渲染引擎的路由点：默认走 [WebReaderPage]（离线 WebView
-/// 前端），设置里切到原生或当前场景不支持网页渲染时回退 [ReaderPane]。
+/// 前端）。非移动端测试宿主没有 WebView 实现时暂留 [ReaderPane] 回退，
+/// 该回退不提供设置入口，随原生渲染器删除一并移除。
 class MarkdownViewerPage extends StatelessWidget {
   const MarkdownViewerPage({
     required this.note,
@@ -19,7 +19,6 @@ class MarkdownViewerPage extends StatelessWidget {
     this.initialFindQuery,
     this.initialFraction,
     this.initialAnnotationId,
-    this.forceNative = false,
     super.key,
   });
 
@@ -37,19 +36,10 @@ class MarkdownViewerPage extends StatelessWidget {
   /// 从全局批注页进入时携带的批注 id：WebView 渲染并定位高亮。
   final String? initialAnnotationId;
 
-  /// 强制原生渲染：网页渲染页里的「原生渲染」入口用它对比两套渲染器。
-  /// 不受设置项影响。
-  final bool forceNative;
-
-  /// 当前场景是否适合网页渲染：设置选中网页、非 notebook
-  /// （图片走内存 store），且平台有 WebView 实现。
+  /// 当前场景是否使用网页渲染：移动端始终使用离线 WebView 前端（含
+  /// `.ipynb`）；仅非移动端测试宿主暂走原生回退。
   bool get _useWebReader {
-    if (forceNative) return false;
     if (!note.isMarkdown) return false;
-    if (note.absolutePath.toLowerCase().endsWith('.ipynb')) return false;
-    if (AppPrefs.instance?.readerEngine != AppPrefs.kReaderEngineWeb) {
-      return false;
-    }
     return Platform.isAndroid || Platform.isIOS;
   }
 
