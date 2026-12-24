@@ -29,7 +29,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// - coldStartMs：起本地服务 → WebView 加载 → 前端发出 ready 的总墙钟时间；
 /// - webLoadMs：loadRequest → ready 的页面加载与首次渲染时间（不含服务启动）；
 /// - 滚动帧间隔：页面内 requestAnimationFrame 驱动 40 步滚动，记录 p50/p95/
-///   最大间隔与掉帧比例（>16.7ms 记为掉帧）；
+///   最大间隔与掉帧比例（超过中位帧间隔 1.5 倍记为掉帧）；
 /// - 内存：挂载前 / ready 后 / 滚动后的进程 RSS。
 ///
 /// 第一组数字会被冷启动污染，所以先跑一次 300 行热身、不记录。
@@ -202,6 +202,9 @@ Future<Map<String, Object>> _runCase(
     'scrollP95Ms': double.parse(number('p95').toStringAsFixed(1)),
     'scrollMaxMs': double.parse(number('max').toStringAsFixed(1)),
     'scrollJankPct': double.parse(number('jankPct').toStringAsFixed(1)),
+    'scrollJankThresholdMs': double.parse(
+      number('jankThreshold').toStringAsFixed(1),
+    ),
     'scrollPx': number('scrollY').round(),
     'rssBeforeMB': (rssBefore / 1024 / 1024).round(),
     'rssAfterLoadMB': (rssAfterLoad / 1024 / 1024).round(),
@@ -261,9 +264,11 @@ const String _scrollProbeScript = r'''
       function at(p) {
         return sorted[Math.round((sorted.length - 1) * p)] || 0;
       }
+      // 掉帧按当前刷新率判定：超过中位帧间隔 1.5 倍（60Hz 下约 25ms）。
+      var threshold = (at(0.5) || 16.67) * 1.5;
       var over = 0;
       for (var i = 0; i < frames.length; i++) {
-        if (frames[i] > 16.7) over++;
+        if (frames[i] > threshold) over++;
       }
       if (window.Perf && typeof window.Perf.postMessage === 'function') {
         window.Perf.postMessage(JSON.stringify({
@@ -272,6 +277,7 @@ const String _scrollProbeScript = r'''
           p95: at(0.95),
           max: sorted[sorted.length - 1] || 0,
           jankPct: frames.length ? over * 100 / frames.length : 0,
+          jankThreshold: threshold,
           scrollY: window.scrollY || 0
         }));
       }

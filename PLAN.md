@@ -639,7 +639,9 @@ code viewer and Markdown source editor still need syntax highlighting;
 Implemented 7.7: rewrote `integration_test/render_perf_test.dart` for the real
 WebView pipeline (local server + `WebViewWidget`) to report cold start, page
 load, `requestAnimationFrame` scroll frame p50/p95/max/jank and RSS before/load/
-scroll, and documented the manual profile procedure in `docs/perf.md`.
+scroll, and documented the manual profile procedure in `docs/perf.md`; a real
+device run on DIO AN00 (Android 12, profile) is recorded there, and jank is
+defined as intervals above 1.5× the median frame interval.
 `assets/reader/reader.js` now skips Mermaid sources above 20,000 characters or
 500 lines before loading/parsing, keeping the source with a localized
 `reader.mermaidTooLarge` notice and copy button; labels, server/JS guard tests
