@@ -105,10 +105,10 @@ same WebView.
 ### Legacy native renderer (removal in progress)
 
 The legacy Flutter-widget renderer is no longer selectable in **Settings →
-Reading & Display** or from the reader menu, and `.ipynb` now renders in the
-WebView. Its code remains only as a temporary fallback for non-mobile test
-hosts and the Markdown editor preview while those migration paths are removed
-before 3.0; it receives no new features.
+Reading & Display** or from the reader menu, and both `.ipynb` notes and the
+Markdown editor preview now render in the WebView. Its code remains only as a
+temporary fallback for non-mobile test hosts before removal before 3.0; it
+receives no new features.
 
 ## Clone, branches and sync
 
@@ -238,11 +238,13 @@ before 3.0; it receives no new features.
   UTF-8 (with BOM), UTF-16 LE/BE or GBK, and the original encoding is preserved
   when saving.
 - Local Markdown is editable: source and preview toggle, manual save and an
-  unsaved-changes warning on exit. Source editing supports Markdown syntax
-  highlighting and find/replace (find, next, previous, case-sensitive, replace
-  current/all); saving writes back to both the mirror and the original folder.
-  CRLF files keep their line endings, and **Encoding & line endings** converts
-  the saved file to another encoding/line-ending style when needed.
+  unsaved-changes warning on exit. Preview renders the current unsaved text
+  through the same offline WebView frontend as the reader. Source editing
+  supports Markdown syntax highlighting and find/replace (find, next, previous,
+  case-sensitive, replace current/all); saving writes back to both the mirror
+  and the original folder. CRLF files keep their line endings, and
+  **Encoding & line endings** converts the saved file to another
+  encoding/line-ending style when needed.
 - Create notes inside the mirror (**More → New note**) and long-press to rename
   Markdown notes; mirror and original folder change together. Failed writes or
   renames in the source folder are rolled back or queued for write-back.

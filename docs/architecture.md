@@ -57,9 +57,12 @@ engineering rules for changing the code live in
    floating localized exit control.
 5. `.ipynb` notebooks convert to Markdown in Dart and render through the same
    WebView pipeline; embedded images use the tokenised side-store route. The
-   legacy native renderer is no longer selectable and remains only as a
-   temporary fallback for non-mobile test hosts and editor-preview migration;
-   it receives no new features and is scheduled for removal before 3.0.
+   Markdown editor preview starts a temporary in-memory `LocalReaderServer`
+   with the unsaved editor text and renders it with the same WebView frontend
+   (copy bridge and error retry included), closing it when returning to edit.
+   The legacy native renderer is no longer selectable and remains only as a
+   temporary fallback for non-mobile test hosts; it receives no new features
+   and is scheduled for removal before 3.0.
 
 ## Data storage
 

@@ -77,7 +77,7 @@ social workflows are intentionally out of scope.
 | `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
 | `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
-| `lib/src/ui/markdown_editor.dart` | ~870 | Preview migration target; controller split |
+| `lib/src/ui/markdown_editor.dart` | ~696 | Preview migrated; controller split |
 | `lib/src/local/local_folder_service.dart` | ~1034 | Keep under limit |
 
 ## Phase 0 — Baseline and guardrails
@@ -589,7 +589,7 @@ above; it must be complete before 3.0.
 - [ ] **7.3 Migrate split-view / book cases**: replace every remaining
       `ReaderPane` call site in `markdown_viewer.dart`, `web_reader_page.dart`
       and book pages with `WebReaderPage` instances or a shared WebView host.
-- [ ] **7.4 Migrate editor preview**: replace `markdown_widget` /
+- [x] **7.4 Migrate editor preview**: replace `markdown_widget` /
       `mermaid_flutter` preview in `markdown_editor.dart` with WebView preview
       (reuse `assets/reader/` frontend).
 - [ ] **7.5 Delete native rendering code**: remove `reader_pane.dart`,
@@ -619,6 +619,16 @@ book search keeps a separate text-only cache so base64 images are not decoded
 during full-book search. WebView image taps map side-store URLs back to
 `pullread-ipynb://` so gallery/save/share work; removed now-unused renderer
 choice strings and updated docs/tests.
+
+Implemented 7.4: `lib/src/ui/markdown_preview.dart` starts a temporary
+in-memory `LocalReaderServer` for the editor's current unsaved Markdown (with
+the mirror root/relative path so local images resolve) and loads the bundled
+`assets/reader/` WebView frontend with the active theme, typography and reader
+appearance; the copy bridge uses the Flutter clipboard channel, failures show a
+localized retry view, and the server is closed when leaving preview or the
+editor. `markdown_editor.dart` drops `markdown_widget`, `mermaid_flutter` and
+native math/preview helpers; preview widget tests use a fake WebView platform
+to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
 
 ## Phase 8 — Content sources, sync and distribution
 

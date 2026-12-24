@@ -58,6 +58,9 @@ body.
   placeholders are preserved.
 - Removed the legacy renderer choice from **Settings → Reading & Display** and
   the reader menu; `.ipynb` notes no longer route to the native renderer.
+- Markdown editor preview now uses the same offline WebView frontend as the
+  reader (with KaTeX, Mermaid, code highlighting and copy support) and renders
+  unsaved editor text through a temporary local server.
 
 ### Fixed
 
