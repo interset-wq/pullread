@@ -15,8 +15,10 @@ engineering rules for changing the code live in
   isolate boundary.
 - **Body rendering**: the offline WebView frontend in `assets/reader/` renders
   Markdown, GFM, raw HTML, notebooks, math, code and Mermaid diagrams. Notes and
-  repository images are served by a loopback HTTP server with a random token,
-  and repository content is sanitised with DOMPurify first. The legacy native
+  repository images are served by a loopback HTTP server with a random token;
+  standalone HTML/SVG preview uses a matching tokenised route with a whitelisted
+  static-asset set, permission-aware CSP and strict navigation policy; and
+  repository content is sanitised with DOMPurify first. The legacy native
   renderer (`markdown_widget` + `flutter_math_fork` + `mermaid_flutter`) is
   planned for removal before 3.0.
 - **Local capabilities**: `saf` (Android SAF), `path_provider`,

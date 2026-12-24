@@ -6,6 +6,7 @@ import '../notes/note_scanner.dart';
 import 'code_viewer.dart';
 import 'image_gallery.dart';
 import 'markdown_viewer.dart';
+import 'standalone_preview_page.dart';
 
 /// 打开仓库/本地镜像里的一个文件：阅读页 / 图库 / 代码查看。
 ///
@@ -77,6 +78,14 @@ Future<void> openNoteFile(
           initialFraction: initialFraction,
           initialAnnotationId: initialAnnotationId,
         ),
+      ),
+    );
+  }
+  if (note.isStandalonePreview) {
+    return Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => StandalonePreviewPage(note: note, repoRoot: repoRoot),
       ),
     );
   }
