@@ -1214,7 +1214,22 @@ const _enValues = <String, String>{
   'imageActions.saveShare': 'Save / Share',
   'image.loadFailedRetry': 'Could not load. Tap to retry',
 
-  'file.previewUnsupported': 'Preview is not supported for {extension} files',
+  'artifact.metaLine': '{format} · {size} · {mime}',
+  'artifact.unknownFormat': 'File',
+  'artifact.openWithSystem': 'Open with system app',
+  'artifact.opening': 'Opening with system app…',
+  'artifact.noViewer':
+      'No installed app can open this file. Showing a hex preview instead.',
+  'artifact.platformUnsupported': 'System file preview is not available on this device. Showing a hex preview instead.',
+  'artifact.openFailed': 'Could not open with a system app: {error}',
+  'artifact.unknownError': 'Unknown error',
+  'artifact.hexPreview': 'Hex preview',
+  'artifact.hexPage': 'Page {page} / {pages}',
+  'artifact.hexOffsetRange': '0x{start} – 0x{end}',
+  'artifact.previousPage': 'Previous page',
+  'artifact.nextPage': 'Next page',
+  'artifact.emptyFile': 'This file is empty',
+  'artifact.readFailed': 'Could not read file: {error}',
 
   'annotation.color.yellow': 'Yellow',
   'annotation.color.green': 'Green',

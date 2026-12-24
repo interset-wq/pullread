@@ -145,6 +145,14 @@ before 3.0.
 
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
+- **PDF, Office and media artifacts**: PDF, Office/ebook documents,
+  audio/video, archives, fonts, design files and other binaries stay visible in
+  the file tree (and in mirrored local folders). Opening an artifact tries the
+  platform viewer on a temporary read-only copy — Android `ACTION_VIEW` through
+  a FileProvider cache copy, iOS Quick Look — and always keeps a paginated hex
+  preview with offsets, hexadecimal bytes and ASCII as fallback. Unsupported
+  platforms, missing viewers and open failures show a localized notice; the
+  repository file is never modified.
 - **Standalone HTML and SVG preview**: `.html`, `.htm` and `.svg` files open
   with source/preview switching. Preview loads through a tokenised loopback
   route limited to a fixed asset whitelist, with a strict CSP that blocks

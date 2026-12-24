@@ -34,6 +34,7 @@ import 'clone_task.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editor.dart';
 import 'image_prefetch_dialog.dart';
+import 'artifact_icon.dart';
 import 'open_note.dart';
 import 'reader/book_reader_page.dart';
 import 'pull_progress.dart';
@@ -830,7 +831,11 @@ class _RepoPageState extends State<RepoPage> {
                                         dense: true,
                                         minVerticalPadding: 4,
                                         leading: Icon(
-                                          note.isMarkdown
+                                          note.isBinaryArtifact
+                                              ? artifactIconForExtension(
+                                                  note.extension,
+                                                )
+                                              : note.isMarkdown
                                               ? Icons.description_outlined
                                               : note.isImage
                                               ? Icons.image_outlined
@@ -940,7 +945,11 @@ class _RepoPageState extends State<RepoPage> {
                                             right: 16,
                                           ),
                                           leading: Icon(
-                                            entry.note!.isMarkdown
+                                            entry.note!.isBinaryArtifact
+                                                ? artifactIconForExtension(
+                                                    entry.note!.extension,
+                                                  )
+                                                : entry.note!.isMarkdown
                                                 ? Icons.description_outlined
                                                 : entry.note!.isImage
                                                 ? Icons.image_outlined
@@ -1007,7 +1016,11 @@ class _RepoPageState extends State<RepoPage> {
                                         dense: true,
                                         minVerticalPadding: 4,
                                         leading: Icon(
-                                          note.isMarkdown
+                                          note.isBinaryArtifact
+                                              ? artifactIconForExtension(
+                                                  note.extension,
+                                                )
+                                              : note.isMarkdown
                                               ? Icons.description_outlined
                                               : note.isImage
                                               ? Icons.image_outlined

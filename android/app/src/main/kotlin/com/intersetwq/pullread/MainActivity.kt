@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "app_icon"
     private val feedbackChannelName = "app_feedback"
     private val cloneChannelName = "app_clone"
+    private val artifactChannelName = "pullread/artifact"
     private var soundPool: SoundPool? = null
     private var tapSoundId = 0
     private var vibrator: Vibrator? = null
@@ -98,6 +99,9 @@ class MainActivity : FlutterActivity() {
                 // Flutter 引擎/channel 已销毁：忽略
             }
         }
+        val artifactViewer = ArtifactViewer(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, artifactChannelName)
+            .setMethodCallHandler { call, result -> artifactViewer.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
