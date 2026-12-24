@@ -65,6 +65,10 @@ body.
   all Markdown, notebook and preview reading now uses the WebView frontend,
   and the obsolete `readerEngine` preference is no longer read, exported or
   imported.
+- Dropped the now-unused native rendering dependencies `markdown_widget`,
+  `mermaid_flutter`, `flutter_math_fork` and `scroll_to_index`, updated the
+  third-party notice inventory (127 hosted packages), and kept
+  `flutter_highlight` for code viewer and source editor highlighting.
 
 ### Fixed
 

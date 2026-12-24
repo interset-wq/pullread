@@ -18,11 +18,8 @@ straightforward.
 | --- | --- | --- | --- |
 | [`git2dart`](https://pub.dev/packages/git2dart) | 0.5.6 | MIT | Dart FFI bindings for libgit2 (clone / fetch / pull / checkout) |
 | [`git2dart_binaries`](https://pub.dev/packages/git2dart_binaries) | 1.14.0 | MIT | libgit2 binaries and CA certificate bootstrap for each platform |
-| [`flutter_math_fork`](https://pub.dev/packages/flutter_math_fork) | 0.7.4 | Apache-2.0 | KaTeX math rendering |
 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) | 11.2.0 | BSD-3-Clause | System secure storage for private repository credentials |
 | [`markdown`](https://pub.dev/packages/markdown) | 7.3.1 | BSD-3-Clause | Markdown parsing |
-| [`markdown_widget`](https://pub.dev/packages/markdown_widget) | 2.3.2+8 | MIT | Markdown widget rendering |
-| [`mermaid_flutter`](https://pub.dev/packages/mermaid_flutter) | 0.3.2 | MIT | Mermaid diagrams (pure Dart drawing) |
 | [`flutter_highlight`](https://pub.dev/packages/flutter_highlight) | 0.7.0 | MIT | highlight.js bindings for code highlighting |
 | [`highlight`](https://pub.dev/packages/highlight) | 0.7.0 | MIT | highlight.js lexer engine (editor source highlighting) |
 | [`flutter_svg`](https://pub.dev/packages/flutter_svg) | 2.3.2 | MIT | SVG image rendering |
@@ -42,7 +39,6 @@ straightforward.
 | [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | Experimental WebView reader (Android/iOS) |
 | [`path`](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | Repository link and local path normalisation |
 | [`wakelock_plus`](https://pub.dev/packages/wakelock_plus) | 1.8.2 | BSD-3-Clause | Keep the screen on while reading |
-| [`scroll_to_index`](https://pub.dev/packages/scroll_to_index) | 3.0.1 | MIT | Scroll to a position in long documents |
 
 ## 2. Native components and assets bundled with the app
 
@@ -75,7 +71,7 @@ libgit2 must continue to comply with GPL-2.0.
 
 ## 3. Complete dependency inventory
 
-The table below covers all 138 hosted packages in `pubspec.lock` (excluding
+The table below covers all 127 hosted packages in `pubspec.lock` (excluding
 packages shipped with the Flutter/Dart SDK). "Transitive" means pulled in
 indirectly by a direct dependency and still bundled with the app; "Development"
 means used only for builds, icon generation and tests, and not included in the
@@ -88,7 +84,6 @@ app package.
 | [`fast_gbk`](https://pub.dev/packages/fast_gbk) | 1.0.0 | BSD-3-Clause | Runtime |
 | [`file_selector`](https://pub.dev/packages/file_selector) | 1.1.0 | BSD-3-Clause | Runtime |
 | [`flutter_highlight`](https://pub.dev/packages/flutter_highlight) | 0.7.0 | MIT | Runtime |
-| [`flutter_math_fork`](https://pub.dev/packages/flutter_math_fork) | 0.7.4 | Apache-2.0 | Runtime |
 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) | 11.2.0 | BSD-3-Clause | Runtime |
 | [`flutter_secure_storage_darwin`](https://pub.dev/packages/flutter_secure_storage_darwin) | 0.4.3 | BSD-3-Clause | Transitive |
 | [`flutter_secure_storage_linux`](https://pub.dev/packages/flutter_secure_storage_linux) | 3.0.3 | BSD-3-Clause | Transitive |
@@ -101,11 +96,8 @@ app package.
 | [`git2dart_binaries`](https://pub.dev/packages/git2dart_binaries) | 1.14.0 | MIT | Runtime |
 | [`http`](https://pub.dev/packages/http) | 1.6.0 | BSD-3-Clause | Runtime |
 | [`markdown`](https://pub.dev/packages/markdown) | 7.3.1 | BSD-3-Clause | Runtime |
-| [`markdown_widget`](https://pub.dev/packages/markdown_widget) | 2.3.2+8 | MIT | Runtime |
-| [`mermaid_flutter`](https://pub.dev/packages/mermaid_flutter) | 0.3.2 | MIT | Runtime |
 | [`path_provider`](https://pub.dev/packages/path_provider) | 2.1.6 | BSD-3-Clause | Runtime |
 | [`saf`](https://pub.dev/packages/saf) | 2.1.2 | MIT | Runtime |
-| [`scroll_to_index`](https://pub.dev/packages/scroll_to_index) | 3.0.1 | MIT | Runtime |
 | [`share_plus`](https://pub.dev/packages/share_plus) | 13.3.1 | BSD-3-Clause | Runtime |
 | [`shared_preferences`](https://pub.dev/packages/shared_preferences) | 2.3.2 | BSD-3-Clause | Runtime |
 | [`shared_preferences_android`](https://pub.dev/packages/shared_preferences_android) | 2.3.2 | BSD-3-Clause | Runtime |
@@ -127,7 +119,6 @@ app package.
 | [`cross_file`](https://pub.dev/packages/cross_file) | 0.3.5+5 | BSD-3-Clause | Transitive |
 | [`crypto`](https://pub.dev/packages/crypto) | 3.0.8 | BSD-3-Clause | Transitive |
 | [`dbus`](https://pub.dev/packages/dbus) | 0.8.0 | MPL-2.0 | Transitive |
-| [`elk`](https://pub.dev/packages/elk) | 0.2.1 | MIT | Transitive |
 | [`equatable`](https://pub.dev/packages/equatable) | 2.1.0 | MIT | Transitive |
 | [`fake_async`](https://pub.dev/packages/fake_async) | 1.3.3 | Apache-2.0 | Transitive |
 | [`ffi`](https://pub.dev/packages/ffi) | 2.2.0 | BSD-3-Clause | Transitive |
@@ -150,7 +141,6 @@ app package.
 | [`jni_flutter`](https://pub.dev/packages/jni_flutter) | 1.0.4+1 | BSD-3-Clause | Transitive |
 | [`jni_util`](https://pub.dev/packages/jni_util) | 1.0.0 | BSD-3-Clause | Transitive |
 | [`json_annotation`](https://pub.dev/packages/json_annotation) | 4.12.0 | BSD-3-Clause | Transitive |
-| [`katex_dart`](https://pub.dev/packages/katex_dart) | 0.1.1 | MIT | Transitive |
 | [`leak_tracker`](https://pub.dev/packages/leak_tracker) | 11.0.2 | BSD-3-Clause | Transitive |
 | [`leak_tracker_flutter_testing`](https://pub.dev/packages/leak_tracker_flutter_testing) | 3.0.10 | BSD-3-Clause | Transitive |
 | [`leak_tracker_testing`](https://pub.dev/packages/leak_tracker_testing) | 3.0.2 | BSD-3-Clause | Transitive |
@@ -160,10 +150,8 @@ app package.
 | [`lottie`](https://pub.dev/packages/lottie) | 3.8.2 | MIT | Runtime |
 | [`matcher`](https://pub.dev/packages/matcher) | 0.12.20 | BSD-3-Clause | Transitive |
 | [`material_color_utilities`](https://pub.dev/packages/material_color_utilities) | 0.13.0 | Apache-2.0 | Transitive |
-| [`mermaid_core`](https://pub.dev/packages/mermaid_core) | 0.3.2 | MIT | Transitive |
 | [`meta`](https://pub.dev/packages/meta) | 1.19.0 | BSD-3-Clause | Transitive |
 | [`mime`](https://pub.dev/packages/mime) | 2.1.0 | BSD-3-Clause | Transitive |
-| [`nested`](https://pub.dev/packages/nested) | 1.0.0 | MIT | Transitive |
 | [`objective_c`](https://pub.dev/packages/objective_c) | 9.6.2 | BSD-3-Clause | Transitive |
 | [`package_config`](https://pub.dev/packages/package_config) | 3.0.0 | BSD-3-Clause | Transitive |
 | [`package_info_plus`](https://pub.dev/packages/package_info_plus) | 10.2.2 | BSD-3-Clause | Transitive |
@@ -178,7 +166,6 @@ app package.
 | [`platform`](https://pub.dev/packages/platform) | 3.2.0 | BSD-3-Clause | Transitive |
 | [`posix`](https://pub.dev/packages/posix) | 6.5.4 | MIT | Transitive |
 | [`process`](https://pub.dev/packages/process) | 5.0.6 | BSD-3-Clause | Transitive |
-| [`provider`](https://pub.dev/packages/provider) | 6.1.5+1 | MIT | Transitive |
 | [`pub_semver`](https://pub.dev/packages/pub_semver) | 2.2.1 | BSD-3-Clause | Transitive |
 | [`record_use`](https://pub.dev/packages/record_use) | 1.1.1 | BSD-3-Clause | Transitive |
 | [`share_plus_platform_interface`](https://pub.dev/packages/share_plus_platform_interface) | 7.2.0 | BSD-3-Clause | Transitive |
@@ -194,7 +181,6 @@ app package.
 | [`sync_http`](https://pub.dev/packages/sync_http) | 0.3.1 | BSD-3-Clause | Transitive |
 | [`term_glyph`](https://pub.dev/packages/term_glyph) | 1.2.2 | BSD-3-Clause | Transitive |
 | [`test_api`](https://pub.dev/packages/test_api) | 0.7.12 | BSD-3-Clause | Transitive |
-| [`tuple`](https://pub.dev/packages/tuple) | 2.0.2 | BSD-2-Clause | Transitive |
 | [`typed_data`](https://pub.dev/packages/typed_data) | 1.4.0 | BSD-3-Clause | Transitive |
 | [`url_launcher_android`](https://pub.dev/packages/url_launcher_android) | 6.3.33 | BSD-3-Clause | Transitive |
 | [`url_launcher_ios`](https://pub.dev/packages/url_launcher_ios) | 6.4.2 | BSD-3-Clause | Transitive |
@@ -208,7 +194,6 @@ app package.
 | [`vector_graphics_codec`](https://pub.dev/packages/vector_graphics_codec) | 1.1.13 | BSD-3-Clause | Transitive |
 | [`vector_graphics_compiler`](https://pub.dev/packages/vector_graphics_compiler) | 1.3.3 | BSD-3-Clause | Transitive |
 | [`vector_math`](https://pub.dev/packages/vector_math) | 2.4.4 | BSD-3-Clause | Transitive |
-| [`visibility_detector`](https://pub.dev/packages/visibility_detector) | 0.4.0+2 | BSD-3-Clause | Transitive |
 | [`vm_service`](https://pub.dev/packages/vm_service) | 15.4.0 | BSD-3-Clause | Transitive |
 | [`wakelock_plus_platform_interface`](https://pub.dev/packages/wakelock_plus_platform_interface) | 1.7.0 | BSD-3-Clause | Transitive |
 | [`web`](https://pub.dev/packages/web) | 1.1.2 | BSD-3-Clause | Transitive |
@@ -224,10 +209,9 @@ app package.
 
 ### License distribution
 
-- BSD-3-Clause: 105 (mostly official Flutter plugins and the `package:test` ecosystem)
-- MIT: 26
-- Apache-2.0: 5 (including `clock`, `fake_async`, `material_color_utilities`)
-- BSD-2-Clause: 1
+- BSD-3-Clause: 104 (mostly official Flutter plugins and the `package:test` ecosystem)
+- MIT: 18
+- Apache-2.0: 4 (including `clock`, `fake_async`, `material_color_utilities`)
 - MPL-2.0: 1 (`dbus`, a desktop plugin dependency)
 
 All of these licenses allow commercial use, modification and redistribution.
