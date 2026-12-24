@@ -502,6 +502,7 @@ const _zhValues = <String, String>{
   'reader.restoredHint': '已回到上次位置（约 {percent}%）',
   'reader.readFromTop': '从头读',
   'reader.chapterMissing': '章节文件缺失',
+  'reader.exitFullscreen': '退出全屏',
   'reader.preCacheImages': '预缓存本书图片',
   'reader.chapterUnavailable': '章节不存在：{path}',
   'reader.bookHeaderSemantics':

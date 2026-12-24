@@ -45,7 +45,10 @@ engineering rules for changing the code live in
    requests).
 4. Reader settings and translations are served to the page as same-origin
    configuration, and `webview_flutter` channels connect page actions back to
-   the Flutter host (selection, annotations, clipboard and navigation).
+   the Flutter host (selection, annotations, clipboard, navigation, content
+   taps and scroll direction). The shared reading-chrome controller hides and
+   restores app chrome around the WebView and code view while keeping a
+   floating localized exit control.
 5. The legacy native Flutter renderer remains only as a compatibility path for
    split view and `.ipynb` while those cases move to the WebView frontend; it
    receives no new features and is scheduled for removal before 3.0.
@@ -78,8 +81,9 @@ lib/
     ├── books/              # book outline parsing and user book lists
     ├── i18n/               # AppStrings, locale resolution and localization delegate
     ├── ui/
-    │   ├── reader/         # WebReaderPage (default + Pages mode), ReaderPane (legacy, to be removed),
-    │   │                   # BookReaderPage library, loopback server, wakelock, split view
+    │   ├── reader/         # WebReaderPage (default + Pages mode), shared immersive chrome,
+    │   │                   # ReaderPane (legacy, to be removed), BookReaderPage library,
+    │   │                   # loopback server, wakelock, split view
     │   ├── books/          # ebook tab and book editor
     │   └── …               # home, repository page, editor, code viewer, settings
     ├── theme/              # theme and AppPrefs

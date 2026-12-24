@@ -16,6 +16,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       _closeFind();
       return;
     }
+    _chrome.show();
     _updateUi(() => _findOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _findFocus.requestFocus();

@@ -503,7 +503,7 @@ repository content.
 - [x] Common repository artifacts: show rather than hide PDF, Office documents,
       audio/video and other binaries in the file tree; preview through platform
       viewers where possible and fall back to a hex view.
-- [ ] Immersive reading chrome: hide bars while scrolling, tap to toggle full
+- [x] Immersive reading chrome: hide bars while scrolling, tap to toggle full
       screen, and keep an explicit exit control across note, book and code views.
 - [ ] Loose-file entry: accept a single Markdown/notebook/HTML file from the
       system share sheet or Files app for temporary offline reading without
@@ -537,6 +537,15 @@ opened outside, subframes and other schemes blocked); source mode reuses
 `CodeView` with encoding/line-ending metadata and the 5 MB preview limit.
 JavaScript stays disabled until the user explicitly allows it for that open
 file.
+
+Implemented immersive reading chrome: `lib/src/ui/reader/reading_chrome.dart`
+holds the shared chrome state and floating exit control for `WebReaderPage`
+(notes and book Pages mode) and `CodeViewerPage`. Scrolling down hides the app
+bar/footer/breadcrumb, scrolling up restores them, tapping the reading surface
+or code view toggles full screen, and the localized exit control or system back
+restores the chrome. `reader.js` reports non-interactive content taps as
+`contentTap` and adds `direction` values to scroll messages while skipping
+links, buttons, images, annotations, selection toolbars and active selections.
 
 Implemented common repository artifacts: `NoteScanner` now keeps every regular
 file visible and classifies PDF, Office/ebook, archive, media, font, design and

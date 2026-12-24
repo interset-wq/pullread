@@ -29,6 +29,8 @@ class CodeView extends StatefulWidget {
     this.encodingLabel,
     this.lineEndingLabel,
     this.onShowFileInfo,
+    this.onContentTap,
+    this.onScrollDirection,
     super.key,
   });
 
@@ -55,6 +57,12 @@ class CodeView extends StatefulWidget {
 
   /// 点击编码/换行符摘要时打开文件信息与重新打开编码面板。
   final VoidCallback? onShowFileInfo;
+
+  /// 点击正文（非长按选区）时通知宿主切换沉浸式界面。
+  final VoidCallback? onContentTap;
+
+  /// 正文用户滚动方向：正数向下、负数向上，供宿主隐藏/恢复栏位。
+  final ValueChanged<int>? onScrollDirection;
 
   @override
   State<CodeView> createState() => _CodeViewState();
@@ -98,6 +106,12 @@ class _CodeViewState extends State<CodeView> {
 
   final _verticalController = ScrollController();
   final _currentLine = ValueNotifier<int>(1);
+
+  /// 沉浸式栏位：累计滚动量达到阈值后通知宿主，并忽略程序化跳转。
+  static const double _chromeScrollThreshold = 6;
+  double _lastScrollOffset = 0;
+  double _chromeScrollDelta = 0;
+  int _programmaticScrolls = 0;
 
   /// 自动换行：开启后长行折行显示，行号列隐藏（折行后行号对不齐）。
   bool _wrap = false;
@@ -150,6 +164,8 @@ class _CodeViewState extends State<CodeView> {
       _findInvalidRegex = false;
       _findController.clear();
       _currentLine.value = 1;
+      _lastScrollOffset = 0;
+      _chromeScrollDelta = 0;
       if (_verticalController.hasClients) _verticalController.jumpTo(0);
     } else if (oldWidget.outline != widget.outline) {
       _outline = widget.outline ?? extractCodeOutline(_text, widget.language);
@@ -175,10 +191,31 @@ class _CodeViewState extends State<CodeView> {
 
   void _onScroll() {
     if (!_verticalController.hasClients) return;
-    final line =
-        ((_verticalController.offset - _topPadding) / _lineHeight).floor() + 1;
+    final offset = _verticalController.offset;
+    if (_programmaticScrolls == 0) {
+      _chromeScrollDelta += offset - _lastScrollOffset;
+      if (_chromeScrollDelta >= _chromeScrollThreshold) {
+        _chromeScrollDelta = 0;
+        widget.onScrollDirection?.call(1);
+      } else if (_chromeScrollDelta <= -_chromeScrollThreshold) {
+        _chromeScrollDelta = 0;
+        widget.onScrollDirection?.call(-1);
+      }
+    } else {
+      _chromeScrollDelta = 0;
+    }
+    _lastScrollOffset = offset;
+    final line = ((offset - _topPadding) / _lineHeight).floor() + 1;
     final clamped = line < 1 ? 1 : line;
     if (clamped != _currentLine.value) _currentLine.value = clamped;
+  }
+
+  void _finishProgrammaticScroll() {
+    if (!mounted) return;
+    if (_programmaticScrolls > 0) _programmaticScrolls--;
+    if (!_verticalController.hasClients) return;
+    _lastScrollOffset = _verticalController.offset;
+    _chromeScrollDelta = 0;
   }
 
   /// 跳到第 [line] 行（1 基）：按固定行高估算偏移。
@@ -186,29 +223,38 @@ class _CodeViewState extends State<CodeView> {
     if (!_verticalController.hasClients) return;
     final max = _verticalController.position.maxScrollExtent;
     final offset = _topPadding + (line - 1) * _lineHeight;
-    _verticalController.animateTo(
-      offset.clamp(0.0, max),
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
+    _programmaticScrolls++;
+    _verticalController
+        .animateTo(
+          offset.clamp(0.0, max),
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        )
+        .whenComplete(_finishProgrammaticScroll);
   }
 
   void _scrollToTop() {
     if (!_verticalController.hasClients) return;
-    _verticalController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
+    _programmaticScrolls++;
+    _verticalController
+        .animateTo(
+          0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        )
+        .whenComplete(_finishProgrammaticScroll);
   }
 
   void _scrollToBottom() {
     if (!_verticalController.hasClients) return;
-    _verticalController.animateTo(
-      _verticalController.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
+    _programmaticScrolls++;
+    _verticalController
+        .animateTo(
+          _verticalController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        )
+        .whenComplete(_finishProgrammaticScroll);
   }
 
   void _scrollByPage(double direction) {
@@ -219,7 +265,9 @@ class _CodeViewState extends State<CodeView> {
           position.minScrollExtent,
           position.maxScrollExtent,
         );
+    _programmaticScrolls++;
     _verticalController.jumpTo(target);
+    _finishProgrammaticScroll();
   }
 
   /// 平板横屏常驻符号大纲侧栏（规范 2.3）：宽 280dp、底色与屏底一致靠
@@ -496,8 +544,11 @@ class _CodeViewState extends State<CodeView> {
   }
 
   void _onSelectionTapUp(TapUpDetails d) {
-    if (_wrap || _selAnchor == null) return;
-    setState(() => _selFocus = _lineAt(d.localPosition));
+    if (!_wrap && _selAnchor != null) {
+      setState(() => _selFocus = _lineAt(d.localPosition));
+      return;
+    }
+    widget.onContentTap?.call();
   }
 
   Future<void> _copySelection(int start, int end) async {

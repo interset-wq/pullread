@@ -8,6 +8,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _findController.text = query;
+      _chrome.show();
       _updateUi(() => _findOpen = true);
       unawaited(
         _evaluate('window.reader && window.reader.find(${jsonEncode(query)})'),
@@ -63,12 +64,22 @@ extension _WebReaderPageBridge on _WebReaderPageState {
           final path = data['path'];
           if (path is String && path.isNotEmpty && path != _activePath) break;
         }
+        final direction = data['direction'];
+        if (data['manual'] == true && direction is String) {
+          if (direction == 'down') {
+            _chrome.handleScrollDirection(1);
+          } else if (direction == 'up') {
+            _chrome.handleScrollDirection(-1);
+          }
+        }
         _fraction = fraction.clamp(0.0, 1.0);
         _heading = (data['heading'] as num?)?.toInt() ?? -1;
         if (data['manual'] == true) {
           _manualScroll = true;
           _saveProgress();
         }
+      case 'contentTap':
+        _chrome.toggle();
       case 'link':
         final href = data['href'];
         if (href is String) unawaited(_openLink(href));
@@ -106,6 +117,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
               ? text.trim()
               : context.s('reader.webRenderFailed');
         });
+        _chrome.show();
     }
   }
 
@@ -197,6 +209,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
       }
     });
+    if (changed) _chrome.reset();
     try {
       // Keep the restored chapter fraction when reopening the initial page so
       // the shelf does not regress to the start of the chapter.

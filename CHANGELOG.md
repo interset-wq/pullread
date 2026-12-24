@@ -8,6 +8,11 @@ body.
 
 ### Added
 
+- Immersive reading chrome: scrolling down hides reader bars and scrolling up
+  reveals them, tapping the reading surface toggles full screen, and a floating
+  exit control stays available across note, book Pages and code views. System
+  back exits full screen first, and interactive content, selection toolbars and
+  active text selections do not trigger the tap toggle.
 - Common repository artifacts: PDF, Office/ebook documents, audio/video,
   archives, fonts, design files and other binaries remain visible in the file
   tree and local-folder mirrors. Opening one tries the platform viewer
