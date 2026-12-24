@@ -61,6 +61,10 @@ body.
 - Markdown editor preview now uses the same offline WebView frontend as the
   reader (with KaTeX, Mermaid, code highlighting and copy support) and renders
   unsaved editor text through a temporary local server.
+- Removed the legacy native Flutter renderer and its renderer-only helpers;
+  all Markdown, notebook and preview reading now uses the WebView frontend,
+  and the obsolete `readerEngine` preference is no longer read, exported or
+  imported.
 
 ### Fixed
 

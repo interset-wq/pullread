@@ -102,14 +102,6 @@ same WebView.
 - Per-chapter scroll positions and book-level "last read" progress are stored in
   `.meta`, so pull updates or missing chapters do not lose the reader's place.
 
-### Legacy native renderer (removal in progress)
-
-The legacy Flutter-widget renderer is no longer selectable in **Settings →
-Reading & Display** or from the reader menu, and both `.ipynb` notes and the
-Markdown editor preview now render in the WebView. Its code remains only as a
-temporary fallback for non-mobile test hosts before removal before 3.0; it
-receives no new features.
-
 ## Clone, branches and sync
 
 - **Any Git host**: GitHub, Gitee, GitCode, GitLab and self-hosted Gitea

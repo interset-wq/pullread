@@ -1,17 +1,5 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
-import 'package:pullread/src/ui/reader/reader_pane.dart';
-
-/// 1x1 透明 PNG，供原生阅读页封面测试解码。
-final _transparentPng = base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
-  '+M/wHwAEAQH/7yK3wAAAAABJRU5ErkJggg==',
-);
 
 void main() {
   group('FrontMatter', () {
@@ -91,74 +79,6 @@ void main() {
       final bom = FrontMatter.parse('\uFEFF---\ntitle: BOM\n---\n正文');
       expect(bom.title, 'BOM');
       expect(bom.body, '正文');
-    });
-  });
-
-  group('原生阅读页元信息', () {
-    late Directory temp;
-    late NoteFile note;
-
-    setUp(() {
-      SharedPreferences.setMockInitialValues({});
-      temp = Directory.systemTemp.createTempSync('pullread-front-matter-');
-      File('${temp.path}${Platform.pathSeparator}cover.png')
-          .writeAsBytesSync(_transparentPng);
-      File('${temp.path}${Platform.pathSeparator}note.md').writeAsStringSync(
-        '---\n'
-        'title: 元信息示例\n'
-        'tags:\n'
-        '  - 标签甲\n'
-        '  - 标签乙\n'
-        'date: 2026-12-17\n'
-        'author: 张三\n'
-        'description: 这是一段摘要。\n'
-        'cover: cover.png\n'
-        '---\n'
-        '# 正文标题\n\n正文内容',
-      );
-      note = NoteScanner()
-          .scan(temp.path)
-          .firstWhere((n) => n.relativePath == 'note.md');
-    });
-
-    tearDown(() async {
-      for (var attempt = 0; attempt < 10; attempt++) {
-        try {
-          if (temp.existsSync()) temp.deleteSync(recursive: true);
-          return;
-        } on FileSystemException {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-        }
-      }
-    });
-
-    testWidgets('展示作者日期、摘要与封面', (tester) async {
-      tester.view.physicalSize = const Size(400, 1200);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.runAsync(() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: ReaderPane(note: note, repoRoot: temp.path),
-            ),
-          ),
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      });
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-
-      expect(find.text('张三 · 2026-12-17'), findsOneWidget);
-      expect(find.text('这是一段摘要。'), findsOneWidget);
-      expect(find.byKey(const ValueKey('doc-meta-cover')), findsOneWidget);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
     });
   });
 }

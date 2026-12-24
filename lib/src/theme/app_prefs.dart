@@ -47,7 +47,6 @@ class AppPrefs extends ChangeNotifier {
   static const _tocNumberingKey = 'tocNumbering';
   static const _paperLightKey = 'paperLight';
   static const _paperDarkKey = 'paperDark';
-  static const _readerEngineKey = 'readerEngine';
   static const _obsidianCompatKey = 'obsidianCompat';
   static const _tapFeedbackKey = 'tapFeedback';
   static const _bodyFontKey = 'bodyFont';
@@ -85,7 +84,6 @@ class AppPrefs extends ChangeNotifier {
     _tocNumberingKey,
     _paperLightKey,
     _paperDarkKey,
-    _readerEngineKey,
     _obsidianCompatKey,
     _tapFeedbackKey,
     'hapticFeedback',
@@ -104,12 +102,6 @@ class AppPrefs extends ChangeNotifier {
 
   /// 应用图标可选值（与 AndroidManifest activity-alias 对应）。
   static const kAppIconKeys = ['book', 'page', 'arrow', 'converge', 'tray'];
-
-  /// 阅读正文渲染引擎：`web`（WebView + 离线前端，默认）或
-  /// `native`（旧版 markdown_widget 原生渲染，计划在 3.0 前移除）。
-  static const kReaderEngineWeb = 'web';
-  static const kReaderEngineNative = 'native';
-  static const kReaderEngineKeys = [kReaderEngineWeb, kReaderEngineNative];
 
   ThemeMode _mode;
   ThemeMode get mode => _mode;
@@ -382,7 +374,6 @@ class AppPrefs extends ChangeNotifier {
     var tocNumbering = true;
     var paperLight = 'white';
     var paperDark = 'soft';
-    var readerEngine = kReaderEngineWeb;
     var obsidianCompat = false;
     var tapFeedback = true;
     var readingFontIndex = kDefaultReadingFontIndex;
@@ -436,7 +427,6 @@ class AppPrefs extends ChangeNotifier {
       tocNumbering = sp.getBool(_tocNumberingKey) ?? true;
       paperLight = sp.getString(_paperLightKey) ?? 'white';
       paperDark = sp.getString(_paperDarkKey) ?? 'soft';
-      readerEngine = sp.getString(_readerEngineKey) ?? kReaderEngineWeb;
       obsidianCompat = sp.getBool(_obsidianCompatKey) ?? false;
       tapFeedback =
           sp.getBool(_tapFeedbackKey) ?? sp.getBool('hapticFeedback') ?? true;
@@ -486,9 +476,6 @@ class AppPrefs extends ChangeNotifier {
     prefs._tocNumbering = tocNumbering;
     if (kPaperLightKeys.contains(paperLight)) prefs._paperLight = paperLight;
     if (kPaperDarkKeys.contains(paperDark)) prefs._paperDark = paperDark;
-    if (kReaderEngineKeys.contains(readerEngine)) {
-      prefs._readerEngine = readerEngine;
-    }
     prefs._obsidianCompat = obsidianCompat;
     prefs._tapFeedback = tapFeedback;
     prefs._readingFontIndex = readingFontIndex;
@@ -529,7 +516,6 @@ class AppPrefs extends ChangeNotifier {
     _paperLight = fresh._paperLight;
     _paperDark = fresh._paperDark;
     _appIcon = fresh._appIcon;
-    _readerEngine = fresh._readerEngine;
     _obsidianCompat = fresh._obsidianCompat;
     _tapFeedback = fresh._tapFeedback;
     _bodyFont = fresh._bodyFont;
@@ -839,20 +825,6 @@ class AppPrefs extends ChangeNotifier {
     } on Object {
       // 保存失败不影响本次会话
     }
-  }
-
-  // 正文渲染引擎：默认 `web`（WebView）。热重载会保留旧实例，getter 兜底。
-  String? _readerEngine;
-  String get readerEngine =>
-      _readerEngine != null && kReaderEngineKeys.contains(_readerEngine)
-      ? _readerEngine!
-      : kReaderEngineWeb;
-
-  Future<void> setReaderEngine(String engine) async {
-    if (!kReaderEngineKeys.contains(engine) || engine == readerEngine) return;
-    _readerEngine = engine;
-    notifyListeners();
-    await _save(_readerEngineKey, engine);
   }
 
   // Obsidian 兼容（可选）：[[笔记]] 双链、![[图片]] 嵌入、行内 #标签，

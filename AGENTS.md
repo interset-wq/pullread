@@ -7,7 +7,7 @@ onto the device and renders it with an **offline WebView frontend bundled in
 `assets/reader/`**: Markdown, GFM, raw HTML, Jupyter notebooks, math, highlighted
 code and mermaid diagrams, plus article TOC, the original directory tree, tags,
 bookmarks, reading progress and full-text search. Repository content is read-only;
-a native Flutter renderer (`ReaderPane`) remains as a compatibility fallback.
+the WebView frontend is the only Markdown renderer.
 
 This file is the engineering contract for agent changing the
 code. It is descriptive *and* prescriptive: rules marked **must** exist because
@@ -71,8 +71,8 @@ the same commit.
   (`v8a`), and universal Android. Missing any of the three blocks the release.
 - No Dart source file may exceed 1500 lines; split before growing. Existing
   oversized files must shrink when touched.
-- The WebView frontend is the only Markdown renderer; the native `ReaderPane` is
-  being removed and must not receive new features.
+- The WebView frontend is the only Markdown renderer; do not reintroduce a
+  native Flutter rendering path or keep legacy engine preferences.
 - Follow `PLAN.md` for the active development roadmap and release cadence.
 - Format codes before commit.
 - Temporary files go in `temp/` (git-ignored), not the system tmp directory.

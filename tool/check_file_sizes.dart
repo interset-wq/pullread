@@ -8,11 +8,8 @@ const int kMaxDartLines = 1500;
 /// Existing files that are still above [kMaxDartLines].
 ///
 /// This is a one-way ratchet: entries may only shrink and must be removed as
-/// soon as the file is at or below the limit. `reader_pane.dart` is scheduled
-/// for deletion together with the native renderer.
-const Map<String, int> kOversizedAllowlist = {
-  'lib/src/ui/reader/reader_pane.dart': 2625,
-};
+/// soon as the file is at or below the limit.
+const Map<String, int> kOversizedAllowlist = <String, int>{};
 
 const List<String> kDartSourceRoots = [
   'lib',

@@ -20,9 +20,7 @@ engineering rules for changing the code live in
   route with validated content-hash keys; standalone HTML/SVG preview uses a
   matching tokenised route with a whitelisted static-asset set, permission-aware
   CSP and strict navigation policy; and repository content is sanitised with
-  DOMPurify first. The legacy native renderer (`markdown_widget` +
-  `flutter_math_fork` + `mermaid_flutter`) is no longer selectable and is
-  planned for removal before 3.0.
+  DOMPurify first. The WebView pipeline is the only Markdown renderer.
 - **Local capabilities**: `saf` (Android SAF), `path_provider`,
   `shared_preferences`, `flutter_secure_storage` (Keychain / Keystore for
   private repository tokens), `gal` / `share_plus` (image saving and sharing)
@@ -60,9 +58,9 @@ engineering rules for changing the code live in
    Markdown editor preview starts a temporary in-memory `LocalReaderServer`
    with the unsaved editor text and renders it with the same WebView frontend
    (copy bridge and error retry included), closing it when returning to edit.
-   The legacy native renderer is no longer selectable and remains only as a
-   temporary fallback for non-mobile test hosts; it receives no new features
-   and is scheduled for removal before 3.0.
+   Single notes, book chapters, notebooks, editor preview and raw views all
+   route through the WebView stack or the shared code viewer; no native
+   Flutter Markdown renderer remains.
 
 ## Data storage
 
@@ -86,15 +84,14 @@ lib/
 └── src/
     ├── git/                # clone / pull / branch switching, repository metadata (.meta/)
     ├── platforms/          # platform detection and repository source display
-    ├── notes/              # scanning and artifact classification, TOC, GFM, ipynb, math, tags, broken links
+    ├── notes/              # scanning and artifact classification, TOC, ipynb, tags, broken links
     ├── local/              # SAF / security-scoped bookmarks, incremental mirror, loose-file intake, write-back queue
     ├── search/             # in-repository and cross-repository body search
     ├── books/              # book outline parsing and user book lists
     ├── i18n/               # AppStrings, locale resolution and localization delegate
     ├── ui/
     │   ├── reader/         # WebReaderPage (default + Pages mode), shared immersive chrome,
-    │   │                   # ReaderPane (legacy, to be removed), BookReaderPage library,
-    │   │                   # loopback server, wakelock, split view
+    │   │                   # BookReaderPage library, loopback server, wakelock, split view
     │   ├── books/          # ebook tab and book editor
     │   └── …               # home, repository page, editor, code viewer, settings
     ├── theme/              # theme and AppPrefs

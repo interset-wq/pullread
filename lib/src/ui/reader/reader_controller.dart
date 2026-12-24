@@ -16,7 +16,7 @@ import '../../utils/text_encoding.dart';
 /// 单篇文档的加载与解析状态。
 ///
 /// 只负责“把文件变成可渲染的正文 + 元数据”，不碰 Scaffold、滚动、查找条等
-/// 视图状态；[ReaderPane] 继续持有这些 UI 状态，分屏/电子书共用同一份解析。
+/// 视图状态；WebView 阅读页继续持有这些 UI 状态，分屏/电子书共用同一份解析。
 class ReaderController {
   ReaderController({
     required this.note,
