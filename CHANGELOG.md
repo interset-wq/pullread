@@ -16,6 +16,13 @@ body.
   an offline **Review changes** page with file switching, previous/next change
   navigation, deleted/binary/truncated states and local reviewed markers in
   English and Simplified Chinese.
+- Live HTML and SVG preview: standalone `.html`, `.htm` and `.svg` files open
+  with source/preview switching, keep JavaScript disabled by default behind an
+  explicit per-file permission prompt, and are served read-only from a
+  tokenised loopback route with a strict CSP, a fixed asset whitelist and a
+  navigation policy that blocks leaving the preview while opening external
+  `http`/`https`/`mailto`/`tel` links in the system browser or app. Source mode
+  shows UTF-8/GBK-aware decoding, encoding and line endings.
 - Code reading depth: the code viewer shows encoding and line-ending status,
   lets you reopen a read-only file with an explicit encoding, and relies on a
   clear 5 MB preview limit; outlines cover more languages (C#, Ruby, PHP,

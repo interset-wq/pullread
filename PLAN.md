@@ -496,7 +496,7 @@ repository content.
       reopened with another decoding; local Markdown saves preserve CRLF and can
       convert encoding/line endings. The code viewer keeps the 5 MB preview
       bound with an explicit truncation banner and caps outline extraction.
-- [ ] Live HTML and SVG preview: render standalone `.html`/`.svg` files with
+- [x] Live HTML and SVG preview: render standalone `.html`/`.svg` files with
       source/preview switching; JavaScript disabled by default with explicit
       per-document permission, a strict navigation policy and external links
       opened outside the preview.
@@ -526,6 +526,17 @@ an explicit encoding, and local-editor save conversion; `markdown_editor.dart`
 normalizes edits to LF and writes the chosen line ending/encoding back.
 `markdown_editing_controller.dart` splits the highlight controller out of the
 editor.
+
+Implemented live HTML/SVG preview: `NoteFile.isStandalonePreview` routes
+`.html`, `.htm` and `.svg` to `StandalonePreviewPage`:
+`lib/src/ui/reader/local_reader_server.dart` adds a preview route serving only
+whitelisted static assets and decoding markup to UTF-8 with a permission-aware
+CSP; `standalone_preview_policy.dart` defines the CSP and navigation policy
+(same-origin preview paths only, external `http`/`https`/`mailto`/`tel` links
+opened outside, subframes and other schemes blocked); source mode reuses
+`CodeView` with encoding/line-ending metadata and the 5 MB preview limit.
+JavaScript stays disabled until the user explicitly allows it for that open
+file.
 
 Release: **v2.9.0** (agent-written code and document reading).
 

@@ -23,6 +23,16 @@ void main() {
     }
   });
 
+  test('standalone html/svg preview is distinct from markdown and code', () {
+    for (final path in ['a.html', 'b.htm', 'c.svg']) {
+      expect(note(path).isStandalonePreview, isTrue, reason: path);
+      expect(note(path).isMarkdown, isFalse, reason: path);
+    }
+    for (final path in ['a.dart', 'b.png', 'c.md']) {
+      expect(note(path).isStandalonePreview, isFalse, reason: path);
+    }
+  });
+
   test('extensions are classified once', () {
     expect(
       NoteScanner.mdExtensions.intersection(NoteScanner.codeExtensions),

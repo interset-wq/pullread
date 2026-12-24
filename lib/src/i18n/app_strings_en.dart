@@ -1331,6 +1331,16 @@ const _enValues = <String, String>{
   'code.lineCount': '{count} lines',
   'code.findReplace': 'Find and replace',
   'code.preview': 'Preview',
+  'code.source': 'Source',
+  'code.scriptsDisabledBanner': 'JavaScript is off for this preview',
+  'code.scriptsEnabledBanner': 'JavaScript is on for this preview only',
+  'code.allowScripts': 'Allow JavaScript',
+  'code.turnOffScripts': 'Turn off',
+  'code.allowScriptsTitle': 'Allow JavaScript in this file?',
+  'code.allowScriptsBody':
+      'Scripts run only in this isolated offline preview. External links open '
+      'in your browser, and navigation outside the preview is blocked. This '
+      'permission applies only to this file until you close it.',
   'code.caseSensitive': 'Match case',
   'code.wholeWord': 'Match whole word',
   'code.regex': 'Use regular expression',

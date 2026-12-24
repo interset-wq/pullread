@@ -145,6 +145,15 @@ before 3.0.
 
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
+- **Standalone HTML and SVG preview**: `.html`, `.htm` and `.svg` files open
+  with source/preview switching. Preview loads through a tokenised loopback
+  route limited to a fixed asset whitelist, with a strict CSP that blocks
+  external resources, frames, objects and form submission. JavaScript is
+  disabled by default; an explicit confirmation enables it for the current file
+  only and turns it off when the page closes. Navigation stays inside the
+  preview, and external `http`/`https`/`mailto`/`tel` links open in the system
+  browser or app. Source mode shows decoded markup with encoding and line-ending
+  status and the 5 MB preview bound.
 - Non-Markdown files open read-only with syntax highlighting, synchronised line
   numbers, outline jumps (Dart, Python, JS/TS, Java/Kotlin, Go, Rust, C/C++,
   C#, Ruby, PHP, Swift, SQL, Lua, R, shell, YAML, INI/TOML), in-file search

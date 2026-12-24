@@ -47,6 +47,7 @@ class NoteScanner {
     '.toml',
     '.xml',
     '.html',
+    '.htm',
     '.css',
     '.scss',
     '.sql',
@@ -66,6 +67,9 @@ class NoteScanner {
     '.diff',
     '.patch',
   };
+
+  /// 独立 HTML/SVG 实时预览（源码/预览切换）扩展名。
+  static const standalonePreviewExtensions = {'.html', '.htm', '.svg'};
 
   /// 可直接预览的图片扩展名。
   static const imageExtensions = {
@@ -203,6 +207,9 @@ class NoteFile {
   bool get isMarkdown => NoteScanner.mdExtensions.contains(extension);
 
   bool get isImage => NoteScanner.imageExtensions.contains(extension);
+
+  bool get isStandalonePreview =>
+      NoteScanner.standalonePreviewExtensions.contains(extension);
 }
 
 /// 从 Markdown 文本头部解析 front-matter（`---` 包裹的 YAML 子集）。

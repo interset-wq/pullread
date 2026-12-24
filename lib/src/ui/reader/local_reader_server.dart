@@ -14,6 +14,7 @@ import '../../notes/note_scanner.dart';
 import '../../notes/obsidian_syntax.dart';
 import '../../utils/text_encoding.dart';
 import '../image_prefetch.dart';
+import 'standalone_preview_policy.dart';
 
 /// Web 阅读器的本地只读 HTTP 服务。
 ///
@@ -43,6 +44,7 @@ class LocalReaderServer {
     this._ui,
     this._lang, {
     required String noteRelativePath,
+    this._standaloneRelativePath,
   }) : _noteRelativePath = noteRelativePath,
        _noteDir = p.url.dirname(noteRelativePath) == '.'
            ? ''
@@ -57,6 +59,7 @@ class LocalReaderServer {
   final Map<String, String> _ui;
   final String _lang;
   final String _noteRelativePath;
+  final String? _standaloneRelativePath;
   final String _noteDir;
 
   final Map<String, Uint8List> _assetCache = {};
@@ -96,6 +99,40 @@ class LocalReaderServer {
     '.svg': 'image/svg+xml',
   };
 
+  /// 独立 HTML/SVG 预览允许读取的静态资源类型；文本/密钥/Markdown
+  /// 等不在白名单内的文件一律拒绝，避免被预览页脚本当作数据源读取。
+  static const _standaloneAssetTypes = {
+    '.html': 'text/html; charset=utf-8',
+    '.htm': 'text/html; charset=utf-8',
+    '.svg': 'image/svg+xml; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.avif': 'image/avif',
+    '.bmp': 'image/bmp',
+    '.ico': 'image/x-icon',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.otf': 'font/otf',
+    '.eot': 'application/vnd.ms-fontobject',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
+    '.ogv': 'video/ogg',
+    '.mp3': 'audio/mpeg',
+    '.m4a': 'audio/mp4',
+    '.wav': 'audio/wav',
+    '.ogg': 'audio/ogg',
+    '.oga': 'audio/ogg',
+    '.flac': 'audio/flac',
+  };
+
   String get origin => 'http://127.0.0.1:${_server.port}/t/$_token';
 
   /// 打开阅读页的 URL：把主题、字号、行距、页边距与上次进度一并带进前端，
@@ -129,6 +166,19 @@ class LocalReaderServer {
         if (anchor != null && anchor.isNotEmpty) 'anchor': anchor,
       },
     );
+  }
+
+  /// 独立 HTML/SVG 预览的同源根地址（供导航策略判断是否仍留在预览内）。
+  Uri get standalonePreviewRootUri => Uri.parse('$origin/preview/');
+
+  /// 独立 HTML/SVG 预览文档地址；`scripts` 决定该文档的 CSP 是否放开脚本。
+  Uri standalonePreviewUri({required bool allowScripts}) {
+    final relative = _standaloneRelativePath;
+    if (relative == null) {
+      throw StateError('Not a standalone preview server');
+    }
+    return Uri.parse('$origin/preview/${_encodePath(relative)}')
+        .replace(queryParameters: {'scripts': allowScripts ? '1' : '0'});
   }
 
   /// 打开 Pages 模式的 URL：路由、主题与排版参数一并带进前端。
@@ -207,11 +257,25 @@ class LocalReaderServer {
     );
   }
 
+  /// 启动独立 HTML/SVG 只读预览服务：仅按白名单提供仓库内静态资源。
+  static Future<LocalReaderServer> startStandalonePreview({
+    required String repoRoot,
+    required String relativePath,
+  }) async {
+    final normalized = relativePath.replaceAll('\\', '/');
+    return _bind(
+      repoRoot: repoRoot,
+      noteRelativePath: normalized,
+      standaloneRelativePath: normalized,
+    );
+  }
+
   static Future<LocalReaderServer> _bind({
     required String repoRoot,
     required String noteRelativePath,
     _WebDocument? document,
     BookSite? site,
+    String? standaloneRelativePath,
     bool obsidianCompat = false,
     Map<String, String> siteUi = const {},
     String lang = 'en',
@@ -234,6 +298,7 @@ class LocalReaderServer {
       Map<String, String>.unmodifiable(siteUi),
       lang,
       noteRelativePath: noteRelativePath.replaceAll('\\', '/'),
+      standaloneRelativePath: standaloneRelativePath,
     );
     server.listen(
       instance._handle,
@@ -293,6 +358,9 @@ class LocalReaderServer {
           break;
         case 'repo':
           await _serveRepo(request, segments.sublist(3));
+          break;
+        case 'preview':
+          await _serveStandalonePreview(request, segments.sublist(3));
           break;
         case 'img':
           if (segments.length != 3) {
@@ -704,6 +772,92 @@ class LocalReaderServer {
     }
     final ext = p.url.extension(urlPath).toLowerCase();
     return _mediaTypes[ext] ?? 'application/octet-stream';
+  }
+
+  /// 独立 HTML/SVG 预览：仅提供白名单静态资源，按请求决定文档 CSP；
+  /// HTML/SVG 文本统一解码为 UTF-8，使 GBK/UTF-16 等源文件也能正确预览。
+  Future<void> _serveStandalonePreview(
+    HttpRequest request,
+    List<String> parts,
+  ) async {
+    if (_standaloneRelativePath == null) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    if (parts.isEmpty ||
+        parts.any(
+          (segment) =>
+              segment.isEmpty ||
+              segment == '.' ||
+              segment == '..' ||
+              segment.startsWith('.') ||
+              segment.contains('/') ||
+              segment.contains('\\'),
+        )) {
+      await _plain(request, HttpStatus.forbidden, 'Forbidden');
+      return;
+    }
+    final relative = parts.join('/');
+    final extension = p.posix.extension(relative).toLowerCase();
+    final contentType = _standaloneAssetTypes[extension];
+    if (contentType == null) {
+      await _plain(request, HttpStatus.forbidden, 'Forbidden');
+      return;
+    }
+    final file = await _safeRepoFile(relative);
+    if (file == null) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    FileStat stat;
+    try {
+      stat = await file.stat();
+    } on Object {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    if (stat.type != FileSystemEntityType.file) {
+      await _plain(request, HttpStatus.notFound, 'Not Found');
+      return;
+    }
+    final isMarkup =
+        extension == '.html' || extension == '.htm' || extension == '.svg';
+    Uint8List? decodedBytes;
+    if (isMarkup) {
+      try {
+        final raw = await file.readAsBytes();
+        String text;
+        try {
+          text = decodeTextBytes(raw);
+        } on Object {
+          text = utf8.decode(raw, allowMalformed: true);
+        }
+        decodedBytes = Uint8List.fromList(utf8.encode(text));
+      } on Object {
+        await _plain(request, HttpStatus.notFound, 'Not Found');
+        return;
+      }
+    }
+    final response = request.response
+      ..statusCode = HttpStatus.ok
+      ..headers.contentType = ContentType.parse(contentType)
+      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
+      ..headers.set('X-Content-Type-Options', 'nosniff');
+    if (isMarkup) {
+      final allowScripts = request.uri.queryParameters['scripts'] == '1';
+      response.headers.set(
+        'Content-Security-Policy',
+        standalonePreviewCsp(allowScripts: allowScripts),
+      );
+    }
+    if (decodedBytes != null) {
+      response.contentLength = decodedBytes.length;
+      response.add(decodedBytes);
+    } else {
+      response.contentLength = stat.size;
+      await response.addStream(file.openRead());
+    }
+    await response.close();
   }
 
   Future<void> _serveRepo(HttpRequest request, List<String> parts) async {
