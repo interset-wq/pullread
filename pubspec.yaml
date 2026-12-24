@@ -35,11 +35,9 @@ dependencies:
 
   git2dart: ^0.5.6
   http: ^1.6.0
-  markdown_widget: ^2.3.2+8
   path_provider: ^2.1.6
   flutter_highlight: ^0.7.0
   highlight: ^0.7.0
-  scroll_to_index: ^3.0.1
   flutter_svg: ^2.3.2
   archive: ^4.5.2
   git2dart_binaries: 1.14.0
@@ -48,10 +46,8 @@ dependencies:
   # getAll 不返回、启动卡死，见提交 c659292；升级前必须先做真机验证。
   shared_preferences: 2.3.2
   shared_preferences_android: 2.3.2
-  flutter_math_fork: ^0.7.4
   markdown: ^7.3.1
   wakelock_plus: ^1.8.2
-  mermaid_flutter: ^0.3.2
   share_plus: ^13.3.1
   gal: ^2.3.3
   saf: ^2.1.2

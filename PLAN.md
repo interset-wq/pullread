@@ -594,7 +594,7 @@ above; it must be complete before 3.0.
       `reader_pane_blocks.dart`, `reader_mermaid.dart` and renderer-only
       helpers/parsers; remove engine preference migration (force WebView);
       remove native-only tests.
-- [ ] **7.6 Remove dependencies**: drop `markdown_widget`, `mermaid_flutter`,
+- [x] **7.6 Remove dependencies**: drop `markdown_widget`, `mermaid_flutter`,
       `flutter_math_fork`, `scroll_to_index` (and evaluate `flutter_highlight`
       for code viewer/editor) once no references remain; update
       `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`.
@@ -626,6 +626,15 @@ renderer-only helpers and their native-only tests are deleted. The legacy
 removed; `markdown_viewer_test.dart` covers the WebView route, server content
 and initial find query. Updated the file-size ratchet/allowlist, docs and
 hardcoded-CJK audit exclusions.
+
+Implemented 7.6: dropped `markdown_widget`, `mermaid_flutter`,
+`flutter_math_fork` and `scroll_to_index` from `pubspec.yaml`; `pubspec.lock`
+now has 127 hosted packages (also removing transitive `katex_dart`,
+`mermaid_core`, `elk`, `provider`, `nested`, `tuple` and
+`visibility_detector`). `flutter_highlight` is retained because the native
+code viewer and Markdown source editor still need syntax highlighting;
+`THIRD_PARTY_NOTICES.md` and its license distribution were updated, and
+`LicenseRegistry` needed no change because no bundled asset was added.
 
 Implemented 7.4: `lib/src/ui/markdown_preview.dart` starts a temporary
 in-memory `LocalReaderServer` for the editor's current unsaved Markdown (with
