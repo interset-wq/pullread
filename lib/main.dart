@@ -170,12 +170,42 @@ class ReaderApp extends StatefulWidget {
 }
 
 class _ReaderAppState extends State<ReaderApp> {
-  late final Future<AppPrefs> _prefs;
+  late Future<AppPrefs> _prefs;
+  Completer<void>? _splashGate;
 
   @override
   void initState() {
     super.initState();
-    _prefs = _bootstrap();
+    _prefs = _startup();
+  }
+
+  /// Boots preferences and, when animations are enabled, keeps the splash up
+  /// until its entrance animation finishes. Without this gate the fast
+  /// startup path replaces the animated splash with HomePage's static
+  /// placeholder before the Lottie can play a single frame.
+  Future<AppPrefs> _startup() async {
+    final prefsFuture = _bootstrap();
+    final disableAnimations = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+    if (disableAnimations) return prefsFuture;
+    final gate = _splashGate = Completer<void>();
+    final splashFuture = gate.future.timeout(
+      BrandSplash.animationDuration + const Duration(seconds: 1),
+      onTimeout: () {},
+    );
+    final results = await Future.wait<Object?>([
+      prefsFuture,
+      splashFuture,
+    ], eagerError: true);
+    return results.first! as AppPrefs;
+  }
+
+  void _onSplashCompleted() {
+    final gate = _splashGate;
+    if (gate != null && !gate.isCompleted) gate.complete();
   }
 
   @override
@@ -194,13 +224,16 @@ class _ReaderAppState extends State<ReaderApp> {
         if (snapshot.hasError) {
           return _StartupError(
             error: snapshot.error!,
-            onRetry: () => setState(() => _prefs = _bootstrap()),
+            onRetry: () => setState(() {
+              _splashGate = null;
+              _prefs = _startup();
+            }),
           );
         }
         if (!snapshot.hasData) {
           // 与首页首屏共用同一张闪屏：初始化完成后切到 HomePage 时
           // logo 不会跳变，用户只看到一次启动画面。
-          return const BrandSplash();
+          return BrandSplash(onCompleted: _onSplashCompleted);
         }
         final prefs = snapshot.data!;
         // 主题切换（App 内菜单）即时生效：随 AppPrefs 重建 MaterialApp
