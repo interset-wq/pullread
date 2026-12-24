@@ -598,7 +598,7 @@ above; it must be complete before 3.0.
       `flutter_math_fork`, `scroll_to_index` (and evaluate `flutter_highlight`
       for code viewer/editor) once no references remain; update
       `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`.
-- [ ] **7.7 Frontend hardening**: WebView frame/performance baseline tests,
+- [x] **7.7 Frontend hardening**: WebView frame/performance baseline tests,
       Mermaid large-diagram limits, cold-start and memory checks.
 
 Release for deletion complete: **v3.0.0** (breaking internal cleanup; public
@@ -635,6 +635,15 @@ now has 127 hosted packages (also removing transitive `katex_dart`,
 code viewer and Markdown source editor still need syntax highlighting;
 `THIRD_PARTY_NOTICES.md` and its license distribution were updated, and
 `LicenseRegistry` needed no change because no bundled asset was added.
+
+Implemented 7.7: rewrote `integration_test/render_perf_test.dart` for the real
+WebView pipeline (local server + `WebViewWidget`) to report cold start, page
+load, `requestAnimationFrame` scroll frame p50/p95/max/jank and RSS before/load/
+scroll, and documented the manual profile procedure in `docs/perf.md`.
+`assets/reader/reader.js` now skips Mermaid sources above 20,000 characters or
+500 lines before loading/parsing, keeping the source with a localized
+`reader.mermaidTooLarge` notice and copy button; labels, server/JS guard tests
+and docs were added.
 
 Implemented 7.4: `lib/src/ui/markdown_preview.dart` starts a temporary
 in-memory `LocalReaderServer` for the editor's current unsaved Markdown (with

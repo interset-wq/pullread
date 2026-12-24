@@ -39,6 +39,7 @@ const Map<String, String> webReaderUiLabelKeys = {
   'mermaidLoadFailed': 'reader.mermaidLoadFailed',
   'mermaidNoRender': 'reader.mermaidNoRender',
   'mermaidLoadError': 'reader.mermaidLoadError',
+  'mermaidTooLarge': 'reader.mermaidTooLarge',
   'copySource': 'reader.copySource',
   'copy': 'reader.copy',
   'copyMermaidSource': 'reader.copyMermaidSource',

@@ -1049,6 +1049,8 @@ const _enValues = <String, String>{
       'Mermaid diagram failed to render; showing source',
   'reader.mermaidLoadFailed': 'Mermaid diagram failed to load; showing source',
   'reader.mermaidNoRender': 'mermaid.js did not export render',
+  'reader.mermaidTooLarge':
+      'Mermaid diagram is too large to render; showing source',
   'reader.mermaidLoadError': 'Could not load mermaid.js',
   'reader.copySource': 'Copy source',
   'reader.copy': 'Copy',

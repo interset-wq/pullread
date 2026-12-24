@@ -95,6 +95,16 @@ void main() {
     );
   });
 
+  test('Mermaid 超大图跳过渲染并保留源码提示', () async {
+    final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
+    expect(script.status, HttpStatus.ok);
+    expect(script.body, contains('var MERMAID_MAX_SOURCE_CHARS = 20000;'));
+    expect(script.body, contains('var MERMAID_MAX_SOURCE_LINES = 500;'));
+    expect(script.body, contains('function mermaidSourceTooLarge'));
+    expect(script.body, contains("pre.classList.add('mermaid-too-large')"));
+    expect(script.body, contains('mermaidTooLarge'));
+  });
+
   test('ui.js 注入当前语言与本地化标签', () async {
     final localized = await LocalReaderServer.start(
       repoRoot: repo.path,

@@ -42,6 +42,8 @@ void main() {
     expect(zh['footnoteLabel'], '脚注');
     expect(en['selectionActionLabel'], '{action} selection');
     expect(zh['selectionActionLabel'], '{action}选中文字');
+    expect(en['mermaidTooLarge'], contains('too large'));
+    expect(zh['mermaidTooLarge'], contains('过大'));
     expect(webReaderLangTag(AppStrings.en), 'en');
     expect(webReaderLangTag(AppStrings.zh), 'zh-CN');
   });

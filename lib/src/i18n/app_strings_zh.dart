@@ -866,6 +866,7 @@ const _zhValues = <String, String>{
   'reader.mermaidRenderFailed': 'Mermaid 图表渲染失败，已显示源码',
   'reader.mermaidLoadFailed': 'Mermaid 图表加载失败，已显示源码',
   'reader.mermaidNoRender': 'mermaid.js 未导出 render',
+  'reader.mermaidTooLarge': 'Mermaid 图表过大，未渲染并保留源码显示',
   'reader.mermaidLoadError': '无法加载 mermaid.js',
   'reader.copySource': '复制源码',
   'reader.copy': '复制',

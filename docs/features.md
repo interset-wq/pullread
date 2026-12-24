@@ -57,9 +57,11 @@ surface.
   be copied in one tap.
 - **Mermaid**: `mermaid@10.9.8` is bundled. Fenced diagrams load and render on
   demand, switch/redraw with light and dark themes, and preserve the source with
-  a notice on load or syntax errors. No CDN is involved. Code blocks and diagrams
-  both offer one-tap source copy (the Web engine uses the Flutter clipboard
-  bridge).
+  a notice on load or syntax errors. Oversized diagrams (over 20,000 characters
+  or 500 source lines) are not parsed; they stay as source with a localized
+  notice instead of stalling the page. No CDN is involved. Code blocks and
+  diagrams both offer one-tap source copy (the Web engine uses the Flutter
+  clipboard bridge).
 - **Immersive reading**: scrolling down hides the reader chrome and scrolling
   up reveals it; tapping the reading surface toggles full screen, with a
   floating exit control and system-back-to-exit available across note, book
