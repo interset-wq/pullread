@@ -15,6 +15,7 @@ import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
 import '../git/sync_service.dart';
 import '../local/local_folder_service.dart';
+import '../local/loose_file_service.dart';
 import '../notes/note_index.dart';
 import '../notes/note_scanner.dart';
 import '../platforms/git_platform.dart';
@@ -29,6 +30,7 @@ import 'global_search_page.dart';
 import 'home_feed.dart';
 import 'books/books_home_page.dart';
 import 'clone_task.dart';
+import 'loose_file_page.dart';
 import 'open_note.dart';
 import 'pull_progress.dart';
 import 'reader/reader_tab_controller.dart';
@@ -86,6 +88,14 @@ class _HomePageState extends State<HomePage> {
   /// 进入「多开」前的底部 tab，退出多开时恢复。
   int _previousFooterTab = 0;
 
+  /// 系统分享/Files 打开的单文件入口：临时副本读完即删。
+  final LooseFileInbox _looseInbox = const LooseFileInbox();
+  bool _drainingLooseFiles = false;
+  bool _looseFilesDirty = false;
+  bool _looseUiReady = false;
+  bool _looseStartScheduled = false;
+  Future<void>? _looseCleanup;
+
   Future<Directory> get _reposRoot async {
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory('${docs.path}${Platform.pathSeparator}repos');
@@ -106,6 +116,107 @@ class _HomePageState extends State<HomePage> {
     // 多开 tab 隐藏了底栏：监听总览页的「退出多开」请求，
     // 恢复进入多开之前的底部 tab。
     ReaderTabController.instance.addListener(_onTabControllerChanged);
+    _looseInbox.listen(_onLooseFileAvailable);
+    _looseCleanup = cleanupStaleLooseFileSessions();
+  }
+
+  Future<void> _activateLooseFiles() async {
+    await _looseCleanup;
+    if (!mounted) return;
+    _looseUiReady = true;
+    _looseFilesDirty = true;
+    await _drainPendingLooseFiles();
+  }
+
+  void _onLooseFileAvailable() {
+    if (!mounted) return;
+    _looseFilesDirty = true;
+    if (!_looseUiReady) return;
+    unawaited(_drainPendingLooseFiles());
+  }
+
+  Future<void> _drainPendingLooseFiles() async {
+    if (!mounted || !_looseUiReady) return;
+    if (_drainingLooseFiles) {
+      _looseFilesDirty = true;
+      return;
+    }
+    _drainingLooseFiles = true;
+    try {
+      while (mounted) {
+        final pending = await _looseInbox.takePending();
+        if (!mounted) return;
+        if (pending == null) {
+          if (_looseFilesDirty) {
+            _looseFilesDirty = false;
+            continue;
+          }
+          break;
+        }
+        final problem = pending.problem;
+        if (problem != null) {
+          _showLooseProblem(problem);
+          continue;
+        }
+        final incoming = pending.file;
+        if (incoming != null) await _openLooseFile(incoming);
+      }
+    } on Object catch (e) {
+      if (mounted) {
+        _showLooseProblem(
+          LooseFileProblem(
+            LooseFileProblemKind.readFailed,
+            message: e.toString(),
+          ),
+        );
+      }
+    } finally {
+      _drainingLooseFiles = false;
+    }
+  }
+
+  Future<void> _openLooseFile(IncomingLooseFile incoming) async {
+    LooseFileSession? prepared;
+    try {
+      final created = await prepareLooseFileSession(incoming);
+      prepared = created;
+      if (!mounted) return;
+      prepared = null;
+      try {
+        unawaited(
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => LooseFilePage(session: created),
+            ),
+          ),
+        );
+      } on Object {
+        created.dispose();
+        rethrow;
+      }
+    } on LooseFileProblem catch (e) {
+      if (mounted) _showLooseProblem(e);
+    } on Object catch (e) {
+      if (mounted) {
+        _showLooseProblem(
+          LooseFileProblem(
+            LooseFileProblemKind.readFailed,
+            message: e.toString(),
+          ),
+        );
+      }
+    } finally {
+      prepared?.dispose();
+    }
+  }
+
+  void _showLooseProblem(LooseFileProblem problem) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(problem.localized(context.strings))),
+      );
   }
 
   void _onTabControllerChanged() {
@@ -129,6 +240,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     CloneTaskController.instance.removeListener(_onCloneTaskChanged);
     ReaderTabController.instance.removeListener(_onTabControllerChanged);
+    _looseInbox.cancel();
     super.dispose();
   }
 
@@ -488,6 +600,13 @@ class _HomePageState extends State<HomePage> {
     // 品牌闪屏（与 main.dart 的初始化页同一实现），而不是转圈；进入首页后
     // 使用静态终态，避免重播启动时的入场动画。
     if (_repos == null) return const BrandSplash(animate: false);
+    if (!_looseUiReady && !_looseStartScheduled) {
+      _looseStartScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_activateLooseFiles());
+      });
+    }
     final tokens = HomeTokens.of(context);
     final repos = _repos ?? const <Directory>[];
     final locals = _localFolders ?? const <LocalFolder>[];
