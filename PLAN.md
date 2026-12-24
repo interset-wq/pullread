@@ -505,7 +505,7 @@ repository content.
       viewers where possible and fall back to a hex view.
 - [x] Immersive reading chrome: hide bars while scrolling, tap to toggle full
       screen, and keep an explicit exit control across note, book and code views.
-- [ ] Loose-file entry: accept a single Markdown/notebook/HTML file from the
+- [x] Loose-file entry: accept a single Markdown/notebook/HTML file from the
       system share sheet or Files app for temporary offline reading without
       requiring a repository clone.
 
@@ -546,6 +546,19 @@ or code view toggles full screen, and the localized exit control or system back
 restores the chrome. `reader.js` reports non-interactive content taps as
 `contentTap` and adds `direction` values to scroll messages while skipping
 links, buttons, images, annotations, selection toolbars and active selections.
+
+Implemented loose-file entry: Android `LooseFileInbox` + `MainActivity` and
+manifest `ACTION_VIEW`/`ACTION_SEND` intent filters, plus iOS `LooseFileInbox`
+from `AppDelegate`/`SceneDelegate` with `CFBundleDocumentTypes`/
+`UTImportedTypeDeclarations` in Info.plist, accept one Markdown, notebook or
+HTML file from the share sheet or Files app. Native code copies the incoming
+stream/file to a cache path up to 20 MB; `lib/src/local/loose_file_service.dart`
+validates names/MIME/extensions, moves the file into an isolated temporary
+workspace and `lib/src/ui/loose_file_page.dart` routes it through the existing
+`MarkdownViewerPage` or `StandalonePreviewPage` before deleting the workspace
+(including `.meta`) on close. `HomePage` drains pending files on startup and on
+`fileAvailable` notifications and reports localized errors without touching a
+repository.
 
 Implemented common repository artifacts: `NoteScanner` now keeps every regular
 file visible and classifies PDF, Office/ebook, archive, media, font, design and

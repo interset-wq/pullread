@@ -59,6 +59,10 @@ Chinese can be selected in **Settings → Language**.
   full screen, explicit exit control across note/book/code views), bookmarks,
   highlights and annotations, progress, favourites, typography controls, raw
   source view and copy/export actions.
+- **Loose single-file reading**: share or open one Markdown, Jupyter notebook
+  or standalone HTML file from the system share sheet or Files app without
+  cloning a repository; PullRead reads a temporary offline copy and deletes it
+  when you close the reader.
 - **Flexible sources**: public or HTTPS-token private repositories, branch
   selection and offline switching, and Android local folders through SAF.
 - **Offline data safety**: remote image cache, `.meta/` backup and restore, and

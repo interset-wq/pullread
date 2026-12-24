@@ -28,7 +28,11 @@ engineering rules for changing the code live in
   `pullread/artifact` channel: Android copies the file into
   `cache/artifact_preview` and launches `ACTION_VIEW` through a read-only
   FileProvider; iOS copies it into caches and presents `QLPreviewController`.
-  Repository files stay read-only, and `HexView` provides a paginated fallback.
+  Loose single-file intake uses `pullread/loose_file` from Android
+  `ACTION_VIEW`/`ACTION_SEND` intents and iOS `UIScene` file URLs; native code
+  copies the incoming file (20 MB cap) and Dart opens a temporary workspace
+  that is deleted on close. Repository files stay read-only, and `HexView`
+  provides a paginated fallback.
 - **Localization**: all user-facing strings go through the in-app `AppStrings`
   layer in `lib/src/i18n/` (English and Simplified Chinese, following the system
   language by default). New UI must not hardcode display text.
@@ -76,7 +80,7 @@ lib/
     ├── git/                # clone / pull / branch switching, repository metadata (.meta/)
     ├── platforms/          # platform detection and repository source display
     ├── notes/              # scanning and artifact classification, TOC, GFM, ipynb, math, tags, broken links
-    ├── local/              # SAF / security-scoped bookmarks, incremental mirror, write-back queue
+    ├── local/              # SAF / security-scoped bookmarks, incremental mirror, loose-file intake, write-back queue
     ├── search/             # in-repository and cross-repository body search
     ├── books/              # book outline parsing and user book lists
     ├── i18n/               # AppStrings, locale resolution and localization delegate

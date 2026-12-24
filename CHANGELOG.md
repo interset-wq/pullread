@@ -8,6 +8,14 @@ body.
 
 ### Added
 
+- Single-file loose entry: Markdown, Jupyter notebook and standalone HTML
+  files shared from the system share sheet or opened from the Files app are
+  read offline as a temporary copy without cloning a repository. Native code
+  copies the selected file into the app cache, validates supported extensions
+  and a 20 MB limit in English and Simplified Chinese, opens the existing
+  reader/preview pages from an isolated temporary workspace, and removes the
+  copy, progress and metadata when the reader is closed; system back/history
+  relaunches do not reopen stale files.
 - Immersive reading chrome: scrolling down hides reader bars and scrolling up
   reveals them, tapping the reading surface toggles full screen, and a floating
   exit control stays available across note, book Pages and code views. System

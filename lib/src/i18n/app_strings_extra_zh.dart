@@ -99,4 +99,9 @@ const _zhValuesExtra = <String, String>{
   'ipynb.unsupportedOutput': '*[暂不支持的输出：{types}]*',
   'ipynb.listSeparator': '、',
   'ipynb.imageAlt': 'notebook 输出图',
+
+  'loose.unsupported': '只能打开 Markdown、Jupyter Notebook 或 HTML 文件',
+  'loose.tooLarge': '文件过大，无法作为临时副本打开（上限 {size}）',
+  'loose.multipleFiles': '请每次只分享一个文件',
+  'loose.readFailed': '无法读取分享的文件：{message}',
 };

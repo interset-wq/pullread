@@ -65,6 +65,14 @@ surface.
   floating exit control and system-back-to-exit available across note, book
   Pages and code views. Links, images, annotations, task controls, selection
   toolbars and active selections do not trigger the tap toggle.
+- **Loose single-file reading**: share or open one Markdown, Jupyter notebook
+  (`.ipynb`) or standalone HTML file from the system share sheet or Files app
+  without cloning a repository. The file is copied into an app-private
+  temporary workspace (20 MB limit), opened with the normal offline reader or
+  HTML preview (JavaScript remains disabled by default), and deleted
+  together with its temporary progress/bookmark metadata when the reader is
+  closed. Unsupported files, multiple files and read failures show localized
+  English/Simplified Chinese notices.
 - **Obsidian compatibility (optional)**: enable **Settings → Reading & Display
   → Reading behaviour** to render `[[note]]`, `[[note|alias]]` and
   `[[note#heading]]` links, `![[image]]` embeds and inline `#tags` in the WebView

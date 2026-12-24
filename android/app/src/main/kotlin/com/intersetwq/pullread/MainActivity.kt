@@ -4,11 +4,13 @@ import android.Manifest
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
 import android.os.Build
+import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -21,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private val feedbackChannelName = "app_feedback"
     private val cloneChannelName = "app_clone"
     private val artifactChannelName = "pullread/artifact"
+    private val looseFileInbox = LooseFileInbox(this)
     private var soundPool: SoundPool? = null
     private var tapSoundId = 0
     private var vibrator: Vibrator? = null
@@ -37,6 +40,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        looseFileInbox.attach(flutterEngine.dartExecutor.binaryMessenger)
         initTapFeedback()
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, feedbackChannelName)
             .setMethodCallHandler { call, result ->
@@ -138,6 +142,19 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            looseFileInbox.handleIntent(intent)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        looseFileInbox.handleIntent(intent)
+    }
+
     /// Android 13+ 需要运行时通知权限才能显示进度/完成通知；拒绝或未授权时
     /// 克隆照常进行，应用内横幅仍可查看进度。
     private fun requestNotificationPermissionIfNeeded() {
@@ -201,6 +218,7 @@ class MainActivity : FlutterActivity() {
         // Flutter 引擎随 Activity 销毁，克隆 isolate 无法继续；清掉前台通知，
         // 避免系统状态栏留下无法结束的克隆进度。
         CloneNotifications.abort(applicationContext)
+        looseFileInbox.dispose()
         soundPool?.release()
         soundPool = null
         super.onDestroy()

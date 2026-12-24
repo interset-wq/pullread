@@ -156,4 +156,11 @@ const _enValuesExtra = <String, String>{
   'ipynb.unsupportedOutput': '*[Unsupported output: {types}]*',
   'ipynb.listSeparator': ', ',
   'ipynb.imageAlt': 'notebook output image',
+
+  'loose.unsupported':
+      'Only Markdown, Jupyter notebook and HTML files can be opened',
+  'loose.tooLarge':
+      'File is too large to open as a temporary copy (limit {size})',
+  'loose.multipleFiles': 'Open one shared file at a time',
+  'loose.readFailed': 'Could not read the shared file: {message}',
 };
