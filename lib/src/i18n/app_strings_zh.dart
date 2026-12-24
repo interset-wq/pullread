@@ -1108,6 +1108,7 @@ const _zhValues = <String, String>{
   'code.lineCount': '{count} 行',
   'code.findReplace': '查找替换',
   'code.preview': '预览',
+  'code.previewUnavailable': '预览需要系统 WebView',
   'code.source': '源码',
   'code.scriptsDisabledBanner': '此预览已禁用 JavaScript',
   'code.scriptsEnabledBanner': '仅对此预览启用 JavaScript',

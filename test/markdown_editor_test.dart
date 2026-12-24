@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:fast_gbk/fast_gbk.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_highlight/themes/github.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
@@ -10,16 +11,22 @@ import 'package:pullread/src/local/local_folder_service.dart';
 import 'package:pullread/src/ui/markdown_editor.dart';
 import 'package:pullread/src/utils/text_encoding.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'support/fake_webview_platform.dart';
 
 /// 本地 Markdown 编辑器：保存写镜像、写回失败进入 pending、未保存离开提醒。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
 
   late Directory root;
   late File file;
+  late FakeWebViewPlatform fakeWebView;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    fakeWebView = installFakeWebViewPlatform();
     root = Directory.systemTemp.createTempSync('editor-test');
     file = File('${root.path}${Platform.pathSeparator}note.md')
       ..writeAsStringSync('# 原标题\n\n正文');
@@ -205,31 +212,108 @@ void main() {
     expect(text, contains('正文'));
   });
 
-  testWidgets('preview toggle swaps the source editor for rendered output', (
+  testWidgets('preview toggle renders unsaved Markdown in WebView', (
     tester,
   ) async {
     await pumpEditor(tester);
-    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('editor-source-field')),
+      '# 未保存标题\n\n```dart\nprint(1);\n```',
+    );
+    await tester.pump();
 
     await tester.tap(find.byTooltip('预览'));
+    await tester.runAsync(() async {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
     await tester.pump();
     expect(find.byType(TextField), findsNothing);
-    expect(find.text('原标题'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('editor-preview-webview')),
+      findsOneWidget,
+    );
+
+    final loaded = fakeWebView.loadedUris.single;
+    expect(loaded.path, endsWith('/reader/index.html'));
+    expect(loaded.queryParameters['path'], 'note.md');
+    final serverNote = await tester.runAsync(() => _fetchNote(loaded));
+    expect(serverNote!['markdown'], contains('未保存标题'));
+    expect(serverNote['markdown'], contains('print(1);'));
+
+    final controller = fakeWebView.controllers.single;
+    final channel = controller.channels['Reader']!;
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    channel.onMessageReceived(
+      JavaScriptMessage(message: '{"type":"ready","title":"未保存标题","toc":[]}'),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    channel.onMessageReceived(
+      const JavaScriptMessage(message: '{"type":"copy","text":"print(1);"}'),
+    );
+    await tester.pump();
+    expect(
+      calls.any(
+        (call) =>
+            call.method == 'Clipboard.setData' &&
+            (call.arguments as Map)['text'] == 'print(1);',
+      ),
+      isTrue,
+    );
 
     await tester.tap(find.byTooltip('编辑'));
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
+    expect(find.byKey(const ValueKey('editor-preview-webview')), findsNothing);
   });
 
-  testWidgets('preview code blocks show a copy button', (tester) async {
-    file.writeAsStringSync('# 标题\n\n```dart\nvoid main() {}\n```\n');
+  testWidgets('preview uses latest editor text after returning to edit', (
+    tester,
+  ) async {
     await pumpEditor(tester);
 
     await tester.tap(find.byTooltip('预览'));
+    await tester.runAsync(() async {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    });
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(fakeWebView.loadedUris, hasLength(1));
 
-    expect(find.byTooltip('复制代码'), findsOneWidget);
+    await tester.tap(find.byTooltip('编辑'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('editor-source-field')),
+      '# 第二次预览\n\n新正文',
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('预览'));
+    await tester.runAsync(() async {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    });
+    await tester.pump();
+    expect(fakeWebView.loadedUris, hasLength(2));
+    final secondNote = await tester.runAsync(
+      () => _fetchNote(fakeWebView.loadedUris.last),
+    );
+    expect(secondNote!['markdown'], contains('第二次预览'));
+    expect(secondNote['markdown'], contains('新正文'));
+
+    await tester.tap(find.byTooltip('编辑'));
+    await tester.pump();
   });
 
   testWidgets('find and replace works in the source editor', (tester) async {
@@ -392,3 +476,18 @@ List<int> _utf16Le(String text) => [
   0xFE,
   for (final unit in text.codeUnits) ...[unit & 0xFF, unit >> 8],
 ];
+
+Future<Map<String, dynamic>?> _fetchNote(Uri loaded) async {
+  final token = loaded.pathSegments[1];
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(
+      Uri.parse('${loaded.origin}/t/$token/api/note'),
+    );
+    final response = await request.close();
+    final body = await utf8.decoder.bind(response).join();
+    return jsonDecode(body) as Map<String, dynamic>;
+  } finally {
+    client.close(force: true);
+  }
+}

@@ -3,22 +3,17 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_highlight/flutter_highlight.dart';
-import 'package:flutter_highlight/themes/atom-one-dark.dart';
-import 'package:flutter_highlight/themes/github.dart';
-import 'package:markdown_widget/markdown_widget.dart';
-import 'package:mermaid_flutter/mermaid_flutter.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../i18n/app_strings.dart';
 import '../local/local_folder_service.dart';
-import '../notes/math_render.dart';
 import '../theme/app_prefs.dart';
 import '../theme/reading_paper.dart';
 import '../utils/text_encoding.dart';
 import 'code_font.dart';
-import 'copy_button.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editing_controller.dart';
+import 'markdown_preview.dart';
 import 'text_format_dialog.dart';
 
 export 'markdown_editing_controller.dart';
@@ -80,6 +75,9 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
       _controller.text != _savedText ||
       _encoding != _savedEncoding ||
       _lineEnding != _savedLineEnding;
+
+  bool get _previewSupported =>
+      Platform.isAndroid || Platform.isIOS || WebViewPlatform.instance != null;
 
   @override
   void initState() {
@@ -486,13 +484,14 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                 isSelected: _findOpen,
                 onPressed: _findOpen ? _closeFind : _openFind,
               ),
-              IconButton(
-                tooltip: context.s(_preview ? 'code.edit' : 'code.preview'),
-                icon: Icon(
-                  _preview ? Icons.edit_outlined : Icons.visibility_outlined,
+              if (_previewSupported)
+                IconButton(
+                  tooltip: context.s(_preview ? 'code.edit' : 'code.preview'),
+                  icon: Icon(
+                    _preview ? Icons.edit_outlined : Icons.visibility_outlined,
+                  ),
+                  onPressed: () => setState(() => _preview = !_preview),
                 ),
-                onPressed: () => setState(() => _preview = !_preview),
-              ),
               IconButton(
                 tooltip: context.s('code.fileFormat'),
                 icon: const Icon(Icons.tune),
@@ -515,7 +514,12 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
             ],
           ),
           body: _preview
-              ? _buildPreview(theme)
+              ? MarkdownPreview(
+                  markdown: _controller.text,
+                  title: widget.displayTitle,
+                  repoRoot: widget.mirrorRoot,
+                  relativePath: widget.relativePath,
+                )
               : Column(
                   children: [
                     if (_findOpen) _buildFindBar(theme),
@@ -675,176 +679,6 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
       ),
     );
   }
-
-  /// 预览：复用阅读页做法——MarkdownGenerator.buildWidgets 直接产出
-  /// Widget 列表自行排版（数学公式/mermaid/代码高亮跟随主题）。不能用
-  /// MarkdownWidget：其内部自带 ListView 滚动容器，外层再套滚动视图
-  /// 纵向无界直接崩溃黑屏。预览是保存前快速校验，不追求与阅读页同保真
-  /// （告警块按普通引用、details 标签剥离）。
-  Widget _buildPreview(ThemeData theme) {
-    final isDark = theme.brightness == Brightness.dark;
-    final data = protectTableMathPipes(_stripDetails(_controller.text));
-    final fontSize = 16.0;
-    final generator = MarkdownGenerator(
-      inlineSyntaxList: [MathInlineSyntax(), MathBlockSyntax()],
-      generators: [
-        SpanNodeGeneratorWithTag(
-          tag: 'math',
-          generator: (element, config, visitor) =>
-              MathNode(element.textContent),
-        ),
-        SpanNodeGeneratorWithTag(
-          tag: 'mathblock',
-          generator: (element, config, visitor) =>
-              MathNode(element.textContent, display: true),
-        ),
-      ],
-    );
-    final config = MarkdownConfig(
-      configs: [
-        H1Config(style: theme.textTheme.headlineSmall!),
-        H2Config(style: theme.textTheme.titleLarge!),
-        H3Config(style: theme.textTheme.titleMedium!),
-        PConfig(
-          textStyle: theme.textTheme.bodyLarge!.copyWith(
-            fontSize: fontSize,
-            height: AppPrefs.instance?.lineHeight ?? 1.75,
-          ),
-        ),
-        CodeConfig(
-          style: currentCodeFontStyle().copyWith(
-            backgroundColor: isDark
-                ? theme.colorScheme.surfaceContainerHighest.withAlpha(204)
-                : const Color(0xCCeff1f3),
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-        PreConfig(
-          padding: EdgeInsets.zero,
-          decoration: const BoxDecoration(),
-          builder: (code, language) => _previewCodeBlock(
-            code.trimRight(),
-            language,
-            isDark ? atomOneDarkTheme : githubTheme,
-            theme,
-          ),
-        ),
-        BlockquoteConfig(
-          sideColor: theme.colorScheme.primary.withAlpha(160),
-          textColor: theme.colorScheme.onSurfaceVariant,
-        ),
-        LinkConfig(
-          style: theme.textTheme.bodyLarge!.copyWith(
-            fontSize: fontSize,
-            color: isDark
-                ? theme.colorScheme.tertiary
-                : const Color(0xff0969da),
-            decoration: TextDecoration.underline,
-          ),
-        ),
-        TableConfig(
-          headerRowDecoration: BoxDecoration(
-            color: theme.colorScheme.primary.withAlpha(25),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-          ),
-          border: TableBorder.all(color: theme.colorScheme.outlineVariant),
-        ),
-        CheckBoxConfig(
-          builder: (checked) => Icon(
-            checked ? Icons.check_box : Icons.check_box_outline_blank,
-            size: 20,
-            color: theme.colorScheme.primary,
-          ),
-        ),
-      ],
-    );
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      // 大屏行宽限制与阅读页一致（860dp 居中），窄屏不起作用
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: generator.buildWidgets(data, config: config),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 预览代码块：mermaid 围栏走原生图表（失败回退源码），其余直接高亮。
-  /// 与阅读页一致：左上语言标签、右上复制按钮，按钮不随代码横滚移动。
-  Widget _previewCodeBlock(
-    String code,
-    String language,
-    Map<String, TextStyle> highlightTheme,
-    ThemeData theme,
-  ) {
-    final isMermaid = language.toLowerCase() == 'mermaid';
-    final label = isMermaid
-        ? 'mermaid'
-        : (language.isEmpty ? 'text' : language);
-    final codeStyle = currentCodeFontStyle().copyWith(
-      fontSize: 13,
-      height: 1.5,
-    );
-    final Widget body;
-    if (isMermaid) {
-      body = Padding(
-        padding: const EdgeInsets.only(top: 26, left: 8, right: 8, bottom: 4),
-        child: MermaidDiagram(
-          source: code,
-          theme: MaterialMermaidTheme.fromTheme(theme),
-          errorBuilder: (context, error) => HighlightView(
-            code,
-            language: 'mermaid',
-            theme: highlightTheme,
-            textStyle: codeStyle,
-          ),
-        ),
-      );
-    } else {
-      body = ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: HighlightView(
-            code,
-            language: language.isEmpty ? 'text' : language,
-            theme: highlightTheme,
-            padding: const EdgeInsets.only(
-              top: 28,
-              left: 12,
-              right: 12,
-              bottom: 10,
-            ),
-            textStyle: codeStyle,
-          ),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Stack(
-        children: [
-          body,
-          Positioned(
-            top: 4,
-            left: 12,
-            child: Text(
-              label,
-              style: currentCodeFontStyle().copyWith(
-                fontSize: 11,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Positioned(top: 0, right: 0, child: CopyButton(code: code)),
-        ],
-      ),
-    );
-  }
 }
 
 /// 查找编辑器里的全部非重叠命中（空查找词返回空）。
@@ -860,11 +694,3 @@ List<TextRange> findEditorMatches(
       TextRange(start: match.start, end: match.end),
   ];
 }
-
-/// 预览数据预处理：剥离 `<details>`/`<summary>` 标签（markdown 包不解析
-/// 原始 HTML 块，直接渲染会露出标签文本；summary 转为粗体行）。
-String _stripDetails(String src) => src
-    .replaceAll(RegExp(r'<details[^>]*>', caseSensitive: false), '')
-    .replaceAll(RegExp(r'</details>', caseSensitive: false), '')
-    .replaceAll(RegExp(r'<summary[^>]*>', caseSensitive: false), '**')
-    .replaceAll(RegExp(r'</summary>', caseSensitive: false), '**');

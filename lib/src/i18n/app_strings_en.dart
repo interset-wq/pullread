@@ -1328,6 +1328,7 @@ const _enValues = <String, String>{
   'code.lineCount': '{count} lines',
   'code.findReplace': 'Find and replace',
   'code.preview': 'Preview',
+  'code.previewUnavailable': 'Preview requires the system WebView',
   'code.source': 'Source',
   'code.scriptsDisabledBanner': 'JavaScript is off for this preview',
   'code.scriptsEnabledBanner': 'JavaScript is on for this preview only',
