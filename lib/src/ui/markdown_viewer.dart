@@ -1,17 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../notes/note_scanner.dart';
-import 'reader/reader_pane.dart';
 import 'reader/web_reader_page.dart';
 
-/// 笔记阅读页：Markdown 渲染 + 代码高亮 + 相对路径图片。
-/// 移动端优先：舒适边距、字号调节、顶栏菜单。
+/// 笔记阅读页：路由到离线 WebView 阅读器（Markdown / `.ipynb`）。
 ///
-/// 页面壳同时是渲染引擎的路由点：默认走 [WebReaderPage]（离线 WebView
-/// 前端）。非移动端测试宿主没有 WebView 实现时暂留 [ReaderPane] 回退，
-/// 该回退不提供设置入口，随原生渲染器删除一并移除。
+/// 页面壳同时是渲染引擎的路由点：所有阅读场景统一走 [WebReaderPage]
+/// （离线打包的 markdown-it + KaTeX + Mermaid 前端）。
 class MarkdownViewerPage extends StatelessWidget {
   const MarkdownViewerPage({
     required this.note,
@@ -36,29 +31,14 @@ class MarkdownViewerPage extends StatelessWidget {
   /// 从全局批注页进入时携带的批注 id：WebView 渲染并定位高亮。
   final String? initialAnnotationId;
 
-  /// 当前场景是否使用网页渲染：移动端始终使用离线 WebView 前端（含
-  /// `.ipynb`）；仅非移动端测试宿主暂走原生回退。
-  bool get _useWebReader {
-    if (!note.isMarkdown) return false;
-    return Platform.isAndroid || Platform.isIOS;
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_useWebReader) {
-      return WebReaderPage(
-        note: note,
-        repoRoot: repoRoot,
-        initialFindQuery: initialFindQuery,
-        initialFraction: initialFraction,
-        initialAnnotationId: initialAnnotationId,
-      );
-    }
-    return ReaderPane(
+    return WebReaderPage(
       note: note,
       repoRoot: repoRoot,
       initialFindQuery: initialFindQuery,
       initialFraction: initialFraction,
+      initialAnnotationId: initialAnnotationId,
     );
   }
 }

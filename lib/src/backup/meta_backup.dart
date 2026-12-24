@@ -87,7 +87,6 @@ class MetaBackup {
     'appIcon',
     'paperLight',
     'paperDark',
-    'readerEngine',
     'bodyFont',
     'readerTextAlign',
   };

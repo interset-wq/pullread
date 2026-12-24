@@ -51,7 +51,7 @@ LfsPointer? parseLfsPointer(String text) {
 
 /// 把 LFS 指针换成阅读页可渲染的 Markdown 提示。
 ///
-/// 两套渲染引擎（Web markdown-it 与原生 markdown_widget）都能正常展示
+/// WebView 前端（markdown-it）能正常展示
 /// blockquote，因此这段提示在两处外观一致；原始指针仍保留在 Raw 源码里。
 String lfsPointerNoticeMarkdown(
   LfsPointer pointer, {

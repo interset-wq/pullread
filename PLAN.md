@@ -57,8 +57,8 @@ social workflows are intentionally out of scope.
   lines); split widgets, bridges, models and helpers before they grow. Existing
   oversized files are listed in the ratchet table below and must shrink when
   touched. Never add lines to a file already over the limit.
-- **WebView is the Markdown engine.** Do not add features or fix rendering bugs in
-  `reader_pane.dart`; only changes required to delete it are allowed there.
+- **WebView is the only Markdown engine.** Do not reintroduce native Flutter
+  Markdown rendering paths or legacy renderer preferences.
 - **Dependencies are allowed.** Add what improves quality, but every change to
   `pubspec.lock` or `assets/reader/vendor/` must update `THIRD_PARTY_NOTICES.md`,
   and bundled binaries/fonts/JS must be registered in `LicenseRegistry`.
@@ -72,8 +72,6 @@ social workflows are intentionally out of scope.
 
 | File | Current lines | Action |
 | --- | ---: | --- |
-| `lib/src/ui/reader/reader_pane.dart` | ~2625 | To be deleted with native renderer |
-| `lib/src/ui/reader/reader_pane_blocks.dart` | part file | To be deleted with native renderer |
 | `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
 | `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
@@ -586,13 +584,13 @@ above; it must be complete before 3.0.
 - [x] **7.2 Migrate `.ipynb`**: render converted notebook Markdown in WebView
       (with notebook-specific sanitization and side-store images); verify math,
       images, ANSI cleanup and placeholders.
-- [ ] **7.3 Migrate split-view / book cases**: replace every remaining
+- [x] **7.3 Migrate split-view / book cases**: replace every remaining
       `ReaderPane` call site in `markdown_viewer.dart`, `web_reader_page.dart`
       and book pages with `WebReaderPage` instances or a shared WebView host.
 - [x] **7.4 Migrate editor preview**: replace `markdown_widget` /
       `mermaid_flutter` preview in `markdown_editor.dart` with WebView preview
       (reuse `assets/reader/` frontend).
-- [ ] **7.5 Delete native rendering code**: remove `reader_pane.dart`,
+- [x] **7.5 Delete native rendering code**: remove `reader_pane.dart`,
       `reader_pane_blocks.dart`, `reader_mermaid.dart` and renderer-only
       helpers/parsers; remove engine preference migration (force WebView);
       remove native-only tests.
@@ -619,6 +617,15 @@ book search keeps a separate text-only cache so base64 images are not decoded
 during full-book search. WebView image taps map side-store URLs back to
 `pullread-ipynb://` so gallery/save/share work; removed now-unused renderer
 choice strings and updated docs/tests.
+
+Implemented 7.3/7.5: `MarkdownViewerPage` now always routes to
+`WebReaderPage` (single notes, notebooks, book chapters and loose files); the
+native `ReaderPane`, part file, `reader_mermaid.dart`, math/details/GFM-alert
+renderer-only helpers and their native-only tests are deleted. The legacy
+`readerEngine` preference, backup whitelist entry and preference tests are
+removed; `markdown_viewer_test.dart` covers the WebView route, server content
+and initial find query. Updated the file-size ratchet/allowlist, docs and
+hardcoded-CJK audit exclusions.
 
 Implemented 7.4: `lib/src/ui/markdown_preview.dart` starts a temporary
 in-memory `LocalReaderServer` for the editor's current unsaved Markdown (with

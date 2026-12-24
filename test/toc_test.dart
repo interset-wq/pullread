@@ -59,7 +59,7 @@ void main() {
       expect(toc.map((e) => e.text), ['a', 'b', 'c']);
     });
 
-    test('setext 标题（=== H1 / --- H2）按 markdown_widget 口径识别', () {
+    test('setext 标题（=== H1 / --- H2）按 CommonMark 口径识别', () {
       const md = '大标题\n=====\n正文\n\n小标题\n---\n正文\n## atx\n';
       final toc = extractToc(md);
       expect(toc.map((e) => e.text), ['大标题', '小标题', 'atx']);

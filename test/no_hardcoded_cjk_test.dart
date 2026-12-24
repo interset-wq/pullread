@@ -4,8 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Audit: user-facing Dart/JS sources must not add new hardcoded Chinese
 /// literals. Localized copy lives in `lib/src/i18n/`; the settings search
-/// catalog is intentionally bilingual; the legacy native reader pane is
-/// excluded until it is removed before 3.0.
+/// catalog is intentionally bilingual.
 void main() {
   test('no hardcoded CJK display literals in Dart sources', () {
     final violations = <String>[];
@@ -14,8 +13,6 @@ void main() {
       final path = entity.path.replaceAll('\\', '/');
       if (path.startsWith('lib/src/i18n/')) continue;
       if (path == 'lib/src/ui/settings/settings_search.dart') continue;
-      if (path == 'lib/src/ui/reader/reader_pane.dart') continue;
-      if (path == 'lib/src/ui/reader/reader_pane_blocks.dart') continue;
       final source = entity.readAsStringSync();
       for (final literal in _cjkStringLiterals(source)) {
         // Internal cancel sentinel shared by clone tasks and UI handling.
