@@ -55,3 +55,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider for handing read-only artifact cache copies to system viewers.
+    implementation("androidx.core:core:1.17.0")
+}

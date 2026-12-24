@@ -500,7 +500,7 @@ repository content.
       source/preview switching; JavaScript disabled by default with explicit
       per-document permission, a strict navigation policy and external links
       opened outside the preview.
-- [ ] Common repository artifacts: show rather than hide PDF, Office documents,
+- [x] Common repository artifacts: show rather than hide PDF, Office documents,
       audio/video and other binaries in the file tree; preview through platform
       viewers where possible and fall back to a hex view.
 - [ ] Immersive reading chrome: hide bars while scrolling, tap to toggle full
@@ -537,6 +537,18 @@ opened outside, subframes and other schemes blocked); source mode reuses
 `CodeView` with encoding/line-ending metadata and the 5 MB preview limit.
 JavaScript stays disabled until the user explicitly allows it for that open
 file.
+
+Implemented common repository artifacts: `NoteScanner` now keeps every regular
+file visible and classifies PDF, Office/ebook, archive, media, font, design and
+compiled binaries via `NoteFile.isBinaryArtifact`; `LocalFolderService` mirrors
+the same known artifact extensions. `ArtifactViewerPage` shows file metadata,
+tries the native platform viewer through the `pullread/artifact` channel
+(Android `ACTION_VIEW` over a read-only FileProvider cache copy; iOS QuickLook
+over a temporary copy) and always falls back to a paginated `HexView` with
+offsets, hexadecimal bytes and ASCII. Missing handlers, unsupported platforms
+and open failures leave the repository content untouched and show localized
+notices above the hex preview. The file tree uses artifact-specific icons and
+routes these files through `openNoteFile`.
 
 Release: **v2.9.0** (agent-written code and document reading).
 

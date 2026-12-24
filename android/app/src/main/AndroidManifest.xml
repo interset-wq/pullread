@@ -113,6 +113,16 @@
         <receiver
             android:name=".CloneCancelReceiver"
             android:exported="false" />
+        <!-- 二进制资产的系统查看器：只读暴露 cache/artifact_preview 下的副本 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.artifact_provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/artifact_file_paths" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

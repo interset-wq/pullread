@@ -24,7 +24,11 @@ engineering rules for changing the code live in
 - **Local capabilities**: `saf` (Android SAF), `path_provider`,
   `shared_preferences`, `flutter_secure_storage` (Keychain / Keystore for
   private repository tokens), `gal` / `share_plus` (image saving and sharing)
-  and `webview_flutter`.
+  and `webview_flutter`. Binary/document artifacts use a small native
+  `pullread/artifact` channel: Android copies the file into
+  `cache/artifact_preview` and launches `ACTION_VIEW` through a read-only
+  FileProvider; iOS copies it into caches and presents `QLPreviewController`.
+  Repository files stay read-only, and `HexView` provides a paginated fallback.
 - **Localization**: all user-facing strings go through the in-app `AppStrings`
   layer in `lib/src/i18n/` (English and Simplified Chinese, following the system
   language by default). New UI must not hardcode display text.
@@ -68,7 +72,7 @@ lib/
 └── src/
     ├── git/                # clone / pull / branch switching, repository metadata (.meta/)
     ├── platforms/          # platform detection and repository source display
-    ├── notes/              # scanning, TOC, GFM, ipynb, math, tags, broken links
+    ├── notes/              # scanning and artifact classification, TOC, GFM, ipynb, math, tags, broken links
     ├── local/              # SAF / security-scoped bookmarks, incremental mirror, write-back queue
     ├── search/             # in-repository and cross-repository body search
     ├── books/              # book outline parsing and user book lists

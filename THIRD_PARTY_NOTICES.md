@@ -53,6 +53,7 @@ straightforward.
 | CA certificate bundle | `cacert.pem` bundled with `git2dart_binaries` (from curl / Mozilla) | MPL-2.0 | Used only for HTTPS certificate validation; unmodified |
 | JetBrains Mono | 2.211 | SIL OFL-1.1 | Code font; full text: [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt) |
 | Material Icons | Bundled with Flutter | Apache-2.0 | UI icons |
+| AndroidX Core (`androidx.core:core` 1.17.0) | Maven, already bundled via Flutter plugins | Apache-2.0 | FileProvider for read-only artifact cache copies handed to Android system viewers |
 | App icons and logo | This project | MIT | `assets/icons/`, `assets/icon/`, `design/icons/` |
 | Animated splash | Compiled from `design/icons/splash_animated.svg` with svg2lottie 0.3.1 | MIT | `assets/lottie/splash.json`; the compiler is build-time only and not bundled |
 | markdown-it | 15.0.3 | MIT | Markdown parsing in the web reader (`assets/reader/vendor/`) |

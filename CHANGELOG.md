@@ -8,6 +8,12 @@ body.
 
 ### Added
 
+- Common repository artifacts: PDF, Office/ebook documents, audio/video,
+  archives, fonts, design files and other binaries remain visible in the file
+  tree and local-folder mirrors. Opening one tries the platform viewer
+  (Android intent / iOS Quick Look) on a read-only cache copy and falls back to
+  a paginated hex preview with offsets and ASCII; unsupported platforms or
+  missing viewers show a localized notice without touching repository files.
 - Code viewer: go to line (toolbar button or Ctrl/Cmd+G) with range validation,
   and find options for match case, whole word and regular expressions with an
   invalid-pattern hint in both English and Simplified Chinese.

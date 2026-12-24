@@ -52,6 +52,9 @@ Chinese can be selected in **Settings → Language**.
 - **Repository-aware navigation**: original file tree, article TOC, tags,
   front matter, in-repository and cross-repository search, and a read-only code
   viewer with outlines, find/go-to-line, encoding and line-ending status.
+- **Documents and media**: PDF, Office, audio/video, archives and other
+  binaries stay visible in the tree, open in the platform viewer when
+  available, and fall back to a paged hex view without modifying the repository.
 - **Reading tools**: bookmarks, highlights and annotations, progress,
   favourites, typography controls, raw source view and copy/export actions.
 - **Flexible sources**: public or HTTPS-token private repositories, branch

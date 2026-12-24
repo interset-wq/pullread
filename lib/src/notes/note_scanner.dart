@@ -82,39 +82,110 @@ class NoteScanner {
     '.svg',
   };
 
-  /// 明确的二进制类型：不作为文本兜底展示。
+  /// 二进制/文档/媒体资产：文件树中保留展示，打开时走平台预览或
+  /// 十六进制回退，不做文本解码。
   static const binaryExtensions = {
-    '.exe',
-    '.dll',
-    '.so',
-    '.dylib',
-    '.bin',
-    '.o',
-    '.a',
-    '.lib',
+    // PDF, Office and ebooks
+    '.pdf',
+    '.doc',
+    '.docx',
+    '.odt',
+    '.rtf',
+    '.xls',
+    '.xlsx',
+    '.ods',
+    '.ppt',
+    '.pptx',
+    '.odp',
+    '.epub',
+    '.mobi',
+    '.azw3',
+    // Archives and packages
     '.zip',
     '.gz',
+    '.bz2',
+    '.xz',
     '.tar',
     '.rar',
     '.7z',
     '.jar',
     '.apk',
     '.ipa',
-    '.pdf',
+    '.dmg',
+    '.iso',
+    '.img',
+    '.msi',
+    '.deb',
+    '.rpm',
+    '.pkg',
+    // Executables and compiled artifacts
+    '.exe',
+    '.dll',
+    '.so',
+    '.dylib',
+    '.bin',
+    '.o',
+    '.obj',
+    '.a',
+    '.lib',
+    '.pdb',
+    '.class',
+    '.dex',
+    '.wasm',
+    '.pyc',
+    '.pyo',
+    '.swf',
+    // Fonts and design files
     '.ttf',
     '.otf',
     '.woff',
     '.woff2',
     '.eot',
     '.ico',
+    '.icns',
+    '.psd',
+    '.ai',
+    '.sketch',
+    '.fig',
+    '.xd',
+    '.eps',
+    '.ps',
+    // Databases and alternate image formats
+    '.sqlite',
+    '.sqlite3',
+    '.db',
+    '.tif',
+    '.tiff',
+    '.heic',
+    '.heif',
+    '.raw',
+    // Audio
     '.mp3',
-    '.mp4',
-    '.avi',
-    '.mov',
     '.wav',
     '.flac',
-    '.psd',
-    '.class',
+    '.ogg',
+    '.oga',
+    '.opus',
+    '.m4a',
+    '.aac',
+    '.wma',
+    '.aiff',
+    '.aif',
+    '.mid',
+    '.midi',
+    // Video
+    '.mp4',
+    '.m4v',
+    '.avi',
+    '.mov',
+    '.mkv',
+    '.webm',
+    '.ogv',
+    '.3gp',
+    '.wmv',
+    '.flv',
+    '.mpg',
+    '.mpeg',
   };
 
   /// 未知类型的文本兜底大小上限：小文件按纯文本展示。
@@ -147,20 +218,8 @@ class NoteScanner {
       if (entity is Directory) {
         _walk(entity, root, out);
       } else if (entity is File) {
-        final ext = name.contains('.')
-            ? name.substring(name.lastIndexOf('.')).toLowerCase()
-            : '';
-        // 图片/已知文本直接收录；未注册类型兜底为小体积纯文本
-        // （csv 等），保证任何目录都不会"解析不出文件"。
-        final known =
-            mdExtensions.contains(ext) ||
-            codeExtensions.contains(ext) ||
-            imageExtensions.contains(ext);
-        if (!known) {
-          if (binaryExtensions.contains(ext)) continue;
-          final size = entity.lengthSync();
-          if (size > unknownTextMaxBytes) continue;
-        }
+        // 所有常规文件都收录：PDF、Office、音视频、归档和其他二进制
+        // 不再在文件树里消失；打开时按扩展名/大小选择平台预览或十六进制。
         final stat = entity.statSync();
         out.add(
           NoteFile(
@@ -210,6 +269,21 @@ class NoteFile {
 
   bool get isStandalonePreview =>
       NoteScanner.standalonePreviewExtensions.contains(extension);
+
+  /// 已知二进制/文档/媒体格式。
+  bool get isBinary => NoteScanner.binaryExtensions.contains(extension);
+
+  bool get _isTextOrPreview =>
+      NoteScanner.mdExtensions.contains(extension) ||
+      NoteScanner.codeExtensions.contains(extension) ||
+      isStandalonePreview;
+
+  /// 二进制资产，或超过文本兜底上限的未知格式：打开为平台预览/十六进制页。
+  bool get isBinaryArtifact =>
+      isBinary ||
+      (!isImage &&
+          !_isTextOrPreview &&
+          sizeBytes > NoteScanner.unknownTextMaxBytes);
 }
 
 /// 从 Markdown 文本头部解析 front-matter（`---` 包裹的 YAML 子集）。

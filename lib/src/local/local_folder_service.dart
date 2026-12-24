@@ -1057,5 +1057,6 @@ class LocalFolderService {
   static bool _isMirrorable(String ext) =>
       NoteScanner.mdExtensions.contains(ext) ||
       NoteScanner.codeExtensions.contains(ext) ||
-      NoteScanner.imageExtensions.contains(ext);
+      NoteScanner.imageExtensions.contains(ext) ||
+      NoteScanner.binaryExtensions.contains(ext);
 }
