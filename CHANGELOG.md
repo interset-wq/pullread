@@ -69,6 +69,10 @@ body.
   `mermaid_flutter`, `flutter_math_fork` and `scroll_to_index`, updated the
   third-party notice inventory (127 hosted packages), and kept
   `flutter_highlight` for code viewer and source editor highlighting.
+- Hardened the WebView reader: Mermaid diagrams over 20,000 characters or 500
+  source lines keep their source with a localized notice instead of parsing,
+  and the device performance baseline now measures WebView cold start, page load,
+  scroll frame pacing and RSS (`docs/perf.md`).
 
 ### Fixed
 

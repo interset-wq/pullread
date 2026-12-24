@@ -101,6 +101,9 @@
   var mermaidSeq = 0;
   var mermaidLoad = null;
   var mermaidReadyTheme = null;
+  /* 大图保护：超大源码跳过解析/渲染并保留源码，避免主线程卡顿与内存峰值。 */
+  var MERMAID_MAX_SOURCE_CHARS = 20000;
+  var MERMAID_MAX_SOURCE_LINES = 500;
 
   function post(payload) {
     try {
@@ -500,14 +503,38 @@
     });
   }
 
+  function mermaidSourceTooLarge(source) {
+    if (source.length > MERMAID_MAX_SOURCE_CHARS) return true;
+    var lines = 1;
+    for (var i = 0; i < source.length; i++) {
+      if (source.charCodeAt(i) === 10) {
+        lines++;
+        if (lines > MERMAID_MAX_SOURCE_LINES) return true;
+      }
+    }
+    return false;
+  }
+
   function markMermaidBlocks(root) {
     root.querySelectorAll('pre > code.language-mermaid').forEach(function (code) {
       var pre = code.parentElement;
       pre.classList.add('mermaid-source');
-      pre.setAttribute(
-        'data-tip',
-        uiLabel('mermaidRendering', 'Rendering Mermaid diagram…')
-      );
+      if (mermaidSourceTooLarge(code.textContent || '')) {
+        pre.classList.add('mermaid-too-large');
+        pre.setAttribute(
+          'data-tip',
+          uiLabel(
+            'mermaidTooLarge',
+            'Mermaid diagram is too large to render; showing source'
+          )
+        );
+      } else {
+        pre.classList.remove('mermaid-too-large');
+        pre.setAttribute(
+          'data-tip',
+          uiLabel('mermaidRendering', 'Rendering Mermaid diagram…')
+        );
+      }
     });
   }
 
@@ -738,25 +765,38 @@
   }
 
   function renderMermaidBlocks() {
-    var preBlocks = content.querySelectorAll('pre.mermaid-source');
-    if (!preBlocks.length) return Promise.resolve();
+    var allBlocks = content.querySelectorAll('pre.mermaid-source');
+    if (!allBlocks.length) return Promise.resolve();
     content.querySelectorAll('.mermaid-diagram').forEach(function (node) {
       node.remove();
     });
-    preBlocks.forEach(function (pre) {
+    var preBlocks = [];
+    allBlocks.forEach(function (pre) {
       pre.classList.remove('mermaid-rendered');
+      if (pre.classList.contains('mermaid-too-large')) {
+        pre.setAttribute(
+          'data-tip',
+          uiLabel(
+            'mermaidTooLarge',
+            'Mermaid diagram is too large to render; showing source'
+          )
+        );
+        return;
+      }
+      preBlocks.push(pre);
       pre.setAttribute(
         'data-tip',
         uiLabel('mermaidRendering', 'Rendering Mermaid diagram…')
       );
     });
+    if (!preBlocks.length) return Promise.resolve();
     var seq = ++mermaidSeq;
     return ensureMermaid()
       .then(function (mermaid) {
         if (seq !== mermaidSeq) return;
         configureMermaid(mermaid);
         var chain = Promise.resolve();
-        Array.prototype.forEach.call(preBlocks, function (pre, index) {
+        preBlocks.forEach(function (pre, index) {
           chain = chain.then(function () {
             if (seq !== mermaidSeq || !pre.isConnected) return;
             var code = pre.querySelector('code.language-mermaid');

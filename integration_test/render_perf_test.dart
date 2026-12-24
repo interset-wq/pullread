@@ -1,13 +1,17 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
-import 'package:pullread/src/ui/markdown_viewer.dart';
+import 'package:pullread/src/ui/reader/local_reader_server.dart';
+import 'package:pullread/src/ui/reader/web_reader_labels.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
-/// 长文渲染基线（阶段 1.1，见 docs/perf.md）。
+/// WebView 阅读器基线（阶段 7.7，见 docs/perf.md）。
 ///
 /// 在真机、profile 模式下跑：
 /// ```bash
@@ -18,37 +22,36 @@ import 'package:pullread/src/ui/markdown_viewer.dart';
 ///
 /// 只看某一档（内存更干净）：
 /// ```bash
-/// ... --dart-define=PERF_SIZES=10000
+/// ... --dart-define=PERF_SIZES=2000
 /// ```
 ///
-/// 量的三件事：
-/// - firstFrameMs：从挂载页面到首屏出现正文标记的墙钟时间（当前正文是
-///   整篇一次性布局，所以它 ≈ 全文解析 + 布局 + 首次上屏）；
-/// - 滚动帧耗时：连续上滑时 build+raster 的 p50 / p95 与掉帧比例；
-/// - 内存：挂载前 / 滚动后的进程 RSS。
+/// 量的四类指标：
+/// - coldStartMs：起本地服务 → WebView 加载 → 前端发出 ready 的总墙钟时间；
+/// - webLoadMs：loadRequest → ready 的页面加载与首次渲染时间（不含服务启动）；
+/// - 滚动帧间隔：页面内 requestAnimationFrame 驱动 40 步滚动，记录 p50/p95/
+///   最大间隔与掉帧比例（超过中位帧间隔 1.5 倍记为掉帧）；
+/// - 内存：挂载前 / ready 后 / 滚动后的进程 RSS。
 ///
-/// 第一组数字会被冷启动污染，所以先跑一次 200 行热身、不记录。
-/// 样本刻意不含 Mermaid 与图片（它们有独立的按需加载路径），
-/// 目的是先量「整篇布局」这条主干。
+/// 第一组数字会被冷启动污染，所以先跑一次 300 行热身、不记录。
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final sizes = const String.fromEnvironment(
     'PERF_SIZES',
-    defaultValue: '500,1000,2000,5000,10000',
+    defaultValue: '500,2000,5000',
   ).split(',').map(int.parse).toList();
 
   testWidgets(
     'warm up',
     timeout: const Timeout(Duration(minutes: 8)),
-    (tester) => _runCase(binding, tester, 200, report: false),
+    (tester) => _runCase(tester, 300, report: false),
   );
 
   for (final lineCount in sizes) {
     testWidgets(
-      'render perf: $lineCount lines',
+      'web reader perf: $lineCount lines',
       timeout: const Timeout(Duration(minutes: 8)),
       (tester) async {
-        final row = await _runCase(binding, tester, lineCount, report: true);
+        final row = await _runCase(tester, lineCount, report: true);
         binding.reportData ??= <String, dynamic>{};
         binding.reportData!['perf_$lineCount'] = row;
         // ignore: avoid_print
@@ -61,17 +64,18 @@ void main() {
 }
 
 Future<Map<String, Object>> _runCase(
-  IntegrationTestWidgetsFlutterBinding binding,
   WidgetTester tester,
   int lineCount, {
   required bool report,
 }) async {
-  final tmp = await Directory.systemTemp.createTemp('pullread_perf_$lineCount');
+  final tmp = await Directory.systemTemp.createTemp(
+    'pullread_webperf_$lineCount',
+  );
   addTearDown(() async {
     try {
-      await tmp.delete(recursive: true);
+      if (await tmp.exists()) await tmp.delete(recursive: true);
     } on Object {
-      // 清理失败不影响结果
+      // 清理失败不影响报告
     }
   });
 
@@ -79,102 +83,215 @@ Future<Map<String, Object>> _runCase(
   final name = 'perf_$lineCount.md';
   final file = File('${tmp.path}${Platform.pathSeparator}$name');
   await file.writeAsString(content);
-
   final note = NoteFile(
     relativePath: name,
     absolutePath: file.path,
-    modified: DateTime.now(),
+    modified: file.statSync().modified,
     sizeBytes: content.length,
   );
 
-  final frames = <FrameTiming>[];
-  void onTimings(List<FrameTiming> timings) => frames.addAll(timings);
-  binding.addTimingsCallback(onTimings);
-  addTearDown(() => binding.removeTimingsCallback(onTimings));
-
   final rssBefore = ProcessInfo.currentRss;
-  final watch = Stopwatch()..start();
-  await tester.pumpWidget(_app(note, tmp.path));
+  final ready = Completer<String>();
+  final perf = Completer<Map<String, dynamic>>();
 
-  // 等首屏正文：FutureBuilder 拿到内容后才会出现标记段。
-  final marker = find.textContaining('PERF-TOP-MARKER', findRichText: true);
-  var firstFrameMs = -1;
-  while (watch.elapsed < const Duration(minutes: 3)) {
-    await tester.pump(const Duration(milliseconds: 4));
-    if (marker.evaluate().isNotEmpty) {
-      firstFrameMs = watch.elapsedMilliseconds;
-      break;
-    }
-  }
-  watch.stop();
-  expect(marker, findsWidgets, reason: '$lineCount 行样本没有渲染出正文');
+  final coldWatch = Stopwatch()..start();
+  final server = await LocalReaderServer.start(
+    repoRoot: tmp.path,
+    noteRelativePath: note.relativePath,
+    markdown: content,
+    title: 'Web perf $lineCount',
+    ui: webReaderUiLabels(AppStrings.en),
+    lang: webReaderLangTag(AppStrings.en),
+  );
+  addTearDown(server.close);
 
-  // 等两帧让首屏稳定，再开始量滚动（排除首帧的构建成本）。
-  await tester.pump(const Duration(milliseconds: 200));
-  frames.clear();
+  final controller = WebViewController();
+  await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+  await controller.addJavaScriptChannel(
+    'Reader',
+    onMessageReceived: (message) {
+      if (ready.isCompleted) return;
+      try {
+        final data = jsonDecode(message.message);
+        if (data is Map && data['type'] == 'ready') {
+          final title = data['title'];
+          ready.complete(title is String ? title : '');
+        }
+      } on Object {
+        // 忽略解码失败的非协议消息
+      }
+    },
+  );
+  await controller.addJavaScriptChannel(
+    'Perf',
+    onMessageReceived: (message) {
+      if (perf.isCompleted) return;
+      try {
+        final data = jsonDecode(message.message);
+        if (data is Map) {
+          perf.complete(Map<String, dynamic>.from(data));
+        }
+      } on Object {
+        // 忽略解码失败的非协议消息
+      }
+    },
+  );
 
-  // 滚动驱动的目标：懒渲染下正文是 CustomScrollView；导出模式才是
-  // SingleChildScrollView（这里只量正常阅读路径）。
-  final scrollable = find.byType(CustomScrollView).first;
-  for (var i = 0; i < 30; i++) {
-    await tester.drag(scrollable, const Offset(0, -450));
-    await tester.pump(const Duration(milliseconds: 16));
-  }
-  await tester.pump(const Duration(milliseconds: 400));
+  final uri = server.documentUri(
+    dark: false,
+    fontSize: 16,
+    lineHeight: 1.75,
+    pageMargin: 16,
+    fraction: 0,
+    heading: -1,
+  );
 
-  final stats = _frameStats(frames);
-  final rssAfter = ProcessInfo.currentRss;
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(body: WebViewWidget(controller: controller)),
+    ),
+  );
+  await tester.pump();
+
+  final loadWatch = Stopwatch()..start();
+  await controller.loadRequest(uri);
+  final title = await _waitFor(
+    tester,
+    ready.future,
+    const Duration(seconds: 90),
+    'WebView ready',
+  );
+  coldWatch.stop();
+  loadWatch.stop();
+  final coldStartMs = coldWatch.elapsedMilliseconds;
+  final webLoadMs = loadWatch.elapsedMilliseconds;
+  expect(title, isNotEmpty);
+
+  final rssAfterLoad = ProcessInfo.currentRss;
+
+  // 验证正文确实渲染进了 WebView，不只是收到 ready 消息。
+  final rawChars = await controller.runJavaScriptReturningResult(
+    "String(document.getElementById('content').innerText.length)",
+  );
+  final contentChars =
+      int.tryParse(rawChars.toString().replaceAll('"', '')) ?? 0;
+  expect(contentChars, greaterThan(lineCount), reason: '正文内容未渲染');
+
+  await controller.runJavaScript(_scrollProbeScript);
+  final scroll = await _waitFor(
+    tester,
+    perf.future,
+    const Duration(seconds: 30),
+    'scroll frame probe',
+  );
+  final rssAfterScroll = ProcessInfo.currentRss;
+
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump();
+
+  double number(String key) => (scroll[key] as num?)?.toDouble() ?? 0;
   final row = <String, Object>{
     'lines': lineCount,
     'docKB': (content.length / 1024).round(),
-    'firstFrameMs': firstFrameMs,
-    'frames': stats.count,
-    'p50ms': double.parse(stats.p50.toStringAsFixed(1)),
-    'p95ms': double.parse(stats.p95.toStringAsFixed(1)),
-    'jankPct': double.parse(stats.jankPct.toStringAsFixed(1)),
+    'contentChars': contentChars,
+    'coldStartMs': coldStartMs,
+    'webLoadMs': webLoadMs,
+    'scrollFrames': number('frames').round(),
+    'scrollP50Ms': double.parse(number('p50').toStringAsFixed(1)),
+    'scrollP95Ms': double.parse(number('p95').toStringAsFixed(1)),
+    'scrollMaxMs': double.parse(number('max').toStringAsFixed(1)),
+    'scrollJankPct': double.parse(number('jankPct').toStringAsFixed(1)),
+    'scrollJankThresholdMs': double.parse(
+      number('jankThreshold').toStringAsFixed(1),
+    ),
+    'scrollPx': number('scrollY').round(),
     'rssBeforeMB': (rssBefore / 1024 / 1024).round(),
-    'rssAfterMB': (rssAfter / 1024 / 1024).round(),
-    'rssDeltaMB': ((rssAfter - rssBefore) / 1024 / 1024).round(),
+    'rssAfterLoadMB': (rssAfterLoad / 1024 / 1024).round(),
+    'rssAfterScrollMB': (rssAfterScroll / 1024 / 1024).round(),
+    'rssDeltaMB': ((rssAfterScroll - rssBefore) / 1024 / 1024).round(),
   };
   if (!report) row['warmup'] = true;
   return row;
 }
 
-Widget _app(NoteFile note, String repoRoot) => MaterialApp(
-  debugShowCheckedModeBanner: false,
-  theme: ThemeData(
-    useMaterial3: true,
-    colorSchemeSeed: const Color(0xFF4C8F56),
-  ),
-  home: MarkdownViewerPage(note: note, repoRoot: repoRoot),
-);
-
-class _Stats {
-  const _Stats(this.count, this.p50, this.p95, this.jankPct);
-
-  final int count;
-  final double p50;
-  final double p95;
-  final double jankPct;
+/// 在真实设备上平台消息通过引擎异步送达，边 pump 边等待 future 完成。
+Future<T> _waitFor<T>(
+  WidgetTester tester,
+  Future<T> future,
+  Duration timeout,
+  String label,
+) async {
+  final deadline = DateTime.now().add(timeout);
+  var done = false;
+  late T value;
+  Object? error;
+  future.then(
+    (v) {
+      value = v;
+      done = true;
+    },
+    onError: (Object e) {
+      error = e;
+      done = true;
+    },
+  );
+  while (!done && DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  if (!done) fail('Timed out waiting for $label');
+  if (error != null) throw error!;
+  return value;
 }
 
-/// build + raster 耗时统计（毫秒）；超过 16.7ms 记一帧掉帧。
-_Stats _frameStats(List<FrameTiming> frames) {
-  final ms = <double>[
-    for (final f in frames)
-      ((f.buildDuration + f.rasterDuration).inMicroseconds / 1000),
-  ]..sort();
-  if (ms.isEmpty) return const _Stats(0, 0, 0, 0);
-  double at(double p) => ms[((ms.length - 1) * p).round()];
-  final janky = ms.where((v) => v > 16.7).length;
-  return _Stats(ms.length, at(0.5), at(0.95), janky * 100 / ms.length);
-}
+/// 在页面内用 requestAnimationFrame 连续滚动 40 步，帧间隔经 Perf 桥回传。
+const String _scrollProbeScript = r'''
+(function () {
+  var frames = [];
+  var last = performance.now();
+  var steps = 0;
+  var total = 40;
+  window.scrollTo(0, 0);
+  function tick(now) {
+    if (steps > 0) frames.push(now - last);
+    last = now;
+    steps++;
+    window.scrollBy(0, 180);
+    if (steps < total) {
+      requestAnimationFrame(tick);
+    } else {
+      var sorted = frames.slice().sort(function (a, b) { return a - b; });
+      function at(p) {
+        return sorted[Math.round((sorted.length - 1) * p)] || 0;
+      }
+      // 掉帧按当前刷新率判定：超过中位帧间隔 1.5 倍（60Hz 下约 25ms）。
+      var threshold = (at(0.5) || 16.67) * 1.5;
+      var over = 0;
+      for (var i = 0; i < frames.length; i++) {
+        if (frames[i] > threshold) over++;
+      }
+      if (window.Perf && typeof window.Perf.postMessage === 'function') {
+        window.Perf.postMessage(JSON.stringify({
+          frames: frames.length,
+          p50: at(0.5),
+          p95: at(0.95),
+          max: sorted[sorted.length - 1] || 0,
+          jankPct: frames.length ? over * 100 / frames.length : 0,
+          jankThreshold: threshold,
+          scrollY: window.scrollY || 0
+        }));
+      }
+    }
+  }
+  requestAnimationFrame(tick);
+})();
+''';
 
 /// 生成长文样本：标题 / 段落 / 列表 / 围栏代码 / 表格 / 折叠块，
 /// 行数受控。不含 Mermaid 与图片（它们有独立的按需加载路径）。
 List<String> buildPerfDocumentLines(int targetLines) {
   final lines = <String>[
-    '# 渲染性能样本（$targetLines 行）',
+    '# WebView 渲染性能样本（$targetLines 行）',
     '',
     'PERF-TOP-MARKER 这一段用于判断正文是否已经渲染出来。',
     '',
@@ -189,7 +306,7 @@ List<String> buildPerfDocumentLines(int targetLines) {
       lines
         ..add(
           '这是第 $section 节的第 $p 段正文，用来模拟真实笔记里的中文长段落，'
-          '包含行内代码 `flutter analyze` 与**加粗**、*斜体*。',
+          '包含行内代码 `flutter analyze` 与**加粗**、*斜体* 和公式 \$E=mc^2\$。',
         )
         ..add('')
         ..add('A mixed paragraph with English words and 中文，用来测中英混排的行高与断行。')
