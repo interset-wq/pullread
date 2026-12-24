@@ -1279,6 +1279,34 @@ const _enValues = <String, String>{
   'code.enableWrap': 'Enable line wrap',
   'code.readFailed': 'Could not read file: {error}',
   'code.first5Mb': 'First 5 MB',
+  'code.fileInfo': 'File info',
+  'code.fileInfoTitle': 'File info & encoding',
+  'code.fileSize': 'File size',
+  'code.fileEncoding': 'Encoding',
+  'code.lineEnding': 'Line endings',
+  'code.reopenHint':
+      'Choose how this read-only file is decoded. Reopening only changes the '
+      'display and never modifies files in the repository.',
+  'code.decodeFallback':
+      'The selected encoding could not decode these bytes; showing a lossy '
+      'preview.',
+  'code.encodingAuto': 'Auto-detect ({encoding})',
+  'code.encoding.utf8': 'UTF-8',
+  'code.encoding.utf8Bom': 'UTF-8 BOM',
+  'code.encoding.gbk': 'GBK',
+  'code.encoding.utf16le': 'UTF-16 LE',
+  'code.encoding.utf16be': 'UTF-16 BE',
+  'code.lineEnding.lf': 'LF',
+  'code.lineEnding.crlf': 'CRLF',
+  'code.lineEnding.cr': 'CR',
+  'code.lineEnding.mixed': 'Mixed',
+  'code.lineEnding.none': 'No newline',
+  'code.fileFormat': 'Encoding & line endings',
+  'code.apply': 'Apply',
+  'code.formatHint':
+      'Applied when you save. The mirror and original folder are written with '
+      'the chosen encoding and line endings.',
+  'code.formatChanged': 'Encoding or line endings changed; save to apply',
   'code.lfsBannerWithSize':
       'This is a Git LFS pointer file: the actual content ({size} bytes) was '
       'not downloaded with the repository and is unavailable offline; the '

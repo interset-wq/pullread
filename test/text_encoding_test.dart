@@ -83,6 +83,42 @@ void main() {
     ];
     expect(decodeTextBytes(bytes), '标题');
   });
+
+  test('按指定编码解码（用于重新打开覆盖自动检测）', () {
+    const text = '第一章 起始';
+    final gbkBytes = gbk.encode(text);
+    expect(detectTextEncoding(gbkBytes), TextFileEncoding.gbk);
+    expect(decodeTextWithEncoding(gbkBytes, TextFileEncoding.gbk), text);
+    expect(
+      () => decodeTextWithEncoding(gbkBytes, TextFileEncoding.utf8),
+      throwsFormatException,
+    );
+
+    final utf8BomBytes = [0xEF, 0xBB, 0xBF, ...utf8.encode(text)];
+    expect(
+      decodeTextWithEncoding(utf8BomBytes, TextFileEncoding.utf8Bom),
+      text,
+    );
+    // 指定 UTF-16 但没有 BOM 时仍解码整段字节。
+    final leBody = utf16Bytes(text, littleEndian: true).sublist(2);
+    expect(decodeTextWithEncoding(leBody, TextFileEncoding.utf16le), text);
+  });
+
+  test('识别 LF/CRLF/CR/混用与无换行', () {
+    expect(detectLineEnding('a\nb\n'), TextLineEnding.lf);
+    expect(detectLineEnding('a\r\nb\r\n'), TextLineEnding.crlf);
+    expect(detectLineEnding('a\rb\r'), TextLineEnding.cr);
+    expect(detectLineEnding('a\r\nb\nc'), TextLineEnding.mixed);
+    expect(detectLineEnding('single line'), TextLineEnding.none);
+  });
+
+  test('转换换行风格并保留 mixed/none 原样', () {
+    expect(convertLineEndings('a\nb\n', TextLineEnding.crlf), 'a\r\nb\r\n');
+    expect(convertLineEndings('a\r\nb', TextLineEnding.lf), 'a\nb');
+    expect(convertLineEndings('a\r\nb', TextLineEnding.cr), 'a\rb');
+    expect(convertLineEndings('a\nb', TextLineEnding.mixed), 'a\nb');
+    expect(convertLineEndings('a\nb', TextLineEnding.none), 'a\nb');
+  });
 }
 
 /// 带 BOM 的 UTF-16 编码，供测试构造真实文件字节。

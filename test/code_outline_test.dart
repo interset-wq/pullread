@@ -89,6 +89,84 @@ install() {
     expect(symbols.last.kind, 'function');
   });
 
+  test('broadened language coverage: csharp, ruby, php, swift', () {
+    expect(
+      extractCodeOutline('''
+public class Service {
+  public async Task Run() {}
+}
+record Item(int Id);
+''', 'csharp').map((s) => s.name),
+      containsAll(['Service', 'Run', 'Item']),
+    );
+    expect(
+      extractCodeOutline('''
+module Billing
+  class Invoice
+    def total!
+    end
+  end
+end
+''', 'ruby').map((s) => s.name),
+      containsAll(['Billing', 'Invoice', 'total!']),
+    );
+    expect(
+      extractCodeOutline('''
+final class Router {}
+function handle() {}
+''', 'php').map((s) => s.name),
+      containsAll(['Router', 'handle']),
+    );
+    expect(
+      extractCodeOutline('''
+struct ContentView {}
+protocol Renderer {}
+extension ContentView {
+  static func make() {}
+}
+''', 'swift').map((s) => s.name),
+      containsAll(['ContentView', 'Renderer', 'make']),
+    );
+  });
+
+  test('broadened language coverage: sql, lua and r', () {
+    expect(
+      extractCodeOutline('''
+create table if not exists users (
+  id int
+);
+CREATE OR REPLACE FUNCTION greet() RETURNS text AS 'select 1';
+''', 'sql').map((s) => s.name),
+      containsAll(['users', 'greet']),
+    );
+    expect(
+      extractCodeOutline('''
+local function helper() end
+function M.run() end
+handler = function() end
+''', 'lua').map((s) => s.name),
+      containsAll(['helper', 'M.run', 'handler']),
+    );
+    expect(
+      extractCodeOutline('''
+clean <- function(x) x
+model <- R6::R6Class("Model")
+''', 'r').map((s) => s.name),
+      containsAll(['clean', 'model']),
+    );
+  });
+
+  test('c/cpp recognize enums, unions and namespaces', () {
+    final names = extractCodeOutline('''
+enum State { idle }
+union Value { int i; };
+namespace app {
+class Window {}
+}
+''', 'cpp').map((s) => s.name).toList();
+    expect(names, containsAll(['State', 'Value', 'app', 'Window']));
+  });
+
   test('unknown language yields no outline', () {
     expect(extractCodeOutline('anything', 'plaintext'), isEmpty);
   });

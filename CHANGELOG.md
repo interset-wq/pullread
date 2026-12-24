@@ -16,6 +16,12 @@ body.
   an offline **Review changes** page with file switching, previous/next change
   navigation, deleted/binary/truncated states and local reviewed markers in
   English and Simplified Chinese.
+- Code reading depth: the code viewer shows encoding and line-ending status,
+  lets you reopen a read-only file with an explicit encoding, and relies on a
+  clear 5 MB preview limit; outlines cover more languages (C#, Ruby, PHP,
+  Swift, SQL, Lua, R), more extensions map to the right highlighter, and the
+  local Markdown editor preserves CRLF and can convert encoding/line endings on
+  save from the new **Encoding & line endings** dialog.
 
 ### Fixed
 

@@ -146,7 +146,12 @@ before 3.0.
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
 - Non-Markdown files open read-only with syntax highlighting, synchronised line
-  numbers, outline jumps, in-file search and word wrap.
+  numbers, outline jumps (Dart, Python, JS/TS, Java/Kotlin, Go, Rust, C/C++,
+  C#, Ruby, PHP, Swift, SQL, Lua, R, shell, YAML, INI/TOML), in-file search
+  with case/whole-word/regex options, word wrap, go-to-line and a 5 MB preview
+  limit with a clear truncation banner. The info chip shows encoding and line
+  endings and opens a panel to reopen the read-only preview with another
+  encoding (display-only; repository files are never modified).
 - **In-repository search**: filename or body mode. Body results are grouped by
   file with hit counts and highlighted snippets, and paginate with "load more"
   beyond 60 matching files.
@@ -203,6 +208,8 @@ before 3.0.
   unsaved-changes warning on exit. Source editing supports Markdown syntax
   highlighting and find/replace (find, next, previous, case-sensitive, replace
   current/all); saving writes back to both the mirror and the original folder.
+  CRLF files keep their line endings, and **Encoding & line endings** converts
+  the saved file to another encoding/line-ending style when needed.
 - Create notes inside the mirror (**More → New note**) and long-press to rename
   Markdown notes; mirror and original folder change together. Failed writes or
   renames in the source folder are rolled back or queued for write-back.

@@ -14,6 +14,17 @@ import '../utils/text_encoding.dart';
 import 'code_font.dart';
 import 'code_view.dart';
 import 'desktop_shortcuts.dart';
+import 'text_format_labels.dart';
+
+/// 代码查看器的单文件预览上限：超出后只读取前 5 MB，避免整文件高亮卡死 UI。
+const int kCodeViewerMaxBytes = 5 * 1024 * 1024;
+
+/// 编码面板的选择结果；`null` 表示恢复自动检测。
+class _EncodingChoice {
+  const _EncodingChoice(this.encoding);
+
+  final TextFileEncoding? encoding;
+}
 
 /// 代码文件只读查看页：语法高亮 + 行号 + 大纲跳转 + 文内查找 + 自动换行。
 ///
@@ -34,9 +45,16 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   List<CodeSymbol> _symbols = const [];
   final _controller = CodeViewController();
 
-  /// 文件超过 5 MB 时只显示前 5 MB。
+  /// 大文件保护：超过 [kCodeViewerMaxBytes] 时只读取并显示前 5 MB。
   bool _truncated = false;
   int _totalBytes = 0;
+
+  /// 当前用于解码的编码；[_encodingOverride] 为空时跟随自动检测结果。
+  TextFileEncoding _detectedEncoding = TextFileEncoding.utf8;
+  TextFileEncoding _encoding = TextFileEncoding.utf8;
+  TextFileEncoding? _encodingOverride;
+  TextLineEnding _lineEnding = TextLineEnding.none;
+  bool _decodeFallback = false;
 
   /// 非空表示内容是 Git LFS 指针：保留原文展示，并在顶部提示实际内容未下载。
   LfsPointer? _lfsPointer;
@@ -62,19 +80,37 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   Future<String> _load() async {
     // 大文件（日志、生成代码、压缩包误判等）整文件高亮会卡死 UI 甚至 OOM：
     // 只读前 5 MB，并在正文上方提示已截断。
-    const maxBytes = 5 * 1024 * 1024;
     final file = File(widget.path);
     final totalBytes = await file.length();
     _totalBytes = totalBytes;
-    _truncated = totalBytes > maxBytes;
+    _truncated = totalBytes > kCodeViewerMaxBytes;
     final raf = await file.open();
     Uint8List bytes;
     try {
-      bytes = await raf.read(_truncated ? maxBytes : totalBytes);
+      bytes = await raf.read(_truncated ? kCodeViewerMaxBytes : totalBytes);
     } finally {
       await raf.close();
     }
-    final text = _decode(bytes);
+    final detected = detectTextEncoding(bytes);
+    final encoding = _encodingOverride ?? detected;
+    String text;
+    var fallback = false;
+    try {
+      text = decodeTextWithEncoding(bytes, encoding);
+    } on Object {
+      // 指定编码与内容不匹配（例如把 GBK 当 UTF-8 打开）时容错预览，
+      // 避免整页直接报错；用户可在文件信息面板切回自动检测。
+      fallback = true;
+      try {
+        text = utf8.decode(bytes, allowMalformed: true);
+      } on Object {
+        text = String.fromCharCodes(bytes);
+      }
+    }
+    _detectedEncoding = detected;
+    _encoding = encoding;
+    _decodeFallback = fallback;
+    _lineEnding = detectLineEnding(text);
     _lfsPointer = parseLfsPointer(text);
     _symbols = extractCodeOutline(
       text.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
@@ -86,14 +122,131 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
     return text;
   }
 
-  /// 文本解码：UTF-8 优先、GBK 兜底；仍失败时按 UTF-8 容错解码，
-  /// 避免二进制兜底文件直接抛异常（旧实现用 readAsString 会整页报错）。
-  static String _decode(List<int> bytes) {
-    try {
-      return decodeTextBytes(bytes);
-    } on Object {
-      return utf8.decode(bytes, allowMalformed: true);
+  Future<void> _showFileInfo() async {
+    final choice = await showModalBottomSheet<_EncodingChoice>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => _buildFileInfoSheet(sheetContext),
+    );
+    if (choice == null || !mounted) return;
+    if (choice.encoding == _encodingOverride) return;
+    setState(() {
+      _encodingOverride = choice.encoding;
+      _content = _load();
+    });
+  }
+
+  Widget _buildFileInfoSheet(BuildContext context) {
+    final theme = Theme.of(context);
+    final activeEncoding = _encoding;
+    final options = <TextFileEncoding>[
+      TextFileEncoding.utf8,
+      TextFileEncoding.utf8Bom,
+      TextFileEncoding.gbk,
+      TextFileEncoding.utf16le,
+      TextFileEncoding.utf16be,
+    ];
+    Widget infoRow(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 104,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
+        ],
+      ),
+    );
+    Widget encodingOption(
+      String keyName,
+      String label,
+      bool selected,
+      TextFileEncoding? value,
+    ) {
+      return ListTile(
+        key: ValueKey('reopen-encoding-$keyName'),
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        leading: Icon(
+          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+          size: 20,
+          color: selected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        title: Text(label),
+        onTap: () => Navigator.pop(context, _EncodingChoice(value)),
+      );
     }
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.s('code.fileInfoTitle'),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            infoRow(context.s('code.fileSize'), formatBytes(_totalBytes)),
+            infoRow(
+              context.s('code.fileEncoding'),
+              encodingDisplayName(context, activeEncoding),
+            ),
+            infoRow(
+              context.s('code.lineEnding'),
+              lineEndingDisplayName(context, _lineEnding),
+            ),
+            if (_decodeFallback) ...[
+              const SizedBox(height: 6),
+              Text(
+                context.s('code.decodeFallback'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            const Divider(height: 24),
+            Text(
+              context.s('code.reopenHint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            encodingOption(
+              'auto',
+              context.s(
+                'code.encodingAuto',
+                args: {
+                  'encoding': encodingDisplayName(context, _detectedEncoding),
+                },
+              ),
+              _encodingOverride == null,
+              null,
+            ),
+            for (final encoding in options)
+              encodingOption(
+                encoding.name,
+                encodingDisplayName(context, encoding),
+                _encodingOverride == encoding,
+                encoding,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 根据扩展名推断语言（映射到 highlight.js 的语言名）。
@@ -127,6 +280,16 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
     '.yaml': 'yaml',
     '.yml': 'yaml',
     '.toml': 'ini',
+    '.ini': 'ini',
+    '.properties': 'ini',
+    '.env': 'ini',
+    '.gradle': 'groovy',
+    '.cmake': 'cmake',
+    '.diff': 'diff',
+    '.patch': 'diff',
+    '.csv': 'plaintext',
+    '.tsv': 'plaintext',
+    '.log': 'plaintext',
     '.xml': 'xml',
     '.html': 'xml',
     '.css': 'css',
@@ -302,6 +465,9 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
               sizeLabel: _truncated
                   ? context.s('code.first5Mb')
                   : formatBytes(_totalBytes),
+              encodingLabel: encodingDisplayName(context, _encoding),
+              lineEndingLabel: lineEndingDisplayName(context, _lineEnding),
+              onShowFileInfo: _showFileInfo,
             );
             final page = Column(
               children: [
