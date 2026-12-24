@@ -14,6 +14,7 @@ import '../utils/text_encoding.dart';
 import 'code_font.dart';
 import 'code_view.dart';
 import 'desktop_shortcuts.dart';
+import 'reader/reading_chrome.dart';
 import 'text_format_labels.dart';
 
 /// 代码查看器的单文件预览上限：超出后只读取前 5 MB，避免整文件高亮卡死 UI。
@@ -31,10 +32,18 @@ class _EncodingChoice {
 /// 正文渲染与 Markdown 的 Raw 模式共用 [CodeView]，本页只负责读文件、
 /// 推断语言并把工具条接到 AppBar。
 class CodeViewerPage extends StatefulWidget {
-  const CodeViewerPage({required this.path, required this.fileName, super.key});
+  const CodeViewerPage({
+    required this.path,
+    required this.fileName,
+    this.chromeController,
+    super.key,
+  });
 
   final String path;
   final String fileName;
+
+  /// Optional shared immersive chrome state; the page owns one when omitted.
+  final ReadingChromeController? chromeController;
 
   @override
   State<CodeViewerPage> createState() => _CodeViewerPageState();
@@ -44,6 +53,8 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   late Future<String> _content;
   List<CodeSymbol> _symbols = const [];
   final _controller = CodeViewController();
+  late final ReadingChromeController _chrome;
+  late final bool _ownsChrome;
 
   /// 大文件保护：超过 [kCodeViewerMaxBytes] 时只读取并显示前 5 MB。
   bool _truncated = false;
@@ -62,15 +73,24 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   @override
   void initState() {
     super.initState();
+    _chrome = widget.chromeController ?? ReadingChromeController();
+    _ownsChrome = widget.chromeController == null;
+    _chrome.addListener(_onChromeChanged);
     _controller.addListener(_onControllerChanged);
     _content = _load();
   }
 
   @override
   void dispose() {
+    _chrome.removeListener(_onChromeChanged);
+    if (_ownsChrome) _chrome.dispose();
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onChromeChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onControllerChanged() {
@@ -371,6 +391,7 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final chromeVisible = _chrome.visible;
     return DesktopShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true):
@@ -378,7 +399,11 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
         const SingleActivator(LogicalKeyboardKey.keyG, control: true): () =>
             _controller.showGoToLine(context),
         const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_controller.findOpen) _controller.closeFind();
+          if (_controller.findOpen) {
+            _controller.closeFind();
+          } else if (_chrome.hidden) {
+            _chrome.exitFullscreen();
+          }
         },
         const SingleActivator(LogicalKeyboardKey.pageDown): () {
           if (!isTextInputFocused) _controller.scrollByPage(1);
@@ -393,131 +418,171 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
           if (!isTextInputFocused) _controller.scrollToBottom();
         },
       },
-      child: Scaffold(
-        backgroundColor: ReadingPaper.resolve(
-          context,
-          AppPrefs.instance,
-        ).background,
-        appBar: AppBar(
+      child: PopScope(
+        canPop: !_chrome.hidden,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _chrome.hidden) _chrome.exitFullscreen();
+        },
+        child: Scaffold(
           backgroundColor: ReadingPaper.resolve(
             context,
             AppPrefs.instance,
-          ).appBar,
-          foregroundColor: ReadingPaper.resolve(
-            context,
-            AppPrefs.instance,
-          ).onAppBar,
-          title: Text(widget.fileName, overflow: TextOverflow.ellipsis),
-          actions: [
-            // 平板横屏大纲侧栏常驻（规范 2.3），大纲钮只在窄屏出现
-            if (MediaQuery.sizeOf(context).width < 1000)
-              IconButton(
-                tooltip: context.s('code.outline'),
-                icon: const Icon(Icons.toc_outlined),
-                onPressed: _symbols.isEmpty
-                    ? null
-                    : () => _controller.showOutline(context),
-              ),
-            IconButton(
-              tooltip: context.s('code.goToLine'),
-              icon: const Icon(Icons.numbers),
-              onPressed: () => _controller.showGoToLine(context),
-            ),
-            IconButton(
-              tooltip: context.s(
-                _controller.findOpen ? 'code.closeFind' : 'code.find',
-              ),
-              icon: Icon(
-                _controller.findOpen ? Icons.search_off : Icons.search,
-              ),
-              onPressed: _controller.toggleFind,
-            ),
-            IconButton(
-              tooltip: context.s(
-                _controller.wrap ? 'code.disableWrap' : 'code.enableWrap',
-              ),
-              icon: Icon(
-                Icons.wrap_text,
-                color: _controller.wrap ? theme.colorScheme.primary : null,
-              ),
-              onPressed: _controller.toggleWrap,
-            ),
-          ],
-        ),
-        body: FutureBuilder<String>(
-          future: _content,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Center(
-                child: Text(
-                  context.s('code.readFailed', args: {'error': snapshot.error}),
-                ),
-              );
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final code = CodeView(
-              content: snapshot.data!,
-              language: _language,
-              outline: _symbols,
-              controller: _controller,
-              sizeLabel: _truncated
-                  ? context.s('code.first5Mb')
-                  : formatBytes(_totalBytes),
-              encodingLabel: encodingDisplayName(context, _encoding),
-              lineEndingLabel: lineEndingDisplayName(context, _lineEnding),
-              onShowFileInfo: _showFileInfo,
-            );
-            final page = Column(
-              children: [
-                _buildBreadcrumb(theme),
-                Expanded(child: code),
-              ],
-            );
-            final lfs = _lfsPointer;
-            if (!_truncated && lfs == null) return page;
-            return Column(
-              children: [
-                if (lfs != null)
-                  Container(
-                    key: const ValueKey('lfs-pointer-banner'),
-                    width: double.infinity,
-                    color: theme.colorScheme.secondaryContainer,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Text(
-                      lfs.size != null
-                          ? context.s(
-                              'code.lfsBannerWithSize',
-                              args: {'size': lfs.size},
-                            )
-                          : context.s('code.lfsBanner'),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                if (_truncated)
-                  Container(
-                    width: double.infinity,
-                    color: theme.colorScheme.secondaryContainer,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Text(
-                      context.s(
-                        'code.truncatedBanner',
-                        args: {'size': formatBytes(_totalBytes)},
+          ).background,
+          appBar: !chromeVisible
+              ? null
+              : AppBar(
+                  backgroundColor: ReadingPaper.resolve(
+                    context,
+                    AppPrefs.instance,
+                  ).appBar,
+                  foregroundColor: ReadingPaper.resolve(
+                    context,
+                    AppPrefs.instance,
+                  ).onAppBar,
+                  title: Text(widget.fileName, overflow: TextOverflow.ellipsis),
+                  actions: [
+                    // 平板横屏大纲侧栏常驻（规范 2.3），大纲钮只在窄屏出现
+                    if (MediaQuery.sizeOf(context).width < 1000)
+                      IconButton(
+                        tooltip: context.s('code.outline'),
+                        icon: const Icon(Icons.toc_outlined),
+                        onPressed: _symbols.isEmpty
+                            ? null
+                            : () => _controller.showOutline(context),
                       ),
-                      style: theme.textTheme.bodySmall,
+                    IconButton(
+                      tooltip: context.s('code.goToLine'),
+                      icon: const Icon(Icons.numbers),
+                      onPressed: () => _controller.showGoToLine(context),
+                    ),
+                    IconButton(
+                      tooltip: context.s(
+                        _controller.findOpen ? 'code.closeFind' : 'code.find',
+                      ),
+                      icon: Icon(
+                        _controller.findOpen ? Icons.search_off : Icons.search,
+                      ),
+                      onPressed: _controller.toggleFind,
+                    ),
+                    IconButton(
+                      tooltip: context.s(
+                        _controller.wrap
+                            ? 'code.disableWrap'
+                            : 'code.enableWrap',
+                      ),
+                      icon: Icon(
+                        Icons.wrap_text,
+                        color: _controller.wrap
+                            ? theme.colorScheme.primary
+                            : null,
+                      ),
+                      onPressed: _controller.toggleWrap,
+                    ),
+                  ],
+                ),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: FutureBuilder<String>(
+                  future: _content,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          context.s(
+                            'code.readFailed',
+                            args: {'error': snapshot.error},
+                          ),
+                        ),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final code = CodeView(
+                      content: snapshot.data!,
+                      language: _language,
+                      outline: _symbols,
+                      controller: _controller,
+                      sizeLabel: _truncated
+                          ? context.s('code.first5Mb')
+                          : formatBytes(_totalBytes),
+                      encodingLabel: encodingDisplayName(context, _encoding),
+                      lineEndingLabel: lineEndingDisplayName(
+                        context,
+                        _lineEnding,
+                      ),
+                      onShowFileInfo: _showFileInfo,
+                      onContentTap: _chrome.toggle,
+                      onScrollDirection: _chrome.handleScrollDirection,
+                    );
+                    final page = Column(
+                      children: [
+                        if (chromeVisible) _buildBreadcrumb(theme),
+                        Expanded(child: code),
+                      ],
+                    );
+                    final lfs = _lfsPointer;
+                    if (!_truncated && lfs == null) return page;
+                    return Column(
+                      children: [
+                        if (lfs != null)
+                          Container(
+                            key: const ValueKey('lfs-pointer-banner'),
+                            width: double.infinity,
+                            color: theme.colorScheme.secondaryContainer,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              lfs.size != null
+                                  ? context.s(
+                                      'code.lfsBannerWithSize',
+                                      args: {'size': lfs.size},
+                                    )
+                                  : context.s('code.lfsBanner'),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        if (_truncated)
+                          Container(
+                            width: double.infinity,
+                            color: theme.colorScheme.secondaryContainer,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              context.s(
+                                'code.truncatedBanner',
+                                args: {'size': formatBytes(_totalBytes)},
+                              ),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        Expanded(child: page),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              if (_chrome.hidden)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: ImmersiveExitButton(
+                        key: const ValueKey('code-exit-fullscreen'),
+                        onPressed: _chrome.exitFullscreen,
+                      ),
                     ),
                   ),
-                Expanded(child: page),
-              ],
-            );
-          },
+                ),
+            ],
+          ),
         ),
       ),
     );

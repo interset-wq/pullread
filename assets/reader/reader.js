@@ -4,8 +4,9 @@
  *   -> {type:"ready", mode:"note"|"book", title, toc:[{level,text,id}]}
  *      book 模式另带 path / route / index / chapterTitle / bookTitle / anchor
  *   -> {type:"toc", items:[...]}
- *   -> {type:"scroll", fraction, heading, manual}
+ *   -> {type:"scroll", fraction, heading, manual, direction?: "down"|"up"}
  *      book 模式另带 path / route / index
+ *   -> {type:"contentTap"}  点击正文空白（非链接/图片/批注）切换沉浸式
  *   -> {type:"link", href}
  *   -> {type:"findResult", total, index}
  *   -> {type:"copy", text}  代码块/Mermaid 源码/选区复制（由 Flutter 写系统剪贴板）
@@ -58,6 +59,8 @@
   var findIndex = -1;
   var lastPostAt = 0;
   var lastFraction = -1;
+  var lastScrollY = 0;
+  var lastScrollDirection = '';
   var scrollTicking = false;
   var userInteracted = false;
   var restoreTimer = null;
@@ -941,12 +944,20 @@
   function sendScroll(force) {
     if (!renderSettled) return;
     var doc = document.documentElement;
+    var y = window.scrollY || window.pageYOffset || 0;
     var max = Math.max(0, doc.scrollHeight - window.innerHeight);
-    var fraction = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+    var fraction = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+    var direction = y > lastScrollY + 1
+      ? 'down'
+      : (y < lastScrollY - 1 ? 'up' : '');
+    var directionChanged = !!direction && direction !== lastScrollDirection;
     var now = Date.now();
-    if (!force && Math.abs(fraction - lastFraction) < 0.0008 && now - lastPostAt < 500) {
+    lastScrollY = y;
+    if (!force && !directionChanged &&
+        Math.abs(fraction - lastFraction) < 0.0008 && now - lastPostAt < 500) {
       return;
     }
+    if (direction) lastScrollDirection = direction;
     lastFraction = fraction;
     lastPostAt = now;
     var payload = {
@@ -955,6 +966,7 @@
       heading: currentHeadingIndex(),
       manual: userInteracted,
     };
+    if (direction) payload.direction = direction;
     if (siteMode && currentDoc) {
       payload.path = currentDoc.path || '';
       payload.route = currentDoc.route || '';
@@ -1892,6 +1904,31 @@
     button.hidden = false;
   }
 
+  function isContentTapTarget(event, target) {
+    if (event.defaultPrevented || sidebarOpen) return false;
+    if (event.button !== undefined && event.button !== 0) return false;
+    if (!target || !target.closest) return false;
+    if (
+      target.closest(
+        'a, button, input, textarea, select, label, summary, video, ' +
+          'audio, iframe, [role="button"], [contenteditable="true"], ' +
+          '.annotation-toolbar, #book-sidebar, #book-pager, #book-edge, ' +
+          '#book-backdrop, #loading, #error'
+      )
+    ) {
+      return false;
+    }
+    if (selectionToolbar && !selectionToolbar.hidden) return false;
+    try {
+      if (window.getSelection && window.getSelection().toString().trim()) {
+        return false;
+      }
+    } catch (e) {
+      /* ignore selection API failures */
+    }
+    return true;
+  }
+
   function onDocumentClick(event) {
     var hit = event.target && event.target.closest
       ? event.target.closest('mark.annotation-hit')
@@ -1939,10 +1976,16 @@
       }
       return;
     }
-    var anchor = event.target && event.target.closest
-      ? event.target.closest('a[href]')
+    var target = event.target;
+    var anchor = target && target.closest
+      ? target.closest('a[href]')
       : null;
-    if (!anchor) return;
+    if (!anchor) {
+      if (isContentTapTarget(event, target)) {
+        post({ type: 'contentTap' });
+      }
+      return;
+    }
     if (anchor.closest && anchor.closest('#book-sidebar, #book-pager')) {
       return;
     }

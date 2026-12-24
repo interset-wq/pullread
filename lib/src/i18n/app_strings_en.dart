@@ -561,6 +561,7 @@ const _enValues = <String, String>{
   'reader.nativeRender': 'Native renderer',
   'reader.reload': 'Reload',
   'reader.back': 'Back',
+  'reader.exitFullscreen': 'Exit full screen',
   'reader.more': 'More',
   'reader.pageLoadFailed': 'Page failed to load: {message}',
   'reader.pageLoadTimeout': 'Page load timed out. Please retry.',

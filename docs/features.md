@@ -60,6 +60,11 @@ surface.
   a notice on load or syntax errors. No CDN is involved. Code blocks and diagrams
   both offer one-tap source copy (the Web engine uses the Flutter clipboard
   bridge).
+- **Immersive reading**: scrolling down hides the reader chrome and scrolling
+  up reveals it; tapping the reading surface toggles full screen, with a
+  floating exit control and system-back-to-exit available across note, book
+  Pages and code views. Links, images, annotations, task controls, selection
+  toolbars and active selections do not trigger the tap toggle.
 - **Obsidian compatibility (optional)**: enable **Settings → Reading & Display
   → Reading behaviour** to render `[[note]]`, `[[note|alias]]` and
   `[[note#heading]]` links, `![[image]]` embeds and inline `#tags` in the WebView

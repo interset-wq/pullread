@@ -55,8 +55,10 @@ Chinese can be selected in **Settings → Language**.
 - **Documents and media**: PDF, Office, audio/video, archives and other
   binaries stay visible in the tree, open in the platform viewer when
   available, and fall back to a paged hex view without modifying the repository.
-- **Reading tools**: bookmarks, highlights and annotations, progress,
-  favourites, typography controls, raw source view and copy/export actions.
+- **Reading tools**: immersive reading chrome (scroll to hide bars, tap for
+  full screen, explicit exit control across note/book/code views), bookmarks,
+  highlights and annotations, progress, favourites, typography controls, raw
+  source view and copy/export actions.
 - **Flexible sources**: public or HTTPS-token private repositories, branch
   selection and offline switching, and Android local folders through SAF.
 - **Offline data safety**: remote image cache, `.meta/` backup and restore, and

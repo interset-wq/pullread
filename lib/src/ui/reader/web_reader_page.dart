@@ -41,6 +41,7 @@ import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'reader_pane.dart';
 import 'reader_typography_sheet.dart';
+import 'reading_chrome.dart';
 import 'reading_wakelock.dart';
 import 'web_reader_labels.dart';
 
@@ -68,6 +69,7 @@ class WebReaderPage extends StatefulWidget {
     this.initialFindQuery,
     this.initialFraction,
     this.initialAnnotationId,
+    this.chromeController,
     super.key,
   });
 
@@ -89,6 +91,9 @@ class WebReaderPage extends StatefulWidget {
   /// 从全局批注页进入时携带的批注 id，渲染完成后定位到其高亮。
   final String? initialAnnotationId;
 
+  /// 可选的沉浸式阅读栏状态；省略时页面自建并在销毁时释放。
+  final ReadingChromeController? chromeController;
+
   @override
   State<WebReaderPage> createState() => _WebReaderPageState();
 }
@@ -99,6 +104,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
   String _originPrefix = '';
   Timer? _readyTimer;
   Timer? _findDebounce;
+  late final ReadingChromeController _chrome;
+  late final bool _ownsChrome;
 
   bool _loading = true;
   String? _error;
@@ -168,6 +175,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
   @override
   void initState() {
     super.initState();
+    _chrome = widget.chromeController ?? ReadingChromeController();
+    _ownsChrome = widget.chromeController == null;
+    _chrome.addListener(_onChromeChanged);
     final initial = widget.book?.initialPage;
     _activePath = initial?.path ?? widget.note.relativePath;
     _currentIndex = initial == null ? -1 : widget.book!.pages.indexOf(initial);
@@ -180,8 +190,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
     if (AppPrefs.instance?.keepScreenOn ?? false) {
       unawaited(ReadingWakelock.acquire());
     }
-    if (_bookMode) return;
-    unawaited(_boot());
     // 先同步读文件索引缓存（有缓存时翻页条首帧就在），缺失再后台扫描。
     final cached = NoteIndexCache.read(widget.repoRoot);
     if (cached != null) {
@@ -204,8 +212,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
     _lastDark = dark;
     _lastTextScale = scale;
-    if (_bookMode && !_bootStarted) {
-      // Book mode needs AppStrings from the widget tree for WebView labels.
+    if (!_bootStarted) {
+      // 需要从 widget 树取 AppStrings / Theme（以及 Pages 模式书站）。
       _bootStarted = true;
       unawaited(_boot());
     }
@@ -425,6 +433,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
     setState(fn);
   }
 
+  void _onChromeChanged() {
+    if (mounted) setState(() {});
+  }
+
   /// 旧服务由 [_boot] 重试时替换；单独抽成扩展点避免把 dispose 的异步
   /// 清理塞进 setState 流程。
   void _closeOldServer() {
@@ -436,6 +448,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _closeOldServer();
     _server = null;
     _web = null;
+    _chrome.reset();
     _bootStarted = true;
     _chapterHistory.clear();
     _pendingBookJump = null;
@@ -455,6 +468,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _findDebounce?.cancel();
     _findController.dispose();
     _findFocus.dispose();
+    _chrome.removeListener(_onChromeChanged);
+    if (_ownsChrome) _chrome.dispose();
     HardwareKeyboard.instance.removeHandler(_handleVolumeKey);
     if (AppPrefs.instance?.keepScreenOn ?? false) {
       unawaited(ReadingWakelock.release());
@@ -730,6 +745,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   void _reload() {
     _readyTimer?.cancel();
+    _chrome.show();
     setState(() {
       _loading = true;
       _error = null;
@@ -767,77 +783,88 @@ class _WebReaderPageState extends State<WebReaderPage> {
           );
     final subtitle = _bookMode ? null : noteSubtitle;
     final bottomHeight = (_findOpen ? 52.0 : 0.0) + (_bookMode ? 3.0 : 0.0);
+    final chromeVisible = _chrome.visible;
     return PopScope(
-      canPop: _canPopBook,
-      onPopInvokedWithResult: (didPop, _) => _handleSystemBack(didPop),
+      canPop: _canPopBook && !_chrome.hidden,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _chrome.hidden) {
+          _chrome.exitFullscreen();
+          return;
+        }
+        _handleSystemBack(didPop);
+      },
       child: Scaffold(
         backgroundColor: theme.colorScheme.surface,
-        appBar: AppBar(
-          title: subtitle == null
-              ? titleWidget
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    titleWidget,
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+        appBar: !chromeVisible
+            ? null
+            : AppBar(
+                title: subtitle == null
+                    ? titleWidget
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          titleWidget,
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
+                actions: [
+                  if (_bookMode)
+                    IconButton(
+                      tooltip: context.s('reader.bookToc'),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      onPressed: () => unawaited(
+                        _evaluate(
+                          'window.reader && window.reader.toggleSidebar()',
+                        ),
+                      ),
+                    )
+                  else
+                    IconButton(
+                      tooltip: context.s('reader.tocTooltip'),
+                      onPressed: _toc.isEmpty ? null : _showToc,
+                      icon: const Icon(Icons.toc),
                     ),
-                  ],
-                ),
-          actions: [
-            if (_bookMode)
-              IconButton(
-                tooltip: context.s('reader.bookToc'),
-                icon: const Icon(Icons.menu_book_outlined),
-                onPressed: () => unawaited(
-                  _evaluate('window.reader && window.reader.toggleSidebar()'),
-                ),
-              )
-            else
-              IconButton(
-                tooltip: context.s('reader.tocTooltip'),
-                onPressed: _toc.isEmpty ? null : _showToc,
-                icon: const Icon(Icons.toc),
-              ),
-            PopupMenuButton<String>(
-              tooltip: context.s('reader.more'),
-              onSelected: _onMenu,
-              itemBuilder: (context) => _menuItems(context),
-            ),
-          ],
-          bottom: bottomHeight <= 0
-              ? null
-              : PreferredSize(
-                  preferredSize: Size.fromHeight(bottomHeight),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_findOpen)
-                        _FindBar(
-                          controller: _findController,
-                          focusNode: _findFocus,
-                          total: _findTotal,
-                          index: _findIndex,
-                          onChanged: _onFindChanged,
-                          onNext: () => _findNext(1),
-                          onPrevious: () => _findNext(-1),
-                          onClose: _closeFind,
-                        ),
-                      if (_bookMode)
-                        LinearProgressIndicator(
-                          value: _overallBookProgress,
-                          minHeight: 3,
-                        ),
-                    ],
+                  PopupMenuButton<String>(
+                    tooltip: context.s('reader.more'),
+                    onSelected: _onMenu,
+                    itemBuilder: (context) => _menuItems(context),
                   ),
-                ),
-        ),
-        bottomNavigationBar: _buildFooterNav(),
+                ],
+                bottom: bottomHeight <= 0
+                    ? null
+                    : PreferredSize(
+                        preferredSize: Size.fromHeight(bottomHeight),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_findOpen)
+                              _FindBar(
+                                controller: _findController,
+                                focusNode: _findFocus,
+                                total: _findTotal,
+                                index: _findIndex,
+                                onChanged: _onFindChanged,
+                                onNext: () => _findNext(1),
+                                onPrevious: () => _findNext(-1),
+                                onClose: _closeFind,
+                              ),
+                            if (_bookMode)
+                              LinearProgressIndicator(
+                                value: _overallBookProgress,
+                                minHeight: 3,
+                              ),
+                          ],
+                        ),
+                      ),
+              ),
+        bottomNavigationBar: chromeVisible ? _buildFooterNav() : null,
         body: Stack(
           children: [
             Positioned.fill(
@@ -914,6 +941,20 @@ class _WebReaderPageState extends State<WebReaderPage> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+              ),
+            if (_chrome.hidden)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: ImmersiveExitButton(
+                      key: const ValueKey('reader-exit-fullscreen'),
+                      onPressed: _chrome.exitFullscreen,
                     ),
                   ),
                 ),
