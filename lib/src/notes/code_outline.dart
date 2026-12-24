@@ -192,7 +192,11 @@ List<_Matcher> _matchersFor(String language) {
     case 'c':
     case 'cpp':
       return [
-        _Matcher(RegExp(r'^\s*(?:class|struct)\s+(\w+)'), 1, _class),
+        _Matcher(
+          RegExp(r'^\s*(?:class|struct|enum|union|namespace)\s+(\w+)'),
+          1,
+          _class,
+        ),
         _Matcher(
           RegExp(
             r'^\s*(?:static\s+|inline\s+|extern\s+)*'
@@ -201,6 +205,120 @@ List<_Matcher> _matchersFor(String language) {
           ),
           1,
           _function,
+        ),
+      ];
+    case 'csharp':
+      return [
+        _Matcher(
+          RegExp(
+            r'^\s*(?:(?:public|private|protected|internal|static|sealed|'
+            r'abstract|partial|readonly)\s+)*'
+            r'(?:class|interface|struct|enum|record)\s+(\w+)',
+          ),
+          1,
+          _class,
+        ),
+        _Matcher(
+          RegExp(
+            r'^\s*(?:(?:public|private|protected|internal|static|virtual|'
+            r'override|abstract|sealed|async|extern|new|partial)\s+)+'
+            r'[\w<>\[\],.?]+\s+(\w+)\s*\(',
+          ),
+          1,
+          _function,
+        ),
+      ];
+    case 'ruby':
+      return [
+        _Matcher(
+          RegExp(r'^\s*(?:class|module)\s+([A-Z]\w*(?:::\w+)*)'),
+          1,
+          _class,
+        ),
+        _Matcher(RegExp(r'^\s*def\s+(?:self\.)?(\w+[?!]?)'), 1, _function),
+      ];
+    case 'php':
+      return [
+        _Matcher(
+          RegExp(
+            r'^\s*(?:(?:abstract|final|readonly)\s+)*'
+            r'(?:class|interface|trait|enum)\s+(\w+)',
+          ),
+          1,
+          _class,
+        ),
+        _Matcher(
+          RegExp(
+            r'^\s*(?:(?:public|private|protected|static|abstract|final)\s+)*'
+            r'function\s+&?\s*(\w+)',
+          ),
+          1,
+          _function,
+        ),
+      ];
+    case 'swift':
+      return [
+        _Matcher(
+          RegExp(
+            r'^\s*(?:(?:public|private|fileprivate|internal|open|final|'
+            r'indirect)\s+)*'
+            r'(?:class|struct|enum|protocol|extension|actor)\s+(\w+)',
+          ),
+          1,
+          _class,
+        ),
+        _Matcher(
+          RegExp(
+            r'^\s*(?:(?:public|private|fileprivate|internal|open|static|'
+            r'class|override|mutating|nonmutating|convenience|required|final|'
+            r'async)\s+)*func\s+(\w+)',
+          ),
+          1,
+          _function,
+        ),
+      ];
+    case 'sql':
+      return [
+        _Matcher(
+          RegExp(
+            r'^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?'
+            r'(?:TABLE|VIEW|MATERIALIZED\s+VIEW)\s+'
+            r'(?:IF\s+NOT\s+EXISTS\s+)?([\w."]+)',
+            caseSensitive: false,
+          ),
+          1,
+          _class,
+        ),
+        _Matcher(
+          RegExp(
+            r'^\s*CREATE\s+(?:OR\s+REPLACE\s+)?'
+            r'(?:FUNCTION|PROCEDURE)\s+([\w."]+)',
+            caseSensitive: false,
+          ),
+          1,
+          _function,
+        ),
+      ];
+    case 'lua':
+      return [
+        _Matcher(
+          RegExp(r'^\s*(?:local\s+)?function\s+([\w.:]+)'),
+          1,
+          _function,
+        ),
+        _Matcher(RegExp(r'^\s*([A-Za-z_]\w*)\s*=\s*function\b'), 1, _function),
+      ];
+    case 'r':
+      return [
+        _Matcher(
+          RegExp(r'^\s*([A-Za-z_.]\w*(?:\.\w+)*)\s*(?:<-|=)\s*function\b'),
+          1,
+          _function,
+        ),
+        _Matcher(
+          RegExp(r'^\s*([A-Za-z_.]\w*)\s*<-\s*R6::R6Class\b'),
+          1,
+          _class,
         ),
       ];
     case 'bash':

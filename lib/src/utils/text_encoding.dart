@@ -6,6 +6,9 @@ import 'package:fast_gbk/fast_gbk.dart';
 /// 写回，避免把 GBK 或 UTF-16 笔记悄悄改成 UTF-8。
 enum TextFileEncoding { utf8, utf8Bom, gbk, utf16le, utf16be }
 
+/// 文本文件常见的换行风格。
+enum TextLineEnding { lf, crlf, cr, mixed, none }
+
 /// 判断文本编码：BOM 优先，其次严格 UTF-8，最后回退 GBK。
 ///
 /// UTF-16 只识别带 BOM 的文件（`FF FE` / `FE FF`）：没有 BOM 时无法可靠区分
@@ -30,18 +33,80 @@ TextFileEncoding detectTextEncoding(List<int> bytes) {
 
 /// 文本文件解码（本地 TXT / Markdown）：UTF-8（含 BOM）、UTF-16 LE/BE
 /// （含 BOM）、GBK 自动识别。纯 Dart 实现，全平台可用。
-String decodeTextBytes(List<int> bytes) {
-  switch (detectTextEncoding(bytes)) {
+String decodeTextBytes(List<int> bytes) =>
+    decodeTextWithEncoding(bytes, detectTextEncoding(bytes));
+
+/// 按指定编码解码字节（用于“以编码重新打开”或编辑器显式覆盖自动检测）。
+///
+/// UTF-8 BOM 与 UTF-16 BOM 仅在字节确实带有对应 BOM 时剥离；指定
+/// UTF-16 但无 BOM 时按整段字节解码，便于查看缺失 BOM 的文件。
+String decodeTextWithEncoding(List<int> bytes, TextFileEncoding encoding) {
+  switch (encoding) {
     case TextFileEncoding.utf8:
       return utf8.decode(bytes);
     case TextFileEncoding.utf8Bom:
-      return utf8.decode(bytes.sublist(3));
+      return utf8.decode(
+        _hasPrefix(bytes, const [0xEF, 0xBB, 0xBF]) ? bytes.sublist(3) : bytes,
+      );
     case TextFileEncoding.utf16le:
-      return _decodeUtf16(bytes.sublist(2), littleEndian: true);
+      return _decodeUtf16(
+        _hasPrefix(bytes, const [0xFF, 0xFE]) ? bytes.sublist(2) : bytes,
+        littleEndian: true,
+      );
     case TextFileEncoding.utf16be:
-      return _decodeUtf16(bytes.sublist(2), littleEndian: false);
+      return _decodeUtf16(
+        _hasPrefix(bytes, const [0xFE, 0xFF]) ? bytes.sublist(2) : bytes,
+        littleEndian: false,
+      );
     case TextFileEncoding.gbk:
       return gbk.decode(bytes);
+  }
+}
+
+/// 识别文本的换行风格：只含一种风格时返回对应值，混用返回
+/// [TextLineEnding.mixed]，没有任何换行返回 [TextLineEnding.none]。
+TextLineEnding detectLineEnding(String text) {
+  var crlf = 0;
+  var lf = 0;
+  var cr = 0;
+  for (var i = 0; i < text.length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (unit == 0x0D) {
+      if (i + 1 < text.length && text.codeUnitAt(i + 1) == 0x0A) {
+        crlf++;
+        i++;
+      } else {
+        cr++;
+      }
+    } else if (unit == 0x0A) {
+      lf++;
+    }
+  }
+  final kinds = (crlf > 0 ? 1 : 0) + (lf > 0 ? 1 : 0) + (cr > 0 ? 1 : 0);
+  if (kinds == 0) return TextLineEnding.none;
+  if (kinds > 1) return TextLineEnding.mixed;
+  if (crlf > 0) return TextLineEnding.crlf;
+  if (cr > 0) return TextLineEnding.cr;
+  return TextLineEnding.lf;
+}
+
+/// 把文本换行转换为指定风格；[TextLineEnding.mixed] 表示保留混用状态，
+/// [TextLineEnding.none] 表示不写换行，两者都按原文本返回。
+String convertLineEndings(String text, TextLineEnding ending) {
+  if (ending == TextLineEnding.mixed || ending == TextLineEnding.none) {
+    return text;
+  }
+  final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  switch (ending) {
+    case TextLineEnding.lf:
+      return normalized;
+    case TextLineEnding.crlf:
+      return normalized.replaceAll('\n', '\r\n');
+    case TextLineEnding.cr:
+      return normalized.replaceAll('\n', '\r');
+    case TextLineEnding.mixed:
+    case TextLineEnding.none:
+      return text;
   }
 }
 

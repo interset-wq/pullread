@@ -26,6 +26,9 @@ class CodeView extends StatefulWidget {
     this.controller,
     this.showHeader = true,
     this.sizeLabel,
+    this.encodingLabel,
+    this.lineEndingLabel,
+    this.onShowFileInfo,
     super.key,
   });
 
@@ -45,6 +48,13 @@ class CodeView extends StatefulWidget {
 
   /// 信息 chip 行的体积段（如 `8.2 KB`），由宿主按文件大小传入。
   final String? sizeLabel;
+
+  /// 信息 chip 行的编码/换行符摘要（如 `UTF-8 · LF`）。
+  final String? encodingLabel;
+  final String? lineEndingLabel;
+
+  /// 点击编码/换行符摘要时打开文件信息与重新打开编码面板。
+  final VoidCallback? onShowFileInfo;
 
   @override
   State<CodeView> createState() => _CodeViewState();
@@ -698,59 +708,97 @@ class _CodeViewState extends State<CodeView> {
       ),
       child: child,
     );
+    final metaParts = [
+      if (widget.encodingLabel != null) widget.encodingLabel!,
+      if (widget.lineEndingLabel != null) widget.lineEndingLabel!,
+    ];
+    final metaText = metaParts.join(' · ');
+    final metaChip = chip(
+      Text(
+        metaText,
+        style: currentCodeFontStyle().copyWith(fontSize: 12, color: chipFg),
+      ),
+    );
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: theme.scaffoldBackgroundColor,
       child: Row(
         children: [
-          chip(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: pine,
-                    shape: BoxShape.circle,
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  chip(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: pine,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          widget.language,
+                          style: currentCodeFontStyle().copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: chipFg,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  widget.language,
-                  style: currentCodeFontStyle().copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: chipFg,
+                  const SizedBox(width: 8),
+                  chip(
+                    Text(
+                      context.s(
+                        'code.lineCount',
+                        args: {'count': _lines.length},
+                      ),
+                      style: currentCodeFontStyle().copyWith(
+                        fontSize: 12,
+                        color: chipFg,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  if (widget.sizeLabel != null) ...[
+                    const SizedBox(width: 8),
+                    chip(
+                      Text(
+                        widget.sizeLabel!,
+                        style: currentCodeFontStyle().copyWith(
+                          fontSize: 12,
+                          color: chipFg,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (metaText.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    if (widget.onShowFileInfo != null)
+                      Tooltip(
+                        message: context.s('code.fileInfo'),
+                        child: InkWell(
+                          key: const ValueKey('code-format-chip'),
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: widget.onShowFileInfo,
+                          child: metaChip,
+                        ),
+                      )
+                    else
+                      metaChip,
+                  ],
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),
-          chip(
-            Text(
-              context.s('code.lineCount', args: {'count': _lines.length}),
-              style: currentCodeFontStyle().copyWith(
-                fontSize: 12,
-                color: chipFg,
-              ),
-            ),
-          ),
-          if (widget.sizeLabel != null) ...[
-            const SizedBox(width: 8),
-            chip(
-              Text(
-                widget.sizeLabel!,
-                style: currentCodeFontStyle().copyWith(
-                  fontSize: 12,
-                  color: chipFg,
-                ),
-              ),
-            ),
-          ],
-          const Spacer(),
           CopyButton(code: widget.content),
         ],
       ),

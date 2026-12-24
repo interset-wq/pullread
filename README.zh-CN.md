@@ -44,7 +44,7 @@ highlight.js 与 Mermaid，无 CDN），任意 HTML、复杂表格、公式、�
 - **浏览器级渲染**：Markdown、GFM、原始 HTML、Jupyter Notebook、KaTeX 公式、
   代码高亮与 Mermaid 图表，以及 Docsify 风格的电子书 Pages 模式。
 - **贴合仓库结构的导航**：原目录树、文章目录、标签、front matter、仓库内与跨仓库
-  搜索，以及只读代码查看器。
+  搜索，以及支持大纲、查找/跳转行、编码与换行符状态的只读代码查看器。
 - **阅读工具**：书签、高亮与批注、阅读进度、收藏、排版控制、原文查看以及复制/导出。
 - **灵活的内容来源**：公开仓库或 HTTPS Token 私有仓库、克隆时选择分支与离线切换
   分支，以及通过 SAF 读取 Android 本地文件夹。

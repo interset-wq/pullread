@@ -50,7 +50,7 @@ Chinese can be selected in **Settings → Language**.
   ebook Pages mode.
 - **Repository-aware navigation**: original file tree, article TOC, tags,
   front matter, in-repository and cross-repository search, and a read-only code
-  viewer.
+  viewer with outlines, find/go-to-line, encoding and line-ending status.
 - **Reading tools**: bookmarks, highlights and annotations, progress,
   favourites, typography controls, raw source view and copy/export actions.
 - **Flexible sources**: public or HTTPS-token private repositories, branch

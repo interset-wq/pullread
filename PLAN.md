@@ -77,7 +77,7 @@ social workflows are intentionally out of scope.
 | `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
 | `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
-| `lib/src/ui/markdown_editor.dart` | ~1006 | Preview migration target |
+| `lib/src/ui/markdown_editor.dart` | ~870 | Preview migration target; controller split |
 | `lib/src/local/local_folder_service.dart` | ~1034 | Keep under limit |
 
 ## Phase 0 — Baseline and guardrails
@@ -489,9 +489,13 @@ repository content.
 - [x] Review what changed after pull: surface changed files in the update inbox
       with a before/after or diff view, a changed-line summary and jump-to-change
       navigation; keep review state local in `.meta`.
-- [ ] Code reading depth: go-to-line, whole-word/regex find options, broader and
+- [x] Code reading depth: go-to-line, whole-word/regex find options, broader and
       more accurate code outlines/language coverage, encoding and line-ending
       status with reopen/save conversion, and clear large-file safeguards.
+      Read-only code files show their encoding/line-ending status and can be
+      reopened with another decoding; local Markdown saves preserve CRLF and can
+      convert encoding/line endings. The code viewer keeps the 5 MB preview
+      bound with an explicit truncation banner and caps outline extraction.
 - [ ] Live HTML and SVG preview: render standalone `.html`/`.svg` files with
       source/preview switching; JavaScript disabled by default with explicit
       per-document permission, a strict navigation policy and external links
@@ -512,6 +516,16 @@ diffs into numbered lines and hunk jump points; `GitSyncService` captures the
 snapshot in the pull isolate and reports deletions too; `updates_page.dart`
 shows file stats with review actions and `change_review_page.dart` provides the
 diff viewer, file/change navigation and reviewed markers.
+
+Implemented code depth: `text_encoding.dart` adds line-ending detection and
+conversion plus explicit-encoding decoding; `code_outline.dart` recognizes more
+languages (C#, Ruby, PHP, Swift, SQL, Lua, R, C/C++ enums/unions/namespaces);
+`code_viewer.dart`, `code_view.dart`, `text_format_labels.dart` and
+`text_format_dialog.dart` add encoding/line-ending status, read-only reopen with
+an explicit encoding, and local-editor save conversion; `markdown_editor.dart`
+normalizes edits to LF and writes the chosen line ending/encoding back.
+`markdown_editing_controller.dart` splits the highlight controller out of the
+editor.
 
 Release: **v2.9.0** (agent-written code and document reading).
 

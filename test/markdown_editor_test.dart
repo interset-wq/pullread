@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fast_gbk/fast_gbk.dart';
@@ -138,6 +139,70 @@ void main() {
     final saved = file.readAsBytesSync();
     expect(saved.take(2), [0xFF, 0xFE], reason: 'UTF-16LE BOM 应保留');
     expect(decodeTextBytes(saved), contains('改过的正文'));
+  });
+
+  testWidgets('opens CRLF notes and preserves CRLF when saving', (
+    tester,
+  ) async {
+    file.writeAsBytesSync(utf8.encode('# Title\r\n\r\nBody\r\n'));
+    await pumpEditor(tester);
+
+    final source = find.byKey(const ValueKey('editor-source-field'));
+    final controller = tester.widget<TextField>(source).controller!;
+    expect(controller.text, '# Title\n\nBody\n');
+
+    await tester.enterText(source, '# Title\n\nChanged line\n');
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('保存'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final saved = utf8.decode(file.readAsBytesSync());
+    expect(saved, '# Title\r\n\r\nChanged line\r\n');
+  });
+
+  testWidgets('format dialog converts encoding and line endings on save', (
+    tester,
+  ) async {
+    file.writeAsBytesSync(utf8.encode('# Title\n\nBody'));
+    await pumpEditor(tester);
+
+    await tester.tap(find.byTooltip('编码与换行符'));
+    await tester.pumpAndSettle();
+    expect(find.text('编码与换行符'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('editor-encoding-dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('UTF-8 BOM').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('editor-line-ending-dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CRLF').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('应用'));
+    await tester.pumpAndSettle();
+    expect(find.text('编码或换行符已更改，保存后生效'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('editor-source-field')),
+      '# 标题\n\n正文',
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('保存'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final saved = file.readAsBytesSync();
+    expect(saved.take(3), [0xEF, 0xBB, 0xBF]);
+    final text = decodeTextBytes(saved);
+    expect(text, startsWith('# 标题\r\n'));
+    expect(text, contains('正文'));
   });
 
   testWidgets('preview toggle swaps the source editor for rendered output', (

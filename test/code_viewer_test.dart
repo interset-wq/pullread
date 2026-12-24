@@ -213,6 +213,66 @@ void main() {
     expect(find.byTooltip('复制代码'), findsOneWidget);
   });
 
+  testWidgets('format chip shows encoding and line endings and can reopen', (
+    tester,
+  ) async {
+    final crlf = File('${temp.path}${Platform.pathSeparator}crlf.dart')
+      ..writeAsBytesSync('void main() {\r\n  print("hi");\r\n}\r\n'.codeUnits);
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: AppStrings.localizationsDelegates,
+          home: CodeViewerPage(path: crlf.path, fileName: 'crlf.dart'),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('UTF-8 · CRLF'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('code-format-chip')));
+    await tester.pumpAndSettle();
+    expect(find.text('文件信息与编码'), findsOneWidget);
+    expect(find.text('UTF-8'), findsWidgets);
+    expect(find.text('CRLF'), findsWidgets);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('reopen-encoding-gbk')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('reopen-encoding-gbk')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 20; i++) {
+      if (find.text('GBK · CRLF').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('GBK · CRLF'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('code-format-chip')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('reopen-encoding-auto')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('reopen-encoding-auto')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 20; i++) {
+      if (find.text('UTF-8 · CRLF').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('UTF-8 · CRLF'), findsOneWidget);
+  });
+
   testWidgets('selection shows the floating light toolbar with 3 actions', (
     tester,
   ) async {
