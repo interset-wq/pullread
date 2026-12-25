@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
+import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:pullread/src/ui/global_search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +17,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    AppPrefs.resetForTest();
     root = Directory.systemTemp.createTempSync('global-search');
     repoA = Directory('${root.path}${Platform.pathSeparator}a')..createSync();
     repoB = Directory('${root.path}${Platform.pathSeparator}b')..createSync();
@@ -114,6 +116,58 @@ void main() {
     await tester.enterText(find.byType(TextField), '/(/');
     await settleSearch(tester, 450);
     expect(find.textContaining('搜索语法有误'), findsOneWidget);
+  });
+
+  testWidgets('saves a search with mode/sources and re-applies it', (
+    tester,
+  ) async {
+    final prefs = await AppPrefs.load();
+    await pumpPage(tester);
+    await tester.enterText(find.byType(TextField), 'flutter');
+    await settleSearch(tester, 450);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'a'));
+    await settleSearch(tester, 250);
+    expect(find.byType(ListTile), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('save-search-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('saved-search-name')),
+      '只在 A',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(prefs.savedSearches, hasLength(1));
+    expect(prefs.savedSearches.single.name, '只在 A');
+    expect(prefs.savedSearches.single.query, 'flutter');
+    expect(prefs.savedSearches.single.sources, ['a']);
+
+    // Clear the query, then run the saved search from the empty state.
+    await tester.tap(find.byTooltip('清空'));
+    await tester.pump();
+    expect(find.text('已保存的搜索'), findsOneWidget);
+    expect(find.text('只在 A'), findsOneWidget);
+    expect(find.text('flutter'), findsOneWidget);
+
+    await tester.tap(find.text('只在 A'));
+    await tester.pump();
+    await settleSearch(tester, 450);
+    expect(find.byType(ListTile), findsOneWidget);
+    expect(find.text('只在 A'), findsNothing, reason: '运行后显示结果而非空态');
+
+    // Removing the saved search from the empty state clears persisted data.
+    await tester.tap(find.byTooltip('清空'));
+    await tester.pump();
+    final chip = tester.widget<InputChip>(
+      find.byWidgetPredicate((widget) => widget is InputChip),
+    );
+    chip.onDeleted?.call();
+    await tester.pump();
+    expect(prefs.savedSearches, isEmpty);
+    expect(find.text('已保存的搜索'), findsNothing);
   });
 
   testWidgets('searches local mirrors and labels them apart from repos', (

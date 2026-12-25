@@ -52,9 +52,9 @@ Chinese can be selected in **Settings → Language**.
   toggle with JavaScript off by default and explicit per-file permission.
 - **Repository-aware navigation**: original file tree, article TOC, tag
   management (rename/merge/delete with local overrides), front matter,
-  in-repository and cross-repository search with phrase/AND/OR, field filters
-  and regex syntax, and a read-only code viewer with outlines, find/go-to-line,
-  encoding and line-ending status.
+  in-repository and cross-repository search with phrase/AND/OR, field filters,
+  regex syntax and saved searches, and a read-only code viewer with outlines,
+  find/go-to-line, encoding and line-ending status.
 - **Documents and media**: PDF, Office, audio/video, archives and other
   binaries stay visible in the tree, open in the platform viewer when
   available, and fall back to a paged hex view without modifying the repository.
