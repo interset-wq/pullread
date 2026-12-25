@@ -917,6 +917,11 @@ const _zhValues = <String, String>{
   'annotations.allTitle': '全部批注',
   'annotations.emptyTitle': '还没有批注',
   'annotations.emptyHint': '阅读时长按选中正文，用选区工具条添加高亮或笔记，就会汇总到这里。',
+  'annotations.searchHint': '搜索高亮与笔记',
+  'annotations.clearSearch': '清除搜索',
+  'annotations.matches': '显示 {shown} / {total} 条',
+  'annotations.noMatchesTitle': '没有匹配的批注',
+  'annotations.noMatchesHint': '试试其它关键词、路径、章节标题或来源名。',
 
   'bookmarks.title': '书签',
   'bookmarks.titleCount': '书签（{count}）',

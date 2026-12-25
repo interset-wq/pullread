@@ -8,6 +8,10 @@ body.
 
 ### Added
 
+- Annotation search: the cross-repository Annotations page now has a live
+  text filter matching highlight quotes, notes, headings, paths and source
+  names with case-insensitive AND terms, localized match counts and
+  empty-result guidance while export still covers every saved annotation.
 - Search syntax across repository and global search: quoted phrases, implicit
   and explicit AND, OR / `|`, `title:` / `path:` / `tag:` field filters and
   `/regex/` patterns, with localized syntax help, invalid-query feedback,

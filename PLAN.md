@@ -474,7 +474,9 @@ Release: **v2.7.0** (English-first interface and localization completion).
       path/tag-aware relevance sorting and snippets ranked by matched terms.
 - [ ] In-document find improvements where practical (whole word, wrap, count).
 - [ ] Tag management: rename, merge, delete with index rebuild; tag picker.
-- [ ] Collections / reading queue / saved searches; annotation search.
+- [ ] Collections / reading queue / saved searches.
+- [x] Annotation search: the Annotations page filters highlights and notes by
+      quote, note, heading, path and source name with localized counts.
 - [ ] Notebook conversion: richer `.ipynb` outputs where WebView can safely
       render them (sanitized HTML/table), keep placeholders for unsupported
       types.

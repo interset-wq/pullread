@@ -1106,6 +1106,12 @@ const _enValues = <String, String>{
   'annotations.emptyHint':
       'Long-press text while reading and add a highlight or note from the '
       'selection toolbar to see it here.',
+  'annotations.searchHint': 'Search highlights and notes',
+  'annotations.clearSearch': 'Clear search',
+  'annotations.matches': '{shown} of {total} shown',
+  'annotations.noMatchesTitle': 'No matching annotations',
+  'annotations.noMatchesHint':
+      'Try a different word, path, heading or source name.',
 
   'bookmarks.title': 'Bookmarks',
   'bookmarks.titleCount': 'Bookmarks ({count})',

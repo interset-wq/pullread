@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../annotations/annotation.dart';
+import '../annotations/annotation_search.dart';
 import '../annotations/annotation_store.dart';
 import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
@@ -38,8 +39,16 @@ class _AnnotationGroup {
 }
 
 class _AnnotationsPageState extends State<AnnotationsPage> {
+  final TextEditingController _searchController = TextEditingController();
   List<_AnnotationGroup> _groups = const [];
   bool _loading = true;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -65,6 +74,25 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
   int get _total => _groups.fold(0, (sum, group) => sum + group.items.length);
 
   List<Annotation> get _all => [for (final group in _groups) ...group.items];
+
+  List<_AnnotationGroup> get _visibleGroups {
+    if (_query.trim().isEmpty) return _groups;
+    final out = <_AnnotationGroup>[];
+    for (final group in _groups) {
+      final items = filterAnnotations(
+        group.items,
+        _query,
+        sourceNameOf: (_) => group.name,
+      );
+      if (items.isNotEmpty) {
+        out.add(_AnnotationGroup(group.name, group.root, items));
+      }
+    }
+    return out;
+  }
+
+  int get _visibleTotal =>
+      _visibleGroups.fold(0, (sum, group) => sum + group.items.length);
 
   Future<void> _open(_AnnotationGroup group, Annotation annotation) async {
     final file = File(
@@ -153,17 +181,95 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
           ? const Center(child: CircularProgressIndicator())
           : _groups.isEmpty
           ? _emptyState(theme)
-          : ListView.builder(
-              itemCount: _rows.length,
-              itemBuilder: (context, i) => _rows[i],
+          : Column(
+              children: [
+                _searchBar(theme, strings),
+                if (_query.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        strings(
+                          'annotations.matches',
+                          args: {'shown': _visibleTotal, 'total': _all.length},
+                        ),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: _visibleGroups.isEmpty
+                      ? _noMatchesState(theme)
+                      : ListView.builder(
+                          itemCount: _rows.length,
+                          itemBuilder: (context, i) => _rows[i],
+                        ),
+                ),
+              ],
             ),
     );
   }
 
+  Widget _searchBar(ThemeData theme, AppStrings strings) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: TextField(
+        key: const ValueKey('annotations-search-field'),
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        onChanged: (value) => setState(() => _query = value),
+        decoration: InputDecoration(
+          isDense: true,
+          prefixIcon: const Icon(Icons.search, size: 20),
+          hintText: strings('annotations.searchHint'),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: strings('annotations.clearSearch'),
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
+                ),
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  Widget _noMatchesState(ThemeData theme) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.search_off, size: 48, color: theme.colorScheme.outline),
+          const SizedBox(height: 12),
+          Text(
+            context.s('annotations.noMatchesTitle'),
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            context.s('annotations.noMatchesHint'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   List<Widget> get _rows {
     final theme = Theme.of(context);
     final rows = <Widget>[];
-    for (final group in _groups) {
+    for (final group in _visibleGroups) {
       rows.add(
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
