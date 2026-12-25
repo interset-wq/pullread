@@ -7,6 +7,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../i18n/app_strings.dart';
 import '../local/local_folder_service.dart';
+import '../notes/front_matter_edit.dart';
+import '../notes/note_scanner.dart';
+import '../notes/tag_index.dart';
 import '../theme/app_prefs.dart';
 import '../theme/reading_paper.dart';
 import '../utils/text_encoding.dart';
@@ -14,6 +17,7 @@ import 'code_font.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editing_controller.dart';
 import 'markdown_preview.dart';
+import 'tag_picker_sheet.dart';
 import 'text_format_dialog.dart';
 
 export 'markdown_editing_controller.dart';
@@ -409,6 +413,51 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     );
   }
 
+  /// Edit front-matter tags with a picker of tags already used in the folder.
+  Future<void> _editTags() async {
+    final current = FrontMatter.parse(_controller.text).tags;
+    var known = <String>[];
+    try {
+      final prefs = AppPrefs.instance;
+      final files = await TagIndex.scan(
+        [Directory(widget.mirrorRoot)],
+        useDefaults: prefs?.ignoreDefaults ?? true,
+        customRules: prefs?.ignoreRules ?? const [],
+        includeDirTags: false,
+        includeInlineTags: false,
+      );
+      known = {for (final file in files) ...file.tags}.toList()..sort();
+    } on Object {
+      known = const [];
+    }
+    if (!mounted) return;
+    final result = await showTagPickerSheet(
+      context,
+      selected: current,
+      available: known,
+    );
+    if (result == null || !mounted) return;
+    if (result.length == current.toSet().length &&
+        result.toSet().containsAll(current)) {
+      return;
+    }
+    final next = setFrontMatterTags(_controller.text, result);
+    if (next == _controller.text) return;
+    final selection = _controller.selection;
+    final base = selection.isValid
+        ? selection.baseOffset.clamp(0, next.length)
+        : next.length;
+    final extent = selection.isValid
+        ? selection.extentOffset.clamp(0, next.length)
+        : next.length;
+    setState(() {
+      _controller.value = TextEditingValue(
+        text: next,
+        selection: TextSelection(baseOffset: base, extentOffset: extent),
+      );
+    });
+  }
+
   static String _normalizeNewlines(String text) =>
       text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 
@@ -492,6 +541,11 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                   ),
                   onPressed: () => setState(() => _preview = !_preview),
                 ),
+              IconButton(
+                tooltip: context.s('code.tags'),
+                icon: const Icon(Icons.sell_outlined),
+                onPressed: _editTags,
+              ),
               IconButton(
                 tooltip: context.s('code.fileFormat'),
                 icon: const Icon(Icons.tune),

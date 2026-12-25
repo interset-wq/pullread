@@ -9,6 +9,7 @@ import '../../notes/lfs_pointer.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
 import '../../notes/obsidian_syntax.dart';
+import '../../notes/tag_overrides.dart';
 import '../../notes/toc.dart';
 import '../../theme/app_prefs.dart';
 import '../../utils/text_encoding.dart';
@@ -35,8 +36,14 @@ class ReaderController {
   FrontMatter? frontMatter;
 
   /// 阅读页展示用元数据（tags / date / author / description / cover）。
-  Map<String, Object?> get metadata =>
-      frontMatter?.toMetadataJson() ?? const <String, Object?>{};
+  Map<String, Object?> get metadata {
+    final out = <String, Object?>{
+      if (frontMatter != null) ...frontMatter!.toMetadataJson(),
+    };
+    out.remove('tags');
+    if (tags.isNotEmpty) out['tags'] = List<String>.unmodifiable(tags);
+    return out;
+  }
 
   String? get date => frontMatter?.date;
   String? get author => frontMatter?.author;
@@ -118,7 +125,7 @@ class ReaderController {
       final fm = FrontMatter.parse(raw);
       frontMatter = fm;
       title = fm.title;
-      tags = fm.tags;
+      tags = TagOverrides.load(Directory(repoRoot)).apply(fm.tags);
       body = fm.body;
       // .mdx 的顶层 import/export 与 MDX 注释不参与阅读排版，
       // 但原始源码视图（[rawSource]）仍保留完整内容。

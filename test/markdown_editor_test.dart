@@ -379,6 +379,58 @@ void main() {
     expect(find.text('1/1'), findsOneWidget);
   });
 
+  testWidgets('tag picker writes front matter tags into the editor', (
+    tester,
+  ) async {
+    await pumpEditor(tester);
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('编辑标签'));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('tag-picker-add')),
+      'flutter',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('tag-picker-add-button')));
+    await tester.pump();
+    expect(find.byType(FilterChip), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('tag-picker-add')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('tag-picker-save')));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(find.byType(FilterChip), findsNothing);
+
+    final source = find.byKey(const ValueKey('editor-source-field'));
+    final controller =
+        tester.widget<TextField>(source).controller!
+            as MarkdownEditingController;
+    expect(controller.text, startsWith('---\ntags: [flutter]\n---\n# 原标题'));
+
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('保存'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      file.readAsStringSync(),
+      startsWith('---\ntags: [flutter]\n---\n# 原标题'),
+    );
+  });
+
   testWidgets('source editor highlights Markdown tokens', (tester) async {
     file.writeAsStringSync('# 标题\n\n**粗体** 和 `code`\n');
     await pumpEditor(tester);

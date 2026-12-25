@@ -469,7 +469,12 @@ Release: **v2.7.0** (English-first interface and localization completion).
 - [ ] Search syntax: quoted phrases, AND/OR, field filters (`title:`, `path:`,
       `tag:`), regex mode; relevance ranking and better snippets.
 - [ ] In-document find improvements where practical (whole word, wrap, count).
-- [ ] Tag management: rename, merge, delete with index rebuild; tag picker.
+- [x] Tag management: rename, merge, delete with index rebuild; tag picker.
+      Tag page actions store merge/rename/delete rules under
+      `<parent>/.meta/tag_overrides/` so repository files stay untouched while
+      tag scans, reader metadata and search stay consistent; the Markdown editor
+      exposes a tag picker that edits local front matter without disturbing
+      other fields or line endings.
 - [ ] Collections / reading queue / saved searches; annotation search.
 - [ ] Notebook conversion: richer `.ipynb` outputs where WebView can safely
       render them (sanitized HTML/table), keep placeholders for unsupported

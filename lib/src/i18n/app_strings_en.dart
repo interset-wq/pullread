@@ -1126,6 +1126,30 @@ const _enValues = <String, String>{
       'No tags in notes;\nuse “Use folder names as tags” from the top right.',
   'tags.count': '{count} notes with tags',
   'tags.noMatch': 'No notes contain all selected tags',
+  'tags.manage': 'Manage tags',
+  'tags.manageHint':
+      'Changes are saved locally in .meta and do not modify repository files.',
+  'tags.rename': 'Rename',
+  'tags.merge': 'Merge into…',
+  'tags.delete': 'Delete',
+  'tags.renameTitle': 'Rename tag',
+  'tags.newName': 'New tag name',
+  'tags.mergeTitle': 'Merge tag',
+  'tags.mergeHint': 'Move every note tagged #{tag} to the selected tag.',
+  'tags.mergeEmpty': 'No other tags to merge into',
+  'tags.deleteTitle': 'Delete tag?',
+  'tags.deleteBody':
+      'Hide #{tag} from tagged notes? Repository files are not modified.',
+  'tags.renamed': 'Renamed #{from} to #{to}',
+  'tags.merged': 'Merged #{from} into #{to}',
+  'tags.deleted': 'Deleted tag #{tag}',
+  'tags.saveFailed': 'Could not save tag changes',
+  'tags.pickerTitle': 'Edit tags',
+  'tags.pickerHint':
+      'Tap tags to include them or add a new tag. Saved to front matter.',
+  'tags.pickerEmpty': 'No tags in this folder yet; add one below.',
+  'tags.pickerAddHint': 'Add tag',
+  'tags.pickerAdd': 'Add tag',
 
   'updates.title': 'Update inbox',
   'updates.markAllRead': 'Mark all read',
@@ -1300,6 +1324,7 @@ const _enValues = <String, String>{
   'code.lineEnding.cr': 'CR',
   'code.lineEnding.mixed': 'Mixed',
   'code.lineEnding.none': 'No newline',
+  'code.tags': 'Edit tags',
   'code.fileFormat': 'Encoding & line endings',
   'code.apply': 'Apply',
   'code.formatHint':
