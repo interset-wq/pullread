@@ -466,8 +466,12 @@ Release: **v2.7.0** (English-first interface and localization completion).
 
 ## Phase 6 — Search and organization
 
-- [ ] Search syntax: quoted phrases, AND/OR, field filters (`title:`, `path:`,
+- [x] Search syntax: quoted phrases, AND/OR, field filters (`title:`, `path:`,
       `tag:`), regex mode; relevance ranking and better snippets.
+      Implemented in `search_query.dart` and wired through repository/global
+      search: quoted phrases, implicit/explicit AND, OR / `|`, `title:`,
+      `path:`, `tag:` filters, `/regex/` mode with invalid-query feedback,
+      path/tag-aware relevance sorting and snippets ranked by matched terms.
 - [ ] In-document find improvements where practical (whole word, wrap, count).
 - [x] Tag management: rename, merge, delete with index rebuild; tag picker.
       Tag page actions store merge/rename/delete rules under

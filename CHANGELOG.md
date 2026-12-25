@@ -8,6 +8,10 @@ body.
 
 ### Added
 
+- Search syntax across repository and global search: quoted phrases, implicit
+  and explicit AND, OR / `|`, `title:` / `path:` / `tag:` field filters and
+  `/regex/` patterns, with localized syntax help, invalid-query feedback,
+  path/tag-aware relevance ranking and snippets ranked by matched terms.
 - Tag management and editing: the Tags page can rename, merge and delete tags
   using local `.meta` override rules (rebuilt on every scan without modifying
   repository files), and the metadata is applied consistently to the tag index,
