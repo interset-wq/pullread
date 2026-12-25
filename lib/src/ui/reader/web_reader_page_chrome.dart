@@ -166,6 +166,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         _toggleFind();
       case 'star':
         _toggleStar();
+      case 'queue':
+        _toggleQueue();
       case 'raw':
         _openRawSource();
       case 'font':
@@ -261,6 +263,13 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         'star',
         _starred ? Icons.star_rounded : Icons.star_outline_rounded,
         _starred ? strings('reader.unstar') : strings('reader.star'),
+      ),
+      tile(
+        'queue',
+        _queued ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded,
+        _queued
+            ? strings('reader.removeFromQueue')
+            : strings('reader.addToQueue'),
       ),
       tile('raw', Icons.code, strings('reader.rawSource')),
       tile(

@@ -140,6 +140,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   /// 原始 Markdown（front-matter 之后的正文源码）：复制全文用。
   String? _rawMarkdown;
   bool _starred = false;
+  bool _queued = false;
 
   /// 当前页（单篇或 Pages 模式的当前章节）。
   String _activePath = '';
@@ -186,6 +187,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _chapterTitle = initial?.title ?? '';
     _title = initial?.title ?? widget.note.fileName;
     _starred = RepoMeta.isStarred(widget.repoRoot, _activePath);
+    _queued = RepoMeta.isInReadingQueue(widget.repoRoot, _activePath);
     _pendingInitialAnnotationId = widget.initialAnnotationId;
     // 音量键翻页：与原生阅读器同一套全局 handler，页面销毁即注销。
     HardwareKeyboard.instance.addHandler(_handleVolumeKey);
@@ -502,6 +504,18 @@ class _WebReaderPageState extends State<WebReaderPage> {
     final starred = RepoMeta.toggleStar(widget.repoRoot, _activePath);
     setState(() => _starred = starred);
     _hint(context.s(starred ? 'reader.starred' : 'reader.unstarred'));
+  }
+
+  void _toggleQueue() {
+    final queued = RepoMeta.toggleReadingQueue(
+      widget.repoRoot,
+      _activePath,
+      title: _title.isEmpty ? _activeFileName : _title,
+    );
+    setState(() => _queued = queued);
+    _hint(
+      context.s(queued ? 'reader.addedToQueue' : 'reader.removedFromQueue'),
+    );
   }
 
   Future<void> _showFontSheet() async {

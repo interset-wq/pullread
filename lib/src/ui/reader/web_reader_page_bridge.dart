@@ -199,6 +199,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       _chapterTitle = chapterTitle;
       _title = title;
       _starred = RepoMeta.isStarred(widget.repoRoot, page.path);
+      _queued = RepoMeta.isInReadingQueue(widget.repoRoot, page.path);
       if (changed) {
         _rawMarkdown = null;
         _manualScroll = false;

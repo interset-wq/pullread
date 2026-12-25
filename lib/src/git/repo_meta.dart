@@ -64,6 +64,42 @@ class Bookmark {
   }
 }
 
+/// 一条「稍后阅读」队列条目：只保存路径、标题和加入时间，不改动仓库。
+class ReadingQueueItem {
+  const ReadingQueueItem({
+    required this.relativePath,
+    required this.title,
+    required this.addedAt,
+  });
+
+  final String relativePath;
+  final String title;
+  final DateTime addedAt;
+
+  Map<String, Object?> toJson() => {
+    'p': relativePath,
+    't': title,
+    'ts': addedAt.toIso8601String(),
+  };
+
+  static ReadingQueueItem? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final path = raw['p'];
+    if (path is! String || path.isEmpty) return null;
+    final normalized = path.replaceAll('\\', '/');
+    final title = raw['t'];
+    return ReadingQueueItem(
+      relativePath: normalized,
+      title: title is String && title.trim().isNotEmpty
+          ? title.trim()
+          : normalized.split('/').last,
+      addedAt:
+          DateTime.tryParse(raw['ts'] is String ? raw['ts'] as String : '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+}
+
 /// Reading status of a book on the shelf.
 enum BookReadingStatus { unread, reading, finished }
 
@@ -771,6 +807,78 @@ class RepoMeta {
           ?.cast<String>()
           .toList() ??
       const [];
+
+  static const _maxReadingQueue = 100;
+
+  static List<ReadingQueueItem> _decodeReadingQueue(Object? raw) {
+    if (raw is! List) return <ReadingQueueItem>[];
+    final out = <ReadingQueueItem>[];
+    for (final item in raw) {
+      final parsed = ReadingQueueItem.fromJson(item);
+      if (parsed != null &&
+          !out.any((entry) => entry.relativePath == parsed.relativePath)) {
+        out.add(parsed);
+      }
+    }
+    out.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    return out;
+  }
+
+  /// 某来源的稍后阅读队列（按加入时间倒序）。
+  static List<ReadingQueueItem> readReadingQueue(String repoRoot) =>
+      _decodeReadingQueue(_readRaw(repoRoot)['readingQueue']);
+
+  /// 某篇文章是否在稍后阅读队列中。
+  static bool isInReadingQueue(String repoRoot, String relativePath) {
+    final key = relativePath.replaceAll('\\', '/');
+    return readReadingQueue(repoRoot).any((item) => item.relativePath == key);
+  }
+
+  /// 切换稍后阅读队列状态，返回切换后是否在队列中。
+  static bool toggleReadingQueue(
+    String repoRoot,
+    String relativePath, {
+    String? title,
+  }) {
+    final key = relativePath.replaceAll('\\', '/');
+    final raw = _readRaw(repoRoot);
+    final list = _decodeReadingQueue(raw['readingQueue']);
+    final existing = list.indexWhere((item) => item.relativePath == key);
+    if (existing >= 0) {
+      list.removeAt(existing);
+      raw['readingQueue'] = [for (final item in list) item.toJson()];
+      _write(repoRoot, raw);
+      return false;
+    }
+    final trimmed = title?.trim() ?? '';
+    list.insert(
+      0,
+      ReadingQueueItem(
+        relativePath: key,
+        title: trimmed.isNotEmpty ? trimmed : key.split('/').last,
+        addedAt: DateTime.now(),
+      ),
+    );
+    if (list.length > _maxReadingQueue) {
+      list.removeRange(_maxReadingQueue, list.length);
+    }
+    raw['readingQueue'] = [for (final item in list) item.toJson()];
+    _write(repoRoot, raw);
+    return true;
+  }
+
+  /// 从稍后阅读队列移除指定文章，返回是否删除了条目。
+  static bool removeReadingQueue(String repoRoot, String relativePath) {
+    final key = relativePath.replaceAll('\\', '/');
+    final raw = _readRaw(repoRoot);
+    final list = _decodeReadingQueue(raw['readingQueue']);
+    final before = list.length;
+    list.removeWhere((item) => item.relativePath == key);
+    if (list.length == before) return false;
+    raw['readingQueue'] = [for (final item in list) item.toJson()];
+    _write(repoRoot, raw);
+    return true;
+  }
 
   /// 记录一次阅读到全局最近阅读（去重、新的在前、限量）。
   ///
