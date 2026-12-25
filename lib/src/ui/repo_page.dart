@@ -40,6 +40,7 @@ import 'reader/book_reader_page.dart';
 import 'pull_progress.dart';
 import 'repo_capability_dialogs.dart';
 import 'search_snippet_text.dart';
+import 'search_syntax_dialog.dart';
 
 part 'repo_page_blocks.dart';
 
@@ -66,6 +67,7 @@ class _RepoPageState extends State<RepoPage> {
   List<NoteFile>? _allNotes;
   List<BookRoot> _bookCandidates = const [];
   String _query = '';
+  String _rawQuery = '';
   bool _scanning = false;
   int _scanSeq = 0;
 
@@ -152,6 +154,7 @@ class _RepoPageState extends State<RepoPage> {
   int _contentTotal = 0;
   bool _contentSearching = false;
   bool _contentLoadingMore = false;
+  bool _contentInvalidQuery = false;
   int _contentSeq = 0;
 
   /// 断链检查进行中（只读检查，不修改仓库）。
@@ -235,10 +238,12 @@ class _RepoPageState extends State<RepoPage> {
     _contentSeq++;
     setState(() {
       _query = '';
+      _rawQuery = '';
       _contentResults = null;
       _contentTotal = 0;
       _contentSearching = false;
       _contentLoadingMore = false;
+      _contentInvalidQuery = false;
     });
   }
 
@@ -257,13 +262,15 @@ class _RepoPageState extends State<RepoPage> {
     _contentSeq++; // 作废仍在途的旧查询/加载更多
     setState(() {
       _query = q;
+      _rawQuery = value.trim();
       _contentResults = null;
       _contentTotal = 0;
       _contentLoadingMore = false;
+      _contentInvalidQuery = false;
     });
     _searchDebounce?.cancel();
     if (!_contentMode) return;
-    if (q.trim().length < 2) {
+    if (_rawQuery.length < 2) {
       setState(() => _contentSearching = false);
       return;
     }
@@ -284,8 +291,9 @@ class _RepoPageState extends State<RepoPage> {
       _contentTotal = 0;
       _contentSearching = false;
       _contentLoadingMore = false;
+      _contentInvalidQuery = false;
     });
-    if (_contentMode && _query.trim().length >= 2) {
+    if (_contentMode && _rawQuery.length >= 2) {
       setState(() => _contentSearching = true);
       _runContentSearch();
     }
@@ -293,7 +301,7 @@ class _RepoPageState extends State<RepoPage> {
 
   /// [append] 为 true 时按当前已显示数量请求下一页并追加；首屏/重搜重置列表。
   Future<void> _runContentSearch({bool append = false}) async {
-    final q = _query.trim();
+    final q = _rawQuery.trim();
     if (q.length < 2) return;
     if (append &&
         (_contentLoadingMore ||
@@ -322,6 +330,7 @@ class _RepoPageState extends State<RepoPage> {
       );
       if (!mounted || seq != _contentSeq) return;
       setState(() {
+        if (!append) _contentInvalidQuery = page.invalidQuery;
         _contentTotal = page.totalHitFiles;
         if (append) {
           _contentResults = [...?_contentResults, ...page.results];
@@ -778,6 +787,12 @@ class _RepoPageState extends State<RepoPage> {
                     elevation: const WidgetStatePropertyAll(0),
                     constraints: const BoxConstraints(minHeight: 44),
                     trailing: [
+                      if (_contentMode)
+                        IconButton(
+                          tooltip: strings('search.syntaxHelp'),
+                          icon: const Icon(Icons.help_outline, size: 20),
+                          onPressed: () => showSearchSyntaxHelp(context),
+                        ),
                       IconButton(
                         tooltip: strings(
                           _contentMode
@@ -1060,11 +1075,25 @@ class _RepoPageState extends State<RepoPage> {
   /// 正文搜索结果：文件分组 + 命中摘要 + 命中次数。
   Widget _buildContentResults(ThemeData theme) {
     final strings = context.strings;
-    if (_query.trim().length < 2) {
+    if (_rawQuery.trim().length < 2) {
       return Center(child: Text(strings('repo.contentSearchMinChars')));
     }
     if (_contentSearching && _contentResults == null) {
       return const Center(child: CircularProgressIndicator());
+    }
+    if (_contentInvalidQuery) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            strings('search.invalidQuery'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
+      );
     }
     final results = _contentResults ?? const <FileSearchResult>[];
     final total = _contentTotal > results.length
@@ -1172,9 +1201,14 @@ class _RepoPageState extends State<RepoPage> {
   /// 正文结果点击：优先复用已扫描的 NoteFile，冷启动时按路径现造一个。
   /// 从正文搜索进入时带上检索词，阅读页会自动定位到第一处命中。
   void _openByRelativePath(String relativePath) {
-    final findQuery = _contentMode && _query.trim().length >= 2
-        ? _query.trim()
-        : null;
+    String? findQuery;
+    if (_contentMode && _rawQuery.trim().length >= 2) {
+      try {
+        findQuery = SearchQuery.parse(_rawQuery).findSuggestion;
+      } on FormatException {
+        findQuery = null;
+      }
+    }
     for (final note in _allNotes ?? const <NoteFile>[]) {
       if (note.relativePath == relativePath) {
         _openFile(note, findQuery: findQuery);

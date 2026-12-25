@@ -1176,6 +1176,23 @@ const _enValues = <String, String>{
   'search.noContentMatches': 'No matching content',
   'search.loadMore': 'Load more ({shown} / {total} shown)',
   'search.matchCount': '{count} matches',
+  'search.syntaxHelp': 'Search syntax',
+  'search.syntaxTitle': 'Search syntax',
+  'search.syntaxIntro':
+      'Words are combined with AND by default. Use quotes for exact phrases, '
+      'OR / | between alternatives, and field filters:',
+  'search.syntaxFields':
+      'title: matches the file name\n'
+      'path: matches the relative path\n'
+      'tag: matches a front-matter tag',
+  'search.syntaxRegex':
+      '/pattern/ matches a regular expression (case-insensitive).',
+  'search.syntaxExamples': 'Examples',
+  'search.syntaxExample1': '"flutter state" path:docs',
+  'search.syntaxExample2': 'tag:flutter OR tag:dart title:guide',
+  'search.syntaxExample3': '/flutter\\s+state/ OR "状态管理"',
+  'search.invalidQuery':
+      'Invalid search query; check quotes, slashes and regular expressions',
 
   'imageActions.saveToGallery': 'Save to gallery',
   'imageActions.share': 'Share image',

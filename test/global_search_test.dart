@@ -99,6 +99,23 @@ void main() {
     expect(find.textContaining('加载更多'), findsNothing);
   });
 
+  testWidgets('shows syntax help and reports invalid query syntax', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    await tester.tap(find.byTooltip('搜索语法'));
+    await tester.pumpAndSettle();
+    expect(find.text('搜索语法'), findsWidgets);
+    final examples = tester.widget<SelectableText>(find.byType(SelectableText));
+    expect(examples.data, contains('"flutter state" path:docs'));
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '/(/');
+    await settleSearch(tester, 450);
+    expect(find.textContaining('搜索语法有误'), findsOneWidget);
+  });
+
   testWidgets('searches local mirrors and labels them apart from repos', (
     tester,
   ) async {

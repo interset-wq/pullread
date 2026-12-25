@@ -8,6 +8,10 @@ body.
 
 ### Added
 
+- Search syntax across repository and global search: quoted phrases, implicit
+  and explicit AND, OR / `|`, `title:` / `path:` / `tag:` field filters and
+  `/regex/` patterns, with localized syntax help, invalid-query feedback,
+  path/tag-aware relevance ranking and snippets ranked by matched terms.
 - Single-file loose entry: Markdown, Jupyter notebook and standalone HTML
   files shared from the system share sheet or opened from the Files app are
   read offline as a temporary copy without cloning a repository. Native code
