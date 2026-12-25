@@ -35,7 +35,9 @@ Rendering uses the **WebView frontend bundled in the app** (markdown-it,
 DOMPurify, KaTeX, highlight.js and Mermaid; no CDN), so arbitrary HTML, complex
 tables, math, diagrams and code look the way a browser renders them. Jupyter
 notebooks convert to Markdown and render in the same WebView with embedded
-images served from a tokenised side store. This WebView pipeline is the only
+images served from a tokenised side store; safe rich HTML outputs are sanitized
+into Markdown tables, text and formatting while scripts and interactive widgets
+are discarded. This WebView pipeline is the only
 Markdown renderer; there is no native Flutter rendering fallback.
 
 The interface follows the system language by default; English and Simplified

@@ -490,9 +490,13 @@ Release: **v2.7.0** (English-first interface and localization completion).
       source in `.meta` and browse/open/remove them from a grouped queue page.
 - [x] Annotation search: the Annotations page filters highlights and notes by
       quote, note, heading, path and source name with localized counts.
-- [ ] Notebook conversion: richer `.ipynb` outputs where WebView can safely
+- [x] Notebook conversion: richer `.ipynb` outputs where WebView can safely
       render them (sanitized HTML/table), keep placeholders for unsupported
-      types.
+      types. Safe HTML outputs now convert to sanitized Markdown (headings,
+      paragraphs, emphasis, code, safe links, lists, blockquotes, rules) with
+      scripts/styles/frames/forms/images/event handlers and unsafe URL schemes
+      stripped; complex tables and interactive outputs still fall back to
+      `text/plain` or a placeholder.
 
 Release: **v2.8.0**.
 

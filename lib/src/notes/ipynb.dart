@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../i18n/app_strings.dart';
+import 'html_safe_markdown.dart';
 import 'ipynb_images.dart';
 
 /// Jupyter Notebook（.ipynb）→ Markdown 的轻量转换。
@@ -11,8 +12,10 @@ import 'ipynb_images.dart';
 /// - `image/png|jpeg|gif|svg`：解码后存进 [IpynbImageStore]，正文里只留
 ///   `pullread-ipynb://…` 短引用（复制全文/文内查找不会被 base64 污染）；
 ///   matplotlib 的 `<Figure ...>` 文本占位在有图时直接丢弃；
-/// - `text/html` 里的简单表格降级成 Markdown 表格（pandas `df.head()`）；
-///   解析不了就回退 text/plain，再不行给占位提示；
+/// - `text/html` 里的简单表格降级成 Markdown 表格（pandas `df.head()`），
+///   其它 HTML 输出只保留安全子集（标题/段落/强调/代码/列表/引用/链接）
+///   并转成 Markdown，脚本样式与交互标签被剥离；解析不了就回退
+///   text/plain，再不行给占位提示；
 /// - stdout/stderr 清理 ANSI 控制序列，其它不支持的富输出或输出类型显示占位，
 ///   避免输出静默消失。
 class IpynbConverter {
@@ -141,8 +144,13 @@ class IpynbConverter {
       final image = _imageMarkdown(data, strings);
       if (image != null) return image;
     }
+    final html = _joinSource(data['text/html']);
     final table = _htmlTableMarkdown(data['text/html']);
     if (table != null) return table;
+    if (html.isNotEmpty && !html.toLowerCase().contains('<table')) {
+      final safeHtml = htmlOutputToMarkdown(html);
+      if (safeHtml != null) return safeHtml;
+    }
     final plain = _stripAnsi(_joinSource(data['text/plain']));
     if (plain.isNotEmpty) return _fence(plain);
 
