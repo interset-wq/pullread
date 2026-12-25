@@ -122,6 +122,79 @@ void main() {
     );
   });
 
+  test('查询语法支持字段过滤、OR、短语与正则', () {
+    write('docs/guide.md', '---\ntags: [flutter, 指南]\n---\nflutter state 管理');
+    write('notes/dart.md', 'dart 状态管理');
+    write('notes/plain.md', '毫无关系的内容');
+
+    expect(
+      RepoSearchService.searchSync(
+        repoRoot: root.path,
+        query: 'tag:flutter "flutter state"',
+      ).map((r) => r.relativePath),
+      ['docs/guide.md'],
+    );
+    expect(
+      RepoSearchService.searchSync(
+        repoRoot: root.path,
+        query: 'path:notes 状态 OR tag:flutter',
+      ).map((r) => r.relativePath).toSet(),
+      {'docs/guide.md', 'notes/dart.md'},
+    );
+    expect(
+      RepoSearchService.searchSync(
+        repoRoot: root.path,
+        query: r'/dart\s+状态/',
+      ).map((r) => r.relativePath),
+      ['notes/dart.md'],
+    );
+    expect(
+      RepoSearchService.searchSync(
+        repoRoot: root.path,
+        query: 'path:notes tag:flutter',
+      ),
+      isEmpty,
+    );
+  });
+
+  test('字段标题优先排序、非法正则在分页结果里标记', () {
+    write('flutter-state.md', 'state only one mention');
+    write('notes.md', 'flutter state flutter state');
+    final results = RepoSearchService.searchSync(
+      repoRoot: root.path,
+      query: 'title:flutter state',
+    );
+    expect(results.map((r) => r.relativePath), ['flutter-state.md']);
+
+    final invalid = RepoSearchService.searchPageSync(
+      repoRoot: root.path,
+      query: "/(/",
+    );
+    expect(invalid.invalidQuery, isTrue);
+    expect(invalid.results, isEmpty);
+  });
+
+  test('仅标题模式也支持语法与 tag 过滤', () {
+    write('docs/guide.md', '---\ntags: [flutter]\n---\n正文');
+    write('notes/flutter-notes.md', '正文');
+    expect(
+      RepoSearchService.searchSync(
+        repoRoot: root.path,
+        query: 'tag:flutter',
+        titleOnly: true,
+      ).map((r) => r.relativePath),
+      ['docs/guide.md'],
+    );
+    expect(
+      RepoSearchService.searchSync(
+        repoRoot: root.path,
+        query: 'flutter OR dart',
+        titleOnly: true,
+      ).map((r) => r.relativePath),
+      ['notes/flutter-notes.md'],
+    );
+  });
+
   test('空查询直接返回空，不做 IO', () {
     write('a.md', '内容');
     expect(

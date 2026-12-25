@@ -981,6 +981,19 @@ const _zhValues = <String, String>{
   'search.noContentMatches': '没有匹配的正文',
   'search.loadMore': '加载更多（已显示 {shown} / {total}）',
   'search.matchCount': '{count} 处',
+  'search.syntaxHelp': '搜索语法',
+  'search.syntaxTitle': '搜索语法',
+  'search.syntaxIntro': '默认用空格分隔即 AND。支持引号短语、OR / | 分隔的备选项，以及字段过滤：',
+  'search.syntaxFields':
+      'title: 匹配文件名\n'
+      'path: 匹配相对路径\n'
+      'tag: 匹配 front-matter 标签',
+  'search.syntaxRegex': '/正则/ 使用正则表达式匹配（默认忽略大小写）。',
+  'search.syntaxExamples': '示例',
+  'search.syntaxExample1': '"flutter state" path:docs',
+  'search.syntaxExample2': 'tag:flutter OR tag:dart title:guide',
+  'search.syntaxExample3': '/flutter\\s+state/ OR "状态管理"',
+  'search.invalidQuery': '搜索语法有误，请检查引号、斜杠或正则表达式',
 
   'imageActions.saveToGallery': '保存到相册',
   'imageActions.share': '分享图片',

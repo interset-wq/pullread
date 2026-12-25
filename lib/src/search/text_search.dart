@@ -1,9 +1,14 @@
 /// 正文检索的纯逻辑（不碰文件系统，便于单测）：在单个文本里找命中、
 /// 统计次数、截取带上下文的摘要片段。
 ///
-/// 查询按空白拆成多个词，**全部命中才算匹配（AND）**；摘要里每个词的
-/// 出现位置都给高亮区间，UI 不需要二次匹配。
+/// 查询语法支持引号短语、AND / OR、`title:` / `path:` / `tag:` 字段过滤与
+/// `/正则/`；没有显式运算符时相邻词默认 AND。摘要里每个命中都给高亮区间，
+/// UI 不需要二次匹配。
 library;
+
+export 'search_query.dart';
+
+import 'search_query.dart';
 
 /// 摘要里的一段高亮区间。
 class SearchHighlight {
@@ -62,43 +67,100 @@ const int _snippetContext = 30;
 
 /// 在 [content] 中检索 [query]（大小写不敏感，中文按原文直接匹配）。
 ///
-/// 查询按空白拆词；任何一个词没出现就返回 null。命中行去重后最多取
-/// [maxSnippets] 条摘要，但 [FileSearchResult.matches] 统计所有命中。
+/// 支持引号短语、AND / OR、`title:` / `path:` / `tag:` 字段过滤与
+/// `/正则/`。查询不合法（例如未闭合或非法的正则）时返回 null。
+/// [tags] 供 `tag:` 过滤使用，通常来自 front-matter 标签。
 FileSearchResult? searchInText({
   required String relativePath,
   required String content,
   required String query,
   int maxSnippets = 3,
+  List<String> tags = const [],
 }) {
-  final terms = splitSearchTerms(query);
-  if (terms.isEmpty || content.isEmpty) return null;
-  final haystack = content.toLowerCase();
-  final lineStarts = _lineStarts(content);
+  final SearchQuery parsed;
+  try {
+    parsed = SearchQuery.parse(query);
+  } on FormatException {
+    return null;
+  }
+  return searchInParsedQuery(
+    relativePath: relativePath,
+    content: content,
+    query: parsed,
+    maxSnippets: maxSnippets,
+    tags: tags,
+  );
+}
 
-  // 每个词的全部命中；任何一个词没出现即整体不匹配
-  final occurrences = <({int start, int length})>[];
-  for (final term in terms) {
-    final hits = <int>[];
-    var from = 0;
-    while (from <= haystack.length - term.length) {
-      final at = haystack.indexOf(term, from);
-      if (at < 0) break;
-      hits.add(at);
-      from = at + term.length;
+/// 与 [searchInText] 相同的检索逻辑，但复用已解析的 [query]（仓库检索
+/// 每个文件都复用同一份解析结果，避免重复编译正则）。
+FileSearchResult? searchInParsedQuery({
+  required String relativePath,
+  required String content,
+  required SearchQuery query,
+  int maxSnippets = 3,
+  List<String> tags = const [],
+}) {
+  if (query.isEmpty) return null;
+  final matchedBranches = <List<SearchTerm>>[];
+  for (final branch in query.branches) {
+    var ok = true;
+    for (final term in branch) {
+      if (term.isMetadata) {
+        if (!searchTermMatchesFile(
+          term,
+          relativePath: relativePath,
+          tags: tags,
+        )) {
+          ok = false;
+          break;
+        }
+      } else if (content.isEmpty || term.occurrencesIn(content).isEmpty) {
+        ok = false;
+        break;
+      }
     }
-    if (hits.isEmpty) return null;
-    for (final at in hits) {
-      occurrences.add((start: at, length: term.length));
+    if (ok) matchedBranches.add(branch);
+  }
+  if (matchedBranches.isEmpty) return null;
+
+  // 只统计命中分支里的正文词，同一词在多个 OR 分支里出现时只算一次。
+  final terms = <SearchTerm>[];
+  final seen = <String>{};
+  for (final branch in matchedBranches) {
+    for (final term in branch) {
+      if (!term.isContent) continue;
+      if (seen.add('${term.field}|${term.regex}|${term.value}')) {
+        terms.add(term);
+      }
     }
   }
 
-  // 行 → 该行的命中区间（升序）
+  final occurrences = <({int start, int length})>[];
+  for (final term in terms) {
+    occurrences.addAll(term.occurrencesIn(content));
+  }
+  if (occurrences.isEmpty) {
+    // 只有 title:/path:/tag: 之类的字段条件也能命中文件。
+    return FileSearchResult(
+      relativePath: relativePath,
+      matches: 1,
+      snippets: const [],
+    );
+  }
+
+  final lineStarts = _lineStarts(content);
+  // 行 → 该行的命中区间；同一区间重复（重叠词）只保留一次
   final byLine = <int, List<({int start, int length})>>{};
   for (final occ in occurrences) {
     final line = _lineOf(lineStarts, occ.start);
     (byLine[line] ??= <({int start, int length})>[]).add(occ);
   }
-  final lines = byLine.keys.toList()..sort();
+  final lines = byLine.keys.toList()
+    ..sort((a, b) {
+      final byCount = byLine[b]!.length.compareTo(byLine[a]!.length);
+      return byCount != 0 ? byCount : a.compareTo(b);
+    });
   final snippets = <SearchSnippet>[];
   for (final line in lines) {
     if (snippets.length >= maxSnippets) break;

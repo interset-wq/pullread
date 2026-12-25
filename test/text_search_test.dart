@@ -129,6 +129,177 @@ void main() {
     });
   });
 
+  group('查询语法', () {
+    test('引号短语保持整体匹配', () {
+      final hit = searchInText(
+        relativePath: 'a.md',
+        content: 'flutter state 管理\nflutter 和 state 分开',
+        query: '"flutter state"',
+      );
+      expect(hit, isNotNull);
+      expect(hit!.matches, 1);
+      final h = hit.snippets.single.highlights.single;
+      expect(
+        hit.snippets.single.text.substring(h.start, h.start + h.length),
+        'flutter state',
+      );
+    });
+
+    test('OR 分支取并集，AND 仍可用', () {
+      final hit = searchInText(
+        relativePath: 'a.md',
+        content: '只有 dart 的笔记',
+        query: 'flutter OR dart',
+      );
+      expect(hit, isNotNull);
+      expect(hit!.matches, 1);
+      expect(
+        searchInText(
+          relativePath: 'a.md',
+          content: '只有 python',
+          query: 'flutter OR dart',
+        ),
+        isNull,
+      );
+      expect(
+        searchInText(
+          relativePath: 'a.md',
+          content: 'flutter 与 state',
+          query: 'flutter AND state',
+        ),
+        isNotNull,
+      );
+      expect(
+        searchInText(
+          relativePath: 'a.md',
+          content: 'flutter 与 state',
+          query: '"flutter state" OR 管理',
+        ),
+        isNull,
+      );
+    });
+
+    test('title / path / tag 字段过滤', () {
+      const content = '正文里没有关键词';
+      expect(
+        searchInText(
+          relativePath: 'docs/guide.md',
+          content: content,
+          query: 'title:guide',
+        ),
+        isNotNull,
+      );
+      expect(
+        searchInText(
+          relativePath: 'docs/guide.md',
+          content: content,
+          query: 'path:docs',
+        ),
+        isNotNull,
+      );
+      expect(
+        searchInText(
+          relativePath: 'docs/guide.md',
+          content: content,
+          query: 'path:notes',
+        ),
+        isNull,
+      );
+      expect(
+        searchInText(
+          relativePath: 'docs/guide.md',
+          content: content,
+          query: 'tag:flutter',
+          tags: const ['flutter', 'guide'],
+        ),
+        isNotNull,
+      );
+      expect(
+        searchInText(
+          relativePath: 'docs/guide.md',
+          content: content,
+          query: 'tag:flut',
+          tags: const ['flutter'],
+        ),
+        isNull,
+        reason: 'tag 过滤要求完整标签名',
+      );
+    });
+
+    test('字段过滤与正文条件组合', () {
+      expect(
+        searchInText(
+          relativePath: 'docs/guide.md',
+          content: '正文里的关键词',
+          query: 'tag:flutter 关键词',
+          tags: const ['flutter'],
+        ),
+        isNotNull,
+      );
+      expect(
+        searchInText(
+          relativePath: 'notes/guide.md',
+          content: '正文里的关键词',
+          query: 'path:docs 关键词',
+        ),
+        isNull,
+      );
+    });
+
+    test('正则匹配与非法正则', () {
+      final hit = searchInText(
+        relativePath: 'a.md',
+        content: 'method1 method10\n other',
+        query: r'/method\d+/',
+      );
+      expect(hit, isNotNull);
+      expect(hit!.matches, 2);
+      final snippet = hit.snippets.first;
+      expect(
+        snippet.highlights
+            .map((h) => snippet.text.substring(h.start, h.start + h.length))
+            .toList(),
+        containsAll(['method1', 'method10']),
+      );
+      expect(
+        searchInText(relativePath: 'a.md', content: 'x', query: "/(/"),
+        isNull,
+        reason: '非法正则不应抛异常',
+      );
+      expect(
+        SearchQuery.parse('title:/guide/').branches.single.single.regex,
+        isTrue,
+      );
+    });
+
+    test('不完整的引号或斜杠退化为普通词', () {
+      final hit = searchInText(
+        relativePath: 'a.md',
+        content: 'include /docs/path 与 "open',
+        query: '/docs/path',
+      );
+      expect(hit, isNotNull);
+      expect(
+        searchInText(
+          relativePath: 'a.md',
+          content: 'a "open quote',
+          query: '"open quote',
+        ),
+        isNotNull,
+      );
+    });
+
+    test('摘要优先选择命中更多词的行', () {
+      final hit = searchInText(
+        relativePath: 'a.md',
+        content: '第一行 flutter\n第二行 flutter 状态\n第三行 flutter',
+        query: 'flutter 状态',
+      );
+      expect(hit, isNotNull);
+      expect(hit!.snippets.first.line, 1);
+    });
+  });
+
   group('findTextMatches 文内查找', () {
     test('返回每处命中的偏移、行号与整行文本', () {
       const text = '# 标题\n第一行 关键词 在这里\n\n第二段 关键词\n';
