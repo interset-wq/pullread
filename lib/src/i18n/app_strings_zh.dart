@@ -472,6 +472,7 @@ const _zhValues = <String, String>{
   'reader.findMatchLabel': '第 {index} 处，共 {total} 处',
   'reader.previousMatch': '上一处',
   'reader.nextMatch': '下一处',
+  'reader.findWrap': '循环查找',
   'reader.closeFind': '关闭查找',
   'reader.appearance': '阅读外观',
   'reader.appearanceTheme': '主题',

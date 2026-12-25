@@ -34,6 +34,10 @@ extension _WebReaderPageChrome on _WebReaderPageState {
     });
   }
 
+  String _findCall(String query) =>
+      'window.reader && window.reader.find(${jsonEncode(query)}, '
+      '{wholeWord: $_findWholeWord})';
+
   void _onFindChanged(String value) {
     _findDebounce?.cancel();
     _findDebounce = Timer(const Duration(milliseconds: 220), () {
@@ -48,14 +52,29 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         }
         return;
       }
-      unawaited(
-        _evaluate('window.reader && window.reader.find(${jsonEncode(query)})'),
-      );
+      unawaited(_evaluate(_findCall(query)));
     });
   }
 
+  void _toggleFindWholeWord() {
+    _updateUi(() => _findWholeWord = !_findWholeWord);
+    final query = _findController.text.trim();
+    if (query.isNotEmpty) {
+      _findDebounce?.cancel();
+      unawaited(_evaluate(_findCall(query)));
+    }
+  }
+
+  void _toggleFindWrap() {
+    _updateUi(() => _findWrap = !_findWrap);
+  }
+
   void _findNext(int direction) {
-    unawaited(_evaluate('window.reader && window.reader.findNext($direction)'));
+    unawaited(
+      _evaluate(
+        'window.reader && window.reader.findNext($direction, $_findWrap)',
+      ),
+    );
   }
 
   Future<void> _showToc() async {
