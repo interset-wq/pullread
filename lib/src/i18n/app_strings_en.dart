@@ -95,6 +95,7 @@ const _enValues = <String, String>{
   'home.menuTags': 'Tags',
   'home.menuStarred': 'Favorites',
   'home.menuBookmarks': 'Bookmarks',
+  'home.menuReadingQueue': 'Reading queue',
   'home.menuAnnotations': 'Annotations',
   'home.menuUpdatingAll': 'Updating…',
   'home.menuUpdateAll': 'Update all',
@@ -571,6 +572,10 @@ const _enValues = <String, String>{
   'reader.done': 'Done',
   'reader.starred': 'Added to favorites',
   'reader.unstarred': 'Removed from favorites',
+  'reader.addToQueue': 'Add to reading queue',
+  'reader.removeFromQueue': 'Remove from reading queue',
+  'reader.addedToQueue': 'Added to reading queue',
+  'reader.removedFromQueue': 'Removed from reading queue',
   'reader.bookmarkAdded': 'Bookmark added: {title}',
   'reader.view': 'View',
   'reader.noBookmarks': 'No bookmarks here yet',
@@ -1113,6 +1118,17 @@ const _enValues = <String, String>{
   'annotations.noMatchesTitle': 'No matching annotations',
   'annotations.noMatchesHint':
       'Try a different word, path, heading or source name.',
+
+  'readingQueue.title': 'Reading queue',
+  'readingQueue.titleCount': 'Reading queue ({count})',
+  'readingQueue.fileMissing':
+      'This file no longer exists; remove it from the queue.',
+  'readingQueue.remove': 'Remove from reading queue',
+  'readingQueue.removed': 'Removed from reading queue',
+  'readingQueue.emptyTitle': 'Your reading queue is empty',
+  'readingQueue.emptyHint':
+      'Use “Add to reading queue” in the reader menu to save notes to read '
+      'later.',
 
   'bookmarks.title': 'Bookmarks',
   'bookmarks.titleCount': 'Bookmarks ({count})',

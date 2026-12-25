@@ -32,6 +32,7 @@ import 'books/books_home_page.dart';
 import 'clone_task.dart';
 import 'loose_file_page.dart';
 import 'open_note.dart';
+import 'reading_queue_page.dart';
 import 'pull_progress.dart';
 import 'reader/reader_tab_controller.dart';
 import 'reader/reader_tabs_page.dart';
@@ -531,6 +532,34 @@ class _HomePageState extends State<HomePage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => AnnotationsPage(sources: sources),
+      ),
+    );
+  }
+
+  /// 稍后阅读队列页（跨仓库/本地文件夹）。
+  Future<void> _openReadingQueue() async {
+    final sources = <ReadingQueueSource>[];
+    for (final dir in _repos ?? const <Directory>[]) {
+      sources.add(
+        ReadingQueueSource(
+          name: dir.path.split(Platform.pathSeparator).last,
+          root: dir,
+        ),
+      );
+    }
+    for (final folder in _localFolders ?? const <LocalFolder>[]) {
+      sources.add(
+        ReadingQueueSource(
+          name: folder.name,
+          root: await LocalFolderService.mirrorDir(folder.name),
+        ),
+      );
+    }
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ReadingQueuePage(sources: sources),
       ),
     );
   }

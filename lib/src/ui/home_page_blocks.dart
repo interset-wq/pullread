@@ -1118,6 +1118,8 @@ extension _HomePageChrome on _HomePageState {
             _openStarred();
           case 'bookmarks':
             _openBookmarks();
+          case 'queue':
+            _openReadingQueue();
           case 'annotations':
             _openAnnotations();
           case 'sync':
@@ -1157,6 +1159,17 @@ extension _HomePageChrome on _HomePageState {
               const Icon(Icons.bookmark_outline, size: 20),
               const SizedBox(width: 12),
               Text(strings('home.menuBookmarks')),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'queue',
+          enabled: !(repos.isEmpty && locals.isEmpty),
+          child: Row(
+            children: [
+              const Icon(Icons.playlist_add_check_rounded, size: 20),
+              const SizedBox(width: 12),
+              Text(strings('home.menuReadingQueue')),
             ],
           ),
         ),

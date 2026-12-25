@@ -11,6 +11,10 @@ body.
 - Saved searches: global search can save the current query, content/title
   mode and source filter under an optional name, listed on the empty search
   screen for one-tap reuse or removal and included in `.meta` backup settings.
+- Reading queue: the reader menu can add or remove a note from a cross-source
+  reading queue stored in the local `.meta` metadata (preserving other meta
+  fields), and a Reading queue page in the home overflow menu groups queued
+  notes by source for one-tap opening or removal.
 - Annotation search: the cross-repository Annotations page now has a live
   text filter matching highlight quotes, notes, headings, paths and source
   names with case-insensitive AND terms, localized match counts and
