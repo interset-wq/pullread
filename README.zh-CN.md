@@ -43,8 +43,9 @@ highlight.js 与 Mermaid，无 CDN），任意 HTML、复杂表格、公式、�
 - **离线书库**：完整克隆仓库并保留原目录结构；`pull` 增量更新，带变更标记和更新
   收件箱。
 - **浏览器级渲染**：Markdown、GFM、原始 HTML、Jupyter Notebook、KaTeX 公式、
-  代码高亮与 Mermaid 图表，以及 Docsify 风格的电子书 Pages 模式。独立
-  `.html`/`.svg` 文件支持安全的源码/预览切换，JavaScript 默认禁用，可按文件显式授权。
+  代码高亮与 Mermaid 图表，以及 Docsify 风格的电子书 Pages 模式。Jupyter Notebook 的
+  安全富 HTML 输出会清洗为 Markdown 表格、文本与格式，脚本与交互组件会被丢弃。
+  独立 `.html`/`.svg` 文件支持安全的源码/预览切换，JavaScript 默认禁用，可按文件显式授权。
 - **贴合仓库结构的导航**：原目录树、文章目录、标签管理（重命名/合并/删除并保存在
   本地覆盖规则）、front matter、支持短语、AND/OR、字段过滤、正则语法与保存搜索的
   仓库内与跨仓库搜索，以及支持大纲、查找/跳转行、

@@ -15,6 +15,12 @@ body.
   reading queue stored in the local `.meta` metadata (preserving other meta
   fields), and a Reading queue page in the home overflow menu groups queued
   notes by source for one-tap opening or removal.
+- Rich Jupyter notebook outputs: safe HTML outputs now convert to sanitized
+  Markdown (headings, paragraphs, emphasis, inline/preformatted code, links,
+  lists, blockquotes and horizontal rules) instead of showing a placeholder.
+  Scripts, styles, iframes, forms, images, event handlers and unsafe URL schemes
+  are discarded, and unsupported/interactive outputs keep the existing
+  placeholder or fall back to `text/plain`.
 - Annotation search: the cross-repository Annotations page now has a live
   text filter matching highlight quotes, notes, headings, paths and source
   names with case-insensitive AND terms, localized match counts and

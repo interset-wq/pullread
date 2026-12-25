@@ -232,6 +232,62 @@ void main() {
     expect(md, isNot(contains('text/plain')), reason: '表格优先于纯文本输出');
   });
 
+  test('converts safe rich html outputs and keeps script content out', () {
+    final md = IpynbConverter.toMarkdown(
+      _notebook([
+        _cell(
+          'code',
+          ['print()'],
+          outputs: [
+            {
+              'output_type': 'display_data',
+              'data': {
+                'text/html': [
+                  '<style>.x{display:none}</style>',
+                  '<h3>Summary</h3>',
+                  '<p><b>bold</b> and <a href="https://example.com">link</a></p>',
+                  '<script>steal()</script>',
+                ],
+                'text/plain': ['fallback'],
+              },
+            },
+          ],
+        ),
+      ]),
+    );
+    expect(md, contains('### Summary'));
+    expect(md, contains('**bold** and [link](https://example.com)'));
+    expect(md, isNot(contains('steal')));
+    expect(md, isNot(contains('fallback')));
+  });
+
+  test('keeps placeholder for purely interactive html and unsafe links', () {
+    final md = IpynbConverter.toMarkdown(
+      _notebook([
+        _cell(
+          'code',
+          ['w'],
+          outputs: [
+            {
+              'output_type': 'display_data',
+              'data': {'text/html': '<div id="widget">interactive</div>'},
+            },
+            {
+              'output_type': 'display_data',
+              'data': {
+                'text/html': '<p><a href="javascript:x()">click</a></p>',
+              },
+            },
+          ],
+        ),
+      ]),
+      strings: AppStrings.zh,
+    );
+    expect(md, contains('*[HTML 输出，暂不支持显示]*'));
+    expect(md, contains('click'));
+    expect(md, isNot(contains('javascript:')));
+  });
+
   test('falls back to text/plain for a complex table', () {
     final md = IpynbConverter.toMarkdown(
       _notebook([
