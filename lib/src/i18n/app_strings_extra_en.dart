@@ -163,4 +163,23 @@ const _enValuesExtra = <String, String>{
       'File is too large to open as a temporary copy (limit {size})',
   'loose.multipleFiles': 'Open one shared file at a time',
   'loose.readFailed': 'Could not read the shared file: {message}',
+  'home.menuCollections': 'Collections',
+  'reader.addToCollection': 'Add to collection',
+  'collections.title': 'Collections',
+  'collections.titleCount': 'Collections ({count})',
+  'collections.emptyTitle': 'No collections yet',
+  'collections.emptyHint':
+      'Add notes to a collection from the reader menu to see them here.',
+  'collections.removeItem': 'Remove from collection',
+  'collections.removed': 'Removed from collection',
+  'collections.fileMissing':
+      'File no longer exists; remove it from the collection',
+  'collections.pickerTitle': 'Add to collection',
+  'collections.pickerHint': 'Tap a collection to add or remove this note.',
+  'collections.newHint': 'New collection name',
+  'collections.create': 'Create collection',
+  'collections.nameRequired': 'Enter a collection name',
+  'collections.failed': 'Could not create collection',
+  'collections.added': 'Added to “{name}”',
+  'collections.removal': 'Removed from “{name}”',
 };

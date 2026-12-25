@@ -30,6 +30,7 @@ import 'global_search_page.dart';
 import 'home_feed.dart';
 import 'books/books_home_page.dart';
 import 'clone_task.dart';
+import 'collections_page.dart';
 import 'loose_file_page.dart';
 import 'open_note.dart';
 import 'reading_queue_page.dart';
@@ -560,6 +561,34 @@ class _HomePageState extends State<HomePage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => ReadingQueuePage(sources: sources),
+      ),
+    );
+  }
+
+  /// 合集页（跨仓库/本地文件夹）。
+  Future<void> _openCollections() async {
+    final sources = <CollectionSource>[];
+    for (final dir in _repos ?? const <Directory>[]) {
+      sources.add(
+        CollectionSource(
+          name: dir.path.split(Platform.pathSeparator).last,
+          root: dir,
+        ),
+      );
+    }
+    for (final folder in _localFolders ?? const <LocalFolder>[]) {
+      sources.add(
+        CollectionSource(
+          name: folder.name,
+          root: await LocalFolderService.mirrorDir(folder.name),
+        ),
+      );
+    }
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => CollectionsPage(sources: sources),
       ),
     );
   }

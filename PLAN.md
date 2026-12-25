@@ -482,7 +482,9 @@ Release: **v2.7.0** (English-first interface and localization completion).
       tag scans, reader metadata and search stay consistent; the Markdown editor
       exposes a tag picker that edits local front matter without disturbing
       other fields or line endings.
-- [ ] Collections.
+- [x] Collections: named collections of notes stored in each source's `.meta`
+      metadata, managed from the reader menu (inline create/add/remove), with a
+      cross-source page grouped by collection for opening and removal.
 - [x] Saved searches: name and persist the global search query with its
       content/title mode and source filter, list them on the empty search
       screen and include them in backup settings.
