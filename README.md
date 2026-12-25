@@ -47,7 +47,8 @@ Chinese can be selected in **Settings → Language**.
 
 - **Offline library**: clone complete repositories with their original
   directory structure; pull incremental updates with change markers and an
-  update inbox.
+  update inbox with search, change-type filters, per-item read actions and
+  review progress.
 - **Browser-grade rendering**: Markdown, GFM, raw HTML, Jupyter notebooks,
   KaTeX math, syntax-highlighted code and Mermaid diagrams, plus Docsify-style
   ebook Pages mode. Standalone `.html`/`.svg` files get a safe source/preview

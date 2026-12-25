@@ -693,7 +693,10 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       `.meta` or backups. Settings lists saved host/username entries with delete
       actions; optional “Remember credential” keeps session-only credentials.
       SSH key auth remains future work.
-- [ ] Scheduled/background pull policy and conflict/update inbox refinements.
+- [x] Update inbox refinements: search changed files, filter by change type,
+      mark individual rows read without opening and show per-source review
+      progress, with a localized no-match state.
+- [ ] Scheduled/background pull policy and update conflict handling.
 - [ ] Cross-device sync or documented backup workflow for `.meta/` (design after
       export/import exists).
 - [ ] TTS / read-aloud with background playback and position persistence.

@@ -55,7 +55,7 @@ void main() {
     expect(find.text('notes'), findsOneWidget);
     expect(find.text('note.md'), findsOneWidget);
     expect(find.text('old.md'), findsOneWidget);
-    expect(find.text('新增'), findsOneWidget);
+    expect(find.text('新增文件'), findsOneWidget);
     expect(find.text('更新'), findsOneWidget);
     expect(find.text('sub'), findsOneWidget);
 
@@ -96,5 +96,87 @@ void main() {
 
     expect(find.text('没有未读的更新'), findsOneWidget);
     expect(RepoMeta.readRecentChanges(repoA.path), isEmpty);
+  });
+
+  testWidgets('filters by search and change type and clears filters', (
+    tester,
+  ) async {
+    RepoMeta.setRecentChanges(repoA.path, const [
+      RepoChange(path: 'note.md', added: true),
+      RepoChange(path: 'sub/old.md', added: false),
+      RepoChange(path: 'gone.md', added: false, deleted: true),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: UpdatesPage(sources: [(name: 'notes', root: repoA)]),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('note.md'), findsOneWidget);
+    expect(find.text('old.md'), findsOneWidget);
+    expect(find.text('gone.md'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('updates-search')), 'old');
+    await tester.pump();
+    expect(find.text('note.md'), findsNothing);
+    expect(find.text('old.md'), findsOneWidget);
+    expect(find.text('gone.md'), findsNothing);
+
+    await tester.tap(find.byTooltip('清空搜索'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('updates-filter-deleted')));
+    await tester.pump();
+    expect(find.text('gone.md'), findsOneWidget);
+    expect(find.text('note.md'), findsNothing);
+    expect(find.text('old.md'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('updates-filter-added')));
+    await tester.pump();
+    expect(find.text('note.md'), findsOneWidget);
+    expect(find.text('gone.md'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('updates-search')),
+      'missing',
+    );
+    await tester.pump();
+    expect(find.text('没有匹配的更新'), findsOneWidget);
+    await tester.tap(find.text('清除筛选'));
+    await tester.pump();
+    expect(find.text('note.md'), findsOneWidget);
+    expect(find.text('old.md'), findsOneWidget);
+    expect(find.text('gone.md'), findsOneWidget);
+  });
+
+  testWidgets('dismisses one item and shows review progress', (tester) async {
+    RepoMeta.setRecentChanges(repoA.path, const [
+      RepoChange(path: 'note.md', added: true),
+      RepoChange(path: 'sub/old.md', added: false),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: UpdatesPage(sources: [(name: 'notes', root: repoA)]),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('已查看 0/2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('updates-dismiss-note.md')));
+    await tester.pump();
+
+    expect(find.text('note.md'), findsNothing);
+    expect(find.text('old.md'), findsOneWidget);
+    expect(find.text('已查看 1/2'), findsOneWidget);
+    expect(RepoMeta.readRecentChanges(repoA.path), {'sub/old.md': 'm'});
+    expect(RepoMeta.readReview(repoA.path)?.isReviewed('note.md'), isTrue);
   });
 }

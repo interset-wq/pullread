@@ -182,4 +182,16 @@ const _enValuesExtra = <String, String>{
   'collections.failed': 'Could not create collection',
   'collections.added': 'Added to “{name}”',
   'collections.removal': 'Removed from “{name}”',
+
+  'updates.searchHint': 'Search changed files',
+  'updates.clearSearch': 'Clear search',
+  'updates.filterAll': 'All',
+  'updates.filterAdded': 'Added',
+  'updates.filterUpdated': 'Modified',
+  'updates.filterDeleted': 'Deleted',
+  'updates.markRead': 'Mark as read',
+  'updates.markedRead': 'Marked as read',
+  'updates.noMatchesTitle': 'No matching updates',
+  'updates.noMatchesHint': 'Try another search or change the filter.',
+  'updates.clearFilters': 'Clear filters',
 };
