@@ -61,6 +61,10 @@
   var lastFraction = -1;
   var lastScrollY = 0;
   var lastScrollDirection = '';
+  var lastViewportHeight = 0;
+  var lastDocHeight = 0;
+  var layoutMetricsInitialized = false;
+  var chromeDirectionSuppressedUntil = 0;
   var scrollTicking = false;
   var userInteracted = false;
   var restoreTimer = null;
@@ -985,13 +989,36 @@
     if (!renderSettled) return;
     var doc = document.documentElement;
     var y = window.scrollY || window.pageYOffset || 0;
-    var max = Math.max(0, doc.scrollHeight - window.innerHeight);
-    var fraction = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
-    var direction = y > lastScrollY + 1
-      ? 'down'
-      : (y < lastScrollY - 1 ? 'up' : '');
-    var directionChanged = !!direction && direction !== lastScrollDirection;
+    var viewportHeight = window.innerHeight || 0;
+    var docHeight = doc.scrollHeight || 0;
     var now = Date.now();
+    if (!layoutMetricsInitialized) {
+      layoutMetricsInitialized = true;
+      lastViewportHeight = viewportHeight;
+      lastDocHeight = docHeight;
+    }
+    var layoutChanged =
+      viewportHeight !== lastViewportHeight || docHeight !== lastDocHeight;
+    if (layoutChanged) {
+      // 隐藏/显示栏位或内容重排会改变视口/文档高度，浏览器可能顺带调整
+      // scrollY；这不是用户滚动，不能反过来切换栏位，否则会形成来回抖动
+      // 的无限循环。先重置基准并在短时间内禁止上报方向。
+      lastViewportHeight = viewportHeight;
+      lastDocHeight = docHeight;
+      chromeDirectionSuppressedUntil = now + 250;
+      lastScrollDirection = '';
+      lastScrollY = y;
+    }
+    var allowDirection = now >= chromeDirectionSuppressedUntil;
+    var max = Math.max(0, docHeight - viewportHeight);
+    var fraction = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+    var direction = '';
+    if (allowDirection) {
+      direction = y > lastScrollY + 1
+        ? 'down'
+        : (y < lastScrollY - 1 ? 'up' : '');
+    }
+    var directionChanged = !!direction && direction !== lastScrollDirection;
     lastScrollY = y;
     if (!force && !directionChanged &&
         Math.abs(fraction - lastFraction) < 0.0008 && now - lastPostAt < 500) {
@@ -1004,7 +1031,7 @@
       type: 'scroll',
       fraction: fraction,
       heading: currentHeadingIndex(),
-      manual: userInteracted,
+      manual: userInteracted && allowDirection,
     };
     if (direction) payload.direction = direction;
     if (siteMode && currentDoc) {
@@ -3335,6 +3362,14 @@
     { passive: true }
   );
   window.addEventListener('resize', function () {
+    // Flutter 栏位显隐会改变 WebView 视口高度；先重置滚动基准并抑制方向上报，
+    // 避免 resize 引发的 scrollY 调整把栏位再次切回去形成无限抖动。
+    lastViewportHeight = window.innerHeight || 0;
+    lastDocHeight = document.documentElement.scrollHeight || 0;
+    layoutMetricsInitialized = true;
+    chromeDirectionSuppressedUntil = Date.now() + 250;
+    lastScrollDirection = '';
+    lastScrollY = window.scrollY || window.pageYOffset || 0;
     updateHeadingTops();
     hideSelectionToolbar();
     sendScroll(false);

@@ -54,6 +54,12 @@ void main() {
     expect(script, contains('function isContentTapTarget'));
     expect(script, contains('payload.direction = direction'));
     expect(script, contains('lastScrollDirection'));
+    // Resize/reflow from hiding chrome must not be reported as a user scroll
+    // direction, otherwise viewport height changes can oscillate forever.
+    expect(script, contains('chromeDirectionSuppressedUntil'));
+    expect(script, contains('layoutChanged'));
+    expect(script, contains('manual: userInteracted && allowDirection'));
+    expect(script, contains('避免 resize 引发的 scrollY 调整'));
     // Interactive/UI targets, selection toolbars and active selections must
     // not toggle full screen.
     expect(script, contains('event.defaultPrevented'));
