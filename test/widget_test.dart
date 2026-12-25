@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/main.dart';
+import 'package:pullread/src/ui/brand_splash.dart';
 import 'package:pullread/src/ui/tap_feedback.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,8 +48,9 @@ void main() {
   testWidgets('app builds home page', (tester) async {
     await tester.pumpWidget(const ReaderApp());
     // 首屏仓库列表走 fake path_provider，几帧内就绪；这里仍按固定帧数
-    // 推进，避免 pumpAndSettle 撞上图片解码等不确定的异步任务。
-    for (var i = 0; i < 5; i++) {
+    // 推进（覆盖启动闪屏动画时长），避免 pumpAndSettle 撞上图片解码等
+    // 不确定的异步任务。
+    for (var i = 0; i < 45; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     // 头部品牌已由文字改为 logo；标签/更新收进「更多」菜单；
@@ -65,9 +67,33 @@ void main() {
     expect(find.text('Tags'), findsOneWidget);
   });
 
-  testWidgets('书架与多开 tab 显示页面标题', (tester) async {
+  testWidgets('启动闪屏播放完整入场动画后再进入首页', (tester) async {
+    await tester.pumpWidget(const ReaderApp());
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(BrandSplash), findsOneWidget);
+    expect(find.byType(Scaffold), findsNothing);
+
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump();
+    expect(find.byType(Scaffold), findsOneWidget);
+  });
+
+  testWidgets('系统关闭动画时启动闪屏不额外等待', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpWidget(const ReaderApp());
     for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(Scaffold), findsOneWidget);
+  });
+
+  testWidgets('书架与多开 tab 显示页面标题', (tester) async {
+    await tester.pumpWidget(const ReaderApp());
+    for (var i = 0; i < 45; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
 

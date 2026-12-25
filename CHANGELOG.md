@@ -80,6 +80,9 @@ body.
 
 ### Fixed
 
+- Startup splash animation is no longer cut off by the fast bootstrap path:
+  the app stays on the animated brand splash until the Lottie entrance finishes
+  (or immediately proceeds when system animations are disabled).
 - WebView Markdown task lists: multi-line checklist items no longer duplicate
   their first line or show raw Markdown (`labelAfter` bug in
   markdown-it-task-lists), and checklists flow as normal inline content instead
