@@ -378,6 +378,9 @@ void main() {
       });
 
       await tester.pumpWidget(const ReaderApp());
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       await pumpUntil(
         tester,
         () => find.byType(LooseFilePage).evaluate().isNotEmpty,
@@ -408,6 +411,9 @@ void main() {
       });
 
       await tester.pumpWidget(const ReaderApp());
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       await pumpUntil(
         tester,
         () => find
