@@ -60,8 +60,8 @@ Chinese can be selected in **Settings → Language**.
   available, and fall back to a paged hex view without modifying the repository.
 - **Reading tools**: immersive reading chrome (scroll to hide bars, tap for
   full screen, explicit exit control across note/book/code views), bookmarks,
-  highlights and annotations, progress, favourites, typography controls, raw
-  source view and copy/export actions.
+  searchable highlights and annotations, progress, favourites, typography
+  controls, raw source view and copy/export actions.
 - **Loose single-file reading**: share or open one Markdown, Jupyter notebook
   or standalone HTML file from the system share sheet or Files app without
   cloning a repository; PullRead reads a temporary offline copy and deletes it

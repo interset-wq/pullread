@@ -129,6 +129,84 @@ void main() {
     expect(AnnotationStore.read(repoB.path), hasLength(1));
   });
 
+  testWidgets('annotations page filters by text and keeps export complete', (
+    tester,
+  ) async {
+    AnnotationStore.add(
+      repoA.path,
+      sample(
+        id: 'a1',
+        path: 'docs/guides.md',
+        quote: 'Flutter 状态管理',
+        note: '离线笔记',
+        heading: '移动开发',
+      ),
+    );
+    AnnotationStore.add(
+      repoB.path,
+      sample(
+        id: 'b1',
+        path: 'kitchen.md',
+        quote: 'Cooking recipe',
+        note: 'weekend menu',
+        updatedAt: DateTime(2026, 12, 20, 9),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: AnnotationsPage(
+          sources: [
+            AnnotationSource(name: 'notes-a', root: repoA),
+            AnnotationSource(name: 'notes-b', root: repoB),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Flutter 状态管理'), findsOneWidget);
+    expect(find.text('Cooking recipe'), findsOneWidget);
+
+    final field = find.byKey(const ValueKey('annotations-search-field'));
+    await tester.enterText(field, 'flutter');
+    await tester.pump();
+    expect(find.text('Flutter 状态管理'), findsOneWidget);
+    expect(find.text('Cooking recipe'), findsNothing);
+    expect(find.text('notes-b'), findsNothing);
+    expect(find.text('显示 1 / 2 条'), findsOneWidget);
+
+    // Terms match across quote/note/heading/path/source with AND semantics.
+    await tester.enterText(field, '离线 移动开发');
+    await tester.pump();
+    expect(find.text('Flutter 状态管理'), findsOneWidget);
+    await tester.enterText(field, 'notes-b weekend');
+    await tester.pump();
+    expect(find.text('Cooking recipe'), findsOneWidget);
+    expect(find.text('Flutter 状态管理'), findsNothing);
+
+    // Export still includes every annotation, not only the filtered matches.
+    await tester.tap(find.byTooltip('导出全部批注'));
+    await tester.pumpAndSettle();
+    expect(find.text('导出批注 · 2 条'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(field, '不存在的关键词');
+    await tester.pump();
+    expect(find.text('没有匹配的批注'), findsOneWidget);
+    expect(find.text('显示 0 / 2 条'), findsOneWidget);
+    expect(find.text('Flutter 状态管理'), findsNothing);
+
+    await tester.tap(find.byTooltip('清除搜索'));
+    await tester.pump();
+    expect(find.text('Flutter 状态管理'), findsOneWidget);
+    expect(find.text('Cooking recipe'), findsOneWidget);
+    expect(find.textContaining('/ 2 条'), findsNothing);
+  });
+
   testWidgets('annotation editor and detail sheets return user action', (
     tester,
   ) async {
