@@ -482,7 +482,10 @@ Release: **v2.7.0** (English-first interface and localization completion).
       tag scans, reader metadata and search stay consistent; the Markdown editor
       exposes a tag picker that edits local front matter without disturbing
       other fields or line endings.
-- [ ] Collections / reading queue / saved searches.
+- [ ] Collections / reading queue.
+- [x] Saved searches: name and persist the global search query with its
+      content/title mode and source filter, list them on the empty search
+      screen and include them in backup settings.
 - [x] Annotation search: the Annotations page filters highlights and notes by
       quote, note, heading, path and source name with localized counts.
 - [ ] Notebook conversion: richer `.ipynb` outputs where WebView can safely

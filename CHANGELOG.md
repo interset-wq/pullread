@@ -8,6 +8,9 @@ body.
 
 ### Added
 
+- Saved searches: global search can save the current query, content/title
+  mode and source filter under an optional name, listed on the empty search
+  screen for one-tap reuse or removal and included in `.meta` backup settings.
 - Annotation search: the cross-repository Annotations page now has a live
   text filter matching highlight quotes, notes, headings, paths and source
   names with case-insensitive AND terms, localized match counts and

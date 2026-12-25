@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../i18n/app_locale.dart';
 import '../platforms/git_platform.dart';
 import '../reader/reader_typography.dart';
+import '../search/saved_search.dart';
 import '../ui/code_font.dart' show kCodeFontChoices, kCodeFontJetBrains;
 
 /// 应用级用户偏好：主题模式（跟随系统/浅/暗，持久化 + 应用内即时切换）、
@@ -43,6 +44,7 @@ class AppPrefs extends ChangeNotifier {
   static const _silentPullKey = 'silentPull';
   static const _treeModeKey = 'treeMode';
   static const _searchHistoryKey = 'searchHistory';
+  static const _savedSearchesKey = 'savedSearches';
   static const _dirTagsKey = 'dirTags';
   static const _tocNumberingKey = 'tocNumbering';
   static const _paperLightKey = 'paperLight';
@@ -80,6 +82,7 @@ class AppPrefs extends ChangeNotifier {
     _silentPullKey,
     _treeModeKey,
     _searchHistoryKey,
+    _savedSearchesKey,
     _dirTagsKey,
     _tocNumberingKey,
     _paperLightKey,
@@ -205,6 +208,10 @@ class AppPrefs extends ChangeNotifier {
   List<String> _searchHistory = const [];
   List<String> get searchHistory => _searchHistory;
 
+  static const int maxSavedSearches = 20;
+  List<SavedSearch> _savedSearches = const [];
+  List<SavedSearch> get savedSearches => _savedSearches;
+
   bool? _dirTags;
 
   /// 目录名当隐式标签（标签页聚合用；没写 front-matter 的仓库也能导航）。
@@ -320,6 +327,67 @@ class AppPrefs extends ChangeNotifier {
     }
   }
 
+  /// 保存一条命名搜索（相同查询/模式/来源的旧记录会被替换并置顶）。
+  Future<void> saveSearch(SavedSearch search) async {
+    final query = search.query.trim();
+    if (query.isEmpty) return;
+    final sources = search.sources.toSet().toList()..sort();
+    final normalized = SavedSearch(
+      name: search.name.trim(),
+      query: query,
+      titleOnly: search.titleOnly,
+      sources: List.unmodifiable(sources),
+    );
+    final next = [
+      normalized,
+      ..._savedSearches.where((item) => !item.sameTarget(normalized)),
+    ];
+    if (next.length > maxSavedSearches) {
+      next.removeRange(maxSavedSearches, next.length);
+    }
+    _savedSearches = List.unmodifiable(next);
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      if (_savedSearches.isEmpty) {
+        await sp.remove(_savedSearchesKey);
+      } else {
+        await sp.setStringList(
+          _savedSearchesKey,
+          SavedSearch.encodeList(_savedSearches),
+        );
+      }
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  /// 删除一条已保存的搜索。
+  Future<void> removeSavedSearch(SavedSearch search) async {
+    if (!_savedSearches.any(search.sameTarget)) return;
+    _savedSearches = List.unmodifiable(
+      _savedSearches.where((item) => !search.sameTarget(item)),
+    );
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      if (_savedSearches.isEmpty) {
+        await sp.remove(_savedSearchesKey);
+      } else {
+        await sp.setStringList(
+          _savedSearchesKey,
+          SavedSearch.encodeList(_savedSearches),
+        );
+      }
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
   // 仓库页目录树模式：目录就地展开/折叠。默认关闭——经典模式（点目录
   // 进入下一页，类似文件资源管理器）才是主要导航方式，树模式下目录
   // 没有独立路由，指向目录的本地链接无法跳转
@@ -370,6 +438,7 @@ class AppPrefs extends ChangeNotifier {
     var showRepoBooks = false;
     var treeMode = false;
     var searchHistory = const <String>[];
+    var savedSearches = const <SavedSearch>[];
     var dirTags = true;
     var tocNumbering = true;
     var paperLight = 'white';
@@ -423,6 +492,9 @@ class AppPrefs extends ChangeNotifier {
       showRepoBooks = sp.getBool(_showRepoBooksKey) ?? false;
       treeMode = sp.getBool(_treeModeKey) ?? false;
       searchHistory = sp.getStringList(_searchHistoryKey) ?? const <String>[];
+      savedSearches = SavedSearch.decodeList(
+        sp.getStringList(_savedSearchesKey) ?? const <String>[],
+      );
       dirTags = sp.getBool(_dirTagsKey) ?? true;
       tocNumbering = sp.getBool(_tocNumberingKey) ?? true;
       paperLight = sp.getString(_paperLightKey) ?? 'white';
@@ -472,6 +544,7 @@ class AppPrefs extends ChangeNotifier {
     prefs._showRepoBooks = showRepoBooks;
     prefs._treeMode = treeMode;
     prefs._searchHistory = searchHistory;
+    prefs._savedSearches = List.unmodifiable(savedSearches);
     prefs._dirTags = dirTags;
     prefs._tocNumbering = tocNumbering;
     if (kPaperLightKeys.contains(paperLight)) prefs._paperLight = paperLight;
@@ -511,6 +584,7 @@ class AppPrefs extends ChangeNotifier {
     _showRepoBooks = fresh._showRepoBooks;
     _treeMode = fresh._treeMode;
     _searchHistory = fresh._searchHistory;
+    _savedSearches = fresh._savedSearches;
     _dirTags = fresh._dirTags;
     _tocNumbering = fresh._tocNumbering;
     _paperLight = fresh._paperLight;

@@ -1203,6 +1203,12 @@ const _enValues = <String, String>{
   'search.sourcesHint': 'Search across {count} sources',
   'search.history': 'Search history',
   'search.historyHint': 'Tap a past search to run it; tap ✕ to remove it',
+  'search.saveSearch': 'Save search',
+  'search.saveSearchName': 'Name (optional)',
+  'search.searchSaved': 'Search saved',
+  'search.savedSearches': 'Saved searches',
+  'search.savedSearchesHint':
+      'Tap a saved search to run it; tap ✕ to remove it',
   'search.noFileMatches': 'No matching file names',
   'search.noContentMatches': 'No matching content',
   'search.loadMore': 'Load more ({shown} / {total} shown)',

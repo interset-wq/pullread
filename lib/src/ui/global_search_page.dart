@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../i18n/app_strings.dart';
 import '../notes/note_scanner.dart';
 import '../search/repo_search.dart';
+import '../search/saved_search.dart';
 import '../search/text_search.dart';
 import '../theme/app_prefs.dart';
 import 'open_note.dart';
@@ -238,6 +239,13 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           onChanged: _onChanged,
         ),
         actions: [
+          if (_query.isNotEmpty)
+            IconButton(
+              key: const ValueKey('save-search-button'),
+              tooltip: strings('search.saveSearch'),
+              icon: const Icon(Icons.bookmark_add_outlined),
+              onPressed: _saveCurrentSearch,
+            ),
           IconButton(
             tooltip: strings('search.syntaxHelp'),
             icon: const Icon(Icons.help_outline),
@@ -341,11 +349,84 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     );
   }
 
+  Future<void> _saveCurrentSearch() async {
+    if (_query.isEmpty) return;
+    final prefs = AppPrefs.instance;
+    if (prefs == null) return;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final strings = dialogContext.strings;
+        var value = '';
+        return AlertDialog(
+          title: Text(strings('search.saveSearch')),
+          content: TextField(
+            key: const ValueKey('saved-search-name'),
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: strings('search.saveSearchName'),
+              hintText: _query,
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (text) => value = text,
+            onSubmitted: (text) => Navigator.pop(dialogContext, text),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(strings('common.cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, value),
+              child: Text(strings('common.save')),
+            ),
+          ],
+        );
+      },
+    );
+    if (name == null || !mounted) return;
+    await prefs.saveSearch(
+      SavedSearch(
+        name: name.trim(),
+        query: _query,
+        titleOnly: _titleOnly,
+        sources: _selectedRepos.toList()..sort(),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.s('search.searchSaved')),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  void _applySavedSearch(SavedSearch search) {
+    _controller.value = TextEditingValue(
+      text: search.query,
+      selection: TextSelection.collapsed(offset: search.query.length),
+    );
+    setState(() {
+      _titleOnly = search.titleOnly;
+      _selectedRepos = search.sources.toSet();
+    });
+    _onChanged(search.query);
+  }
+
+  Future<void> _removeSavedSearch(SavedSearch search) async {
+    await AppPrefs.instance?.removeSavedSearch(search);
+    if (mounted) setState(() {});
+  }
+
   Widget _buildBody(ThemeData theme) {
     final strings = context.strings;
     if (_query.isEmpty) {
+      final saved = AppPrefs.instance?.savedSearches ?? const <SavedSearch>[];
       final history = AppPrefs.instance?.searchHistory ?? const <String>[];
-      if (history.isEmpty) {
+      if (history.isEmpty && saved.isEmpty) {
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
@@ -367,36 +448,97 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          Text(
-            strings('search.history'),
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (saved.isNotEmpty) ...[
+            Text(
+              strings('search.savedSearches'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final item in history)
-                InputChip(
-                  label: Text(item),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    _controller.text = item;
-                    _onChanged(item);
-                  },
-                  onDeleted: () => AppPrefs.instance?.removeSearchHistory(item),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            strings('search.historyHint'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final item in saved)
+                  Tooltip(
+                    message: item.displayName == item.query
+                        ? item.query
+                        : '${item.displayName} · ${item.query}',
+                    child: InputChip(
+                      avatar: const Icon(Icons.bookmark_outline, size: 16),
+                      label: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (item.displayName != item.query)
+                              Text(
+                                item.query,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _applySavedSearch(item),
+                      onDeleted: () => unawaited(_removeSavedSearch(item)),
+                    ),
+                  ),
+              ],
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(
+              strings('search.savedSearchesHint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (history.isNotEmpty) ...[
+            Text(
+              strings('search.history'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final item in history)
+                  InputChip(
+                    label: Text(item),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      _controller.text = item;
+                      _onChanged(item);
+                    },
+                    onDeleted: () =>
+                        unawaited(AppPrefs.instance?.removeSearchHistory(item)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              strings('search.historyHint'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       );
     }
