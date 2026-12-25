@@ -7,6 +7,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../i18n/app_strings.dart';
 import '../local/local_folder_service.dart';
+import '../notes/front_matter_edit.dart';
+import '../notes/note_scanner.dart';
+import '../notes/tag_index.dart';
 import '../theme/app_prefs.dart';
 import '../theme/reading_paper.dart';
 import '../utils/text_encoding.dart';
@@ -14,6 +17,7 @@ import 'code_font.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editing_controller.dart';
 import 'markdown_preview.dart';
+import 'tag_picker_sheet.dart';
 import 'text_format_dialog.dart';
 
 export 'markdown_editing_controller.dart';
@@ -67,6 +71,7 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
   final TextEditingController _replaceController = TextEditingController();
   bool _findOpen = false;
   bool _caseSensitive = false;
+  bool _findWholeWord = false;
   String _findQuery = '';
   List<TextRange> _matches = const [];
   int _matchIndex = -1;
@@ -158,6 +163,11 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     _recomputeMatches(selectMatch: true, anchor: _currentMatchStart());
   }
 
+  void _onWholeWordChanged() {
+    setState(() => _findWholeWord = !_findWholeWord);
+    _recomputeMatches(selectMatch: true, anchor: _currentMatchStart());
+  }
+
   int? _currentMatchStart() {
     if (_matchIndex >= 0 && _matchIndex < _matches.length) {
       return _matches[_matchIndex].start;
@@ -177,6 +187,7 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
       _controller.text,
       _findQuery,
       caseSensitive: _caseSensitive,
+      wholeWord: _findWholeWord,
     );
     var index = -1;
     if (matches.isNotEmpty) {
@@ -248,22 +259,28 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
 
   void _replaceAll() {
     if (_findQuery.isEmpty) return;
+    final oldText = _controller.text;
     final matches = findEditorMatches(
-      _controller.text,
+      oldText,
       _findQuery,
       caseSensitive: _caseSensitive,
+      wholeWord: _findWholeWord,
     );
     if (matches.isEmpty) return;
     final replacement = _replaceController.text;
-    final regex = RegExp(
-      RegExp.escape(_findQuery),
-      caseSensitive: _caseSensitive,
-    );
-    final oldText = _controller.text;
     final caret = _controller.selection.isValid
         ? _controller.selection.baseOffset.clamp(0, oldText.length)
         : 0;
-    final newText = oldText.replaceAllMapped(regex, (_) => replacement);
+    final buffer = StringBuffer();
+    var last = 0;
+    for (final match in matches) {
+      buffer
+        ..write(oldText.substring(last, match.start))
+        ..write(replacement);
+      last = match.end;
+    }
+    buffer.write(oldText.substring(last));
+    final newText = buffer.toString();
     // 保持光标大致位置（长度变化后夹到新文本长度）。
     final newCaret = caret.clamp(0, newText.length);
     _controller.value = TextEditingValue(
@@ -409,6 +426,51 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     );
   }
 
+  /// Edit front-matter tags with a picker of tags already used in the folder.
+  Future<void> _editTags() async {
+    final current = FrontMatter.parse(_controller.text).tags;
+    var known = <String>[];
+    try {
+      final prefs = AppPrefs.instance;
+      final files = await TagIndex.scan(
+        [Directory(widget.mirrorRoot)],
+        useDefaults: prefs?.ignoreDefaults ?? true,
+        customRules: prefs?.ignoreRules ?? const [],
+        includeDirTags: false,
+        includeInlineTags: false,
+      );
+      known = {for (final file in files) ...file.tags}.toList()..sort();
+    } on Object {
+      known = const [];
+    }
+    if (!mounted) return;
+    final result = await showTagPickerSheet(
+      context,
+      selected: current,
+      available: known,
+    );
+    if (result == null || !mounted) return;
+    if (result.length == current.toSet().length &&
+        result.toSet().containsAll(current)) {
+      return;
+    }
+    final next = setFrontMatterTags(_controller.text, result);
+    if (next == _controller.text) return;
+    final selection = _controller.selection;
+    final base = selection.isValid
+        ? selection.baseOffset.clamp(0, next.length)
+        : next.length;
+    final extent = selection.isValid
+        ? selection.extentOffset.clamp(0, next.length)
+        : next.length;
+    setState(() {
+      _controller.value = TextEditingValue(
+        text: next,
+        selection: TextSelection(baseOffset: base, extentOffset: extent),
+      );
+    });
+  }
+
   static String _normalizeNewlines(String text) =>
       text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 
@@ -492,6 +554,11 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                   ),
                   onPressed: () => setState(() => _preview = !_preview),
                 ),
+              IconButton(
+                tooltip: context.s('code.tags'),
+                icon: const Icon(Icons.sell_outlined),
+                onPressed: _editTags,
+              ),
               IconButton(
                 tooltip: context.s('code.fileFormat'),
                 icon: const Icon(Icons.tune),
@@ -629,6 +696,21 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                   onPressed: _onCaseSensitiveChanged,
                 ),
                 IconButton(
+                  tooltip: strings('code.wholeWord'),
+                  style: compact,
+                  icon: Text(
+                    'ab',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _findWholeWord
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  onPressed: _onWholeWordChanged,
+                ),
+                IconButton(
                   tooltip: strings('code.previousMatch'),
                   style: compact,
                   icon: const Icon(Icons.keyboard_arrow_up, size: 22),
@@ -686,11 +768,27 @@ List<TextRange> findEditorMatches(
   String text,
   String query, {
   bool caseSensitive = false,
+  bool wholeWord = false,
 }) {
   if (query.isEmpty) return const [];
   final regex = RegExp(RegExp.escape(query), caseSensitive: caseSensitive);
-  return [
-    for (final match in regex.allMatches(text))
-      TextRange(start: match.start, end: match.end),
-  ];
+  final checkStart = wholeWord && _isEditorWordChar(query[0]);
+  final checkEnd = wholeWord && _isEditorWordChar(query[query.length - 1]);
+  final out = <TextRange>[];
+  for (final match in regex.allMatches(text)) {
+    if (checkStart &&
+        match.start > 0 &&
+        _isEditorWordChar(text[match.start - 1])) {
+      continue;
+    }
+    if (checkEnd &&
+        match.end < text.length &&
+        _isEditorWordChar(text[match.end])) {
+      continue;
+    }
+    out.add(TextRange(start: match.start, end: match.end));
+  }
+  return out;
 }
+
+bool _isEditorWordChar(String ch) => RegExp(r'[A-Za-z0-9_]').hasMatch(ch);

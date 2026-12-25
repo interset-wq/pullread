@@ -472,8 +472,16 @@ Release: **v2.7.0** (English-first interface and localization completion).
       search: quoted phrases, implicit/explicit AND, OR / `|`, `title:`,
       `path:`, `tag:` filters, `/regex/` mode with invalid-query feedback,
       path/tag-aware relevance sorting and snippets ranked by matched terms.
-- [ ] In-document find improvements where practical (whole word, wrap, count).
-- [ ] Tag management: rename, merge, delete with index rebuild; tag picker.
+- [x] In-document find improvements where practical (whole word, wrap, count).
+      The WebView find bar gained whole-word and wrap toggles (with active match
+      count and wrap-aware prev/next disabling), and the Markdown editor's find
+      and replace-all gained whole-word matching.
+- [x] Tag management: rename, merge, delete with index rebuild; tag picker.
+      Tag page actions store merge/rename/delete rules under
+      `<parent>/.meta/tag_overrides/` so repository files stay untouched while
+      tag scans, reader metadata and search stay consistent; the Markdown editor
+      exposes a tag picker that edits local front matter without disturbing
+      other fields or line endings.
 - [ ] Collections / reading queue / saved searches.
 - [x] Annotation search: the Annotations page filters highlights and notes by
       quote, note, heading, path and source name with localized counts.

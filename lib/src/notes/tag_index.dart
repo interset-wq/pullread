@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'note_scanner.dart';
 import 'obsidian_syntax.dart';
+import 'tag_overrides.dart';
 
 /// 一篇带 front-matter 标签的笔记（跨仓库聚合用）。
 class TaggedFile {
@@ -67,6 +68,7 @@ class TagIndex {
         customRules: customRules,
       ).scan(root.path);
       final repoName = root.path.split(Platform.pathSeparator).last;
+      final overrides = TagOverrides.load(root);
       for (final file in files) {
         if (!_isMarkdownLike(file.extension)) continue;
         final tags = _readTags(
@@ -76,7 +78,7 @@ class TagIndex {
         final dirs = includeDirTags
             ? _dirSegments(file.relativePath)
             : const <String>[];
-        final merged = {...tags, ...dirs}.toList()..sort();
+        final merged = overrides.apply({...tags, ...dirs}).toList()..sort();
         if (merged.isEmpty) continue;
         out.add(
           TaggedFile(

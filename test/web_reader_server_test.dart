@@ -95,6 +95,16 @@ void main() {
     );
   });
 
+  test('文内查找支持全词匹配与循环开关', () async {
+    final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
+    expect(script.status, HttpStatus.ok);
+    expect(script.body, contains('function findOccurrences'));
+    expect(script.body, contains('opts.wholeWord === true'));
+    expect(script.body, contains('function findNext(direction, wrap)'));
+    expect(script.body, contains('if (wrap === false) return;'));
+    expect(script.body, contains('find: find'));
+  });
+
   test('Mermaid 超大图跳过渲染并保留源码提示', () async {
     final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
     expect(script.status, HttpStatus.ok);
