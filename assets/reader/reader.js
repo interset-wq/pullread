@@ -1063,24 +1063,57 @@
     return nodes;
   }
 
-  function highlightNode(node, query) {
-    var text = node.nodeValue || '';
+  function isFindWordChar(ch) {
+    return !!ch && /[A-Za-z0-9_]/.test(ch);
+  }
+
+  function findOccurrences(text, query, wholeWord) {
     var lower = text.toLowerCase();
     var needle = query.toLowerCase();
-    var at = 0;
+    if (!needle) return [];
+    var out = [];
+    var from = 0;
+    var checkStart = isFindWordChar(needle.charAt(0));
+    var checkEnd = isFindWordChar(needle.charAt(needle.length - 1));
+    while (from <= lower.length - needle.length) {
+      var at = lower.indexOf(needle, from);
+      if (at === -1) break;
+      var ok = true;
+      if (wholeWord) {
+        if (checkStart && at > 0 && isFindWordChar(text.charAt(at - 1))) {
+          ok = false;
+        }
+        var next = at + needle.length;
+        if (ok && checkEnd && next < text.length &&
+            isFindWordChar(text.charAt(next))) {
+          ok = false;
+        }
+      }
+      if (ok) {
+        out.push(at);
+        from = at + needle.length;
+      } else {
+        from = at + 1;
+      }
+    }
+    return out;
+  }
+
+  function highlightNode(node, query, wholeWord) {
+    var text = node.nodeValue || '';
+    var hits = findOccurrences(text, query, wholeWord);
+    if (!hits.length) return false;
+    var needleLength = query.length;
     var last = 0;
     var pieces = [];
-    var found = false;
-    while ((at = lower.indexOf(needle, last)) !== -1) {
-      found = true;
+    hits.forEach(function (at) {
       if (at > last) pieces.push(document.createTextNode(text.slice(last, at)));
       var mark = document.createElement('mark');
       mark.className = 'find-hit';
-      mark.textContent = text.slice(at, at + needle.length);
+      mark.textContent = text.slice(at, at + needleLength);
       pieces.push(mark);
-      last = at + needle.length;
-    }
-    if (!found) return false;
+      last = at + needleLength;
+    });
     if (last < text.length) pieces.push(document.createTextNode(text.slice(last)));
     var fragment = document.createDocumentFragment();
     pieces.forEach(function (piece) { fragment.appendChild(piece); });
@@ -1088,31 +1121,36 @@
     return true;
   }
 
-  function focusHit(index, scroll) {
+  function focusHit(index, scroll, wrap) {
     if (!findHits.length) return;
+    if (index < 0 || index >= findHits.length) {
+      if (wrap === false) return;
+      index = ((index % findHits.length) + findHits.length) % findHits.length;
+    }
     findHits.forEach(function (mark) { mark.classList.remove('current'); });
-    findIndex = ((index % findHits.length) + findHits.length) % findHits.length;
+    findIndex = index;
     var mark = findHits[findIndex];
     mark.classList.add('current');
     if (scroll) mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
     post({ type: 'findResult', total: findHits.length, index: findIndex + 1 });
   }
 
-  function find(query) {
+  function find(query, options) {
     clearFind();
     var q = (query || '').trim();
     if (!q) return;
+    var opts = options || {};
     textNodesForFind().forEach(function (node) {
-      highlightNode(node, q);
+      highlightNode(node, q, opts.wholeWord === true);
     });
     findHits = Array.prototype.slice.call(content.querySelectorAll('mark.find-hit'));
     if (findHits.length) focusHit(0, true);
     else post({ type: 'findResult', total: 0, index: 0 });
   }
 
-  function findNext(direction) {
+  function findNext(direction, wrap) {
     if (!findHits.length) return;
-    focusHit(findIndex + (direction >= 0 ? 1 : -1), true);
+    focusHit(findIndex + (direction >= 0 ? 1 : -1), true, wrap);
   }
 
   /* ---------- 批注：选区捕获、工具条、高亮与重锚定 ---------- */

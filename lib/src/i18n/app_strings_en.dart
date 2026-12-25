@@ -560,6 +560,7 @@ const _enValues = <String, String>{
   'reader.findMatchLabel': 'Match {index} of {total}',
   'reader.previousMatch': 'Previous match',
   'reader.nextMatch': 'Next match',
+  'reader.findWrap': 'Wrap search',
   'reader.closeFind': 'Close find',
   'reader.appearance': 'Reading appearance',
   'reader.appearanceTheme': 'Theme',

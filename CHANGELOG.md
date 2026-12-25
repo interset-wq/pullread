@@ -12,6 +12,10 @@ body.
   and explicit AND, OR / `|`, `title:` / `path:` / `tag:` field filters and
   `/regex/` patterns, with localized syntax help, invalid-query feedback,
   path/tag-aware relevance ranking and snippets ranked by matched terms.
+- Reader find improvements: the WebView find bar now offers whole-word and
+  wrap-search toggles, reports the active match position, disables previous or
+  next at the ends when wrap is off, and the Markdown editor's find and
+  replace-all support whole-word matching.
 - Tag management and editing: the Tags page can rename, merge and delete tags
   using local `.meta` override rules (rebuilt on every scan without modifying
   repository files), and the metadata is applied consistently to the tag index,
