@@ -121,4 +121,16 @@ const _zhValuesExtra = <String, String>{
   'collections.failed': '无法创建合集',
   'collections.added': '已加入「{name}」',
   'collections.removal': '已移出「{name}」',
+
+  'updates.searchHint': '搜索变更文件',
+  'updates.clearSearch': '清空搜索',
+  'updates.filterAll': '全部',
+  'updates.filterAdded': '新增文件',
+  'updates.filterUpdated': '修改文件',
+  'updates.filterDeleted': '删除文件',
+  'updates.markRead': '标记已读',
+  'updates.markedRead': '已标记为已读',
+  'updates.noMatchesTitle': '没有匹配的更新',
+  'updates.noMatchesHint': '试试其他关键词或切换筛选条件。',
+  'updates.clearFilters': '清除筛选',
 };

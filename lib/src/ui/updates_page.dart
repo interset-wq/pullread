@@ -37,14 +37,25 @@ class _UpdateGroup {
   final ChangeReview? review;
 }
 
+enum _UpdateFilter { all, added, updated, deleted }
+
 class _UpdatesPageState extends State<UpdatesPage> {
+  final _searchController = TextEditingController();
   List<_UpdateGroup> _groups = const [];
   bool _loading = true;
+  String _query = '';
+  _UpdateFilter _filter = _UpdateFilter.all;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _load() {
@@ -69,6 +80,59 @@ class _UpdatesPageState extends State<UpdatesPage> {
   }
 
   int get _total => _groups.fold(0, (sum, group) => sum + group.changes.length);
+
+  bool _matchesFilter(String code) => switch (_filter) {
+    _UpdateFilter.all => true,
+    _UpdateFilter.added => code == 'a',
+    _UpdateFilter.updated => code == 'm',
+    _UpdateFilter.deleted => code == 'd',
+  };
+
+  bool _matchesQuery(String relativePath) {
+    final terms = _query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty);
+    if (terms.isEmpty) return true;
+    final lower = relativePath.toLowerCase();
+    return terms.every(lower.contains);
+  }
+
+  bool _isVisible(_UpdateGroup group, String relativePath) {
+    final code = group.changes[relativePath];
+    if (code == null) return false;
+    return _matchesFilter(code) && _matchesQuery(relativePath);
+  }
+
+  int get _visibleTotal {
+    var total = 0;
+    for (final group in _groups) {
+      for (final path in group.changes.keys) {
+        if (_isVisible(group, path)) total++;
+      }
+    }
+    return total;
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _filter = _UpdateFilter.all;
+    });
+  }
+
+  void _dismiss(_UpdateGroup group, String relativePath) {
+    RepoMeta.clearRecentChange(group.root.path, relativePath);
+    _load();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.s('updates.markedRead')),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
 
   void _markAllRead() {
     for (final group in _groups) {
@@ -106,7 +170,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
     if (!file.existsSync()) {
       RepoMeta.clearRecentChange(group.root.path, relativePath);
       if (!mounted) return;
-      setState(() => _drop(group, relativePath));
+      _load();
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.s('updates.fileMissing'))));
@@ -125,12 +189,7 @@ class _UpdatesPageState extends State<UpdatesPage> {
     );
     if (!mounted) return;
     // 打开即清除；收件箱本身回到前台时把这一条移掉
-    setState(() => _drop(group, relativePath));
-  }
-
-  void _drop(_UpdateGroup group, String relativePath) {
-    group.changes.remove(relativePath);
-    _groups = _groups.where((g) => g.changes.isNotEmpty).toList();
+    _load();
   }
 
   @override
@@ -152,10 +211,76 @@ class _UpdatesPageState extends State<UpdatesPage> {
           ? const Center(child: CircularProgressIndicator())
           : _groups.isEmpty
           ? _emptyState(theme)
-          : ListView.builder(
-              itemCount: _rows.length,
-              itemBuilder: (context, i) => _rows[i],
+          : Column(
+              children: [
+                _filterBar(theme),
+                Expanded(
+                  child: _visibleTotal == 0
+                      ? _noMatchesState(theme)
+                      : ListView.builder(
+                          itemCount: _rows.length,
+                          itemBuilder: (context, i) => _rows[i],
+                        ),
+                ),
+              ],
             ),
+    );
+  }
+
+  Widget _filterBar(ThemeData theme) {
+    final filters = <(_UpdateFilter, String)>[
+      (_UpdateFilter.all, context.s('updates.filterAll')),
+      (_UpdateFilter.added, context.s('updates.filterAdded')),
+      (_UpdateFilter.updated, context.s('updates.filterUpdated')),
+      (_UpdateFilter.deleted, context.s('updates.filterDeleted')),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const ValueKey('updates-search'),
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search, size: 20),
+              hintText: context.s('updates.searchHint'),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: context.s('updates.clearSearch'),
+                      icon: const Icon(Icons.clear, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+              border: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+              ),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                for (final (filter, label) in filters) ...[
+                  ChoiceChip(
+                    key: ValueKey('updates-filter-${filter.name}'),
+                    label: Text(label),
+                    selected: _filter == filter,
+                    onSelected: (_) => setState(() => _filter = filter),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -163,8 +288,12 @@ class _UpdatesPageState extends State<UpdatesPage> {
     final theme = Theme.of(context);
     final rows = <Widget>[];
     for (final group in _groups) {
+      final paths = [
+        for (final path in group.changes.keys)
+          if (_isVisible(group, path)) path,
+      ]..sort(compareNatural);
+      if (paths.isEmpty) continue;
       rows.add(_groupHeader(group, theme));
-      final paths = group.changes.keys.toList()..sort(compareNatural);
       for (final path in paths) {
         rows.add(_noteRow(group, path, theme));
       }
@@ -186,6 +315,21 @@ class _UpdatesPageState extends State<UpdatesPage> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
+        if (group.review != null && group.review!.files.isNotEmpty) ...[
+          Text(
+            context.s(
+              'review.reviewedProgress',
+              args: {
+                'reviewed': group.review!.reviewedCount,
+                'total': group.review!.files.length,
+              },
+            ),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
         Text(
           '${group.changes.length}',
           style: theme.textTheme.labelMedium?.copyWith(
@@ -261,6 +405,15 @@ class _UpdatesPageState extends State<UpdatesPage> {
             icon: const Icon(Icons.difference_outlined, size: 20),
             onPressed: () => _openReview(group, relativePath),
           ),
+          IconButton(
+            key: ValueKey('updates-dismiss-$relativePath'),
+            tooltip: context.s('updates.markRead'),
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.done_outlined, size: 20),
+            onPressed: () => _dismiss(group, relativePath),
+          ),
         ],
       ),
       onTap: () => _open(group, relativePath),
@@ -285,6 +438,40 @@ class _UpdatesPageState extends State<UpdatesPage> {
     }
     return Icons.code;
   }
+
+  Widget _noMatchesState(ThemeData theme) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.search_off_outlined,
+            size: 48,
+            color: theme.colorScheme.outline,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            context.s('updates.noMatchesTitle'),
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            context.s('updates.noMatchesHint'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: _clearFilters,
+            child: Text(context.s('updates.clearFilters')),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _emptyState(ThemeData theme) => Center(
     child: Padding(
