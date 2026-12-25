@@ -8,6 +8,10 @@ body.
 
 ### Added
 
+- Collections: add or remove a note from named collections in the reader menu
+  (create new collections inline), browse cross-source collections grouped by
+  name with opening and per-item removal, stored in each source's `.meta`
+  metadata and included in backup/restore.
 - Saved searches: global search can save the current query, content/title
   mode and source filter under an optional name, listed on the empty search
   screen for one-tap reuse or removal and included in `.meta` backup settings.

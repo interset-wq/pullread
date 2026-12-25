@@ -23,6 +23,7 @@ import '../../reader/reader_typography.dart';
 import '../../theme/app_prefs.dart';
 import '../../utils/uri_text.dart';
 import '../code_viewer.dart';
+import '../collection_picker_sheet.dart';
 import '../image_gallery.dart';
 import '../image_prefetch_dialog.dart';
 import '../markdown_editor.dart';
@@ -515,6 +516,15 @@ class _WebReaderPageState extends State<WebReaderPage> {
     setState(() => _queued = queued);
     _hint(
       context.s(queued ? 'reader.addedToQueue' : 'reader.removedFromQueue'),
+    );
+  }
+
+  Future<void> _showCollectionPicker() async {
+    await showCollectionPickerSheet(
+      context,
+      repoRoot: widget.repoRoot,
+      relativePath: _activePath,
+      title: _title.isEmpty ? _activeFileName : _title,
     );
   }
 

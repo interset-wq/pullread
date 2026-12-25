@@ -100,6 +100,42 @@ class ReadingQueueItem {
   }
 }
 
+/// 一条合集条目：文章所在相对路径、展示标题与加入时间。
+class CollectionItem {
+  const CollectionItem({
+    required this.relativePath,
+    required this.title,
+    required this.addedAt,
+  });
+
+  final String relativePath;
+  final String title;
+  final DateTime addedAt;
+
+  Map<String, Object?> toJson() => {
+    'p': relativePath,
+    't': title,
+    'ts': addedAt.toIso8601String(),
+  };
+
+  static CollectionItem? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final path = raw['p'];
+    if (path is! String || path.isEmpty) return null;
+    final normalized = path.replaceAll('\\', '/');
+    final title = raw['t'];
+    return CollectionItem(
+      relativePath: normalized,
+      title: title is String && title.trim().isNotEmpty
+          ? title.trim()
+          : normalized.split('/').last,
+      addedAt:
+          DateTime.tryParse(raw['ts'] is String ? raw['ts'] as String : '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+}
+
 /// Reading status of a book on the shelf.
 enum BookReadingStatus { unread, reading, finished }
 
@@ -876,6 +912,170 @@ class RepoMeta {
     list.removeWhere((item) => item.relativePath == key);
     if (list.length == before) return false;
     raw['readingQueue'] = [for (final item in list) item.toJson()];
+    _write(repoRoot, raw);
+    return true;
+  }
+
+  static const _maxCollections = 50;
+  static const _maxCollectionItems = 200;
+
+  static String _normalizeCollectionName(String name) =>
+      name.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static Map<String, List<CollectionItem>> _decodeCollections(Object? raw) {
+    final out = <String, List<CollectionItem>>{};
+    if (raw is! Map) return out;
+    for (final entry in raw.entries) {
+      if (entry.key is! String) continue;
+      final name = _normalizeCollectionName(entry.key as String);
+      if (name.isEmpty) continue;
+      final items = <CollectionItem>[];
+      final value = entry.value;
+      if (value is List) {
+        for (final item in value) {
+          final parsed = CollectionItem.fromJson(item);
+          if (parsed != null &&
+              items.length < _maxCollectionItems &&
+              !items.any((e) => e.relativePath == parsed.relativePath)) {
+            items.add(parsed);
+          }
+        }
+      }
+      if (items.isEmpty) continue;
+      items.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+      out[name] = items;
+    }
+    return out;
+  }
+
+  static Map<String, List<CollectionItem>> readCollections(String repoRoot) =>
+      _decodeCollections(_readRaw(repoRoot)['collections']);
+
+  /// 本仓库的合集名称（按名称排序，忽略大小写）。
+  static List<String> collectionNames(String repoRoot) =>
+      readCollections(repoRoot).keys.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+  static String? _findCollectionKey(
+    Map<String, List<CollectionItem>> map,
+    String name,
+  ) {
+    final normalized = _normalizeCollectionName(name);
+    if (normalized.isEmpty) return null;
+    final lower = normalized.toLowerCase();
+    for (final key in map.keys) {
+      if (key.toLowerCase() == lower) return key;
+    }
+    return null;
+  }
+
+  /// 某篇文章是否在指定名字的合集中（合集名不区分大小写）。
+  static bool isInCollection(
+    String repoRoot,
+    String name,
+    String relativePath,
+  ) {
+    final key = relativePath.replaceAll('\\', '/');
+    final map = readCollections(repoRoot);
+    final nameKey = _findCollectionKey(map, name);
+    if (nameKey == null) return false;
+    return map[nameKey]!.any((item) => item.relativePath == key);
+  }
+
+  /// 加入合集；返回是否新增成功（名称为空、数量超限或已存在时返回 false）。
+  static bool addToCollection(
+    String repoRoot,
+    String name,
+    String relativePath, {
+    String? title,
+  }) {
+    final normalizedName = _normalizeCollectionName(name);
+    final key = relativePath.replaceAll('\\', '/');
+    if (normalizedName.isEmpty || key.isEmpty) return false;
+    final raw = _readRaw(repoRoot);
+    final map = _decodeCollections(raw['collections']);
+    final existingKey = _findCollectionKey(map, normalizedName);
+    final nameKey = existingKey ?? normalizedName;
+    if (existingKey == null && map.length >= _maxCollections) return false;
+    final items = map[nameKey] ?? <CollectionItem>[];
+    if (items.any((item) => item.relativePath == key)) return false;
+    final trimmed = title?.trim() ?? '';
+    items.insert(
+      0,
+      CollectionItem(
+        relativePath: key,
+        title: trimmed.isNotEmpty ? trimmed : key.split('/').last,
+        addedAt: DateTime.now(),
+      ),
+    );
+    if (items.length > _maxCollectionItems) {
+      items.removeRange(_maxCollectionItems, items.length);
+    }
+    map[nameKey] = items;
+    raw['collections'] = {
+      for (final entry in map.entries)
+        entry.key: [for (final item in entry.value) item.toJson()],
+    };
+    _write(repoRoot, raw);
+    return true;
+  }
+
+  /// 切换文章在合集里的状态，返回切换后是否在合集中。
+  static bool toggleInCollection(
+    String repoRoot,
+    String name,
+    String relativePath, {
+    String? title,
+  }) {
+    final normalizedName = _normalizeCollectionName(name);
+    if (normalizedName.isEmpty) return false;
+    if (isInCollection(repoRoot, normalizedName, relativePath)) {
+      removeFromCollection(repoRoot, normalizedName, relativePath);
+      return false;
+    }
+    addToCollection(repoRoot, normalizedName, relativePath, title: title);
+    return isInCollection(repoRoot, normalizedName, relativePath);
+  }
+
+  /// 从合集移除一篇文章，空合集自动删除；返回是否发生变更。
+  static bool removeFromCollection(
+    String repoRoot,
+    String name,
+    String relativePath,
+  ) {
+    final key = relativePath.replaceAll('\\', '/');
+    final raw = _readRaw(repoRoot);
+    final map = _decodeCollections(raw['collections']);
+    final nameKey = _findCollectionKey(map, name);
+    if (nameKey == null) return false;
+    final items = map[nameKey]!;
+    final before = items.length;
+    items.removeWhere((item) => item.relativePath == key);
+    if (items.length == before) return false;
+    if (items.isEmpty) {
+      map.remove(nameKey);
+    } else {
+      map[nameKey] = items;
+    }
+    raw['collections'] = {
+      for (final entry in map.entries)
+        entry.key: [for (final item in entry.value) item.toJson()],
+    };
+    _write(repoRoot, raw);
+    return true;
+  }
+
+  /// 删除整个合集；返回是否存在并被删除。
+  static bool removeCollection(String repoRoot, String name) {
+    final raw = _readRaw(repoRoot);
+    final map = _decodeCollections(raw['collections']);
+    final nameKey = _findCollectionKey(map, name);
+    if (nameKey == null) return false;
+    map.remove(nameKey);
+    raw['collections'] = {
+      for (final entry in map.entries)
+        entry.key: [for (final item in entry.value) item.toJson()],
+    };
     _write(repoRoot, raw);
     return true;
   }

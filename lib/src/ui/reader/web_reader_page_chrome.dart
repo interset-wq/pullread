@@ -168,6 +168,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         _toggleStar();
       case 'queue':
         _toggleQueue();
+      case 'collections':
+        unawaited(_showCollectionPicker());
       case 'raw':
         _openRawSource();
       case 'font':
@@ -270,6 +272,11 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         _queued
             ? strings('reader.removeFromQueue')
             : strings('reader.addToQueue'),
+      ),
+      tile(
+        'collections',
+        Icons.collections_bookmark_outlined,
+        strings('reader.addToCollection'),
       ),
       tile('raw', Icons.code, strings('reader.rawSource')),
       tile(
