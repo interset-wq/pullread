@@ -10,6 +10,7 @@ import '../search/text_search.dart';
 import '../theme/app_prefs.dart';
 import 'open_note.dart';
 import 'search_snippet_text.dart';
+import 'search_syntax_dialog.dart';
 
 /// 跨仓库/本地文件夹搜索页：逐个来源检索、结果按来源分组流式出现。
 ///
@@ -39,6 +40,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   String _query = '';
   bool _searching = false;
   bool _titleOnly = false;
+  bool _invalidQuery = false;
   int _seq = 0;
   List<_GlobalHit> _hits = const [];
 
@@ -88,6 +90,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     final q = value.trim();
     setState(() {
       _query = q;
+      _invalidQuery = false;
       _hits = const [];
       _sourceTotals = const {};
       _loadingMoreSources.clear();
@@ -126,6 +129,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     final merged = <_GlobalHit>[];
     if (mounted) {
       setState(() {
+        _invalidQuery = false;
         _sourceTotals = const {};
         _loadingMoreSources.clear();
       });
@@ -151,8 +155,13 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       // 逐来源更新：先搜完的来源先出结果，不必等全部结束
       setState(() {
         _hits = List.of(merged);
+        if (page.invalidQuery) _invalidQuery = true;
         _sourceTotals = {..._sourceTotals, source.id: page.totalHitFiles};
       });
+      if (page.invalidQuery) {
+        if (mounted && seq == _seq) setState(() => _searching = false);
+        return;
+      }
     }
     if (mounted && seq == _seq) setState(() => _searching = false);
   }
@@ -229,6 +238,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           onChanged: _onChanged,
         ),
         actions: [
+          IconButton(
+            tooltip: strings('search.syntaxHelp'),
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => showSearchSyntaxHelp(context),
+          ),
           if (_controller.text.isNotEmpty)
             IconButton(
               tooltip: strings('common.clear'),
@@ -384,6 +398,20 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             ),
           ),
         ],
+      );
+    }
+    if (_invalidQuery) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            strings('search.invalidQuery'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
       );
     }
     if (_hits.isEmpty) {
@@ -552,6 +580,12 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     final stat = file.statSync();
     // 打开结果 = 这条搜索对用户有意义，此刻才记入历史
     unawaited(AppPrefs.instance?.addSearchHistory(_query));
+    SearchQuery? parsed;
+    try {
+      parsed = SearchQuery.parse(_query);
+    } on FormatException {
+      parsed = null;
+    }
     await openNoteFile(
       context,
       repoRoot: hit.source.root.path,
@@ -561,8 +595,9 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         modified: stat.modified,
         sizeBytes: stat.size,
       ),
-      // 带着检索词进阅读页：自动打开查找条并定位到第一处命中（仅标题模式没有正文命中，不带）
-      findQuery: _titleOnly ? null : _query,
+      // 带着正文检索词进阅读页：自动打开查找条并定位到第一处命中
+      // （仅标题模式没有正文命中，字段/OR 语法只取第一个正文词，不带语法符号）
+      findQuery: _titleOnly ? null : parsed?.findSuggestion,
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -15,6 +16,7 @@ class RepoSearchPage {
     required this.results,
     required this.totalHitFiles,
     required this.offset,
+    this.invalidQuery = false,
   });
 
   /// 本页的命中文件（按排序规则稳定排序）。
@@ -25,6 +27,9 @@ class RepoSearchPage {
 
   /// 本页在全部命中里的起始下标。
   final int offset;
+
+  /// 查询语法不合法（例如未闭合/非法正则），UI 应提示语法错误。
+  final bool invalidQuery;
 
   bool get hasMore => offset + results.length < totalHitFiles;
 }
@@ -150,6 +155,20 @@ class RepoSearchService {
     if (q.isEmpty) {
       return RepoSearchPage(results: const [], totalHitFiles: 0, offset: start);
     }
+    final SearchQuery parsed;
+    try {
+      parsed = SearchQuery.parse(q);
+    } on FormatException {
+      return RepoSearchPage(
+        results: const [],
+        totalHitFiles: 0,
+        offset: start,
+        invalidQuery: true,
+      );
+    }
+    if (parsed.isEmpty) {
+      return RepoSearchPage(results: const [], totalHitFiles: 0, offset: start);
+    }
     final candidates =
         files ??
         NoteScanner(
@@ -157,31 +176,60 @@ class RepoSearchService {
           customRules: customRules,
         ).scan(repoRoot);
     final results = <FileSearchResult>[];
-    final terms = splitSearchTerms(q);
     if (titleOnly) {
       for (final note in candidates) {
-        final path = note.relativePath.toLowerCase();
-        if (terms.every(path.contains)) {
-          results.add(
-            FileSearchResult(
-              relativePath: note.relativePath,
-              matches: 1,
-              snippets: const [],
-            ),
-          );
+        final tags = parsed.hasTagTerms
+            ? _readFrontMatterTags(note.absolutePath)
+            : const <String>[];
+        if (!searchQueryMatchesPath(parsed, note.relativePath, tags: tags)) {
+          continue;
         }
+        results.add(
+          FileSearchResult(
+            relativePath: note.relativePath,
+            matches: 1,
+            snippets: const [],
+          ),
+        );
       }
-      results.sort((a, b) => a.relativePath.compareTo(b.relativePath));
+      results.sort((a, b) {
+        final scoreA = searchQueryPathScore(
+          parsed,
+          a.relativePath,
+          tags: parsed.hasTagTerms
+              ? _readFrontMatterTags(_absoluteFor(candidates, a.relativePath))
+              : const [],
+        );
+        final scoreB = searchQueryPathScore(
+          parsed,
+          b.relativePath,
+          tags: parsed.hasTagTerms
+              ? _readFrontMatterTags(_absoluteFor(candidates, b.relativePath))
+              : const [],
+        );
+        final byScore = scoreB.compareTo(scoreA);
+        return byScore != 0
+            ? byScore
+            : a.relativePath.compareTo(b.relativePath);
+      });
     } else {
       for (final note in candidates) {
         if (!_isSearchable(note)) continue;
+        if (!parsed.hasTagTerms &&
+            !searchQueryMetadataPossible(parsed, note.relativePath)) {
+          continue;
+        }
         final String content;
+        final List<String> tags;
         try {
           final stat = File(note.absolutePath).statSync();
           if (stat.size > maxFileBytes) continue;
           final raw = decodeTextBytes(
             File(note.absolutePath).readAsBytesSync(),
           );
+          tags = note.extension == '.ipynb'
+              ? const <String>[]
+              : FrontMatter.parse(raw).tags;
           content = note.extension == '.ipynb'
               // 检索只要文字：跳过内嵌图片的解码与内存占用
               ? IpynbConverter.toMarkdown(
@@ -197,20 +245,40 @@ class RepoSearchService {
           // 读不了的文件跳过（权限/编码/正在写入）
           continue;
         }
-        final hit = searchInText(
+        final hit = searchInParsedQuery(
           relativePath: note.relativePath,
           content: content,
-          query: q,
+          query: parsed,
+          tags: tags,
         );
         if (hit != null) results.add(hit);
       }
-      _mergeAnnotationHits(repoRoot: repoRoot, query: q, results: results);
+      if (parsed.hasContentTerms) {
+        _mergeAnnotationHits(
+          repoRoot: repoRoot,
+          query: parsed,
+          results: results,
+        );
+      }
+      final scores = <String, int>{};
+      for (final result in results) {
+        final tags = parsed.hasTagTerms
+            ? _readFrontMatterTags(
+                _absoluteFor(candidates, result.relativePath),
+              )
+            : const <String>[];
+        scores[result.relativePath] = searchQueryPathScore(
+          parsed,
+          result.relativePath,
+          tags: tags,
+        );
+      }
       results.sort((a, b) {
-        // 标题/路径里命中全部关键词的排前面：搜「flutter 状态」时，
-        // flutter-state.md 比正文里凑巧出现两词的长文更可能是目标。
-        final rankA = _titleRank(a.relativePath, terms);
-        final rankB = _titleRank(b.relativePath, terms);
-        if (rankA != rankB) return rankA.compareTo(rankB);
+        // 标题/标签/路径命中优先，再看命中次数，最后路径兜底保证分页稳定。
+        final byScore = (scores[b.relativePath] ?? 0).compareTo(
+          scores[a.relativePath] ?? 0,
+        );
+        if (byScore != 0) return byScore;
         final byCount = b.matches.compareTo(a.matches);
         return byCount != 0
             ? byCount
@@ -238,7 +306,7 @@ class RepoSearchService {
   /// 也会出现在结果里。
   static void _mergeAnnotationHits({
     required String repoRoot,
-    required String query,
+    required SearchQuery query,
     required List<FileSearchResult> results,
   }) {
     final annotations = AnnotationStore.read(repoRoot);
@@ -248,22 +316,34 @@ class RepoSearchService {
     };
     final addedSnippets = <String, List<SearchSnippet>>{};
     final addedMatches = <String, int>{};
+    final tagCache = <String, List<String>>{};
     for (final annotation in annotations) {
       final path = annotation.relativePath;
       if (path.isEmpty) continue;
+      final tags = query.hasTagTerms
+          ? tagCache.putIfAbsent(
+              path,
+              () => _readFrontMatterTags(
+                '$repoRoot${Platform.pathSeparator}'
+                '${path.replaceAll('/', Platform.pathSeparator)}',
+              ),
+            )
+          : const <String>[];
+      if (!searchQueryMetadataPossible(query, path, tags: tags)) continue;
       final content = [
         annotation.quote,
         if (annotation.note.trim().isNotEmpty) annotation.note,
         if (annotation.heading != null && annotation.heading!.isNotEmpty)
           annotation.heading!,
       ].join('\n');
-      final hit = searchInText(
+      final hit = searchInParsedQuery(
         relativePath: path,
         content: content,
         query: query,
         maxSnippets: 2,
+        tags: tags,
       );
-      if (hit == null) continue;
+      if (hit == null || hit.snippets.isEmpty) continue;
       addedMatches[path] = (addedMatches[path] ?? 0) + hit.matches;
       final list = addedSnippets.putIfAbsent(path, () => []);
       for (final snippet in hit.snippets) {
@@ -311,9 +391,34 @@ class RepoSearchService {
       note.extension == '.mdx' ||
       note.extension == '.ipynb';
 
-  /// 0 = 路径里包含全部关键词（排序优先级最高）。
-  static int _titleRank(String relativePath, List<String> terms) {
-    final path = relativePath.toLowerCase();
-    return terms.every(path.contains) ? 0 : 1;
+  static String _absoluteFor(List<NoteFile> notes, String relativePath) {
+    for (final note in notes) {
+      if (note.relativePath == relativePath) return note.absolutePath;
+    }
+    return relativePath;
+  }
+
+  /// 只读文件头解析 front-matter 标签（`tag:` 过滤与标题模式复用）。
+  static List<String> _readFrontMatterTags(String path) {
+    const maxHeaderBytes = 8 * 1024;
+    RandomAccessFile? raf;
+    try {
+      raf = File(path).openSync();
+      final length = raf.lengthSync();
+      final take = length < maxHeaderBytes ? length : maxHeaderBytes;
+      final bytes = raf.readSync(take);
+      final text = utf8
+          .decode(bytes, allowMalformed: true)
+          .replaceFirst('\uFEFF', '');
+      return FrontMatter.parse(text).tags;
+    } on Object {
+      return const [];
+    } finally {
+      try {
+        raf?.closeSync();
+      } on Object {
+        // ignore close failures
+      }
+    }
   }
 }
