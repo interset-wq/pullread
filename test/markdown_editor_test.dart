@@ -455,6 +455,11 @@ void main() {
     expect(findEditorMatches('a A a', 'a').length, 3);
     expect(findEditorMatches('a A a', 'a', caseSensitive: true).length, 2);
     expect(findEditorMatches('abc', ''), isEmpty);
+    expect(
+      findEditorMatches('method1 method10', 'method1', wholeWord: true).length,
+      1,
+    );
+    expect(findEditorMatches('中文附带关键词测试', '关键词', wholeWord: true).length, 1);
   });
 }
 

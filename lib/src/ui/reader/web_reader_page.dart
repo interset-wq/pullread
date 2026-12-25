@@ -119,6 +119,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool _findOpen = false;
   int _findTotal = 0;
   int _findIndex = 0;
+  bool _findWholeWord = false;
+  bool _findWrap = true;
   final TextEditingController _findController = TextEditingController();
   final FocusNode _findFocus = FocusNode();
 
@@ -767,7 +769,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
             overflow: TextOverflow.ellipsis,
           );
     final subtitle = _bookMode ? null : noteSubtitle;
-    final bottomHeight = (_findOpen ? 52.0 : 0.0) + (_bookMode ? 3.0 : 0.0);
+    final bottomHeight = (_findOpen ? 88.0 : 0.0) + (_bookMode ? 3.0 : 0.0);
     final chromeVisible = _chrome.visible;
     return PopScope(
       canPop: _canPopBook && !_chrome.hidden,
@@ -835,7 +837,11 @@ class _WebReaderPageState extends State<WebReaderPage> {
                                 focusNode: _findFocus,
                                 total: _findTotal,
                                 index: _findIndex,
+                                wholeWord: _findWholeWord,
+                                wrap: _findWrap,
                                 onChanged: _onFindChanged,
+                                onToggleWholeWord: _toggleFindWholeWord,
+                                onToggleWrap: _toggleFindWrap,
                                 onNext: () => _findNext(1),
                                 onPrevious: () => _findNext(-1),
                                 onClose: _closeFind,

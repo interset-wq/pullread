@@ -10,9 +10,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       _findController.text = query;
       _chrome.show();
       _updateUi(() => _findOpen = true);
-      unawaited(
-        _evaluate('window.reader && window.reader.find(${jsonEncode(query)})'),
-      );
+      unawaited(_evaluate(_findCall(query)));
     });
   }
 
@@ -235,9 +233,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     final query = _findController.text.trim();
     final searching = _findOpen && query.isNotEmpty;
     if (searching) {
-      unawaited(
-        _evaluate('window.reader && window.reader.find(${jsonEncode(query)})'),
-      );
+      unawaited(_evaluate(_findCall(query)));
     }
     if (!_bookInitialReady) {
       // 首章 URL 已携带初始位置，由前端自己恢复。

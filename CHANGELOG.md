@@ -12,6 +12,10 @@ body.
   and explicit AND, OR / `|`, `title:` / `path:` / `tag:` field filters and
   `/regex/` patterns, with localized syntax help, invalid-query feedback,
   path/tag-aware relevance ranking and snippets ranked by matched terms.
+- Reader find improvements: the WebView find bar now offers whole-word and
+  wrap-search toggles, reports the active match position, disables previous or
+  next at the ends when wrap is off, and the Markdown editor's find and
+  replace-all support whole-word matching.
 - Single-file loose entry: Markdown, Jupyter notebook and standalone HTML
   files shared from the system share sheet or opened from the Files app are
   read offline as a temporary copy without cloning a repository. Native code

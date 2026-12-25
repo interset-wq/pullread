@@ -472,7 +472,10 @@ Release: **v2.7.0** (English-first interface and localization completion).
       search: quoted phrases, implicit/explicit AND, OR / `|`, `title:`,
       `path:`, `tag:` filters, `/regex/` mode with invalid-query feedback,
       path/tag-aware relevance sorting and snippets ranked by matched terms.
-- [ ] In-document find improvements where practical (whole word, wrap, count).
+- [x] In-document find improvements where practical (whole word, wrap, count).
+      The WebView find bar gained whole-word and wrap toggles (with active match
+      count and wrap-aware prev/next disabling), and the Markdown editor's find
+      and replace-all gained whole-word matching.
 - [ ] Tag management: rename, merge, delete with index rebuild; tag picker.
 - [ ] Collections / reading queue / saved searches; annotation search.
 - [ ] Notebook conversion: richer `.ipynb` outputs where WebView can safely
