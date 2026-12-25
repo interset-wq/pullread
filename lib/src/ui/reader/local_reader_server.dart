@@ -13,6 +13,7 @@ import '../../notes/ipynb_images.dart';
 import '../../notes/markdown_source.dart';
 import '../../notes/note_scanner.dart';
 import '../../notes/obsidian_syntax.dart';
+import '../../notes/tag_overrides.dart';
 import '../../utils/text_encoding.dart';
 import '../image_prefetch.dart';
 import 'standalone_preview_policy.dart';
@@ -660,11 +661,18 @@ class LocalReaderServer {
       if (_obsidianCompat && !isNotebook) {
         body = transformObsidianSyntax(body);
       }
+      final meta = Map<String, Object?>.from(frontMatter.toMetadataJson());
+      meta.remove('tags');
+      if (!isNotebook) {
+        final tags = TagOverrides.load(Directory(_repoRoot))
+            .apply(frontMatter.tags);
+        if (tags.isNotEmpty) meta['tags'] = tags;
+      }
       final text = _CachedBookText(
         modified: stat.modified,
         size: stat.size,
         title: frontMatter.title,
-        meta: frontMatter.toMetadataJson(),
+        meta: meta,
         markdown: body,
       );
       _bookTextCache[cacheKey] = text;

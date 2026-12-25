@@ -476,7 +476,12 @@ Release: **v2.7.0** (English-first interface and localization completion).
       The WebView find bar gained whole-word and wrap toggles (with active match
       count and wrap-aware prev/next disabling), and the Markdown editor's find
       and replace-all gained whole-word matching.
-- [ ] Tag management: rename, merge, delete with index rebuild; tag picker.
+- [x] Tag management: rename, merge, delete with index rebuild; tag picker.
+      Tag page actions store merge/rename/delete rules under
+      `<parent>/.meta/tag_overrides/` so repository files stay untouched while
+      tag scans, reader metadata and search stay consistent; the Markdown editor
+      exposes a tag picker that edits local front matter without disturbing
+      other fields or line endings.
 - [ ] Collections / reading queue / saved searches; annotation search.
 - [ ] Notebook conversion: richer `.ipynb` outputs where WebView can safely
       render them (sanitized HTML/table), keep placeholders for unsupported

@@ -16,6 +16,11 @@ body.
   wrap-search toggles, reports the active match position, disables previous or
   next at the ends when wrap is off, and the Markdown editor's find and
   replace-all support whole-word matching.
+- Tag management and editing: the Tags page can rename, merge and delete tags
+  using local `.meta` override rules (rebuilt on every scan without modifying
+  repository files), and the metadata is applied consistently to the tag index,
+  reader and book metadata. The Markdown editor adds a tag picker that writes
+  front matter tags while preserving other fields and line endings.
 - Single-file loose entry: Markdown, Jupyter notebook and standalone HTML
   files shared from the system share sheet or opened from the Files app are
   read offline as a temporary copy without cloning a repository. Native code
