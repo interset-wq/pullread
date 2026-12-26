@@ -12,6 +12,13 @@ body.
   automatic backup time and adds a localized “Move to another device” guide with
   export, share, import and restore steps; `docs/backup.md` documents what is
   included and excluded when moving `.meta` and settings to another device.
+- Book PDF export and note PDF export: **Book details** and the reader menu can
+  render a book or note into a fixed-layout A4 PDF and open the share sheet.
+  Export uses the same offline WebView engine as reading, so KaTeX math, Mermaid
+  diagrams, tables, images and highlighted code blocks keep their layout;
+  long code lines wrap, chapters start on new pages, and books get a title page
+  with their cover, author and description. PDF output does not depend on
+  screen size or reader appearance settings.
 - Book EPUB export: the Book details sheet can package a book into a
   self-contained EPUB 3 file and open the share sheet. Chapters render with
   Markdown headings, tables, task lists and code blocks as well-formed XHTML,

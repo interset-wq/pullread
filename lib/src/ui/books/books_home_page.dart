@@ -12,13 +12,17 @@ import '../../books/book_outline.dart';
 import '../../books/book_shelf.dart';
 import '../../books/book_site.dart';
 import '../../diagnostics/app_log.dart';
+import '../../export/pdf_export.dart';
 import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
 import '../../theme/app_prefs.dart';
 import '../home_feed.dart';
+import '../pdf_export_progress.dart';
 import '../reader/book_pages_page.dart';
 import '../reader/book_reader_page.dart';
+import '../reader/local_reader_server.dart';
+import '../reader/web_reader_labels.dart';
 import 'book_candidate_card.dart';
 import 'book_create_from_tree_page.dart';
 import 'book_detail_sheet.dart';
@@ -605,6 +609,7 @@ class _BooksHomePageState extends State<BooksHomePage>
               ? null
               : () => _openRepository(book),
           onExportEpub: () => _exportEpub(book),
+          onExportPdf: () => _exportPdf(book),
         ),
       ),
     );
@@ -783,6 +788,85 @@ class _BooksHomePageState extends State<BooksHomePage>
         SnackBar(
           content: Text(strings('books.epubFailed', args: {'error': e})),
         ),
+      );
+    }
+  }
+
+  Future<void> _exportPdf(ShelfBook book) async {
+    final strings = context.strings;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      var files = NoteIndexCache.read(book.repoRoot);
+      if (files == null) {
+        files = await scanNotesInBackground(book.repoRoot);
+        await NoteIndexCache.write(book.repoRoot, files);
+      }
+      final outline = BookOutlineReader.read(
+        book.repoRoot,
+        book.rootPath,
+        files,
+        strings: strings,
+      );
+      if (outline == null || outline.chapters.isEmpty) {
+        messenger?.showSnackBar(SnackBar(content: Text(strings('pdf.empty'))));
+        return;
+      }
+      final site = BookSite.fromOutline(
+        outline: outline,
+        homePath: BookSite.findHomePath(
+          outline.rootPath,
+          files.map((file) => file.relativePath),
+        ),
+        numbering:
+            RepoMeta.readBookNumbering(book.repoRoot, outline.rootPath) ??
+            AppPrefs.instance?.tocNumbering ??
+            true,
+        initialPath: outline.chapters.first.path,
+        strings: strings,
+      );
+      final server = await LocalReaderServer.startBook(
+        repoRoot: book.repoRoot,
+        site: site,
+        obsidianCompat: AppPrefs.instance?.obsidianCompat ?? false,
+        ui: webReaderUiLabels(strings),
+        lang: webReaderLangTag(strings),
+      );
+      if (!mounted) {
+        await server.close();
+        return;
+      }
+      late File file;
+      try {
+        file = await runPdfExportTask<File>(
+          context,
+          label: strings('pdf.exporting'),
+          task: () => PdfExporter.exportUrl(
+            url: server.printUri(book: true).toString(),
+            title: book.title,
+          ),
+        );
+      } finally {
+        await server.close();
+      }
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf')],
+          subject: strings('pdf.shareSubject', args: {'title': book.title}),
+          text: strings(
+            'pdf.bookShareText',
+            args: {'count': outline.chapters.length},
+          ),
+        ),
+      );
+    } on Object catch (e, st) {
+      AppLog.instance.error(
+        'books',
+        'pdf export failed',
+        error: e,
+        stackTrace: st,
+      );
+      messenger?.showSnackBar(
+        SnackBar(content: Text(strings('pdf.failed', args: {'error': e}))),
       );
     }
   }

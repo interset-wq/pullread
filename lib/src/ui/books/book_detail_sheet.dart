@@ -17,6 +17,7 @@ class BookDetailSheet extends StatefulWidget {
     required this.onChanged,
     this.onOpenRepository,
     this.onExportEpub,
+    this.onExportPdf,
     super.key,
   });
 
@@ -31,6 +32,7 @@ class BookDetailSheet extends StatefulWidget {
   final VoidCallback onChanged;
   final Future<void> Function()? onOpenRepository;
   final Future<void> Function()? onExportEpub;
+  final Future<void> Function()? onExportPdf;
 
   @override
   State<BookDetailSheet> createState() => _BookDetailSheetState();
@@ -427,6 +429,17 @@ class _BookDetailSheetState extends State<BookDetailSheet> {
                   title: Text(context.s('books.exportEpub')),
                   subtitle: Text(context.s('books.exportEpubSubtitle')),
                   onTap: () => _closeThen(widget.onExportEpub!),
+                ),
+              if (widget.onExportPdf != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.picture_as_pdf_outlined,
+                    color: tokens.icon,
+                  ),
+                  title: Text(context.s('books.exportPdf')),
+                  subtitle: Text(context.s('books.exportPdfSubtitle')),
+                  onTap: () => _closeThen(widget.onExportPdf!),
                 ),
               ListTile(
                 contentPadding: EdgeInsets.zero,

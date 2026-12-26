@@ -242,4 +242,15 @@ const _enValuesExtra = <String, String>{
       'credentials and the image cache. Clone repositories and re-authorize '
       'local folders separately.',
   'settings.data.exportSubtitleLast': 'Last backup {time} · share a .zip',
+
+  'pdf.exporting': 'Exporting PDF…',
+  'pdf.empty': 'No readable content to export',
+  'pdf.failed': 'Could not export PDF: {error}',
+  'pdf.shareSubject': '{title} · PDF',
+  'pdf.bookShareText': 'PDF book · {count} chapters',
+  'pdf.noteShareText': 'Exported from PullRead',
+  'books.exportPdf': 'Export as PDF',
+  'books.exportPdfSubtitle':
+      'Fixed A4 layout with math, diagrams and code blocks',
+  'reader.exportPdf': 'Export as PDF',
 };

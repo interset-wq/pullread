@@ -65,7 +65,7 @@ Chinese can be selected in **Settings → Language**.
   full screen, explicit exit control across note/book/code views), bookmarks,
   named collections, searchable highlights and annotations, reading queue,
   progress, favourites, typography controls, raw source view, copy/export
-  actions and EPUB export for books.
+  actions and EPUB/PDF export for books and notes.
 - **Loose single-file reading**: share or open one Markdown, Jupyter notebook
   or standalone HTML file from the system share sheet or Files app without
   cloning a repository; PullRead reads a temporary offline copy and deletes it

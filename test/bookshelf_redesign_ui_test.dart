@@ -324,6 +324,12 @@ void main() {
       scrollable: sheetScroll,
     );
     expect(find.text('Export as EPUB'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Export as PDF'),
+      120,
+      scrollable: sheetScroll,
+    );
+    expect(find.text('Export as PDF'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Open repository'));
     await tester.tap(find.text('Open repository'));

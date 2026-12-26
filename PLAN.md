@@ -708,9 +708,12 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       account or sync service is required.
 - [ ] TTS / read-aloud with background playback and position persistence.
 - [x] Export books to EPUB from Book details (self-contained EPUB 3 with
-      embedded images/cover, rewritten chapter links and well-formed XHTML);
-      PDF export stays deferred until device demand justifies a rendering
-      dependency.
+      embedded images/cover, rewritten chapter links and well-formed XHTML).
+- [x] Export notes and books to fixed-layout PDF through the bundled WebView
+      print pipeline: A4 pages with native Android/iOS export, KaTeX math,
+      Mermaid diagrams, highlighted code blocks, wrapped long lines, chapter
+      page breaks and the system share sheet; output is independent of screen
+      size and reading appearance. No additional rendering dependency.
 
 Release: **v3.1.0+** per feature.
 

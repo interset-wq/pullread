@@ -103,6 +103,13 @@ same WebView.
   preloaded, and book covers/remote images can be cached for offline reading.
 - Per-chapter scroll positions and book-level "last read" progress are stored in
   `.meta`, so pull updates or missing chapters do not lose the reader's place.
+- **Export as PDF**: from **Book details** or the reader menu, render the book
+  or current note into a fixed-layout A4 PDF through the same offline WebView
+  engine. Math, Mermaid diagrams, tables, images and highlighted code blocks
+  keep their layout, long code lines wrap, chapters start on new pages and
+  books include a title page with cover, author and description. The file opens
+  in the system share sheet; output is independent of screen size and reader
+  appearance.
 - **Export as EPUB**: from **Book details**, package the book into a
   self-contained EPUB 3 file for another e-reader. Local images and the cover
   are embedded, chapter links point at the generated spine files, raw HTML is
@@ -225,7 +232,9 @@ same WebView.
   code blocks.
 - **Favourites and history**: the home page aggregates favourites and continue
   reading; recent reading is available in Settings.
-- Raw source view and copy full text (Markdown / plain text).
+- Raw source view and copy full text (Markdown / plain text); the reader menu
+  also exports the current note as a fixed-layout A4 PDF (see the book/note
+  export workflow above).
 - Image actions: long-press to save to the gallery, share or copy the address;
   remote images reuse the disk cache.
 - **Keep screen on** applies while reading and releases when you leave.

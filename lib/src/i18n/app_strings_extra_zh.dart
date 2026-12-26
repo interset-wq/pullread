@@ -168,4 +168,14 @@ const _zhValuesExtra = <String, String>{
   'settings.data.backupGuideExcluded':
       '不包含：仓库文件、本地文件夹授权、Git 凭证和图片缓存；仓库需重新克隆，本地文件夹需重新授权。',
   'settings.data.exportSubtitleLast': '上次备份 {time} · 打包并分享 .zip',
+
+  'pdf.exporting': '正在生成 PDF…',
+  'pdf.empty': '没有可导出的内容',
+  'pdf.failed': '导出 PDF 失败：{error}',
+  'pdf.shareSubject': '{title} · PDF',
+  'pdf.bookShareText': 'PDF 电子书 · {count} 章',
+  'pdf.noteShareText': '由 PullRead 导出',
+  'books.exportPdf': '导出为 PDF',
+  'books.exportPdfSubtitle': '固定 A4 排版，保留公式、图表与代码块',
+  'reader.exportPdf': '导出为 PDF',
 };
