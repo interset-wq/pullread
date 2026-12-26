@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.ActionMode
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private val artifactChannelName = "pullread/artifact"
     private val pdfChannelName = "pullread/pdf"
     private val looseFileInbox = LooseFileInbox(this)
+    private val selectionMenu = SelectionMenuBridge()
     private var pdfExporter: PdfExporter? = null
     private var readAloudBridge: ReadAloudBridge? = null
     private var soundPool: SoundPool? = null
@@ -116,6 +118,7 @@ class MainActivity : FlutterActivity() {
         val readAloud = ReadAloudBridge(this) { requestNotificationPermissionIfNeeded() }
         readAloudBridge = readAloud
         readAloud.attach(flutterEngine.dartExecutor.binaryMessenger)
+        selectionMenu.attach(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -163,6 +166,18 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         looseFileInbox.handleIntent(intent)
+    }
+
+    override fun onActionModeStarted(mode: ActionMode) {
+        super.onActionModeStarted(mode)
+        if (selectionMenu.attachToMode(mode)) {
+            mode.invalidate()
+        }
+    }
+
+    override fun onActionModeFinished(mode: ActionMode) {
+        selectionMenu.onModeFinished(mode)
+        super.onActionModeFinished(mode)
     }
 
     /// Android 13+ 需要运行时通知权限才能显示进度/完成通知；拒绝或未授权时
@@ -234,6 +249,7 @@ class MainActivity : FlutterActivity() {
         pdfExporter?.dispose()
         pdfExporter = null
         looseFileInbox.dispose()
+        selectionMenu.dispose()
         soundPool?.release()
         soundPool = null
         super.onDestroy()

@@ -756,6 +756,26 @@ mark.annotation-hit.color-pink {
   display: none;
 }
 
+/* 选区工具条停靠到屏幕上下边缘（选区远侧），给系统选区菜单留出空位。 */
+.annotation-toolbar.annotation-toolbar-dock-top,
+.annotation-toolbar.annotation-toolbar-dock-bottom {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+}
+
+.annotation-toolbar.annotation-toolbar-dock-top {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}
+
+.annotation-toolbar.annotation-toolbar-dock-bottom {
+  top: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
 .annotation-action {
   display: inline-flex;
   align-items: center;

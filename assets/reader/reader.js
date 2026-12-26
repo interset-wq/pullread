@@ -12,7 +12,8 @@
  *   -> {type:"copy", text}  代码块/Mermaid 源码/选区复制（由 Flutter 写系统剪贴板）
  *   -> {type:"imageTap", src, alt, sources:[...]}  点击正文图片打开图库
  *   -> {type:"selectionAction", action:"highlight"|"annotate"|"translate", selection}
- *      WebView 选区工具条的批注动作（含 blockPath/offsets/quote/prefix/suffix）
+ *      选区批注动作（含 blockPath/offsets/quote/prefix/suffix）；Android 由系统
+ *      ActionMode 菜单触发，其他平台由停靠在选区远端的 WebView 工具条触发
  *   -> {type:"annotationTap", id, ids}  点击正文高亮
  *   -> {type:"annotationsAnchored", anchored, missing, total}
  *   -> {type:"bookmarkExcerpt", requestId, excerpt}
@@ -24,6 +25,8 @@
  *     paragraphSpacing, paragraphIndent}) / scrollToId(id)
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
  *   window.reader.setAnnotations(list, path) / scrollToAnnotation(id)
+ *   window.reader.setSelectionMenuMode('native'|'docked') /
+ *     applySelectionAction('highlight'|'annotate'|'translate'|'copy')
  *   window.reader.requestBookmarkExcerpt(requestId)
  *   window.reader.speechSegments() / focusSpeechSegment(index) /
  *     clearSpeechHighlight()  朗读正文片段与高亮定位
@@ -80,6 +83,7 @@
   var selectionToolbar = null;
   var selectionTimer = null;
   var lastToolbarTouch = 0;
+  var selectionMenuMode = 'docked';
   var footnoteReturnId = '';
   var footnoteReturnButton = null;
   var footnoteTarget = null;
@@ -1497,7 +1501,28 @@
     clearSelectionState();
   }
 
+  function setSelectionMenuMode(mode) {
+    selectionMenuMode = mode === 'native' ? 'native' : 'docked';
+    if (selectionMenuMode === 'native') {
+      hideSelectionToolbar();
+      return;
+    }
+    var selection = window.getSelection ? window.getSelection() : null;
+    if (
+      selection &&
+      selection.rangeCount > 0 &&
+      !selection.isCollapsed &&
+      selectionInfo
+    ) {
+      showSelectionToolbarFor(selection.getRangeAt(0));
+    }
+  }
+
   function showSelectionToolbarFor(range) {
+    if (selectionMenuMode === 'native') {
+      hideSelectionToolbar();
+      return;
+    }
     var rect = range.getBoundingClientRect();
     if (!rect || (rect.width === 0 && rect.height === 0)) {
       hideSelectionToolbar();
@@ -1505,17 +1530,14 @@
     }
     var bar = ensureSelectionToolbar();
     bar.hidden = false;
-    var barRect = bar.getBoundingClientRect();
-    var gap = 10;
-    var top = rect.top - barRect.height - gap;
-    if (top < 8) top = rect.bottom + gap;
-    if (top + barRect.height > window.innerHeight - 8) {
-      top = Math.max(8, window.innerHeight - barRect.height - 8);
-    }
-    var left = rect.left + rect.width / 2 - barRect.width / 2;
-    left = Math.max(8, Math.min(window.innerWidth - barRect.width - 8, left));
-    bar.style.left = Math.round(left) + 'px';
-    bar.style.top = Math.round(top) + 'px';
+    // 系统选区菜单会贴着选区弹出（Android ActionMode / iOS edit menu），
+    // 这里把应用工具条停靠到选区的远端边缘，避免两个菜单重叠。
+    var dockTop = rect.top + rect.height / 2 >= window.innerHeight / 2;
+    bar.classList.toggle('annotation-toolbar-dock-top', dockTop);
+    bar.classList.toggle('annotation-toolbar-dock-bottom', !dockTop);
+    bar.style.left = '';
+    bar.style.top = '';
+    bar.style.bottom = '';
   }
 
   function scheduleSelectionUpdate(delay) {
@@ -1538,8 +1560,37 @@
         return;
       }
       selectionInfo = info;
-      showSelectionToolbarFor(selection.getRangeAt(0));
+      if (selectionMenuMode === 'native') {
+        hideSelectionToolbar();
+      } else {
+        showSelectionToolbarFor(selection.getRangeAt(0));
+      }
     }, delay == null ? 120 : delay);
+  }
+
+  function runCurrentSelectionAction(action) {
+    if (
+      action !== 'highlight' &&
+      action !== 'annotate' &&
+      action !== 'translate' &&
+      action !== 'copy'
+    ) {
+      return false;
+    }
+    var selection = window.getSelection ? window.getSelection() : null;
+    if (
+      !selection ||
+      selection.rangeCount === 0 ||
+      selection.isCollapsed ||
+      !String(selection).trim()
+    ) {
+      return false;
+    }
+    var info = annotationSelectionInfo();
+    if (!info) return false;
+    selectionInfo = info;
+    runSelectionAction(action);
+    return true;
   }
 
   function runSelectionAction(action) {
@@ -3527,6 +3578,8 @@
     clearFind: clearFind,
     setAnnotations: setAnnotations,
     scrollToAnnotation: scrollToAnnotation,
+    setSelectionMenuMode: setSelectionMenuMode,
+    applySelectionAction: runCurrentSelectionAction,
     requestBookmarkExcerpt: requestBookmarkExcerpt,
     speechSegments: collectSpeechSegments,
     focusSpeechSegment: focusSpeechSegment,

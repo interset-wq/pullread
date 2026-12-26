@@ -27,6 +27,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     switch (data['type']) {
       case 'ready':
         _readyTimer?.cancel();
+        unawaited(_sendSelectionMenuMode());
         final toc = _parseToc(data['toc']);
         if (_bookMode && data['mode'] == 'book') {
           _handleBookReady(data, toc);

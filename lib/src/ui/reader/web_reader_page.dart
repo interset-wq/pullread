@@ -50,6 +50,7 @@ import 'read_aloud_bar.dart';
 import 'reader_typography_sheet.dart';
 import 'reading_chrome.dart';
 import 'reading_wakelock.dart';
+import 'selection_menu.dart';
 import 'web_reader_labels.dart';
 
 part 'web_reader_page_annotations.dart';
@@ -163,6 +164,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
   _BookJump? _pendingBookJump;
 
   final ReadAloudController _readAloud = ReadAloudController.instance;
+  SelectionMenuChannel? _selectionMenu;
+  bool? _selectionMenuEnabled;
+  String? _selectionMenuHighlight;
+  String? _selectionMenuNote;
   int? _readAloudSession;
   int _readAloudSeenIndex = -1;
   int _readAloudErrorSeen = 0;
@@ -235,6 +240,27 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
     _lastDark = dark;
     _lastTextScale = scale;
+    final strings = context.strings;
+    final selectionMenu = _selectionMenu ??= SelectionMenuChannel(
+      _onNativeSelectionAction,
+    );
+    final selectionMenuEnabled =
+        SelectionMenuChannel.usesNativeMenu &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    if (selectionMenuEnabled != _selectionMenuEnabled ||
+        strings('reader.highlight') != _selectionMenuHighlight ||
+        strings('reader.note') != _selectionMenuNote) {
+      _selectionMenuEnabled = selectionMenuEnabled;
+      _selectionMenuHighlight = strings('reader.highlight');
+      _selectionMenuNote = strings('reader.note');
+      unawaited(
+        selectionMenu.configure(
+          highlightLabel: _selectionMenuHighlight!,
+          noteLabel: _selectionMenuNote!,
+          enabled: selectionMenuEnabled,
+        ),
+      );
+    }
     if (!_bootStarted) {
       // 需要从 widget 树取 AppStrings / Theme（以及 Pages 模式书站）。
       _bootStarted = true;
@@ -495,6 +521,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _findFocus.dispose();
     _chrome.removeListener(_onChromeChanged);
     _readAloud.removeListener(_onReadAloudChanged);
+    _selectionMenu?.dispose();
+    _selectionMenu = null;
+    _selectionMenuEnabled = null;
     if (_readAloudSession != null &&
         _readAloud.sessionId == _readAloudSession) {
       _saveReadAloudPosition(

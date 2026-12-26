@@ -57,9 +57,12 @@ engineering rules for changing the code live in
 4. Reader settings and translations are served to the page as same-origin
    configuration, and `webview_flutter` channels connect page actions back to
    the Flutter host (selection, annotations, clipboard, navigation, content
-   taps and scroll direction). The shared reading-chrome controller hides and
-   restores app chrome around the WebView and code view while keeping a
-   floating localized exit control.
+   taps and scroll direction). Android's `MainActivity` injects the reader's
+   Highlight and Note actions into the system text-selection ActionMode through
+   the `pullread/selection` channel; other platforms dock the WebView selection
+   bar to the edge opposite the selection. The shared reading-chrome controller
+   hides and restores app chrome around the WebView and code view while keeping
+   a floating localized exit control.
 5. `.ipynb` notebooks convert to Markdown in Dart and render through the same
    WebView pipeline; embedded images use the tokenised side-store route. The
    Markdown editor preview starts a temporary in-memory `LocalReaderServer`
