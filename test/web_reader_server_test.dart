@@ -206,12 +206,30 @@ void main() {
     expect(script.body, contains('function scrollToAnnotation'));
     expect(script.body, contains('function requestBookmarkExcerpt'));
     expect(script.body, contains('annotation-toolbar'));
+    expect(script.body, contains('function setSelectionMenuMode'));
+    expect(script.body, contains('function runCurrentSelectionAction'));
+    expect(script.body, contains("selectionMenuMode === 'native'"));
+    expect(script.body, contains('setSelectionMenuMode: setSelectionMenuMode'));
+    expect(
+      script.body,
+      contains('applySelectionAction: runCurrentSelectionAction'),
+    );
+    expect(script.body, contains('annotation-toolbar-dock-top'));
 
     final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
     expect(css.status, HttpStatus.ok);
     expect(css.body, contains('mark.annotation-hit'));
     expect(css.body, contains('.annotation-toolbar'));
     expect(css.body, contains('.annotation-hit.color-green'));
+    expect(
+      css.body,
+      contains('.annotation-toolbar.annotation-toolbar-dock-top'),
+    );
+    expect(
+      css.body,
+      contains('.annotation-toolbar.annotation-toolbar-dock-bottom'),
+    );
+    expect(css.body, contains('env(safe-area-inset-top'));
   });
 
   test('排版、图片与脚注交互资源齐全', () async {

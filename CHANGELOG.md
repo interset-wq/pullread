@@ -4,6 +4,16 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Fixed
+
+- Selection actions no longer get covered by the system text-selection menu.
+  On Android, Highlight and Note are merged into the native ActionMode menu
+  alongside Copy, Share, Select all, Translate and OEM/translation/AI entries;
+  on other platforms the WebView toolbar docks to the edge opposite the
+  selection so the native edit menu cannot overlap it.
+
 ## v3.1.0 (2026-12-26)
 
 ### Added

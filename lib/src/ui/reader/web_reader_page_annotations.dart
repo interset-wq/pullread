@@ -32,6 +32,22 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
     unawaited(_sendAnnotations(scrollTo: scrollTo));
   }
 
+  Future<void> _sendSelectionMenuMode() async {
+    await _evaluate(
+      'window.reader && window.reader.setSelectionMenuMode('
+      '${jsonEncode(selectionMenuModeForPlatform())})',
+    );
+  }
+
+  /// Native Android ActionMode item -> run against the live WebView selection.
+  Future<void> _onNativeSelectionAction(String action) async {
+    await _evaluate(
+      'window.reader && window.reader.applySelectionAction('
+      '${jsonEncode(action)})',
+    );
+    await _selectionMenu?.finishNativeMenu();
+  }
+
   Future<void> _onSelectionAction(Map<dynamic, dynamic> data) async {
     final strings = context.s;
     final action = data['action'];

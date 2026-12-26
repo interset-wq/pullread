@@ -223,7 +223,10 @@ same WebView.
 - **Highlights and annotations**: select text in the reader to create highlights
   with optional notes, browse annotations per note or across the library, and
   export annotations as Markdown or JSON. Search and backups include
-  annotations.
+  annotations. On Android, Highlight and Note are merged into the system
+  text-selection menu next to Copy, Share, Select all, Translate and any
+  OEM/translation/AI items; on other platforms the WebView selection bar docks
+  to the opposite edge of the selection so the native edit menu cannot cover it.
 - **Paragraph bookmarks**: add bookmarks from the reader menu and reach them
   from the home page and the bookmarks page across repositories.
 - **Reading appearance**: configure font family, size, line height, page
