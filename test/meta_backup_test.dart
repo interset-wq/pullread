@@ -339,6 +339,33 @@ void main() {
     );
   });
 
+  test(
+    'latestBackupAt reports the newest manual or automatic backup',
+    () async {
+      expect(MetaBackup.latestBackupAt(docs.path), isNull);
+
+      final exportedAt = DateTime.utc(2026, 12, 20, 10);
+      await MetaBackup.exportToFile(docsRoot: docs.path, now: exportedAt);
+      expect(MetaBackup.latestBackupAt(docs.path), exportedAt);
+      expect(MetaBackup.lastAutoBackupAt(docs.path), isNull);
+
+      SharedPreferences.setMockInitialValues({'autoBackupEnabled': true});
+      final prefs = await AppPrefs.load();
+      final autoAt = exportedAt.add(const Duration(days: 1));
+      final auto = await MetaBackup.maybeRunAutoBackup(
+        docsRoot: docs.path,
+        prefs: prefs,
+        now: autoAt,
+      );
+      expect(auto, isNotNull);
+      expect(MetaBackup.latestBackupAt(docs.path), autoAt);
+
+      final laterExport = autoAt.add(const Duration(hours: 2));
+      await MetaBackup.exportToFile(docsRoot: docs.path, now: laterExport);
+      expect(MetaBackup.latestBackupAt(docs.path), laterExport);
+    },
+  );
+
   test('关闭自动备份开关时不生成文件', () async {
     SharedPreferences.setMockInitialValues({'autoBackupEnabled': false});
     final prefs = await AppPrefs.load();

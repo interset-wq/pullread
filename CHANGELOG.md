@@ -8,6 +8,10 @@ body.
 
 ### Added
 
+- Cross-device backup workflow: the backup section shows the latest manual or
+  automatic backup time and adds a localized “Move to another device” guide with
+  export, share, import and restore steps; `docs/backup.md` documents what is
+  included and excluded when moving `.meta` and settings to another device.
 - Book EPUB export: the Book details sheet can package a book into a
   self-contained EPUB 3 file and open the share sheet. Chapters render with
   Markdown headings, tables, task lists and code blocks as well-formed XHTML,

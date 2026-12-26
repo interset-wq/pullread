@@ -701,8 +701,11 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       the app is open, including foreground resumes after the interval) and
       failed or diverged syncs persist per repository, surface on home cards
       and the repository page, and clear after a successful sync.
-- [ ] Cross-device sync or documented backup workflow for `.meta/` (design after
-      export/import exists).
+- [x] Cross-device sync or documented backup workflow for `.meta/`.
+      The Data settings backup section adds an in-app “Move to another device”
+      guide and latest-backup time, and `docs/backup.md` documents exporting,
+      sharing, importing and what metadata/settings are excluded; no cloud
+      account or sync service is required.
 - [ ] TTS / read-aloud with background playback and position persistence.
 - [x] Export books to EPUB from Book details (self-contained EPUB 3 with
       embedded images/cover, rewritten chapter links and well-formed XHTML);

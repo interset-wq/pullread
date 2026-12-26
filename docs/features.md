@@ -263,7 +263,10 @@ same WebView.
   (progress, bookmarks, annotations, favourites and allowlisted settings; never
   local-folder authorization). Imports validate the archive and merge records,
   and create a rotating safety snapshot first. Optional weekly local auto-backup
-  keeps the latest five snapshots.
+  keeps the latest five snapshots; the export row shows the latest manual or
+  automatic backup time. The in-app **Move to another device** guide and the
+  [cross-device backup workflow](backup.md) walk through exporting, sharing and
+  restoring on a new phone or tablet, including what is and is not included.
 - **Remote image cache**: instant display on a cache hit (including offline),
   capped at 200 MB with least-recently-used eviction.
 - **Storage usage**: separate totals for repositories, local mirrors, image

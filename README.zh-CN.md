@@ -90,6 +90,7 @@ flutter build apk --release --target-platform android-arm64
 | --- | --- |
 | [功能特性](docs/features.md) | 完整功能参考与阅读流程 |
 | [技术架构](docs/architecture.md) | 渲染管线、源码结构、存储与第三方组件 |
+| [备份流程](docs/backup.md) | 把阅读元数据和设置迁移到其他设备 |
 | [开发计划](PLAN.md) | 路线图、阶段目标与发布节奏 |
 | [工程约定](AGENTS.md) | 贡献者与编程 Agent 的开发规则 |
 | [更新日志](CHANGELOG.md) | 面向用户的版本说明 |

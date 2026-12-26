@@ -102,6 +102,7 @@ flutter build apk --release --target-platform android-arm64
 | --- | --- |
 | [Features](docs/features.md) | Detailed feature reference and reading workflows |
 | [Architecture](docs/architecture.md) | Rendering pipeline, source layout, storage and third-party components |
+| [Backup workflow](docs/backup.md) | Moving reading metadata and settings to another device |
 | [Development plan](PLAN.md) | Roadmap, phases and release targets |
 | [Engineering contract](AGENTS.md) | Conventions for contributors and coding agents |
 | [Changelog](CHANGELOG.md) | User-facing release notes |

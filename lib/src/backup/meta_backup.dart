@@ -251,16 +251,37 @@ class MetaBackup {
   }
 
   /// 最近一次每周自动备份的时间（从 `auto-*.zip` 文件名解析，无则 null）。
-  static DateTime? lastAutoBackupAt(String docsRoot) {
-    final dir = Directory(p.join(docsRoot, _localSubdir));
+  static DateTime? lastAutoBackupAt(String docsRoot) =>
+      _latestStampIn(docsRoot, _localSubdir, 'auto');
+
+  /// 最近一次可携带备份的时间：手动导出或每周自动备份，取较新者。
+  ///
+  /// 用于设置页展示备份新鲜度；导入前的安全快照不算用户备份。
+  static DateTime? latestBackupAt(String docsRoot) {
+    final exported = _latestStampIn(docsRoot, _exportSubdir, 'pullread-backup');
+    final auto = lastAutoBackupAt(docsRoot);
+    if (exported == null) return auto;
+    if (auto == null) return exported;
+    return exported.isAfter(auto) ? exported : auto;
+  }
+
+  static DateTime? _latestStampIn(
+    String docsRoot,
+    String subdir,
+    String prefix,
+  ) {
+    final dir = Directory(p.joinAll([docsRoot, ...subdir.split('/')]));
     if (!dir.existsSync()) return null;
+    final marker = '$prefix-';
     DateTime? newest;
     try {
       for (final entity in dir.listSync(followLinks: false)) {
         if (entity is! File) continue;
         final name = p.basename(entity.path);
-        if (!name.startsWith('auto-') || !name.endsWith('.zip')) continue;
-        final stamp = _parseStamp(name.substring(5, name.length - 4));
+        if (!name.startsWith(marker) || !name.endsWith('.zip')) continue;
+        final stamp = _parseStamp(
+          name.substring(marker.length, name.length - 4),
+        );
         if (stamp == null) continue;
         if (newest == null || stamp.isAfter(newest)) newest = stamp;
       }

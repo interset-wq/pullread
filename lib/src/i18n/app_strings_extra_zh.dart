@@ -153,4 +153,19 @@ const _zhValuesExtra = <String, String>{
   'settings.repo.syncFrequency.hourly': '每小时',
   'settings.repo.syncFrequency.6h': '每 6 小时',
   'settings.repo.syncFrequency.daily': '每天',
+
+  'settings.search.entry.backupGuide': '跨设备迁移备份',
+  'settings.data.backupGuideTitle': '迁移到其他设备',
+  'settings.data.backupGuideSubtitle': '如何导出、分享并在新手机或平板上恢复阅读数据',
+  'settings.data.backupGuideStep1': '1. 在旧设备上点「导出备份」，把 .zip 文件保存或分享到网盘、文件等位置。',
+  'settings.data.backupGuideStep2': '2. 在新设备上安装 PullRead，可选先克隆或镜像同名仓库文件夹。',
+  'settings.data.backupGuideStep3':
+      '3. 在新设备上点「导入备份」并选择该 .zip 文件；导入前会自动为现有数据创建安全快照。',
+  'settings.data.backupGuideStep4':
+      '4. 同名来源的元数据会被备份覆盖，其他本地记录保留；完成提示会列出恢复的文件与设置数量。',
+  'settings.data.backupGuideIncluded':
+      '包含：阅读进度、书签、批注、收藏、合集、阅读队列、最近阅读与搜索历史、已保存搜索、元数据索引和白名单设置。',
+  'settings.data.backupGuideExcluded':
+      '不包含：仓库文件、本地文件夹授权、Git 凭证和图片缓存；仓库需重新克隆，本地文件夹需重新授权。',
+  'settings.data.exportSubtitleLast': '上次备份 {time} · 打包并分享 .zip',
 };

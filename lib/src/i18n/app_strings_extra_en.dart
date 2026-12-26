@@ -216,4 +216,30 @@ const _enValuesExtra = <String, String>{
   'settings.repo.syncFrequency.hourly': 'Hourly',
   'settings.repo.syncFrequency.6h': 'Every 6 hours',
   'settings.repo.syncFrequency.daily': 'Daily',
+
+  'settings.search.entry.backupGuide': 'Move to another device',
+  'settings.data.backupGuideTitle': 'Move to another device',
+  'settings.data.backupGuideSubtitle':
+      'How to export, share and restore reading data on a new phone or tablet',
+  'settings.data.backupGuideStep1':
+      '1. On the old device, choose Export backup and save or share the .zip '
+      'file to cloud storage or Files.',
+  'settings.data.backupGuideStep2':
+      '2. On the new device, install PullRead and optionally clone or mirror '
+      'your repositories with the same folder names.',
+  'settings.data.backupGuideStep3':
+      '3. Choose Import backup on the new device and pick the .zip file. A '
+      'safety snapshot of existing data is created first.',
+  'settings.data.backupGuideStep4':
+      '4. Records with the same source name are replaced by the backup; other '
+      'local records stay. The confirmation lists restored files and settings.',
+  'settings.data.backupGuideIncluded':
+      'Included: reading progress, bookmarks, annotations, favorites, '
+      'collections, reading queue, recent and search history, saved searches, '
+      'metadata indexes and allowlisted settings.',
+  'settings.data.backupGuideExcluded':
+      'Not included: repository files, local folder authorization, Git '
+      'credentials and the image cache. Clone repositories and re-authorize '
+      'local folders separately.',
+  'settings.data.exportSubtitleLast': 'Last backup {time} · share a .zip',
 };
