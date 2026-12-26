@@ -30,8 +30,9 @@ backup section.
 
 ## What is included
 
-- Reading progress, bookmarks, annotations, favorites, collections, reading
-  queue, recent-reading history, update markers, and review state.
+- Reading progress, read-aloud positions, bookmarks, annotations, favorites,
+  collections, reading queue, recent-reading history, update markers, and
+  review state.
 - Search history, saved searches, tag overrides, book metadata and indexes, and
   other `.meta/` files under `repos/.meta/` and `local/.meta/`.
 - Allowlisted settings such as theme, typography, language, sync schedule,

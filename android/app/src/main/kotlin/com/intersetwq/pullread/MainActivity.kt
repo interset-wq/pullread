@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
     private val pdfChannelName = "pullread/pdf"
     private val looseFileInbox = LooseFileInbox(this)
     private var pdfExporter: PdfExporter? = null
+    private var readAloudBridge: ReadAloudBridge? = null
     private var soundPool: SoundPool? = null
     private var tapSoundId = 0
     private var vibrator: Vibrator? = null
@@ -112,6 +113,9 @@ class MainActivity : FlutterActivity() {
         pdfExporter = exporter
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfChannelName)
             .setMethodCallHandler { call, result -> exporter.handle(call, result) }
+        val readAloud = ReadAloudBridge(this) { requestNotificationPermissionIfNeeded() }
+        readAloudBridge = readAloud
+        readAloud.attach(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -224,6 +228,9 @@ class MainActivity : FlutterActivity() {
         // Flutter 引擎随 Activity 销毁，克隆 isolate 无法继续；清掉前台通知，
         // 避免系统状态栏留下无法结束的克隆进度。
         CloneNotifications.abort(applicationContext)
+        if (isFinishing) ReadAloudService.stop(applicationContext, notify = false)
+        readAloudBridge?.dispose()
+        readAloudBridge = null
         pdfExporter?.dispose()
         pdfExporter = null
         looseFileInbox.dispose()

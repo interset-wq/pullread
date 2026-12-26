@@ -678,6 +678,45 @@ class RepoMeta {
     _write(repoRoot, raw);
   }
 
+  /// Persisted read-aloud segment index for a note or book chapter.
+  ///
+  /// Stored in `.meta` next to reading progress so resuming narration after
+  /// leaving the page or restarting the app returns to the same paragraph.
+  static int? readReadAloudPosition(String repoRoot, String relativePath) {
+    final map = _readRaw(repoRoot)['readAloud'];
+    if (map is! Map) return null;
+    final value = map[relativePath.replaceAll('\\', '/')];
+    if (value is int && value >= 0) return value;
+    if (value is Map) {
+      final index = value['i'];
+      if (index is int && index >= 0) return index;
+    }
+    return null;
+  }
+
+  static void saveReadAloudPosition(
+    String repoRoot,
+    String relativePath,
+    int index,
+  ) {
+    final raw = _readRaw(repoRoot);
+    final map = (raw['readAloud'] as Map<String, dynamic>?) ?? {};
+    map[relativePath.replaceAll('\\', '/')] = {'i': index < 0 ? 0 : index};
+    raw['readAloud'] = map;
+    _write(repoRoot, raw);
+  }
+
+  static void clearReadAloudPosition(String repoRoot, String relativePath) {
+    final raw = _readRaw(repoRoot);
+    final map = raw['readAloud'];
+    if (map is! Map) return;
+    final key = relativePath.replaceAll('\\', '/');
+    if (!map.containsKey(key)) return;
+    map.remove(key);
+    raw['readAloud'] = map;
+    _write(repoRoot, raw);
+  }
+
   /// 书级进度：只记「上次读到哪一章」，章内比例由单篇进度派生。
   static String? readBookProgress(String repoRoot, String bookRootPath) {
     final map = _readRaw(repoRoot)['bookProgress'];

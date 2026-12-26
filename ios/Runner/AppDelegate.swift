@@ -59,6 +59,9 @@ final class TapFeedbackPlayer {
     PdfExportHandler.shared.register(
       with: engineBridge.applicationRegistrar.messenger()
     )
+    ReadAloudHandler.shared.register(
+      with: engineBridge.applicationRegistrar.messenger()
+    )
     let feedbackChannel = FlutterMethodChannel(
       name: "app_feedback",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
@@ -616,5 +619,223 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
     webView?.removeFromSuperview()
     webView = nil
     completion(payload, error)
+  }
+}
+
+/// Native read-aloud using AVSpeechSynthesizer. Configures a playback audio
+/// session so narration continues with the screen locked or the app in the
+/// background (UIBackgroundModes includes audio). Dart owns text extraction
+/// and position persistence; this handler owns the utterance queue.
+final class ReadAloudHandler: NSObject, AVSpeechSynthesizerDelegate {
+  static let shared = ReadAloudHandler()
+  private var channel: FlutterMethodChannel?
+  private let synthesizer = AVSpeechSynthesizer()
+  private var segments: [String] = []
+  private var index = 0
+  private var rate: Float = 1.0
+  private var language = "en-US"
+  private var active = false
+  private var paused = false
+  private var restartAfterCancel = false
+  private var currentUtterance: AVSpeechUtterance?
+
+  private override init() {
+    super.init()
+    synthesizer.delegate = self
+  }
+
+  func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "pullread/tts",
+      binaryMessenger: messenger
+    )
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "start":
+      let raw = args["segments"] as? [String] ?? []
+      let cleaned = raw.filter {
+        !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      }
+      guard !cleaned.isEmpty else {
+        result(
+          FlutterError(
+            code: "bad_args",
+            message: "segments must not be empty",
+            details: nil
+          )
+        )
+        return
+      }
+      let startIndex = args["startIndex"] as? Int ?? 0
+      let nextRate = Float((args["rate"] as? NSNumber)?.doubleValue ?? 1.0)
+      let nextLanguage = args["language"] as? String ?? "en-US"
+      stopInternal(notify: false)
+      segments = cleaned
+      index = max(0, min(startIndex, cleaned.count - 1))
+      rate = max(0.5, min(2.0, nextRate))
+      language = nextLanguage.isEmpty ? "en-US" : nextLanguage
+      active = true
+      paused = false
+      configureSession()
+      send("onState", ["state": "playing"])
+      speakCurrent()
+      result(true)
+    case "pause":
+      if active && !paused {
+        paused = true
+        if synthesizer.isSpeaking {
+          _ = synthesizer.pauseSpeaking(at: .immediate)
+        }
+        send("onState", ["state": "paused"])
+      }
+      result(true)
+    case "resume":
+      if active && paused {
+        paused = false
+        if synthesizer.isPaused {
+          _ = synthesizer.continueSpeaking()
+        } else {
+          speakCurrent()
+        }
+        send("onState", ["state": "playing"])
+      }
+      result(true)
+    case "stop":
+      stopInternal(notify: true)
+      result(true)
+    case "setRate":
+      let nextRate = Float((args["rate"] as? NSNumber)?.doubleValue ?? 1.0)
+      let clamped = max(0.5, min(2.0, nextRate))
+      if clamped != rate {
+        rate = clamped
+        if active && !paused && synthesizer.isSpeaking {
+          restartAfterCancel = true
+          _ = synthesizer.stopSpeaking(at: .immediate)
+        }
+      }
+      result(true)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func configureSession() {
+    let session = AVAudioSession.sharedInstance()
+    try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+    try? session.setActive(true)
+  }
+
+  private func deactivateSession() {
+    try? AVAudioSession.sharedInstance().setActive(
+      false,
+      options: .notifyOthersOnDeactivation
+    )
+  }
+
+  private func speakCurrent() {
+    guard active, index >= 0, index < segments.count else {
+      complete()
+      return
+    }
+    let utterance = AVSpeechUtterance(string: segments[index])
+    if let voice = AVSpeechSynthesisVoice(language: language) {
+      utterance.voice = voice
+    }
+    let scaled = AVSpeechUtteranceDefaultSpeechRate * max(0.5, min(2.0, rate))
+    utterance.rate = min(
+      AVSpeechUtteranceMaximumSpeechRate,
+      max(AVSpeechUtteranceMinimumSpeechRate, scaled)
+    )
+    utterance.postUtteranceDelay = 0
+    currentUtterance = utterance
+    synthesizer.speak(utterance)
+  }
+
+  private func complete() {
+    currentUtterance = nil
+    active = false
+    paused = false
+    restartAfterCancel = false
+    deactivateSession()
+    segments = []
+    index = 0
+    send("onState", ["state": "completed"])
+  }
+
+  private func stopInternal(notify: Bool) {
+    let wasActive = active
+    restartAfterCancel = false
+    active = false
+    paused = false
+    currentUtterance = nil
+    if synthesizer.isSpeaking || synthesizer.isPaused {
+      _ = synthesizer.stopSpeaking(at: .immediate)
+    }
+    deactivateSession()
+    segments = []
+    index = 0
+    if notify && wasActive {
+      send("onState", ["state": "stopped"])
+    }
+  }
+
+  private func send(_ method: String, _ args: [String: Any]) {
+    let channel = self.channel
+    DispatchQueue.main.async {
+      channel?.invokeMethod(method, arguments: args)
+    }
+  }
+
+  func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer,
+    didStart utterance: AVSpeechUtterance
+  ) {
+    guard active, utterance === currentUtterance else { return }
+    send("onProgress", ["index": index])
+    send("onState", ["state": "playing"])
+  }
+
+  func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer,
+    didFinish utterance: AVSpeechUtterance
+  ) {
+    guard active, utterance === currentUtterance else { return }
+    currentUtterance = nil
+    if index + 1 < segments.count {
+      index += 1
+      speakCurrent()
+    } else {
+      complete()
+    }
+  }
+
+  func speechSynthesizer(
+    _ synthesizer: AVSpeechSynthesizer,
+    didCancel utterance: AVSpeechUtterance
+  ) {
+    guard utterance === currentUtterance else { return }
+    currentUtterance = nil
+    if restartAfterCancel {
+      restartAfterCancel = false
+      if active && !paused {
+        speakCurrent()
+      }
+      return
+    }
+    if active {
+      active = false
+      paused = false
+      deactivateSession()
+      segments = []
+      index = 0
+      send("onState", ["state": "stopped"])
+    }
   }
 }

@@ -127,6 +127,10 @@
 	<string>Save exported long images to your photo library</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Save exported long images to your photo library</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

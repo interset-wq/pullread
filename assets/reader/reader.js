@@ -25,6 +25,8 @@
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
  *   window.reader.setAnnotations(list, path) / scrollToAnnotation(id)
  *   window.reader.requestBookmarkExcerpt(requestId)
+ *   window.reader.speechSegments() / focusSpeechSegment(index) /
+ *     clearSpeechHighlight()  朗读正文片段与高亮定位
  *   book 模式：openSidebar() / closeSidebar() / toggleSidebar() / openSearch()
  *   loadPath(path) / loadRoute(route, anchor) / nextPage() / prevPage()
  *   requestMarkdown() / restoreProgress(fraction, heading)
@@ -68,6 +70,8 @@
   var scrollTicking = false;
   var userInteracted = false;
   var restoreTimer = null;
+  /* 朗读：当前提取的片段对应的正文块，用于滚动定位与高亮。 */
+  var speechTargets = [];
 
   /* 批注：选区工具条、高亮标记与正文重排后的重锚定。 */
   var annotations = [];
@@ -2143,6 +2147,140 @@
     post({ type: 'link', href: href });
   }
 
+  /* ---------- 朗读正文提取 ---------- */
+
+  function splitSpeechChunks(text) {
+    var maxLen = 600;
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    if (clean.length <= maxLen) return [clean];
+    var sentences = [];
+    var start = 0;
+    var breaks = '。！？；.!?;';
+    var closers = '”’"\')）】」』';
+    for (var i = 0; i < clean.length; i++) {
+      if (breaks.indexOf(clean.charAt(i)) === -1) continue;
+      var end = i + 1;
+      while (end < clean.length && closers.indexOf(clean.charAt(end)) !== -1) {
+        end += 1;
+      }
+      var sentence = clean.slice(start, end).trim();
+      if (sentence) sentences.push(sentence);
+      start = end;
+      i = end - 1;
+    }
+    if (start < clean.length) {
+      var tail = clean.slice(start).trim();
+      if (tail) sentences.push(tail);
+    }
+    var chunks = [];
+    var buffer = '';
+    function flush() {
+      if (!buffer) return;
+      chunks.push(buffer);
+      buffer = '';
+    }
+    function pushLong(sentence) {
+      var rest = sentence;
+      while (rest.length > maxLen) {
+        var cut = rest.lastIndexOf(' ', maxLen);
+        if (cut < Math.floor(maxLen * 0.4)) cut = maxLen;
+        chunks.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) buffer = buffer ? buffer + ' ' + rest : rest;
+    }
+    sentences.forEach(function (sentence) {
+      if (!sentence) return;
+      if (sentence.length > maxLen) {
+        flush();
+        pushLong(sentence);
+        flush();
+        return;
+      }
+      if (buffer && buffer.length + 1 + sentence.length > maxLen) flush();
+      buffer = buffer ? buffer + ' ' + sentence : sentence;
+    });
+    flush();
+    return chunks;
+  }
+
+  function collectSpeechSegments() {
+    speechTargets = [];
+    var out = [];
+    if (!content) return out;
+    var skipSelector =
+      'pre, .code-copy-wrap, .mermaid-diagram, .mermaid-source, ' +
+      '.doc-meta, button, script, style, svg, .footnotes, .image-offline';
+    var blockSelector = 'h1,h2,h3,h4,h5,h6,p,li,td,th,figcaption,dt';
+    function emit(el, text) {
+      var clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return;
+      splitSpeechChunks(clean).forEach(function (chunk) {
+        out.push(chunk);
+        speechTargets.push(el);
+      });
+    }
+    function walk(container) {
+      var buffer = '';
+      function flush() {
+        var text = buffer;
+        buffer = '';
+        emit(container, text);
+      }
+      Array.prototype.forEach.call(container.childNodes, function (node) {
+        if (node.nodeType === 3) {
+          buffer += ' ' + node.nodeValue;
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        var el = node;
+        if (el.matches && el.matches(skipSelector)) return;
+        if (el.matches && el.matches(blockSelector)) {
+          flush();
+          if (el.querySelector(blockSelector)) {
+            walk(el);
+          } else if (!el.getClientRects || el.getClientRects().length > 0) {
+            emit(el, el.innerText || el.textContent || '');
+          }
+          return;
+        }
+        if (el.querySelector && el.querySelector(blockSelector)) {
+          flush();
+          walk(el);
+          return;
+        }
+        buffer += ' ' + (el.innerText || el.textContent || '');
+      });
+      flush();
+    }
+    walk(content);
+    return out;
+  }
+
+  function focusSpeechSegment(index) {
+    var i = parseInt(index, 10);
+    if (isNaN(i) || i < 0) return false;
+    var target = speechTargets[i];
+    if (!target) return false;
+    var previous = content ? content.querySelector('.tts-active') : null;
+    if (previous && previous !== target) previous.classList.remove('tts-active');
+    target.classList.add('tts-active');
+    try {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch (e) {
+      target.scrollIntoView();
+    }
+    return true;
+  }
+
+  function clearSpeechHighlight() {
+    if (!content) return;
+    content.querySelectorAll('.tts-active').forEach(function (el) {
+      el.classList.remove('tts-active');
+    });
+  }
+
   function scrollToFraction(fraction) {
     var f = Math.max(0, Math.min(1, parseFloat(fraction) || 0));
     var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
@@ -3390,6 +3528,9 @@
     setAnnotations: setAnnotations,
     scrollToAnnotation: scrollToAnnotation,
     requestBookmarkExcerpt: requestBookmarkExcerpt,
+    speechSegments: collectSpeechSegments,
+    focusSpeechSegment: focusSpeechSegment,
+    clearSpeechHighlight: clearSpeechHighlight,
     refresh: function () {
       updateHeadingTops();
       sendScroll(true);

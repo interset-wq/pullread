@@ -8,6 +8,14 @@ body.
 
 ### Added
 
+- Read aloud: the reader menu narrates the current note or book chapter from
+  the rendered WebView content, highlights and scrolls to the active paragraph,
+  and offers an in-app bar with pause/resume, stop, restart and 0.5×–2.0× speed.
+  Playback keeps running in the background or with the screen locked through
+  Android `TextToSpeech` in a foreground media service and iOS
+  `AVSpeechSynthesizer` background audio, with Android notification controls.
+  Position is saved per note/chapter in `.meta`, and book mode automatically
+  continues into the next readable chapter.
 - Cross-device backup workflow: the backup section shows the latest manual or
   automatic backup time and adds a localized “Move to another device” guide with
   export, share, import and restore steps; `docs/backup.md` documents what is

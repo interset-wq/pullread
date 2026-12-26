@@ -5,7 +5,10 @@
     <!-- 后台克隆：前台服务常驻通知显示进度；Android 13+ 通知权限用于进度/完成通知 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 朗读：锁屏/后台播放时保持 CPU 唤醒，由前台服务持有并在停止时释放 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- 导出长图存相册（gal）：API <= 29 需要旧版存储权限 -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
                  android:maxSdkVersion="29" />
@@ -138,6 +141,11 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:stopWithTask="true" />
+        <!-- 朗读：mediaPlayback 前台服务在后台/锁屏时持续 TTS，通知栏提供暂停/停止 -->
+        <service
+            android:name=".ReadAloudService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
         <!-- 通知栏「取消」按钮广播：转发取消请求到 Dart 克隆任务 -->
         <receiver
             android:name=".CloneCancelReceiver"

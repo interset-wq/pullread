@@ -65,6 +65,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Page contents'), findsOneWidget);
+    expect(find.text('Read aloud'), findsOneWidget);
 
     // Dispose the page and let the loopback server start/close settle.
     await tester.pumpWidget(const SizedBox());

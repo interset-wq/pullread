@@ -234,9 +234,9 @@ const _enValuesExtra = <String, String>{
       '4. Records with the same source name are replaced by the backup; other '
       'local records stay. The confirmation lists restored files and settings.',
   'settings.data.backupGuideIncluded':
-      'Included: reading progress, bookmarks, annotations, favorites, '
-      'collections, reading queue, recent and search history, saved searches, '
-      'metadata indexes and allowlisted settings.',
+      'Included: reading progress, read-aloud positions, bookmarks, '
+      'annotations, favorites, collections, reading queue, recent and search '
+      'history, saved searches, metadata indexes and allowlisted settings.',
   'settings.data.backupGuideExcluded':
       'Not included: repository files, local folder authorization, Git '
       'credentials and the image cache. Clone repositories and re-authorize '
@@ -253,4 +253,19 @@ const _enValuesExtra = <String, String>{
   'books.exportPdfSubtitle':
       'Fixed A4 layout with math, diagrams and code blocks',
   'reader.exportPdf': 'Export as PDF',
+
+  'reader.readAloud': 'Read aloud',
+  'reader.readAloudPause': 'Pause reading',
+  'reader.readAloudResume': 'Resume reading',
+  'reader.readAloudStop': 'Stop reading',
+  'reader.readAloudRestart': 'Restart from beginning',
+  'reader.readAloudSpeed': 'Reading speed',
+  'reader.readAloudSpeedValue': '{rate}×',
+  'reader.readAloudProgress': '{index} / {total}',
+  'reader.readAloudEmpty': 'No readable text in this document',
+  'reader.readAloudFailed': 'Could not start reading aloud',
+  'reader.readAloudFinished': 'Finished reading',
+  'reader.readAloudPaused': 'Paused',
+  'reader.readAloudNotificationTitle': 'Reading aloud · {title}',
+  'reader.readAloudChannelName': 'Read aloud',
 };
