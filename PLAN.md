@@ -459,8 +459,10 @@ strings left in new code.
       display literals in `lib/src` and `assets/reader/reader.js`; widget tests
       for English/Chinese switching across major pages; screenshot/manual checks
       for long English labels (overflow and truncation).
-- [ ] Keep `README.md` / `README.zh-CN.md` and `THIRD_PARTY_NOTICES.md` in sync
-      as features land; every release note is written in English.
+- [x] Keep `README.md` / `README.zh-CN.md` and `THIRD_PARTY_NOTICES.md` in sync
+      as features land; every release note is written in English. Both READMEs
+      cover the current feature set and the notice inventory matches the
+      dependency cleanup shipped in v3.1.0.
 
 Release: **v2.7.0** (English-first interface and localization completion).
 
@@ -725,7 +727,7 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       page breaks and the system share sheet; output is independent of screen
       size and reading appearance. No additional rendering dependency.
 
-Release: **v3.1.0+** per feature.
+Release: **v3.1.0** (2026-12-26, WebView-only rendering, EPUB/PDF export, scheduled sync and conflict handling, cross-device backup guide and read-aloud).
 
 ## Release procedure (every milestone)
 
