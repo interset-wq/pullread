@@ -140,6 +140,23 @@ void main() {
       expect(site.pageForRoute('missing'), isNull);
     });
 
+    test('outline metadata is available for exported title pages', () {
+      final site = BookSite.fromOutline(
+        outline: const BookOutline(
+          rootPath: '',
+          title: 'Metadata Book',
+          author: 'Jane Doe',
+          description: 'A description',
+          coverPath: 'cover.png',
+          source: BookOutlineSource.summary,
+          chapters: [BookChapter(title: 'One', path: 'one.md')],
+        ),
+      );
+      expect(site.author, 'Jane Doe');
+      expect(site.description, 'A description');
+      expect(site.coverPath, 'cover.png');
+    });
+
     test('overallProgress combines page index and chapter scroll fraction', () {
       final site = BookSite.fromOutline(
         outline: _outline(

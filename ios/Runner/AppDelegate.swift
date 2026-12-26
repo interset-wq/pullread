@@ -1,7 +1,9 @@
 import AVFoundation
+import CoreGraphics
 import Flutter
 import QuickLook
 import UIKit
+import WebKit
 
 /// 点击反馈：随包提示音 + 中等强度触感。不依赖系统键盘点击音开关。
 final class TapFeedbackPlayer {
@@ -52,6 +54,9 @@ final class TapFeedbackPlayer {
       with: engineBridge.applicationRegistrar.messenger()
     )
     LooseFileInbox.shared.register(
+      with: engineBridge.applicationRegistrar.messenger()
+    )
+    PdfExportHandler.shared.register(
       with: engineBridge.applicationRegistrar.messenger()
     )
     let feedbackChannel = FlutterMethodChannel(
@@ -372,5 +377,244 @@ final class LooseFileInbox {
     case "html", "htm": return "text/html"
     default: return "application/octet-stream"
     }
+  }
+}
+
+/// Renders a loopback print page in an offscreen WKWebView and paginates it
+/// into an A4 PDF with UIPrintPageRenderer. The Dart side keeps the local
+/// server alive until the result callback returns.
+final class PdfExportHandler: NSObject {
+  static let shared = PdfExportHandler()
+  private var channel: FlutterMethodChannel?
+  private var active: [String: PdfExportJob] = [:]
+
+  func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "pullread/pdf",
+      binaryMessenger: messenger
+    )
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "exportPdf" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    guard
+      let args = call.arguments as? [String: Any],
+      let urlString = args["url"] as? String,
+      let url = URL(string: urlString),
+      url.scheme?.lowercased() == "http",
+      let host = url.host,
+      (host == "127.0.0.1" || host == "localhost"),
+      let outputPath = args["outputPath"] as? String,
+      !outputPath.isEmpty
+    else {
+      result(
+        FlutterError(
+          code: "bad_args",
+          message: "Only local print pages with an output path can be exported",
+          details: nil
+        )
+      )
+      return
+    }
+    let title = (args["title"] as? String) ?? "PullRead"
+    let rawTimeout = (args["timeoutMs"] as? NSNumber)?.doubleValue ?? 60000
+    let timeout = min(max(rawTimeout / 1000.0, 5.0), 180.0)
+    let id = UUID().uuidString
+    let job = PdfExportJob(
+      url: url,
+      outputPath: outputPath,
+      title: title,
+      timeout: timeout
+    ) { [weak self] payload, error in
+      DispatchQueue.main.async {
+        self?.active.removeValue(forKey: id)
+        if let payload = payload {
+          result(payload)
+        } else {
+          result(
+            FlutterError(
+              code: "failed",
+              message: error ?? "PDF export failed",
+              details: nil
+            )
+          )
+        }
+      }
+    }
+    active[id] = job
+    job.start()
+  }
+}
+
+private final class PdfExportJob: NSObject, WKNavigationDelegate {
+  private let url: URL
+  private let outputPath: String
+  private let title: String
+  private let timeout: TimeInterval
+  private let completion: ([String: Any]?, String?) -> Void
+  private var webView: WKWebView?
+  private var timeoutItem: DispatchWorkItem?
+  private var finished = false
+
+  init(
+    url: URL,
+    outputPath: String,
+    title: String,
+    timeout: TimeInterval,
+    completion: @escaping ([String: Any]?, String?) -> Void
+  ) {
+    self.url = url
+    self.outputPath = outputPath
+    self.title = title
+    self.timeout = timeout
+    self.completion = completion
+    super.init()
+  }
+
+  func start() {
+    let configuration = WKWebViewConfiguration()
+    configuration.websiteDataStore = .nonPersistent()
+    configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+    let rootView = Self.keyWindowRootView()
+    let frame = rootView?.bounds ?? CGRect(x: 0, y: 0, width: 794, height: 1123)
+    let web = WKWebView(frame: frame, configuration: configuration)
+    web.navigationDelegate = self
+    web.backgroundColor = .white
+    web.isOpaque = true
+    web.isHidden = true
+    rootView?.addSubview(web)
+    webView = web
+
+    let item = DispatchWorkItem { [weak self] in
+      self?.finish(nil, "PDF export timed out")
+    }
+    timeoutItem = item
+    DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: item)
+    web.load(URLRequest(url: url))
+  }
+
+  private static func keyWindowRootView() -> UIView? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap {
+      $0 as? UIWindowScene
+    }
+    let windows = scenes.flatMap { $0.windows }
+    let window = windows.first(where: { $0.isKeyWindow }) ?? windows.first
+    return window?.rootViewController?.view
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    schedulePoll()
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    didFail navigation: WKNavigation!,
+    withError error: Error
+  ) {
+    finish(nil, "Failed to load print document: \(error.localizedDescription)")
+  }
+
+  func webView(
+    _ webView: WKWebView,
+    didFailProvisionalNavigation navigation: WKNavigation!,
+    withError error: Error
+  ) {
+    finish(nil, "Failed to load print document: \(error.localizedDescription)")
+  }
+
+  private func schedulePoll() {
+    guard !finished else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+      self?.poll()
+    }
+  }
+
+  private func poll() {
+    guard !finished, let web = webView else { return }
+    let script =
+      "(function(){try{" +
+      "if(window.__pullreadPdfError){return 'ERR:'+window.__pullreadPdfError;}" +
+      "if(window.__pullreadPdfReady===true){return 'OK';}" +
+      "return 'WAIT';}catch(e){return 'ERR:'+e;}})()"
+    web.evaluateJavaScript(script) { [weak self] value, error in
+      DispatchQueue.main.async {
+        guard let self = self, !self.finished else { return }
+        if error != nil {
+          self.schedulePoll()
+          return
+        }
+        let text = (value as? String) ?? ""
+        if text == "OK" {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.printToPDF()
+          }
+        } else if text.hasPrefix("ERR:") {
+          self.finish(nil, "Print page failed: \(text.dropFirst(4))")
+        } else {
+          self.schedulePoll()
+        }
+      }
+    }
+  }
+
+  private func printToPDF() {
+    guard !finished, let web = webView else { return }
+    let pageWidth: CGFloat = 595.28
+    let pageHeight: CGFloat = 841.89
+    let paperRect = CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight)
+    let printableRect = paperRect.inset(
+      by: UIEdgeInsets(top: 39.69, left: 36.85, bottom: 39.69, right: 36.85)
+    )
+    let renderer = UIPrintPageRenderer()
+    renderer.setValue(NSValue(cgRect: paperRect), forKey: "paperRect")
+    renderer.setValue(
+      NSValue(cgRect: printableRect),
+      forKey: "printableRect"
+    )
+    let formatter = web.viewPrintFormatter()
+    renderer.addPrintFormatter(formatter, startingAtPage: 0)
+
+    let data = NSMutableData()
+    let metadata: [String: Any] = [kCGPDFContextTitle as String: title]
+    UIGraphicsBeginPDFContextToData(data, paperRect, metadata)
+    let initialPages = max(renderer.numberOfPages, 1)
+    renderer.prepare(forDrawingPages: NSRange(location: 0, length: initialPages))
+    let pageCount = max(renderer.numberOfPages, 1)
+    for page in 0..<pageCount {
+      UIGraphicsBeginPDFPage()
+      renderer.drawPage(at: page, in: UIGraphicsGetPDFContextBounds())
+    }
+    UIGraphicsEndPDFContext()
+
+    do {
+      let fileURL = URL(fileURLWithPath: outputPath)
+      try FileManager.default.createDirectory(
+        at: fileURL.deletingLastPathComponent(),
+        withIntermediateDirectories: true
+      )
+      try data.write(to: fileURL, options: .atomic)
+      finish(["ok": true, "bytes": data.length, "pages": pageCount], nil)
+    } catch {
+      finish(nil, "Could not write PDF: \(error.localizedDescription)")
+    }
+  }
+
+  private func finish(_ payload: [String: Any]?, _ error: String?) {
+    guard !finished else { return }
+    finished = true
+    timeoutItem?.cancel()
+    timeoutItem = nil
+    webView?.stopLoading()
+    webView?.navigationDelegate = nil
+    webView?.removeFromSuperview()
+    webView = nil
+    completion(payload, error)
   }
 }

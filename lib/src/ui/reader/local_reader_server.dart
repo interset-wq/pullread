@@ -223,6 +223,19 @@ class LocalReaderServer {
     );
   }
 
+  /// 打开用于原生打印 / PDF 导出的静态文档页。
+  ///
+  /// `book=true` 时导出整本书（逐章读取 `/api/page`，自动跳过缺失章节），
+  /// 否则导出当前单篇笔记；页面复用与阅读器相同的离线渲染资源。
+  Uri printUri({bool book = false}) {
+    return Uri.parse('$origin/reader/print.html').replace(
+      queryParameters: {
+        if (book) 'mode': 'book',
+        if (Platform.isIOS) 'platform': 'ios',
+      },
+    );
+  }
+
   /// 启动单篇笔记服务。回环地址 + 端口 0 让系统分配空闲端口。
   static Future<LocalReaderServer> start({
     required String repoRoot,
@@ -471,9 +484,15 @@ class LocalReaderServer {
     final repoBase = '$origin/repo/';
     final encodedRoot = _encodePath(site.contentBasePath);
     final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
+    final coverUrl = site.coverPath == null || site.coverPath!.trim().isEmpty
+        ? null
+        : '$repoBase${_encodePath(site.coverPath!.replaceAll('\\', '/'))}';
     await _json(request, {
       'mode': 'book',
       'title': site.title,
+      'author': site.author,
+      'description': site.description,
+      'coverUrl': ?coverUrl,
       'rootPath': site.rootPath,
       'contentBasePath': site.contentBasePath,
       'homePath': site.homePath,

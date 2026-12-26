@@ -56,6 +56,9 @@ class BookSite {
     required this.aliases,
     required this.strings,
     this.homepageRoute,
+    this.author = '',
+    this.description = '',
+    this.coverPath,
   });
 
   factory BookSite.fromOutline({
@@ -168,12 +171,20 @@ class BookSite {
       aliases: docsify?.alias ?? const {},
       strings: strings,
       homepageRoute: homepageRoute,
+      author: outline.author,
+      description: outline.description,
+      coverPath: outline.coverPath,
     );
   }
 
   final String rootPath;
   final String title;
   final List<BookPage> pages;
+
+  /// Optional book metadata used by the title page of exported books.
+  final String author;
+  final String description;
+  final String? coverPath;
 
   /// 书根下的首页文件；没有首页时为 null。
   final String? homePath;

@@ -115,6 +115,42 @@ void main() {
     expect(script.body, contains('mermaidTooLarge'));
   });
 
+  test('提供固定 A4 布局的 PDF 打印页面与资源', () async {
+    final html = await _get(Uri.parse('${server.origin}/reader/print.html'));
+    expect(html.status, HttpStatus.ok);
+    expect(html.body, contains('print.js'));
+    expect(html.body, contains('print.css'));
+    expect(html.body, contains('vendor/katex.min.js'));
+    expect(
+      html.headers['content-security-policy'],
+      contains("script-src 'self'"),
+    );
+
+    final script = await _get(Uri.parse('${server.origin}/reader/print.js'));
+    expect(script.status, HttpStatus.ok);
+    expect(script.headers['content-type'], contains('javascript'));
+    expect(script.body, contains('__pullreadPdfReady'));
+    expect(script.body, contains('__pullreadPdfError'));
+    expect(script.body, contains('renderMathInElement'));
+    expect(script.body, contains('renderMermaidBlocks'));
+    expect(script.body, contains("new URL('../api/page'"));
+    expect(script.body, contains('mermaid.parse(source)'));
+    expect(script.body, contains('vendor/mermaid.min.js'));
+
+    final css = await _get(Uri.parse('${server.origin}/reader/print.css'));
+    expect(css.status, HttpStatus.ok);
+    expect(css.headers['content-type'], contains('text/css'));
+    expect(css.body, contains('@page'));
+    expect(css.body, contains('break-before: page'));
+    expect(css.body, contains('white-space: pre-wrap'));
+
+    final noteUri = server.printUri();
+    expect(noteUri.path, startsWith('/t/'));
+    expect(noteUri.path, endsWith('/reader/print.html'));
+    expect(noteUri.queryParameters.containsKey('mode'), isFalse);
+    expect(server.printUri(book: true).queryParameters['mode'], 'book');
+  });
+
   test('ui.js 注入当前语言与本地化标签', () async {
     final localized = await LocalReaderServer.start(
       repoRoot: repo.path,
@@ -545,6 +581,9 @@ void main() {
         outline: const BookOutline(
           rootPath: '',
           title: '测试书站',
+          author: '测试作者',
+          description: '测试简介',
+          coverPath: 'docs/ch1.png',
           source: BookOutlineSource.summary,
           chapters: [
             BookChapter(title: '第一章', path: 'docs/ch1.md'),
@@ -575,6 +614,9 @@ void main() {
         expect(siteJson['homePath'], 'README.md');
         expect(siteJson['initialPath'], 'docs/ch1.md');
         expect(siteJson['numbering'], isTrue);
+        expect(siteJson['author'], '测试作者');
+        expect(siteJson['description'], '测试简介');
+        expect(siteJson['coverUrl'], '${bookServer.origin}/repo/docs/ch1.png');
         expect(siteJson['bookBaseUrl'], '${bookServer.origin}/repo/');
         final pages = siteJson['pages'] as List<dynamic>;
         expect(pages, hasLength(3));

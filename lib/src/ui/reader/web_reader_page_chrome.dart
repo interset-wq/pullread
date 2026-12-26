@@ -150,6 +150,51 @@ extension _WebReaderPageChrome on _WebReaderPageState {
     }
   }
 
+  Future<void> _exportPdf() async {
+    final strings = context.s;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final server = _server;
+    if (server == null) {
+      messenger?.showSnackBar(SnackBar(content: Text(strings('pdf.empty'))));
+      return;
+    }
+    final title = _bookMode
+        ? (_site?.title ?? _title)
+        : (_title.isEmpty ? widget.note.fileName : _title);
+    try {
+      final file = await runPdfExportTask<File>(
+        context,
+        label: strings('pdf.exporting'),
+        task: () => PdfExporter.exportUrl(
+          url: server.printUri(book: _bookMode).toString(),
+          title: title,
+        ),
+      );
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf')],
+          subject: strings('pdf.shareSubject', args: {'title': title}),
+          text: _bookMode
+              ? strings(
+                  'pdf.bookShareText',
+                  args: {'count': _site?.pageCount ?? 0},
+                )
+              : strings('pdf.noteShareText'),
+        ),
+      );
+    } on Object catch (e, st) {
+      AppLog.instance.error(
+        'reader',
+        'pdf export failed',
+        error: e,
+        stackTrace: st,
+      );
+      messenger?.showSnackBar(
+        SnackBar(content: Text(strings('pdf.failed', args: {'error': e}))),
+      );
+    }
+  }
+
   void _onMenu(String value) {
     switch (value) {
       case 'bookToc':
@@ -184,6 +229,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_showNoteAnnotationsSheet());
       case 'copy':
         unawaited(_copyWithChoice());
+      case 'pdf':
+        unawaited(_exportPdf());
       case 'edit':
         unawaited(_openEditor());
       case 'reload':
@@ -318,6 +365,12 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         detail: '$annotationCount',
       ),
       header(strings('reader.sectionExport')),
+      tile(
+        'pdf',
+        Icons.picture_as_pdf_outlined,
+        strings('reader.exportPdf'),
+        detail: 'PDF',
+      ),
       tile(
         'copy',
         Icons.copy_outlined,

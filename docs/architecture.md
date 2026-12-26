@@ -31,8 +31,11 @@ engineering rules for changing the code live in
   Loose single-file intake uses `pullread/loose_file` from Android
   `ACTION_VIEW`/`ACTION_SEND` intents and iOS `UIScene` file URLs; native code
   copies the incoming file (20 MB cap) and Dart opens a temporary workspace
-  that is deleted on close. Repository files stay read-only, and `HexView`
-  provides a paginated fallback.
+  that is deleted on close. Fixed-layout PDF export uses a `pullread/pdf`
+  channel: Android prints the loopback print page with a hidden WebView and
+  `PrintDocumentAdapter`; iOS paginates an offscreen `WKWebView` print
+  formatter with `UIPrintPageRenderer`. Repository files stay read-only, and
+  `HexView` provides a paginated fallback.
 - **Localization**: all user-facing strings go through the in-app `AppStrings`
   layer in `lib/src/i18n/` (English and Simplified Chinese, following the system
   language by default). New UI must not hardcode display text.
@@ -58,9 +61,12 @@ engineering rules for changing the code live in
    Markdown editor preview starts a temporary in-memory `LocalReaderServer`
    with the unsaved editor text and renders it with the same WebView frontend
    (copy bridge and error retry included), closing it when returning to edit.
-   Single notes, book chapters, notebooks, editor preview and raw views all
-   route through the WebView stack or the shared code viewer; no native
-   Flutter Markdown renderer remains.
+   PDF export loads the same server's `reader/print.html` page in a hidden
+   native WebView, renders the note or all book chapters sequentially, waits
+   for math/Mermaid/images/fonts, then paginates to A4. Single notes, book
+   chapters, notebooks, editor preview and raw views all route through the
+   WebView stack or the shared code viewer; no native Flutter Markdown renderer
+   remains.
 
 ## Data storage
 
@@ -97,7 +103,7 @@ lib/
     ├── theme/              # theme and AppPrefs
     ├── backup/             # metadata backup and restore
     └── utils/              # sorting, text encoding, directory size, …
-assets/reader/              # offline web frontend (index.html / reader.js / vendor/)
+assets/reader/              # offline web frontend (index.html / reader.js / print.* / vendor/)
 ```
 
 ## Third-party components

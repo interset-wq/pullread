@@ -1,0 +1,270 @@
+/* Fixed-layout A4 print stylesheet. Chromium uses @page margins; WebKit
+ * ignores @page margins, so print.js sets margin 0 on iOS and the native
+ * UIPrintPageRenderer printable rect provides the same 13/14 mm inset. The
+ * reader.css rules are reused so markdown, KaTeX, highlight.js and Mermaid
+ * keep the same visual language. */
+@page {
+  size: A4;
+  margin: 13mm 13mm 14mm;
+}
+
+html,
+body {
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+  overflow: visible !important;
+  background: #ffffff !important;
+  color: #111111 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  font-family: var(--reader-font-family);
+  font-size: 10.5pt;
+  line-height: 1.62;
+}
+
+.print-document {
+  margin: 0;
+  padding: 0;
+  overflow-wrap: break-word;
+}
+
+.print-title-page {
+  min-height: 24.5cm;
+  padding: 2.2cm 0 0;
+  text-align: center;
+  break-after: page;
+  page-break-after: always;
+}
+
+.print-cover {
+  display: block;
+  max-width: 62%;
+  max-height: 13.5cm;
+  height: auto;
+  margin: 0 auto 1.2cm;
+  object-fit: contain;
+  break-inside: avoid;
+}
+
+.print-title {
+  margin: 0 0 0.35cm;
+  font-size: 26pt;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #111111;
+}
+
+.print-author {
+  margin: 0 0 0.8cm;
+  font-size: 13pt;
+  color: #4b5563;
+}
+
+.print-description {
+  max-width: 15cm;
+  margin: 0 auto;
+  padding-top: 0.6cm;
+  border-top: 1px solid #d0d7de;
+  color: #4b5563;
+  font-size: 10.5pt;
+  line-height: 1.65;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.print-title-page + .print-chapter {
+  break-before: auto;
+  page-break-before: auto;
+}
+
+.print-chapter {
+  break-before: page;
+  page-break-before: always;
+}
+
+.print-note {
+  break-before: auto;
+  page-break-before: auto;
+}
+
+.print-chapter > :first-child {
+  margin-top: 0 !important;
+}
+
+.print-doc-title {
+  margin: 0 0 0.55em !important;
+  padding: 0 0 0.25em;
+  border-bottom: 1px solid #d0d7de;
+  font-size: 1.65em;
+  line-height: 1.3;
+}
+
+.print-document .doc-meta {
+  margin-bottom: 1.2em;
+  break-inside: avoid;
+}
+
+.print-document .doc-meta-cover {
+  max-height: 9cm;
+  object-fit: contain;
+}
+
+.print-document .doc-meta-byline,
+.print-document .doc-meta-description {
+  color: #4b5563;
+}
+
+.print-document h1,
+.print-document h2,
+.print-document h3,
+.print-document h4,
+.print-document h5,
+.print-document h6 {
+  break-after: avoid;
+  page-break-after: avoid;
+  color: #111111;
+}
+
+.print-document h1 { font-size: 1.55em; }
+.print-document h2 { font-size: 1.32em; }
+.print-document h3 { font-size: 1.15em; }
+.print-document h4 { font-size: 1.02em; }
+
+.print-document p,
+.print-document li {
+  orphans: 2;
+  widows: 2;
+}
+
+.print-document a {
+  color: #0b5cad;
+  text-decoration: none;
+}
+
+.print-document pre {
+  overflow: visible !important;
+  white-space: pre-wrap !important;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  background: #f6f8fa !important;
+  border: 1px solid #d0d7de;
+  font-size: 8.6pt;
+  line-height: 1.5;
+}
+
+.print-document pre code,
+.print-document pre code.hljs {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.print-document :not(pre) > code {
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+.print-document .code-copy-wrap {
+  margin: 1em 0;
+}
+
+.print-document .code-copy {
+  display: none !important;
+}
+
+.print-document .handle,
+.print-document .footnote-return,
+.print-document .annotation-toolbar,
+.print-document .book-pager,
+.print-document .book-sidebar {
+  display: none !important;
+}
+
+.print-document .table-scroll {
+  overflow: visible !important;
+  margin: 1em 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-document table {
+  width: 100%;
+  font-size: 8.8pt;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.print-document th,
+.print-document td {
+  padding: 5px 7px;
+  border: 1px solid #d0d7de;
+  overflow-wrap: anywhere;
+}
+
+.print-document img {
+  max-width: 100% !important;
+  max-height: 20cm;
+  height: auto;
+  object-fit: contain;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-document .image-offline {
+  display: inline-block;
+  padding: 0.25em 0.5em;
+  border: 1px dashed #d0d7de;
+  border-radius: 4px;
+  color: #6b7280;
+  font-size: 0.85em;
+}
+
+.print-document blockquote {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-document .mermaid-diagram {
+  overflow: visible !important;
+  margin: 1em 0;
+  padding: 8px;
+  border: 1px solid #d0d7de;
+  background: #ffffff !important;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-document .mermaid-diagram svg {
+  max-width: 100% !important;
+  max-height: 20cm;
+  width: auto;
+  height: auto;
+}
+
+.print-document pre.mermaid-source::before {
+  display: none;
+}
+
+.print-document .katex-display {
+  overflow: visible !important;
+  margin: 0.9em 0;
+  padding: 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-document .katex {
+  font-size: 1.02em;
+}
+
+.print-document .footnotes {
+  break-inside: avoid;
+}
