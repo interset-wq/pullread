@@ -12,9 +12,11 @@ engineering rules for changing the code live in
 - **Git layer**: libgit2 FFI (`git2dart`) uses only read-only capabilities such
   as clone, fetch, pull and checkout. HTTPS token/password auth and SSH key auth
   (libssh2 bundled by `git2dart_binaries`) both run inside the isolate; SSH
-  server host keys are pinned on first use and mismatches are rejected. Git
-  operations run in a background isolate, and native errors are converted to
-  ordinary exceptions before crossing the isolate boundary.
+  server host keys are pinned on first use and mismatches are rejected. The
+  app can also generate ed25519 key pairs in OpenSSH format locally with the
+  pure-Dart `cryptography` package. Git operations run in a background isolate,
+  and native errors are converted to ordinary exceptions before crossing the
+  isolate boundary.
 - **Body rendering**: the offline WebView frontend in `assets/reader/` renders
   Markdown, GFM, raw HTML, notebooks, math, code and Mermaid diagrams. Notes and
   repository images are served by a loopback HTTP server with a random token;

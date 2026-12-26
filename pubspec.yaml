@@ -61,6 +61,7 @@ dependencies:
   path: ^1.9.1
   lottie: ^3.8.2
   flutter_secure_storage: ^11.2.0
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:

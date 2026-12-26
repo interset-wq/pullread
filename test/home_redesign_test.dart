@@ -247,6 +247,42 @@ void main() {
     expect(find.text('正在克隆仓库…'), findsNothing);
   });
 
+  testWidgets('clone dialog can generate an SSH key and shows its public key', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await pumpHome(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(
+      fields.first,
+      'ssh://git@github.com/owner/notes.git',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('clone-ssh-generate-button')));
+    await tester.pumpAndSettle();
+
+    final keyField = tester.widget<TextField>(
+      find.byKey(const ValueKey('clone-ssh-key-field')),
+    );
+    expect(
+      keyField.controller!.text,
+      startsWith('-----BEGIN OPENSSH PRIVATE KEY-----'),
+    );
+    expect(
+      find.byKey(const ValueKey('ssh-public-key-preview')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('ssh-ed25519 '), findsWidgets);
+  });
+
   testWidgets('clone dialog shows SSH key fields for SSH repository URLs', (
     tester,
   ) async {

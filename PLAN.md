@@ -702,9 +702,10 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       `.git/config`, `.meta` or backups. SSH accepts `git@host:owner/repo.git`,
       `git+ssh://` and `ssh://` addresses (optional port/passphrase), pins
       server host keys on first use, rejects changed host keys with the
-      fingerprint, and exposes saved keys plus trusted host keys for deletion
-      in Settings. Optional “Remember credential” keeps session-only
-      credentials.
+      fingerprint, exposes saved keys plus trusted host keys for deletion in
+      Settings, and can generate a new ed25519 key pair in the app (private key
+      filled into the form, public key shown with one-tap copy). Optional
+      “Remember credential” keeps session-only credentials.
 - [x] Update inbox refinements: search changed files, filter by change type,
       mark individual rows read without opening and show per-source review
       progress, with a localized no-match state.

@@ -343,4 +343,11 @@ const _enValuesExtra = <String, String>{
       'server key again.',
   'settings.repo.credentials.sshHosts.deleted':
       'Forgot SSH host key for {host}',
+
+  'ssh.generate': 'Generate key',
+  'ssh.publicKey': 'Public key (add it to your Git host)',
+  'ssh.copyPublicKey': 'Copy public key',
+  'ssh.publicKeyCopied': 'Public key copied to clipboard',
+  'ssh.generated': 'New ed25519 key generated',
+  'ssh.generateFailed': 'Could not generate SSH key',
 };

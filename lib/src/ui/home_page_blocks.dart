@@ -349,6 +349,7 @@ extension _HomePageCloneDialog on _HomePageState {
     unawaited(_prefillFromClipboard(urlCtrl));
     var isPrivate = false;
     var rememberCredential = true;
+    String? generatedSshPublicKey;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -426,18 +427,61 @@ extension _HomePageCloneDialog on _HomePageState {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: OutlinedButton.icon(
-                                key: const ValueKey('clone-ssh-import-button'),
-                                onPressed: () => _importSshKeyFile(sshKeyCtrl),
-                                icon: const Icon(
-                                  Icons.file_open_outlined,
-                                  size: 18,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                OutlinedButton.icon(
+                                  key: const ValueKey(
+                                    'clone-ssh-import-button',
+                                  ),
+                                  onPressed: () async {
+                                    await _importSshKeyFile(sshKeyCtrl);
+                                    if (context.mounted) {
+                                      setDialogState(
+                                        () => generatedSshPublicKey = null,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.file_open_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(strings('clone.sshImportKey')),
                                 ),
-                                label: Text(strings('clone.sshImportKey')),
-                              ),
+                                OutlinedButton.icon(
+                                  key: const ValueKey(
+                                    'clone-ssh-generate-button',
+                                  ),
+                                  onPressed: () async {
+                                    final messenger = ScaffoldMessenger.of(
+                                      context,
+                                    );
+                                    final publicKey = await generateSshKeyInto(
+                                      sshKeyCtrl,
+                                      messenger: messenger,
+                                      strings: strings,
+                                    );
+                                    if (publicKey != null && context.mounted) {
+                                      setDialogState(
+                                        () => generatedSshPublicKey = publicKey,
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.auto_awesome_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(strings('ssh.generate')),
+                                ),
+                              ],
                             ),
+                            if (generatedSshPublicKey != null) ...[
+                              const SizedBox(height: 8),
+                              SshPublicKeyPreview(
+                                publicKey: generatedSshPublicKey!,
+                              ),
+                            ],
                             const SizedBox(height: 12),
                             TextField(
                               key: const ValueKey('clone-ssh-passphrase-field'),

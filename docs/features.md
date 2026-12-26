@@ -138,7 +138,10 @@ same WebView.
   `git+ssh://` or `ssh://git@host[:port]/owner/repo.git` address. Paste or
   import an OpenSSH private key (with an optional passphrase) in the Add
   repository dialog, or save the key once with **Settings → Repositories & Sync
-  → Add SSH key**. Saved SSH keys are keyed by host/port/username and work for
+  → Add SSH key**. Both dialogs also have a **Generate key** action that creates
+  a new ed25519 key pair in the app, fills the private key field, and shows the
+  public key with one-tap copy for pasting into the Git host. Saved SSH keys
+  are keyed by host/port/username and work for
   clone, branch listing, pull, update checks and re-clone. Server host keys are
   accepted on first connection and pinned (trust on first use); a changed host
   key fails with the server fingerprint until the pin is forgotten in Settings.

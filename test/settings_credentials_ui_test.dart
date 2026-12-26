@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'dart:typed_data';
 
 import 'package:pullread/src/git/git_credentials.dart';
 import 'package:pullread/src/git/ssh_host_keys.dart';
@@ -144,6 +143,93 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(await GitCredentialStore.listSaved(), isEmpty);
+  });
+
+  testWidgets('can generate an ed25519 SSH key and copy its public key', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(MaterialApp(home: RepoSettingsPage(prefs: prefs)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add SSH key'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add SSH key'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-ssh-host-field')),
+      'github.com',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('credential-ssh-generate-button')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('credential-ssh-generate-button')),
+    );
+    await tester.pumpAndSettle();
+
+    final keyField = tester.widget<TextField>(
+      find.byKey(const ValueKey('credential-ssh-private-key-field')),
+    );
+    final generatedPrivateKey = keyField.controller!.text;
+    expect(
+      generatedPrivateKey,
+      startsWith('-----BEGIN OPENSSH PRIVATE KEY-----'),
+    );
+    expect(isLikelySshPrivateKey(generatedPrivateKey), isTrue);
+    expect(
+      find.byKey(const ValueKey('ssh-public-key-preview')),
+      findsOneWidget,
+    );
+    final publicKey = tester
+        .widget<SelectableText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('ssh-public-key-preview')),
+            matching: find.byType(SelectableText),
+          ),
+        )
+        .data!;
+    expect(publicKey, startsWith('ssh-ed25519 '));
+    expect(publicKey, endsWith(' pullread'));
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ssh-copy-public-key')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ssh-copy-public-key')));
+    await tester.pump();
+    expect(
+      calls.any(
+        (call) =>
+            call.method == 'Clipboard.setData' &&
+            (call.arguments as Map)['text'] == publicKey,
+      ),
+      isTrue,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    final saved = await GitCredentialStore.listSaved();
+    expect(saved, hasLength(1));
+    expect(saved.single.isSsh, isTrue);
+    expect(saved.single.id, 'ssh:github.com/git');
+    expect(saved.single.privateKey, generatedPrivateKey);
   });
 
   testWidgets('trusted SSH host keys show fingerprints and can be forgotten', (

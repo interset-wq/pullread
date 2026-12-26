@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/git/git_credentials.dart';
 import 'package:pullread/src/git/ssh_host_keys.dart';
+import 'package:pullread/src/git/ssh_key_generator.dart';
 import 'package:pullread/src/git/sync_service.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/platforms/git_platform.dart';
@@ -327,6 +328,30 @@ LogLevel ERROR
       );
       expect(branches, ['main']);
       expect(await SshHostKeyStore.loadAll(), hasLength(1));
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'an in-app generated ed25519 key authenticates against the SSH server',
+    () async {
+      if (setupFailure != null) return;
+      final pair = await generateSshEd25519Key(comment: 'pullread device');
+      final authorized = File('${temp.path}/authorized_keys');
+      authorized.writeAsStringSync(
+        '${pair.publicKey}\n',
+        mode: FileMode.append,
+      );
+      final credential = buildSshCredential(
+        url: sshUrl,
+        privateKey: pair.privateKey,
+      )!;
+      final branches = await GitSyncService().listRemoteBranches(
+        url: sshUrl,
+        credential: credential,
+        strings: AppStrings.en,
+      );
+      expect(branches, ['main']);
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );

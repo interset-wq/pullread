@@ -42,6 +42,7 @@ import 'reader/reader_tabs_page.dart';
 import 'repo_page.dart';
 import 'settings/settings_page.dart';
 import 'settings/theme_mode_selector.dart';
+import 'ssh_key_actions.dart';
 import 'tag_page.dart';
 import 'updates_page.dart';
 

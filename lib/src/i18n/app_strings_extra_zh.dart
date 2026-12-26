@@ -245,4 +245,11 @@ const _zhValuesExtra = <String, String>{
   'settings.repo.credentials.sshHosts.deleteBody':
       '忘记 {host} 的已固定主机密钥？下次连接时会重新信任服务器密钥。',
   'settings.repo.credentials.sshHosts.deleted': '已忘记 {host} 的 SSH 主机密钥',
+
+  'ssh.generate': '生成密钥',
+  'ssh.publicKey': '公钥（添加到 Git 托管平台）',
+  'ssh.copyPublicKey': '复制公钥',
+  'ssh.publicKeyCopied': '公钥已复制到剪贴板',
+  'ssh.generated': '已生成新的 ed25519 密钥',
+  'ssh.generateFailed': '生成 SSH 密钥失败',
 };
