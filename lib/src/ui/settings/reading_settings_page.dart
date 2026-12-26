@@ -47,6 +47,7 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
     await _prefs.setLineHeight(1.75);
     await _prefs.setPageMargin(16);
     await _prefs.setReadingFontIndex(AppPrefs.kDefaultReadingFontIndex);
+    await _prefs.setAutoHideChrome(true);
     await _prefs.setKeepScreenOn(true);
     await _prefs.setSwipePaging(false);
     await _prefs.setWideTable(true);
@@ -289,6 +290,15 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
           SettingsSection(
             title: strings('settings.reading.behaviorSection'),
             children: [
+              SettingsSwitchTile(
+                anchor: 'autoHideChrome',
+                icon: Icons.fullscreen_outlined,
+                title: strings('settings.reading.autoHideChrome.title'),
+                subtitle: strings('settings.reading.autoHideChrome.subtitle'),
+                value: _prefs.autoHideChrome,
+                onChanged: (v) => unawaited(_prefs.setAutoHideChrome(v)),
+                help: strings('settings.reading.autoHideChrome.help'),
+              ),
               SettingsSwitchTile(
                 anchor: 'keepScreenOn',
                 icon: Icons.screen_lock_portrait_outlined,

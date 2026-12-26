@@ -22,6 +22,8 @@ void main() {
     expect(prefs.lineHeight, 1.75);
     expect(prefs.pageMargin, 16);
     expect(prefs.keepScreenOn, isTrue);
+    expect(prefs.autoHideChrome, isTrue);
+    expect(AppPrefs.kBackupPreferenceKeys, contains('autoHideChrome'));
     expect(prefs.treeMode, isFalse);
     expect(prefs.showRepoBooks, isFalse);
     expect(prefs.dirTags, isTrue);
@@ -52,6 +54,7 @@ void main() {
     await prefs.setTreeMode(true);
     await prefs.setShowRepoBooks(true);
     await prefs.setLineHeight(1.9);
+    await prefs.setAutoHideChrome(false);
 
     AppPrefs.resetForTest();
     final reloaded = await AppPrefs.load();
@@ -61,6 +64,7 @@ void main() {
     expect(reloaded.treeMode, isTrue);
     expect(reloaded.showRepoBooks, isTrue);
     expect(reloaded.lineHeight, 1.9);
+    expect(reloaded.autoHideChrome, isFalse);
   });
 
   test('search history dedupes, caps at 12 and can be removed', () async {

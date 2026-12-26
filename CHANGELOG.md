@@ -8,6 +8,12 @@ body.
 
 ### Fixed
 
+- Immersive reader chrome no longer janks or reverses scrolling when the
+  header hides: the floating exit button is removed and the WebView keeps a
+  constant platform-view size, with header/footer clearance applied via CSS
+  insets and scroll compensation instead of resizing the WebView mid-scroll.
+  Added an **Auto-hide reader header** switch (Settings → Reading & Display →
+  Reading behavior) for readers who prefer the header always visible.
 - Selection actions no longer get covered by the system text-selection menu.
   On Android, Highlight and Note are merged into the native ActionMode menu
   alongside Copy, Share, Select all, Translate and OEM/translation/AI entries;

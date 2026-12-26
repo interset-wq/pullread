@@ -27,6 +27,8 @@
   --annot-blue: rgba(79, 172, 254, 0.32);
   --annot-pink: rgba(244, 143, 177, 0.35);
   --tts-active: rgba(255, 213, 79, 0.18);
+  --reader-inset-top: 0px;
+  --reader-inset-bottom: 0px;
   --table-stripe: #f6f8fa;
   --shadow: 0 1px 2px rgba(27, 31, 36, 0.08);
   color-scheme: light;
@@ -62,11 +64,13 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scroll-padding-top: calc(12px + var(--reader-inset-top, 0px));
 }
 
 body {
   margin: 0;
-  padding: 10px var(--reader-margin) calc(56px + env(safe-area-inset-bottom));
+  padding: calc(10px + var(--reader-inset-top, 0px)) var(--reader-margin)
+    calc(56px + var(--reader-inset-bottom, 0px) + env(safe-area-inset-bottom));
   max-width: 900px;
   margin-inline: auto;
   background: var(--bg);
@@ -141,7 +145,7 @@ h1, h2, h3, h4, h5, h6 {
   margin: 1.6em 0 0.6em;
   font-weight: 650;
   line-height: 1.35;
-  scroll-margin-top: 12px;
+  scroll-margin-top: calc(12px + var(--reader-inset-top, 0px));
 }
 
 h1 { font-size: 1.72em; }
@@ -632,7 +636,9 @@ li.task-list-item > input[type="checkbox"] {
 .footnote-return {
   position: fixed;
   right: 16px;
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  bottom: calc(
+    18px + var(--reader-inset-bottom, 0px) + env(safe-area-inset-bottom)
+  );
   z-index: 75;
   min-height: 44px;
   padding: 0 16px;
@@ -767,13 +773,17 @@ mark.annotation-hit.color-pink {
 }
 
 .annotation-toolbar.annotation-toolbar-dock-top {
-  top: calc(12px + env(safe-area-inset-top, 0px));
+  top: calc(
+    12px + var(--reader-inset-top, 0px) + env(safe-area-inset-top, 0px)
+  );
   bottom: auto;
 }
 
 .annotation-toolbar.annotation-toolbar-dock-bottom {
   top: auto;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(
+    12px + var(--reader-inset-bottom, 0px) + env(safe-area-inset-bottom, 0px)
+  );
 }
 
 .annotation-action {
@@ -896,8 +906,8 @@ body.book-sidebar-open {
 
 .book-sidebar {
   position: fixed;
-  top: 0;
-  bottom: 0;
+  top: var(--reader-inset-top, 0px);
+  bottom: var(--reader-inset-bottom, 0px);
   left: 0;
   z-index: 60;
   width: min(86vw, 320px);

@@ -61,8 +61,9 @@ Chinese can be selected in **Settings → Language**.
 - **Documents and media**: PDF, Office, audio/video, archives and other
   binaries stay visible in the tree, open in the platform viewer when
   available, and fall back to a paged hex view without modifying the repository.
-- **Reading tools**: immersive reading chrome (scroll to hide bars, tap for
-  full screen, explicit exit control across note/book/code views), bookmarks,
+- **Reading tools**: auto-hiding reader chrome (scroll to hide bars, scroll
+  up/tap/system back to restore; can be disabled to keep the header always
+  visible), bookmarks,
   named collections, searchable highlights and annotations, reading queue,
   progress, favourites, typography controls, read-aloud with background
   playback and saved position, raw source view, copy/export actions and

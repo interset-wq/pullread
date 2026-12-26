@@ -28,6 +28,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       case 'ready':
         _readyTimer?.cancel();
         unawaited(_sendSelectionMenuMode());
+        unawaited(_sendChromeInsets());
         final toc = _parseToc(data['toc']);
         if (_bookMode && data['mode'] == 'book') {
           _handleBookReady(data, toc);
@@ -362,6 +363,33 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     } on Object {
       // 页面尚未 ready 或已经销毁：下一次消息会补上。
     }
+  }
+
+  /// 记录 WebView 内需要避让的顶/底栏高度，并在帧后通知页面更新 CSS
+  /// inset。WebView 平台视图尺寸保持不变，因此不会触发系统滚动校正。
+  void _syncWebChromeInsets(double top, double bottom) {
+    final t = top < 0 ? 0.0 : top;
+    final b = bottom < 0 ? 0.0 : bottom;
+    if ((t - _webChromeTopInset).abs() < 0.5 &&
+        (b - _webChromeBottomInset).abs() < 0.5) {
+      return;
+    }
+    _webChromeTopInset = t;
+    _webChromeBottomInset = b;
+    if (_chromeInsetsScheduled) return;
+    _chromeInsetsScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _chromeInsetsScheduled = false;
+      if (mounted) unawaited(_sendChromeInsets());
+    });
+  }
+
+  Future<void> _sendChromeInsets() async {
+    await _evaluate(
+      'window.reader && window.reader.setChromeInsets('
+      '${_webChromeTopInset.toStringAsFixed(2)}, '
+      '${_webChromeBottomInset.toStringAsFixed(2)})',
+    );
   }
 
   void _saveProgress({bool force = false}) {

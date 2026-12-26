@@ -61,8 +61,11 @@ engineering rules for changing the code live in
    Highlight and Note actions into the system text-selection ActionMode through
    the `pullread/selection` channel; other platforms dock the WebView selection
    bar to the edge opposite the selection. The shared reading-chrome controller
-   hides and restores app chrome around the WebView and code view while keeping
-   a floating localized exit control.
+   hides and restores app chrome around the WebView and code view without a
+   floating exit control; the reader keeps the WebView platform view at a
+   constant size and applies header/footer clearance through CSS insets plus
+   scroll compensation (`reader.setChromeInsets`) instead of resizing the
+   WebView during scrolling.
 5. `.ipynb` notebooks convert to Markdown in Dart and render through the same
    WebView pipeline; embedded images use the tokenised side-store route. The
    Markdown editor preview starts a temporary in-memory `LocalReaderServer`

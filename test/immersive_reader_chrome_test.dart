@@ -48,6 +48,27 @@ void main() {
     expect(chrome.visible, isTrue);
   });
 
+  test('auto-hide can be disabled to keep chrome permanently visible', () {
+    final chrome = ReadingChromeController();
+    addTearDown(chrome.dispose);
+
+    expect(chrome.autoHideEnabled, isTrue);
+    chrome.setAutoHide(false);
+    expect(chrome.autoHideEnabled, isFalse);
+    chrome.handleScrollDirection(1);
+    chrome.handleScrollDelta(20);
+    chrome.toggle();
+    chrome.hide();
+    expect(chrome.visible, isTrue);
+
+    chrome.hide();
+    chrome.setAutoHide(true);
+    chrome.handleScrollDirection(1);
+    expect(chrome.hidden, isTrue);
+    chrome.setAutoHide(false);
+    expect(chrome.visible, isTrue, reason: 'disabling restores hidden chrome');
+  });
+
   test('reader.js reports content taps and scroll direction for chrome', () {
     final script = File('assets/reader/reader.js').readAsStringSync();
     expect(script, contains("post({ type: 'contentTap' })"));
@@ -60,6 +81,9 @@ void main() {
     expect(script, contains('layoutChanged'));
     expect(script, contains('manual: userInteracted && allowDirection'));
     expect(script, contains('避免 resize 引发的 scrollY 调整'));
+    expect(script, contains('function setChromeInsets'));
+    expect(script, contains('setChromeInsets: setChromeInsets'));
+    expect(script, contains('window.scrollTo(0, Math.max(0, y + deltaTop))'));
     // Interactive/UI targets, selection toolbars and active selections must
     // not toggle full screen.
     expect(script, contains('event.defaultPrevented'));
@@ -71,7 +95,7 @@ void main() {
   });
 
   testWidgets(
-    'note reader hides chrome while scrolling and keeps exit control',
+    'note reader hides chrome while scrolling without a floating exit control',
     (tester) async {
       final repo = Directory.systemTemp.createTempSync(
         'pullread-immersive-note-',
@@ -117,9 +141,9 @@ void main() {
       expect(find.byType(AppBar), findsNothing);
       expect(
         find.byKey(const ValueKey('reader-exit-fullscreen')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.byTooltip('Exit full screen'), findsOneWidget);
+      expect(find.byTooltip('Exit full screen'), findsNothing);
 
       // Tap toggles full screen back on.
       chrome.toggle();
@@ -130,10 +154,12 @@ void main() {
         findsNothing,
       );
 
-      // Enter full screen again and leave through the explicit exit control.
+      // Enter full screen again and leave by restoring chrome (scroll up,
+      // tap or system back) instead of a floating exit control.
       chrome.toggle();
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('reader-exit-fullscreen')));
+      expect(find.byType(AppBar), findsNothing);
+      chrome.exitFullscreen();
       await tester.pump();
       expect(find.byType(AppBar), findsOneWidget);
       expect(
@@ -148,122 +174,128 @@ void main() {
     },
   );
 
-  testWidgets('book Pages mode hides its header and keeps exit control', (
-    tester,
-  ) async {
-    final parent = Directory.systemTemp.createTempSync(
-      'pullread-immersive-book-',
-    );
-    addTearDown(() {
-      try {
-        if (parent.existsSync()) parent.deleteSync(recursive: true);
-      } on Object {
-        // Ignore Windows handle-lock errors.
-      }
-    });
-    final repo = Directory(p.join(parent.path, 'book'))..createSync();
-    File(p.join(repo.path, 'README.md'))
-        .writeAsStringSync('# Home\n\n## Intro\n');
-    File(p.join(repo.path, 'ch1.md'))
-        .writeAsStringSync('# One\n\n## Section\n');
-    final site = BookSite.fromOutline(
-      outline: const BookOutline(
-        rootPath: '',
-        title: 'Deep Book',
-        chapters: [BookChapter(title: 'Chapter One', path: 'ch1.md')],
-        source: BookOutlineSource.summary,
-      ),
-      homePath: 'README.md',
-    );
-    final file = File(p.join(repo.path, site.initialPath));
-    final note = NoteFile(
-      relativePath: site.initialPath,
-      absolutePath: file.path,
-      modified: file.statSync().modified,
-      sizeBytes: file.lengthSync(),
-    );
-    final chrome = ReadingChromeController();
-    addTearDown(chrome.dispose);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: WebReaderPage(
-          repoRoot: repo.path,
-          note: note,
-          book: site,
-          chromeController: chrome,
-        ),
-      ),
-    );
-    await tester.pump();
-
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(find.byTooltip('Book contents'), findsOneWidget);
-
-    chrome.toggle();
-    await tester.pump();
-    expect(find.byType(AppBar), findsNothing);
-    expect(find.byTooltip('Book contents'), findsNothing);
-    expect(
-      find.byKey(const ValueKey('reader-exit-fullscreen')),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('reader-exit-fullscreen')));
-    await tester.pump();
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(find.byTooltip('Book contents'), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-exit-fullscreen')), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
-  });
-
-  testWidgets('code viewer tap toggles full screen and exit restores chrome', (
-    tester,
-  ) async {
-    final temp = Directory.systemTemp.createTempSync(
-      'pullread-immersive-code-',
-    );
-    addTearDown(() {
-      try {
-        temp.deleteSync(recursive: true);
-      } on Object {
-        // Ignore Windows handle-lock errors.
-      }
-    });
-    final file = File(p.join(temp.path, 'sample.dart'))
-      ..writeAsStringSync(
-        List.generate(120, (i) => 'void method$i() {}').join('\n'),
+  testWidgets(
+    'book Pages mode hides its header without a floating exit control',
+    (tester) async {
+      final parent = Directory.systemTemp.createTempSync(
+        'pullread-immersive-book-',
       );
+      addTearDown(() {
+        try {
+          if (parent.existsSync()) parent.deleteSync(recursive: true);
+        } on Object {
+          // Ignore Windows handle-lock errors.
+        }
+      });
+      final repo = Directory(p.join(parent.path, 'book'))..createSync();
+      File(p.join(repo.path, 'README.md'))
+          .writeAsStringSync('# Home\n\n## Intro\n');
+      File(p.join(repo.path, 'ch1.md'))
+          .writeAsStringSync('# One\n\n## Section\n');
+      final site = BookSite.fromOutline(
+        outline: const BookOutline(
+          rootPath: '',
+          title: 'Deep Book',
+          chapters: [BookChapter(title: 'Chapter One', path: 'ch1.md')],
+          source: BookOutlineSource.summary,
+        ),
+        homePath: 'README.md',
+      );
+      final file = File(p.join(repo.path, site.initialPath));
+      final note = NoteFile(
+        relativePath: site.initialPath,
+        absolutePath: file.path,
+        modified: file.statSync().modified,
+        sizeBytes: file.lengthSync(),
+      );
+      final chrome = ReadingChromeController();
+      addTearDown(chrome.dispose);
 
-    await tester.runAsync(() async {
       await tester.pumpWidget(
         MaterialApp(
-          home: CodeViewerPage(path: file.path, fileName: 'sample.dart'),
+          home: WebReaderPage(
+            repoRoot: repo.path,
+            note: note,
+            book: site,
+            chromeController: chrome,
+          ),
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
 
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsNothing);
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byTooltip('Book contents'), findsOneWidget);
 
-    await tester.tap(find.byType(CodeView));
-    await tester.pump();
-    expect(find.byType(AppBar), findsNothing);
-    expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsOneWidget);
-    expect(find.byTooltip('Exit full screen'), findsOneWidget);
+      chrome.toggle();
+      await tester.pump();
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byTooltip('Book contents'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('reader-exit-fullscreen')),
+        findsNothing,
+      );
 
-    await tester.tap(find.byKey(const ValueKey('code-exit-fullscreen')));
-    await tester.pump();
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsNothing);
-  });
+      chrome.exitFullscreen();
+      await tester.pump();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byTooltip('Book contents'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('reader-exit-fullscreen')),
+        findsNothing,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+    },
+  );
+
+  testWidgets(
+    'code viewer tap toggles full screen without a floating exit control',
+    (tester) async {
+      final temp = Directory.systemTemp.createTempSync(
+        'pullread-immersive-code-',
+      );
+      addTearDown(() {
+        try {
+          temp.deleteSync(recursive: true);
+        } on Object {
+          // Ignore Windows handle-lock errors.
+        }
+      });
+      final file = File(p.join(temp.path, 'sample.dart'))
+        ..writeAsStringSync(
+          List.generate(120, (i) => 'void method$i() {}').join('\n'),
+        );
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CodeViewerPage(path: file.path, fileName: 'sample.dart'),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsNothing);
+
+      await tester.tap(find.byType(CodeView));
+      await tester.pump();
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsNothing);
+      expect(find.byTooltip('Exit full screen'), findsNothing);
+
+      // Tapping the code surface again restores the chrome.
+      await tester.tap(find.byType(CodeView));
+      await tester.pump();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsNothing);
+    },
+  );
 
   testWidgets(
     'code viewer hides chrome scrolling down and reveals scrolling up',
@@ -298,10 +330,7 @@ void main() {
       await tester.drag(find.byType(CodeView), const Offset(0, -320));
       await tester.pumpAndSettle();
       expect(find.byType(AppBar), findsNothing);
-      expect(
-        find.byKey(const ValueKey('code-exit-fullscreen')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsNothing);
 
       await tester.drag(find.byType(CodeView), const Offset(0, 180));
       await tester.pumpAndSettle();

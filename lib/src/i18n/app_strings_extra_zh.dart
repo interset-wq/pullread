@@ -193,4 +193,10 @@ const _zhValuesExtra = <String, String>{
   'reader.readAloudPaused': '已暂停',
   'reader.readAloudNotificationTitle': '朗读 · {title}',
   'reader.readAloudChannelName': '朗读',
+
+  'settings.search.entry.autoHideChrome': '滚动隐藏阅读顶栏',
+  'settings.reading.autoHideChrome.title': '滚动隐藏阅读顶栏',
+  'settings.reading.autoHideChrome.subtitle': '滚动时隐藏顶栏和底栏，关闭后保持常驻',
+  'settings.reading.autoHideChrome.help':
+      '向下滚动时隐藏顶栏和底栏，向上滚动或点击正文可恢复显示；关闭后顶栏和底栏始终显示。',
 };

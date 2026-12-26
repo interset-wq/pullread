@@ -177,6 +177,24 @@ void main() {
     expect(prefs.syncFrequency.storageKey, 'hourly');
   });
 
+  testWidgets('auto-hide reader header switch updates preference', (
+    tester,
+  ) async {
+    final prefs = await pumpSettings(tester);
+    await tester.tap(find.text('Reading & Display'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Auto-hide reader header'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(prefs.autoHideChrome, isTrue);
+    await tester.tap(find.text('Auto-hide reader header'));
+    await tester.pumpAndSettle();
+    expect(prefs.autoHideChrome, isFalse);
+  });
+
   test('settings search entries reference localized keys', () {
     for (final entry in kSettingsEntries) {
       expect(AppStrings.enValues.containsKey(entry.titleKey), isTrue);
@@ -212,6 +230,11 @@ void main() {
     expect(titles('段落', zh), contains('段落间距'));
     expect(titles('首行缩进', zh), contains('首行缩进'));
     expect(titles('动态字体', zh), contains('字号额外缩放'));
+    expect(titles('顶栏', zh), contains('滚动隐藏阅读顶栏'));
+    expect(
+      titles('immersive', AppStrings.en),
+      contains('Auto-hide reader header'),
+    );
     expect(titles('诊断', zh), contains('诊断日志'));
     expect(titles('日志', zh), contains('诊断日志'));
     expect(titles('书籍', zh), contains('仓库页书籍区'));

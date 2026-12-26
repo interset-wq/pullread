@@ -62,6 +62,7 @@ class AppPrefs extends ChangeNotifier {
   static const _autoBackupKey = 'autoBackupEnabled';
   static const _showRepoBooksKey = 'showRepoBooks';
   static const _readAloudRateKey = 'readAloudRate';
+  static const _autoHideChromeKey = 'autoHideChrome';
 
   /// 备份包中导出的设置白名单（不含本地文件夹授权等设备绑定信息）。
   static const kBackupPreferenceKeys = <String>{
@@ -103,6 +104,7 @@ class AppPrefs extends ChangeNotifier {
     _autoBackupKey,
     _showRepoBooksKey,
     _readAloudRateKey,
+    _autoHideChromeKey,
   };
 
   /// 浅色纸色可选值（白纸 / sepia 暖色），深色纸色（柔和暗 / OLED 纯黑）。
@@ -467,6 +469,7 @@ class AppPrefs extends ChangeNotifier {
     var paragraphIndent = 0.0;
     var textScaleMultiplier = 1.0;
     var readAloudRate = 1.0;
+    var autoHideChrome = true;
     try {
       final sp = await SharedPreferences.getInstance().timeout(
         const Duration(seconds: 3),
@@ -541,6 +544,7 @@ class AppPrefs extends ChangeNotifier {
       textScaleMultiplier = (sp.getDouble(_textScaleMultiplierKey) ?? 1.0)
           .clamp(0.8, 1.6);
       readAloudRate = (sp.getDouble(_readAloudRateKey) ?? 1.0).clamp(0.5, 2.0);
+      autoHideChrome = sp.getBool(_autoHideChromeKey) ?? true;
     } on Object {
       // 保持默认（跟随系统 + GitCode）
     }
@@ -586,6 +590,7 @@ class AppPrefs extends ChangeNotifier {
     prefs._paragraphIndent = paragraphIndent;
     prefs._textScaleMultiplier = textScaleMultiplier;
     prefs._readAloudRate = readAloudRate;
+    prefs._autoHideChrome = autoHideChrome;
     return prefs;
   }
 
@@ -629,6 +634,7 @@ class AppPrefs extends ChangeNotifier {
     _paragraphIndent = fresh._paragraphIndent;
     _textScaleMultiplier = fresh._textScaleMultiplier;
     _readAloudRate = fresh._readAloudRate;
+    _autoHideChrome = fresh._autoHideChrome;
     _readingFontIndex = fresh._readingFontIndex;
     notifyListeners();
   }
@@ -1069,6 +1075,11 @@ class AppPrefs extends ChangeNotifier {
   double? _readAloudRate;
   double get readAloudRate => (_readAloudRate ?? 1.0).clamp(0.5, 2.0);
 
+  /// Whether scrolling hides the reader chrome (header/footer); false keeps
+  /// the header permanently visible.
+  bool? _autoHideChrome;
+  bool get autoHideChrome => _autoHideChrome ?? true;
+
   Future<void> setReadAloudRate(double v) async {
     final value = v.clamp(0.5, 2.0).toDouble();
     if (value == readAloudRate) return;
@@ -1079,6 +1090,20 @@ class AppPrefs extends ChangeNotifier {
         const Duration(seconds: 3),
       );
       await sp.setDouble(_readAloudRateKey, value);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  Future<void> setAutoHideChrome(bool v) async {
+    if (v == autoHideChrome) return;
+    _autoHideChrome = v;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setBool(_autoHideChromeKey, v);
     } on Object {
       // 保存失败不影响本次会话
     }

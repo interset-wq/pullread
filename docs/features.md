@@ -63,10 +63,15 @@ surface.
   diagrams both offer one-tap source copy (the Web engine uses the Flutter
   clipboard bridge).
 - **Immersive reading**: scrolling down hides the reader chrome and scrolling
-  up reveals it; tapping the reading surface toggles full screen, with a
-  floating exit control and system-back-to-exit available across note, book
-  Pages and code views. Links, images, annotations, task controls, selection
-  toolbars and active selections do not trigger the tap toggle.
+  up reveals it; tapping the reading surface toggles full screen and system
+  back restores the chrome across note, book Pages and code views. No floating
+  exit button is shown, and the WebView keeps a constant layout size while
+  header/footer visibility is applied through internal content insets, so
+  auto-hiding cannot resize the viewport or reverse an in-flight scroll.
+  Settings → Reading & Display → Reading behavior has an **Auto-hide reader
+  header** switch for readers who prefer the header always visible. Links,
+  images, annotations, task controls, selection toolbars and active selections
+  do not trigger the tap toggle.
 - **Loose single-file reading**: share or open one Markdown, Jupyter notebook
   (`.ipynb`) or standalone HTML file from the system share sheet or Files app
   without cloning a repository. The file is copied into an app-private
