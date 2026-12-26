@@ -564,13 +564,17 @@ JavaScript stays disabled until the user explicitly allows it for that open
 file.
 
 Implemented immersive reading chrome: `lib/src/ui/reader/reading_chrome.dart`
-holds the shared chrome state and floating exit control for `WebReaderPage`
-(notes and book Pages mode) and `CodeViewerPage`. Scrolling down hides the app
-bar/footer/breadcrumb, scrolling up restores them, tapping the reading surface
-or code view toggles full screen, and the localized exit control or system back
-restores the chrome. `reader.js` reports non-interactive content taps as
-`contentTap` and adds `direction` values to scroll messages while skipping
-links, buttons, images, annotations, selection toolbars and active selections.
+holds the shared chrome state for `WebReaderPage` (notes and book Pages mode)
+and `CodeViewerPage`. Scrolling down hides the app bar/footer/breadcrumb,
+scrolling up restores them, tapping the reading surface or code view toggles
+full screen, and system back restores the chrome. There is no floating exit
+control; the reader WebView keeps a constant platform-view size and receives
+header/footer clearance through CSS insets with scroll compensation, so hiding
+chrome during a fling cannot trigger Android WebView scroll reversal. The
+`autoHideChrome` setting keeps the header permanently visible when disabled.
+`reader.js` reports non-interactive content taps as `contentTap` and adds
+`direction` values to scroll messages while skipping links, buttons, images,
+annotations, selection toolbars and active selections.
 
 Implemented loose-file entry: Android `LooseFileInbox` + `MainActivity` and
 manifest `ACTION_VIEW`/`ACTION_SEND` intent filters, plus iOS `LooseFileInbox`

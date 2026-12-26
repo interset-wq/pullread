@@ -168,6 +168,12 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool? _selectionMenuEnabled;
   String? _selectionMenuHighlight;
   String? _selectionMenuNote;
+
+  /// 阅读页 WebView 常驻安全区大小；栏位显隐只改内部 CSS inset，不重排
+  /// 平台视图，避免 Android WebView 在滚动中因尺寸变化反向跳动。
+  double _webChromeTopInset = 0;
+  double _webChromeBottomInset = 0;
+  bool _chromeInsetsScheduled = false;
   int? _readAloudSession;
   int _readAloudSeenIndex = -1;
   int _readAloudErrorSeen = 0;
@@ -201,6 +207,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     super.initState();
     _chrome = widget.chromeController ?? ReadingChromeController();
     _ownsChrome = widget.chromeController == null;
+    _chrome.setAutoHide(AppPrefs.instance?.autoHideChrome ?? true);
     _chrome.addListener(_onChromeChanged);
     _readAloud.addListener(_onReadAloudChanged);
     _readAloudErrorSeen = _readAloud.errorSerial;
@@ -240,6 +247,12 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
     _lastDark = dark;
     _lastTextScale = scale;
+    final autoHide = AppPrefs.instance?.autoHideChrome ?? true;
+    if (_chrome.autoHideEnabled != autoHide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chrome.setAutoHide(autoHide);
+      });
+    }
     final strings = context.strings;
     final selectionMenu = _selectionMenu ??= SelectionMenuChannel(
       _onNativeSelectionAction,
@@ -441,6 +454,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
             return NavigationDecision.prevent;
           }
           return NavigationDecision.navigate;
+        },
+        onPageFinished: (_) {
+          unawaited(_sendChromeInsets());
         },
         onWebResourceError: (error) {
           if (error.isForMainFrame == true && mounted) {
@@ -854,6 +870,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
     final subtitle = _bookMode ? null : noteSubtitle;
     final bottomHeight = (_findOpen ? 88.0 : 0.0) + (_bookMode ? 3.0 : 0.0);
     final chromeVisible = _chrome.visible;
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final safeTop = mediaPadding.top;
+    final safeBottom = mediaPadding.bottom;
     return PopScope(
       canPop: _canPopBook && !_chrome.hidden,
       onPopInvokedWithResult: (didPop, _) {
@@ -865,6 +884,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
       },
       child: Scaffold(
         backgroundColor: theme.colorScheme.surface,
+        extendBodyBehindAppBar: true,
+        extendBody: true,
         appBar: !chromeVisible
             ? null
             : AppBar(
@@ -939,101 +960,104 @@ class _WebReaderPageState extends State<WebReaderPage> {
                       ),
               ),
         bottomNavigationBar: _buildBottomArea(),
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: _web == null
-                  ? const SizedBox.shrink()
-                  : WebViewWidget(controller: _web!),
-            ),
-            if (_loading)
-              const Positioned.fill(
-                child: ColoredBox(
-                  color: Color(0x66000000),
-                  child: Center(child: CircularProgressIndicator()),
+        body: Builder(
+          builder: (bodyContext) {
+            final innerPadding = MediaQuery.paddingOf(bodyContext);
+            final chromeTopInset = (innerPadding.top - safeTop).clamp(
+              0.0,
+              double.infinity,
+            );
+            final chromeBottomInset = (innerPadding.bottom - safeBottom).clamp(
+              0.0,
+              double.infinity,
+            );
+            _syncWebChromeInsets(chromeTopInset, chromeBottomInset);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: safeTop, bottom: safeBottom),
+                    child: _web == null
+                        ? const SizedBox.shrink()
+                        : WebViewWidget(controller: _web!),
+                  ),
                 ),
-              ),
-            if (_error != null)
-              Positioned.fill(
-                child: ColoredBox(
-                  color: theme.colorScheme.surface,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 36,
-                            color: theme.colorScheme.error,
+                if (_loading)
+                  const Positioned.fill(
+                    child: ColoredBox(
+                      color: Color(0x66000000),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  ),
+                if (_error != null)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: theme.colorScheme.surface,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.error_outline,
+                                size: 36,
+                                color: theme.colorScheme.error,
+                              ),
+                              const SizedBox(height: 12),
+                              SelectableText(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                onPressed: _retry,
+                                icon: const Icon(Icons.refresh),
+                                label: Text(context.s('reader.retry')),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 12),
-                          SelectableText(
-                            _error!,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: _retry,
-                            icon: const Icon(Icons.refresh),
-                            label: Text(context.s('reader.retry')),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            if (_bookMode && _chapterMissing)
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: Material(
-                  color: theme.colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 16,
-                          color: theme.colorScheme.onErrorContainer,
+                if (_bookMode && _chapterMissing)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: safeTop + chromeTopInset,
+                    child: Material(
+                      color: theme.colorScheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            context.s('reader.chapterMissing'),
-                            style: theme.textTheme.labelSmall?.copyWith(
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 16,
                               color: theme.colorScheme.onErrorContainer,
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                context.s('reader.chapterMissing'),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            if (_chrome.hidden)
-              Positioned(
-                top: 0,
-                right: 0,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: ImmersiveExitButton(
-                      key: const ValueKey('reader-exit-fullscreen'),
-                      onPressed: _chrome.exitFullscreen,
-                    ),
-                  ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

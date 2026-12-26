@@ -27,6 +27,8 @@
  *   window.reader.setAnnotations(list, path) / scrollToAnnotation(id)
  *   window.reader.setSelectionMenuMode('native'|'docked') /
  *     applySelectionAction('highlight'|'annotate'|'translate'|'copy')
+ *   window.reader.setChromeInsets(topPx, bottomPx)  栏位避让 inset（不改变
+ *     WebView 尺寸，内部补偿滚动位置）
  *   window.reader.requestBookmarkExcerpt(requestId)
  *   window.reader.speechSegments() / focusSpeechSegment(index) /
  *     clearSpeechHighlight()  朗读正文片段与高亮定位
@@ -54,6 +56,18 @@
   var initialParagraphSpacing = parseFloat(params.get('ps')) || 0;
   var initialParagraphIndent = parseFloat(params.get('pi'));
   if (isNaN(initialParagraphIndent)) initialParagraphIndent = -1;
+  var chromeInsetTop = parseFloat(params.get('insetTop')) || 0;
+  var chromeInsetBottom = parseFloat(params.get('insetBottom')) || 0;
+  if (chromeInsetTop < 0) chromeInsetTop = 0;
+  if (chromeInsetBottom < 0) chromeInsetBottom = 0;
+
+  function applyChromeInsetVariables() {
+    var root = document.documentElement;
+    root.style.setProperty('--reader-inset-top', chromeInsetTop + 'px');
+    root.style.setProperty('--reader-inset-bottom', chromeInsetBottom + 'px');
+  }
+
+  applyChromeInsetVariables();
 
   var content = document.getElementById('content');
   var loading = document.getElementById('loading');
@@ -992,6 +1006,39 @@
   }
 
   /* ---------- 滚动进度 ---------- */
+
+  /// 更新顶部/底部栏位在 WebView 内需要避让的高度。WebView 本身尺寸保持
+  /// 不变，页面只调整内部 padding 并同步补偿 scrollY，避免 Android WebView
+  /// 在尺寸变化时自动反向校正滚动位置。
+  function setChromeInsets(top, bottom) {
+    top = Number(top);
+    bottom = Number(bottom);
+    if (!isFinite(top) || top < 0) top = 0;
+    if (!isFinite(bottom) || bottom < 0) bottom = 0;
+    if (
+      Math.abs(top - chromeInsetTop) < 0.5 &&
+      Math.abs(bottom - chromeInsetBottom) < 0.5
+    ) {
+      return;
+    }
+    var oldTop = chromeInsetTop;
+    var y = window.scrollY || window.pageYOffset || 0;
+    chromeInsetTop = top;
+    chromeInsetBottom = bottom;
+    applyChromeInsetVariables();
+    var deltaTop = top - oldTop;
+    if (Math.abs(deltaTop) > 0.5) {
+      window.scrollTo(0, Math.max(0, y + deltaTop));
+    }
+    lastViewportHeight = window.innerHeight || 0;
+    lastDocHeight = document.documentElement.scrollHeight || 0;
+    layoutMetricsInitialized = true;
+    chromeDirectionSuppressedUntil = Date.now() + 180;
+    lastScrollDirection = '';
+    lastScrollY = window.scrollY || window.pageYOffset || 0;
+    updateHeadingTops();
+    hideSelectionToolbar();
+  }
 
   function sendScroll(force) {
     if (!renderSettled) return;
@@ -3580,6 +3627,7 @@
     scrollToAnnotation: scrollToAnnotation,
     setSelectionMenuMode: setSelectionMenuMode,
     applySelectionAction: runCurrentSelectionAction,
+    setChromeInsets: setChromeInsets,
     requestBookmarkExcerpt: requestBookmarkExcerpt,
     speechSegments: collectSpeechSegments,
     focusSpeechSegment: focusSpeechSegment,

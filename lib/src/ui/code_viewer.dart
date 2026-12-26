@@ -75,9 +75,21 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
     super.initState();
     _chrome = widget.chromeController ?? ReadingChromeController();
     _ownsChrome = widget.chromeController == null;
+    _chrome.setAutoHide(AppPrefs.instance?.autoHideChrome ?? true);
     _chrome.addListener(_onChromeChanged);
     _controller.addListener(_onControllerChanged);
     _content = _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final autoHide = AppPrefs.instance?.autoHideChrome ?? true;
+    if (_chrome.autoHideEnabled != autoHide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chrome.setAutoHide(autoHide);
+      });
+    }
   }
 
   @override
@@ -567,20 +579,6 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                   },
                 ),
               ),
-              if (_chrome.hidden)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: ImmersiveExitButton(
-                        key: const ValueKey('code-exit-fullscreen'),
-                        onPressed: _chrome.exitFullscreen,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),

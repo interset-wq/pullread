@@ -268,4 +268,13 @@ const _enValuesExtra = <String, String>{
   'reader.readAloudPaused': 'Paused',
   'reader.readAloudNotificationTitle': 'Reading aloud · {title}',
   'reader.readAloudChannelName': 'Read aloud',
+
+  'settings.search.entry.autoHideChrome': 'Auto-hide reader header',
+  'settings.reading.autoHideChrome.title': 'Auto-hide reader header',
+  'settings.reading.autoHideChrome.subtitle':
+      'Hide the header and footer while scrolling; off keeps them visible',
+  'settings.reading.autoHideChrome.help':
+      'Scrolling down hides the header and footer, and scrolling up or tapping '
+      'the reading surface restores them. Turn this off to keep the header '
+      'always visible.',
 };

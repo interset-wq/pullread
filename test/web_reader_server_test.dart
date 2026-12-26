@@ -215,6 +215,9 @@ void main() {
       contains('applySelectionAction: runCurrentSelectionAction'),
     );
     expect(script.body, contains('annotation-toolbar-dock-top'));
+    expect(script.body, contains('function setChromeInsets'));
+    expect(script.body, contains('setChromeInsets: setChromeInsets'));
+    expect(script.body, contains('chromeInsetTop'));
 
     final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
     expect(css.status, HttpStatus.ok);
@@ -230,6 +233,10 @@ void main() {
       contains('.annotation-toolbar.annotation-toolbar-dock-bottom'),
     );
     expect(css.body, contains('env(safe-area-inset-top'));
+    expect(css.body, contains('--reader-inset-top'));
+    expect(css.body, contains('--reader-inset-bottom'));
+    expect(css.body, contains('var(--reader-inset-top, 0px)'));
+    expect(css.body, contains('scroll-padding-top'));
   });
 
   test('排版、图片与脚注交互资源齐全', () async {
@@ -564,7 +571,10 @@ void main() {
     );
     expect(response.status, HttpStatus.ok);
     expect(response.body, contains('--reader-line-height'));
-    expect(response.body, contains('padding: 10px var(--reader-margin)'));
+    expect(
+      response.body,
+      contains('padding: calc(10px + var(--reader-inset-top, 0px))'),
+    );
   });
 
   group('Pages 模式书站', () {
