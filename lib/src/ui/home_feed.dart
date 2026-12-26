@@ -662,6 +662,8 @@ class HomeRepoCard extends StatelessWidget {
     this.syncedAt,
     this.fileCount,
     this.large = false,
+    this.syncIssue,
+    this.syncIssueConflict = false,
   });
 
   final String name;
@@ -674,6 +676,10 @@ class HomeRepoCard extends StatelessWidget {
   final DateTime? syncedAt;
   final int? fileCount;
   final bool large;
+
+  /// Localized warning shown when the last sync failed or diverged.
+  final String? syncIssue;
+  final bool syncIssueConflict;
 
   @override
   Widget build(BuildContext context) {
@@ -813,6 +819,33 @@ class HomeRepoCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: tokens.meta),
+                      ),
+                    ],
+                    if (syncIssue != null) ...[
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Icon(
+                            syncIssueConflict
+                                ? Icons.sync_problem
+                                : Icons.error_outline,
+                            size: 14,
+                            color: tokens.red,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              syncIssue!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: tokens.red,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ],

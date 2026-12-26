@@ -719,10 +719,10 @@ const _zhValues = <String, String>{
   'settings.repo.ownerHelper': '点「保存」或键盘回车生效；内容未变时按钮置灰',
   'settings.repo.ownerSaved': '已保存',
   'settings.repo.silentPull.title': '自动拉取同步',
-  'settings.repo.silentPull.subtitle': '启动时后台更新所有仓库',
+  'settings.repo.silentPull.subtitle': '应用打开期间在后台静默更新所有仓库',
   'settings.repo.silentPull.help':
-      '开启后应用启动时会在后台静默 pull 所有仓库；默认关闭，'
-      '可随时下拉刷新或点仓库页刷新按钮手动同步。',
+      '开启后会在应用启动时以及按所选频率静默 pull 所有仓库；默认关闭，'
+      '仍可随时下拉刷新或点仓库页同步按钮手动更新。应用关闭时不会运行后台同步。',
   'settings.repo.treeMode.title': '目录树模式',
   'settings.repo.treeMode.subtitle': '目录就地展开，不进入下一级',
   'settings.repo.treeMode.help':

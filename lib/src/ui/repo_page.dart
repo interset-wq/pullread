@@ -74,6 +74,9 @@ class _RepoPageState extends State<RepoPage> {
   /// 上次 pull 之后新增/修改且尚未打开过的文件（path → 'a'/'m'）。
   Map<String, String> _recentChanges = const {};
 
+  /// Last persisted sync failure for this repository, if any.
+  SyncIssue? _syncIssue;
+
   /// 阅读进度（相对路径 → 0~1），仓库页展示「读到 N% / 已读完」。
   Map<String, double> _progress = const {};
 
@@ -253,6 +256,7 @@ class _RepoPageState extends State<RepoPage> {
       _allNotes = const [];
       _bookCandidates = const [];
       _recentChanges = const {};
+      _syncIssue = null;
     });
   }
 
@@ -771,6 +775,16 @@ class _RepoPageState extends State<RepoPage> {
             child: Column(
               children: [
                 const CloneProgressBanner(),
+                if (_syncIssue != null)
+                  _SyncIssueBanner(
+                    issue: _syncIssue!,
+                    onRetry: _pull,
+                    onReclone: _offerReclone,
+                    onDismiss: () {
+                      RepoMeta.clearSyncIssue(widget.repoDir.path);
+                      _loadRecentChanges();
+                    },
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: SearchBar(

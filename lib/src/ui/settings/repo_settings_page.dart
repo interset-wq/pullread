@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../git/git_credentials.dart';
+import '../../git/sync_policy.dart';
 import '../../i18n/app_strings.dart';
 import '../../platforms/git_platform.dart';
 import '../../theme/app_prefs.dart';
@@ -41,6 +42,18 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
       ..addListener(_onOwnerChanged);
     _ownerFocus = FocusNode()..addListener(_onOwnerFocusChanged);
     unawaited(_loadCredentials());
+  }
+
+  String _syncFrequencyLabel(AppStrings strings, SyncFrequency frequency) {
+    return switch (frequency) {
+      SyncFrequency.launch => strings('settings.repo.syncFrequency.launch'),
+      SyncFrequency.every15Minutes => strings(
+        'settings.repo.syncFrequency.15m',
+      ),
+      SyncFrequency.hourly => strings('settings.repo.syncFrequency.hourly'),
+      SyncFrequency.every6Hours => strings('settings.repo.syncFrequency.6h'),
+      SyncFrequency.daily => strings('settings.repo.syncFrequency.daily'),
+    };
   }
 
   Future<void> _loadCredentials() async {
@@ -514,6 +527,54 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                 onChanged: (v) => unawaited(_prefs.setSilentPull(v)),
                 help: strings('settings.repo.silentPull.help'),
               ),
+              if (_prefs.silentPull)
+                SettingsAnchor(
+                  id: 'syncFrequency',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const SettingsIconTile(
+                      icon: Icons.schedule_outlined,
+                    ),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            strings('settings.repo.syncFrequency.title'),
+                          ),
+                        ),
+                        SettingsHelpButton(
+                          title: strings('settings.repo.syncFrequency.title'),
+                          message: strings('settings.repo.syncFrequency.help'),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text(
+                      strings('settings.repo.syncFrequency.subtitle'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: DropdownButton<SyncFrequency>(
+                      key: const ValueKey('sync-frequency-dropdown'),
+                      value: _prefs.syncFrequency,
+                      underline: const SizedBox.shrink(),
+                      isDense: true,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        unawaited(_prefs.setSyncFrequency(value));
+                        setState(() {});
+                      },
+                      items: [
+                        for (final frequency in SyncFrequency.values)
+                          DropdownMenuItem(
+                            value: frequency,
+                            child: Text(
+                              _syncFrequencyLabel(context.strings, frequency),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               SettingsSwitchTile(
                 anchor: 'showRepoBooks',
                 icon: Icons.menu_book_outlined,

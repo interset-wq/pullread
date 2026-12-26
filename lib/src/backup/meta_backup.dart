@@ -89,6 +89,7 @@ class MetaBackup {
     'paperDark',
     'bodyFont',
     'readerTextAlign',
+    'syncFrequency',
   };
   static const _boolKeys = {
     'keepScreenOn',

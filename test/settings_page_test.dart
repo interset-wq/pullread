@@ -148,6 +148,35 @@ void main() {
     expect(prefs.defaultOwner, 'new-owner');
   });
 
+  testWidgets('background sync schedule appears and persists', (tester) async {
+    final prefs = await pumpSettings(tester);
+    await tester.tap(find.text('Repositories & Sync'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Background sync'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sync-frequency-dropdown')), findsNothing);
+
+    await tester.tap(find.text('Background sync'));
+    await tester.pumpAndSettle();
+    expect(prefs.silentPull, isTrue);
+    expect(find.byKey(const ValueKey('sync-frequency-dropdown')), findsOne);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('sync-frequency-dropdown')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sync-frequency-dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hourly').last);
+    await tester.pumpAndSettle();
+    expect(prefs.syncFrequency.storageKey, 'hourly');
+  });
+
   test('settings search entries reference localized keys', () {
     for (final entry in kSettingsEntries) {
       expect(AppStrings.enValues.containsKey(entry.titleKey), isTrue);

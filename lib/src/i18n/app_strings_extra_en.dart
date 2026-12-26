@@ -194,4 +194,26 @@ const _enValuesExtra = <String, String>{
   'updates.noMatchesTitle': 'No matching updates',
   'updates.noMatchesHint': 'Try another search or change the filter.',
   'updates.clearFilters': 'Clear filters',
+
+  'home.syncConflictHint': 'Sync paused: remote history diverged',
+  'home.syncFailedHint': 'Last sync failed · tap to review',
+
+  'repo.syncConflictTitle': 'Sync paused: histories diverged',
+  'repo.syncFailedTitle': 'Last sync failed',
+  'repo.syncRetry': 'Retry sync',
+  'repo.syncReclone': 'Re-clone repository',
+  'repo.syncDismiss': 'Dismiss',
+
+  'settings.repo.syncFrequency.title': 'Sync schedule',
+  'settings.repo.syncFrequency.subtitle':
+      'When to check for updates again after startup',
+  'settings.repo.syncFrequency.help':
+      'PullRead syncs once at startup, then repeats on this cadence when you '
+      'return to the app after the interval has passed. Failed or diverged '
+      'syncs stay visible on the repository card and page.',
+  'settings.repo.syncFrequency.launch': 'On launch only',
+  'settings.repo.syncFrequency.15m': 'Every 15 minutes',
+  'settings.repo.syncFrequency.hourly': 'Hourly',
+  'settings.repo.syncFrequency.6h': 'Every 6 hours',
+  'settings.repo.syncFrequency.daily': 'Daily',
 };

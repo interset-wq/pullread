@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../git/sync_policy.dart';
 import '../i18n/app_locale.dart';
 import '../platforms/git_platform.dart';
 import '../reader/reader_typography.dart';
@@ -42,6 +43,8 @@ class AppPrefs extends ChangeNotifier {
   static const _ignoreRulesKey = 'ignoreRules';
   static const _detailsExpandedKey = 'detailsExpanded';
   static const _silentPullKey = 'silentPull';
+  static const _syncFrequencyKey = 'syncFrequency';
+  static const _lastAutoSyncAtKey = 'lastAutoSyncAt';
   static const _treeModeKey = 'treeMode';
   static const _searchHistoryKey = 'searchHistory';
   static const _savedSearchesKey = 'savedSearches';
@@ -80,6 +83,7 @@ class AppPrefs extends ChangeNotifier {
     _ignoreRulesKey,
     _detailsExpandedKey,
     _silentPullKey,
+    _syncFrequencyKey,
     _treeModeKey,
     _searchHistoryKey,
     _savedSearchesKey,
@@ -181,6 +185,13 @@ class AppPrefs extends ChangeNotifier {
   // 即可手动同步，自动 pull 意义不大
   bool? _silentPull;
   bool get silentPull => _silentPull ?? false;
+
+  SyncFrequency? _syncFrequency;
+  SyncFrequency get syncFrequency => _syncFrequency ?? SyncFrequency.launch;
+
+  /// Wall-clock time of the last automatic background sync attempt.
+  DateTime? _lastAutoSyncAt;
+  DateTime? get lastAutoSyncAt => _lastAutoSyncAt;
 
   // 每周自动把 `.meta` 与设置备份到本地（保留最近 5 份）。
   bool? _autoBackupEnabled;
@@ -434,6 +445,8 @@ class AppPrefs extends ChangeNotifier {
     var ignoreRules = const <String>[];
     var detailsExpanded = true;
     var silentPull = false;
+    var syncFrequency = SyncFrequency.launch;
+    int? lastAutoSyncAt;
     var autoBackupEnabled = false;
     var showRepoBooks = false;
     var treeMode = false;
@@ -488,6 +501,13 @@ class AppPrefs extends ChangeNotifier {
       ignoreRules = sp.getStringList(_ignoreRulesKey) ?? const <String>[];
       detailsExpanded = sp.getBool(_detailsExpandedKey) ?? true;
       silentPull = sp.getBool(_silentPullKey) ?? false;
+      syncFrequency = SyncFrequency.parse(sp.getString(_syncFrequencyKey));
+      final lastAutoSync = sp.get(_lastAutoSyncAtKey);
+      if (lastAutoSync is int) {
+        lastAutoSyncAt = lastAutoSync;
+      } else if (lastAutoSync is String) {
+        lastAutoSyncAt = int.tryParse(lastAutoSync);
+      }
       autoBackupEnabled = sp.getBool(_autoBackupKey) ?? false;
       showRepoBooks = sp.getBool(_showRepoBooksKey) ?? false;
       treeMode = sp.getBool(_treeModeKey) ?? false;
@@ -540,6 +560,10 @@ class AppPrefs extends ChangeNotifier {
     prefs._ignoreRules = ignoreRules;
     prefs._detailsExpanded = detailsExpanded;
     prefs._silentPull = silentPull;
+    prefs._syncFrequency = syncFrequency;
+    prefs._lastAutoSyncAt = lastAutoSyncAt == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(lastAutoSyncAt);
     prefs._autoBackupEnabled = autoBackupEnabled;
     prefs._showRepoBooks = showRepoBooks;
     prefs._treeMode = treeMode;
@@ -580,6 +604,8 @@ class AppPrefs extends ChangeNotifier {
     _ignoreRules = fresh._ignoreRules;
     _detailsExpanded = fresh._detailsExpanded;
     _silentPull = fresh._silentPull;
+    _syncFrequency = fresh._syncFrequency;
+    _lastAutoSyncAt = fresh._lastAutoSyncAt;
     _autoBackupEnabled = fresh._autoBackupEnabled;
     _showRepoBooks = fresh._showRepoBooks;
     _treeMode = fresh._treeMode;
@@ -813,6 +839,27 @@ class AppPrefs extends ChangeNotifier {
       await sp.setBool(_silentPullKey, v);
     } on Object {
       // 保存失败不影响本次会话
+    }
+  }
+
+  Future<void> setSyncFrequency(SyncFrequency v) async {
+    if (v == syncFrequency) return;
+    _syncFrequency = v;
+    notifyListeners();
+    await _save(_syncFrequencyKey, v.storageKey);
+  }
+
+  /// Records an automatic sync attempt so interval policies can throttle
+  /// foreground resumes. Never exported in backups.
+  Future<void> markAutoSyncAttempt(DateTime at) async {
+    _lastAutoSyncAt = at;
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setInt(_lastAutoSyncAtKey, at.millisecondsSinceEpoch);
+    } on Object {
+      // 保存失败只影响下次恢复时的节流判断
     }
   }
 

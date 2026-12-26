@@ -123,8 +123,12 @@ same WebView.
   checks authenticate automatically. Saved credentials show only host and
   username in **Settings → Repositories & Sync** and can be deleted there.
 - **Full clone and auto-pull**: cloning puts a complete repository on the
-  device. Optional background auto-pull at startup is off by default; the
-  repository page also supports pull-to-refresh and button sync.
+  device. Optional background sync is off by default and can run on launch or
+  repeat every 15 minutes, hourly, every 6 hours or daily while the app is open
+  (startup and foreground resumes). Failed syncs, including diverged remote
+  histories, are kept on the repository card and a repository-page banner with
+  Retry/Re-clone actions until a sync succeeds. The repository page also
+  supports pull-to-refresh and button sync.
 - **Choose a branch when cloning**: leave the branch empty to follow the remote
   default, or fetch the remote branch list and pick one. Cloning checks out the
   remote HEAD first and then switches to the selected branch; if the switch
