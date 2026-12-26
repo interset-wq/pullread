@@ -16,6 +16,7 @@ class BookDetailSheet extends StatefulWidget {
     required this.onEdit,
     required this.onChanged,
     this.onOpenRepository,
+    this.onExportEpub,
     super.key,
   });
 
@@ -29,6 +30,7 @@ class BookDetailSheet extends StatefulWidget {
   /// Called after pinned/status metadata changes; reloads the shelf.
   final VoidCallback onChanged;
   final Future<void> Function()? onOpenRepository;
+  final Future<void> Function()? onExportEpub;
 
   @override
   State<BookDetailSheet> createState() => _BookDetailSheetState();
@@ -415,6 +417,17 @@ class _BookDetailSheetState extends State<BookDetailSheet> {
                         child: Text(context.s('books.openRepository')),
                       ),
               ),
+              if (widget.onExportEpub != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.file_download_outlined,
+                    color: tokens.icon,
+                  ),
+                  title: Text(context.s('books.exportEpub')),
+                  subtitle: Text(context.s('books.exportEpubSubtitle')),
+                  onTap: () => _closeThen(widget.onExportEpub!),
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.edit_outlined, color: tokens.icon),

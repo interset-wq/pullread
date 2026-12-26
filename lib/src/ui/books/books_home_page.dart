@@ -2,11 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../../books/book_epub.dart';
 import '../../books/book_index.dart';
 import '../../books/book_outline.dart';
 import '../../books/book_shelf.dart';
 import '../../books/book_site.dart';
+import '../../diagnostics/app_log.dart';
 import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
@@ -599,6 +604,7 @@ class _BooksHomePageState extends State<BooksHomePage>
           onOpenRepository: widget.onOpenRepository == null
               ? null
               : () => _openRepository(book),
+          onExportEpub: () => _exportEpub(book),
         ),
       ),
     );
@@ -710,6 +716,75 @@ class _BooksHomePageState extends State<BooksHomePage>
     if (callback == null) return;
     await callback(Directory(book.repoRoot));
     if (mounted) _reloadFromDisk();
+  }
+
+  Future<void> _exportEpub(ShelfBook book) async {
+    final strings = context.strings;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final language = Localizations.localeOf(context).languageCode;
+    final contentsLabel = strings('books.toc');
+    final firstChapterLabel = strings('books.fromFirstChapter');
+    try {
+      var files = NoteIndexCache.read(book.repoRoot);
+      if (files == null) {
+        files = await scanNotesInBackground(book.repoRoot);
+        await NoteIndexCache.write(book.repoRoot, files);
+      }
+      final outline = BookOutlineReader.read(
+        book.repoRoot,
+        book.rootPath,
+        files,
+        strings: strings,
+      );
+      if (outline == null || outline.chapters.isEmpty) {
+        messenger?.showSnackBar(
+          SnackBar(content: Text(strings('books.epubEmpty'))),
+        );
+        return;
+      }
+      final result = await BookEpubExporter.build(
+        repoRoot: book.repoRoot,
+        rootPath: book.rootPath,
+        title: book.title,
+        author: book.author.isNotEmpty ? book.author : outline.author,
+        description: book.description.isNotEmpty
+            ? book.description
+            : outline.description,
+        coverPath: book.coverPath ?? outline.coverPath,
+        chapters: outline.chapters,
+        language: language,
+        contentsLabel: contentsLabel,
+        firstChapterLabel: firstChapterLabel,
+      );
+      final dir = await getTemporaryDirectory();
+      final file = File(p.join(dir.path, result.fileName));
+      await file.writeAsBytes(result.bytes, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/epub+zip')],
+          subject: strings(
+            'books.epubShareSubject',
+            args: {'title': book.title},
+          ),
+          text: strings(
+            'books.epubShareText',
+            args: {'count': result.chapterCount},
+          ),
+        ),
+      );
+    } on Object catch (e, st) {
+      AppLog.instance.error(
+        'books',
+        'epub export failed',
+        error: e,
+        stackTrace: st,
+      );
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(strings('books.epubFailed', args: {'error': e})),
+        ),
+      );
+    }
   }
 
   /// Opens the book directly in Pages mode at [chapterPath] (or the saved

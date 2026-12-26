@@ -314,6 +314,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(RepoMeta.readBookShelfMeta(betaRepo.path, '').pinned, isTrue);
 
+    final sheetScroll = find.descendant(
+      of: find.byType(BookDetailSheet),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Export as EPUB'),
+      180,
+      scrollable: sheetScroll,
+    );
+    expect(find.text('Export as EPUB'), findsOneWidget);
+
     await tester.ensureVisible(find.text('Open repository'));
     await tester.tap(find.text('Open repository'));
     await tester.pumpAndSettle();

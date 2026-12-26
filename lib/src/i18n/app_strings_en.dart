@@ -374,6 +374,13 @@ const _enValues = <String, String>{
   'books.fromFirstChapter': 'First chapter',
   'books.toc': 'Contents',
   'books.editToc': 'Edit contents',
+  'books.exportEpub': 'Export as EPUB',
+  'books.exportEpubSubtitle':
+      'Package this book with images for another e-reader',
+  'books.epubEmpty': 'This book has no readable chapters to export',
+  'books.epubFailed': 'Could not export EPUB: {error}',
+  'books.epubShareSubject': '{title} · EPUB',
+  'books.epubShareText': 'EPUB book · {count} chapters',
   'books.home': 'Home',
   'books.demote': 'Demote',
   'books.promote': 'Promote',

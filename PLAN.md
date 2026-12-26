@@ -700,7 +700,10 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
 - [ ] Cross-device sync or documented backup workflow for `.meta/` (design after
       export/import exists).
 - [ ] TTS / read-aloud with background playback and position persistence.
-- [ ] Export to PDF/EPUB if evaluation shows clear value.
+- [x] Export books to EPUB from Book details (self-contained EPUB 3 with
+      embedded images/cover, rewritten chapter links and well-formed XHTML);
+      PDF export stays deferred until device demand justifies a rendering
+      dependency.
 
 Release: **v3.1.0+** per feature.
 

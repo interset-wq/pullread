@@ -8,6 +8,11 @@ body.
 
 ### Added
 
+- Book EPUB export: the Book details sheet can package a book into a
+  self-contained EPUB 3 file and open the share sheet. Chapters render with
+  Markdown headings, tables, task lists and code blocks as well-formed XHTML,
+  local images and the cover are embedded, chapter-to-chapter links are
+  rewritten, and missing or repository-escaping images are skipped safely.
 - Collections: add or remove a note from named collections in the reader menu
   (create new collections inline), browse cross-source collections grouped by
   name with opening and per-item removal, stored in each source's `.meta`
