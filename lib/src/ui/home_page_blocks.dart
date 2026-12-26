@@ -104,11 +104,15 @@ extension _HomePageCloneDialog on _HomePageState {
     bool isPrivate = false,
     TextEditingController? usernameCtrl,
     TextEditingController? tokenCtrl,
+    TextEditingController? sshKeyCtrl,
+    TextEditingController? sshPassphraseCtrl,
   }) async {
     final strings = context.strings;
     final prefs = AppPrefs.instance;
     final rawUrl = urlCtrl.text.trim();
-    final url = prefs == null ? rawUrl : _resolveCloneUrl(rawUrl, prefs);
+    final url = prefs == null
+        ? normalizeGitUrl(rawUrl)
+        : _resolveCloneUrl(rawUrl, prefs);
     if (url == null ||
         url.isEmpty ||
         urlHasUserInfo(url) ||
@@ -120,9 +124,39 @@ extension _HomePageCloneDialog on _HomePageState {
       }
       return;
     }
+    final platform = guessPlatform(url);
     GitCredential? credential;
-    if (isPrivate) {
-      final platform = guessPlatform(url);
+    if (isSshUrl(url)) {
+      final keyText = sshKeyCtrl?.text.trim() ?? '';
+      if (keyText.isNotEmpty) {
+        credential = buildSshCredential(
+          url: url,
+          privateKey: keyText,
+          passphrase: sshPassphraseCtrl?.text ?? '',
+        );
+        if (credential == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.s('clone.sshKeyInvalid'))),
+            );
+          }
+          return;
+        }
+      } else {
+        credential = await GitCredentialStore.lookupForUrl(
+          url: url,
+          platform: platform,
+        );
+        if (credential == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.s('clone.sshKeyRequired'))),
+            );
+          }
+          return;
+        }
+      }
+    } else if (isPrivate) {
       final username = usernameCtrl?.text ?? '';
       final secret = tokenCtrl?.text ?? '';
       final entered = secret.trim();
@@ -229,7 +263,9 @@ extension _HomePageCloneDialog on _HomePageState {
   String? _resolveCloneUrl(String input, AppPrefs prefs) {
     final v = input.trim();
     if (v.isEmpty) return null;
-    if (v.startsWith('http://') || v.startsWith('https://')) return v;
+    if (v.startsWith('http://') || v.startsWith('https://') || isSshUrl(v)) {
+      return normalizeGitUrl(v);
+    }
     final parts = v.split('/').where((e) => e.isNotEmpty).toList();
     final owner = switch (parts.length) {
       2 => parts[0],
@@ -257,14 +293,48 @@ extension _HomePageCloneDialog on _HomePageState {
     try {
       final text = (await Clipboard.getData('text/plain'))?.text?.trim();
       if (text == null || text.isEmpty || text.length > 500) return;
-      final isUrl = text.startsWith('http://') || text.startsWith('https://');
-      final ok = isUrl
-          ? _repoUrlRegExp.hasMatch(text)
-          : RegExp(r'^[\w.\-]+/[\w.\-]+$').hasMatch(text);
-      if (!ok) return;
-      ctrl.text = text;
+      final isHttpUrl =
+          (text.startsWith('http://') || text.startsWith('https://')) &&
+          _repoUrlRegExp.hasMatch(text);
+      final isSsh = isSshUrl(text) && parseRepoUrl(text) != null;
+      final isShort = RegExp(r'^[\w.\-]+/[\w.\-]+$').hasMatch(text);
+      if (!isHttpUrl && !isSsh && !isShort) return;
+      ctrl.text = isHttpUrl || isShort ? text : normalizeGitUrl(text);
     } catch (_) {
       // 剪贴板不可用（部分设备权限受限）时静默跳过
+    }
+  }
+
+  /// 导入 SSH 私钥文件（例如从文件管理器/下载目录选择的 id_ed25519）。
+  Future<void> _importSshKeyFile(TextEditingController keyCtrl) async {
+    try {
+      final picked = await openFile();
+      if (picked == null || !mounted) return;
+      final length = await picked.length();
+      if (length > 128 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.s('clone.sshKeyInvalid'))),
+          );
+        }
+        return;
+      }
+      final text = await picked.readAsString();
+      if (!isLikelySshPrivateKey(text)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.s('clone.sshKeyInvalid'))),
+          );
+        }
+        return;
+      }
+      keyCtrl.text = '${text.trim()}\n';
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.s('clone.sshKeyInvalid'))),
+        );
+      }
     }
   }
 
@@ -273,6 +343,8 @@ extension _HomePageCloneDialog on _HomePageState {
     final branchCtrl = TextEditingController();
     final usernameCtrl = TextEditingController();
     final tokenCtrl = TextEditingController();
+    final sshKeyCtrl = TextEditingController();
+    final sshPassphraseCtrl = TextEditingController();
     final prefs = AppPrefs.instance;
     unawaited(_prefillFromClipboard(urlCtrl));
     var isPrivate = false;
@@ -293,7 +365,7 @@ extension _HomePageCloneDialog on _HomePageState {
                     keyboardType: TextInputType.url,
                     decoration: InputDecoration(
                       labelText: strings('clone.urlLabel'),
-                      hintText: 'notes · owner/notes · https://…',
+                      hintText: strings('clone.urlHint'),
                       helperText: prefs == null
                           ? null
                           : strings(
@@ -324,59 +396,127 @@ extension _HomePageCloneDialog on _HomePageState {
                           isPrivate: isPrivate,
                           usernameCtrl: usernameCtrl,
                           tokenCtrl: tokenCtrl,
+                          sshKeyCtrl: sshKeyCtrl,
+                          sshPassphraseCtrl: sshPassphraseCtrl,
                         ),
                       ),
                       border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SwitchListTile(
-                    key: const ValueKey('clone-private-toggle'),
-                    contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(Icons.lock_outline),
-                    title: Text(strings('clone.privateToggle')),
-                    subtitle: Text(strings('clone.privateHint')),
-                    value: isPrivate,
-                    onChanged: (v) => setDialogState(() => isPrivate = v),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: urlCtrl,
+                    builder: (context, value, _) {
+                      if (isSshUrl(value.text)) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              key: const ValueKey('clone-ssh-key-field'),
+                              controller: sshKeyCtrl,
+                              minLines: 2,
+                              maxLines: 4,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: InputDecoration(
+                                labelText: strings('clone.sshKey'),
+                                helperText: strings('clone.sshKeyHelp'),
+                                helperMaxLines: 4,
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('clone-ssh-import-button'),
+                                onPressed: () => _importSshKeyFile(sshKeyCtrl),
+                                icon: const Icon(
+                                  Icons.file_open_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(strings('clone.sshImportKey')),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              key: const ValueKey('clone-ssh-passphrase-field'),
+                              controller: sshPassphraseCtrl,
+                              obscureText: true,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: InputDecoration(
+                                labelText: strings('clone.sshPassphrase'),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                            SwitchListTile(
+                              key: const ValueKey('clone-remember-toggle'),
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(strings('clone.remember')),
+                              subtitle: Text(strings('clone.rememberHelp')),
+                              value: rememberCredential,
+                              onChanged: (v) =>
+                                  setDialogState(() => rememberCredential = v),
+                            ),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SwitchListTile(
+                            key: const ValueKey('clone-private-toggle'),
+                            contentPadding: EdgeInsets.zero,
+                            secondary: const Icon(Icons.lock_outline),
+                            title: Text(strings('clone.privateToggle')),
+                            subtitle: Text(strings('clone.privateHint')),
+                            value: isPrivate,
+                            onChanged: (v) =>
+                                setDialogState(() => isPrivate = v),
+                          ),
+                          if (isPrivate) ...[
+                            const SizedBox(height: 8),
+                            TextField(
+                              key: const ValueKey('clone-username-field'),
+                              controller: usernameCtrl,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: InputDecoration(
+                                labelText: strings('clone.username'),
+                                helperText: strings('clone.usernameHint'),
+                                helperMaxLines: 3,
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              key: const ValueKey('clone-token-field'),
+                              controller: tokenCtrl,
+                              obscureText: true,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              decoration: InputDecoration(
+                                labelText: strings('clone.token'),
+                                helperText: strings('clone.tokenHelp'),
+                                helperMaxLines: 3,
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                            SwitchListTile(
+                              key: const ValueKey('clone-remember-toggle'),
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(strings('clone.remember')),
+                              subtitle: Text(strings('clone.rememberHelp')),
+                              value: rememberCredential,
+                              onChanged: (v) =>
+                                  setDialogState(() => rememberCredential = v),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
-                  if (isPrivate) ...[
-                    const SizedBox(height: 8),
-                    TextField(
-                      key: const ValueKey('clone-username-field'),
-                      controller: usernameCtrl,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      decoration: InputDecoration(
-                        labelText: strings('clone.username'),
-                        helperText: strings('clone.usernameHint'),
-                        helperMaxLines: 3,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      key: const ValueKey('clone-token-field'),
-                      controller: tokenCtrl,
-                      obscureText: true,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      decoration: InputDecoration(
-                        labelText: strings('clone.token'),
-                        helperText: strings('clone.tokenHelp'),
-                        helperMaxLines: 3,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    SwitchListTile(
-                      key: const ValueKey('clone-remember-toggle'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(strings('clone.remember')),
-                      subtitle: Text(strings('clone.rememberHelp')),
-                      value: rememberCredential,
-                      onChanged: (v) =>
-                          setDialogState(() => rememberCredential = v),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -386,7 +526,21 @@ extension _HomePageCloneDialog on _HomePageState {
                 child: Text(strings('common.cancel')),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () {
+                  final resolved = prefs == null
+                      ? normalizeGitUrl(urlCtrl.text.trim())
+                      : _resolveCloneUrl(urlCtrl.text.trim(), prefs);
+                  if (resolved != null && isSshUrl(resolved)) {
+                    final key = sshKeyCtrl.text.trim();
+                    if (key.isNotEmpty && !isLikelySshPrivateKey(key)) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        SnackBar(content: Text(strings('clone.sshKeyInvalid'))),
+                      );
+                      return;
+                    }
+                  }
+                  Navigator.pop(context, true);
+                },
                 child: Text(strings('clone.button')),
               ),
             ],
@@ -398,6 +552,8 @@ extension _HomePageCloneDialog on _HomePageState {
     final branchInput = branchCtrl.text.trim();
     final usernameInput = usernameCtrl.text;
     final tokenInput = tokenCtrl.text;
+    final sshKeyInput = sshKeyCtrl.text.trim();
+    final sshPassphraseInput = sshPassphraseCtrl.text;
     final privateRequested = isPrivate;
     final remember = rememberCredential;
     if (ok != true) return;
@@ -435,7 +591,33 @@ extension _HomePageCloneDialog on _HomePageState {
     }
     final platform = guessPlatform(url);
     GitCredential? credential;
-    if (privateRequested) {
+    if (isSshUrl(url)) {
+      if (sshKeyInput.isNotEmpty) {
+        credential = buildSshCredential(
+          url: url,
+          privateKey: sshKeyInput,
+          passphrase: sshPassphraseInput,
+        );
+        if (credential == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(strings('clone.sshKeyInvalid'))),
+          );
+          return;
+        }
+      } else {
+        credential = await GitCredentialStore.lookupForUrl(
+          url: url,
+          platform: platform,
+        );
+        if (credential == null) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(context.s('clone.sshKeyRequired'))),
+          );
+          return;
+        }
+      }
+    } else if (privateRequested) {
       final enteredToken = tokenInput.trim();
       if (enteredToken.isNotEmpty) {
         credential = buildGitCredential(

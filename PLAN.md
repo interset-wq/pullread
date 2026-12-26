@@ -529,7 +529,8 @@ repository content.
       audio/video and other binaries in the file tree; preview through platform
       viewers where possible and fall back to a hex view.
 - [x] Immersive reading chrome: hide bars while scrolling, tap to toggle full
-      screen, and keep an explicit exit control across note, book and code views.
+      screen, and restore chrome via scroll-up, tap or system back across note,
+      book and code views (no floating exit control).
 - [x] Loose-file entry: accept a single Markdown/notebook/HTML file from the
       system share sheet or Files app for temporary offline reading without
       requiring a repository clone.
@@ -690,15 +691,20 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
 
 ## Phase 8 — Content sources, sync and distribution
 
-- [x] Private repositories: token/basic auth (GitHub/GitLab/Gitee/self-hosted),
-      secure credential storage, clear auth error UX.
-      Implemented HTTPS token credentials (`UserPass`) for clone, remote branch
-      listing, pull, check-remote and re-clone; secrets live in
-      `flutter_secure_storage` (Keychain/Keystore), are keyed by normalized
-      `host[:port] + username`, and are never written to URLs, `.git/config`,
-      `.meta` or backups. Settings lists saved host/username entries with delete
-      actions; optional “Remember credential” keeps session-only credentials.
-      SSH key auth remains future work.
+- [x] Private repositories: token/basic auth and SSH key auth
+      (GitHub/GitLab/Gitee/GitCode/AtomGit/self-hosted), secure credential
+      storage, clear auth error UX.
+      Implemented HTTPS token credentials (`UserPass`) and SSH key credentials
+      (`KeypairFromMemory`) for clone, remote branch listing, pull,
+      check-remote and re-clone; secrets live in `flutter_secure_storage`
+      (Keychain/Keystore), are keyed by normalized `host[:port] + username`
+      (SSH ids prefixed with `ssh:`), and are never written to URLs,
+      `.git/config`, `.meta` or backups. SSH accepts `git@host:owner/repo.git`,
+      `git+ssh://` and `ssh://` addresses (optional port/passphrase), pins
+      server host keys on first use, rejects changed host keys with the
+      fingerprint, and exposes saved keys plus trusted host keys for deletion
+      in Settings. Optional “Remember credential” keeps session-only
+      credentials.
 - [x] Update inbox refinements: search changed files, filter by change type,
       mark individual rows read without opening and show per-source review
       progress, with a localized no-match state.

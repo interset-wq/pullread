@@ -134,6 +134,16 @@ same WebView.
   `.git/config`, `.meta` or backups. Clone, branch listing, pull and update
   checks authenticate automatically. Saved credentials show only host and
   username in **Settings → Repositories & Sync** and can be deleted there.
+- **SSH private repositories**: use any `git@host:owner/repo.git`,
+  `git+ssh://` or `ssh://git@host[:port]/owner/repo.git` address. Paste or
+  import an OpenSSH private key (with an optional passphrase) in the Add
+  repository dialog, or save the key once with **Settings → Repositories & Sync
+  → Add SSH key**. Saved SSH keys are keyed by host/port/username and work for
+  clone, branch listing, pull, update checks and re-clone. Server host keys are
+  accepted on first connection and pinned (trust on first use); a changed host
+  key fails with the server fingerprint until the pin is forgotten in Settings.
+  Private keys, passphrases and pins stay in platform secure storage and never
+  appear in URLs, `.git/config`, `.meta` or backups.
 - **Full clone and auto-pull**: cloning puts a complete repository on the
   device. Optional background sync is off by default and can run on launch or
   repeat every 15 minutes, hourly, every 6 hours or daily while the app is open

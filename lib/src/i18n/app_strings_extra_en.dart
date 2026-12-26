@@ -15,8 +15,9 @@ const _enValuesExtra = <String, String>{
   'sync.error.noSpace':
       'Not enough device storage to sync; free up space and try again',
   'sync.error.unsupportedUrl':
-      'Unsupported repository URL: use an https:// or http:// repository '
-      'address; enter a Token for private repositories',
+      'Unsupported repository URL: use https://, http:// or SSH '
+      '(git@host:owner/repo.git) repository addresses; enter credentials for '
+      'private repositories',
   'sync.error.authWithCredential':
       'Could not access repository: authentication failed or permission '
       'denied. Check that the Token is valid and not expired, or re-enter the '
@@ -277,4 +278,69 @@ const _enValuesExtra = <String, String>{
       'Scrolling down hides the header and footer, and scrolling up or tapping '
       'the reading surface restores them. Turn this off to keep the header '
       'always visible.',
+
+  'sync.error.sshHostKeyChanged':
+      'SSH host key verification failed for {host}: the server presented a '
+      'different key ({fingerprint}). If the server was migrated or its key '
+      'rotated, clear trusted SSH host keys in Settings → Repositories & Sync.',
+  'sync.error.authWithSshKey':
+      'Could not access repository: SSH authentication failed. Check that the '
+      'private key is valid, its passphrase is correct, and the matching '
+      'public key is added to the Git host with read access.',
+  'sync.error.sshAuth':
+      'Could not access repository: this SSH repository requires a key. Paste '
+      'or import the private key when adding the repository, or save it in '
+      'Settings → Repositories & Sync.',
+  'sync.error.notFoundWithSshKey':
+      'Remote repository not found or access denied: check the repository URL '
+      'and whether this SSH key’s account can access the repository',
+  'sync.error.notFoundSsh':
+      'Remote repository not found or is private: check the repository URL; '
+      'for private SSH repositories, add an SSH key when adding the repository',
+  'sync.error.readRefsSsh':
+      'Could not read remote references: check the repository URL; private '
+      'SSH repositories require a valid SSH key',
+
+  'clone.urlHint': 'notes · owner/notes · https://… · git@host:owner/repo.git',
+  'clone.sshKey': 'SSH private key',
+  'clone.sshKeyHelp':
+      'Paste an OpenSSH private key, or import the key file. Leave blank to '
+      'use a saved SSH key for this host. The server host key is trusted on '
+      'first connection and pinned.',
+  'clone.sshPassphrase': 'Key passphrase (optional)',
+  'clone.sshImportKey': 'Import key file',
+  'clone.sshKeyRequired':
+      'Enter or import an SSH private key for this repository, or save one '
+      'for this host in Settings first',
+  'clone.sshKeyInvalid': 'That does not look like a complete SSH private key',
+
+  'settings.repo.credentials.addSsh': 'Add SSH key',
+  'settings.repo.credentials.addSshTitle': 'Add or update SSH key',
+  'settings.repo.credentials.sshKey': 'SSH private key',
+  'settings.repo.credentials.sshKeyHint':
+      'OpenSSH format private key; the public key stays on the Git host',
+  'settings.repo.credentials.sshPassphrase': 'Key passphrase (optional)',
+  'settings.repo.credentials.importKeyFile': 'Import key file',
+  'settings.repo.credentials.usernameHintSsh':
+      'Usually git (GitHub, GitLab, Gitee, GitCode, AtomGit)',
+  'settings.repo.credentials.sshRequired':
+      'Host and SSH private key are required',
+  'settings.repo.credentials.deleteBodySsh':
+      'Delete the saved SSH key for {user} on {host}? Existing private '
+      'repositories will need a new SSH key for future sync.',
+  'settings.repo.credentials.sshKeyInvalid':
+      'That does not look like a complete SSH private key',
+  'settings.repo.credentials.sshKind': 'SSH',
+  'settings.repo.credentials.sshHosts.title': 'Trusted SSH host keys',
+  'settings.repo.credentials.sshHosts.help':
+      'Server host keys are accepted on first connection and pinned. If a '
+      'server key changes unexpectedly, sync fails until you delete the pin '
+      'here.',
+  'settings.repo.credentials.sshHosts.deleteTooltip': 'Forget host key',
+  'settings.repo.credentials.sshHosts.deleteTitle': 'Forget SSH host key?',
+  'settings.repo.credentials.sshHosts.deleteBody':
+      'Forget the pinned key for {host}? The next connection will trust the '
+      'server key again.',
+  'settings.repo.credentials.sshHosts.deleted':
+      'Forgot SSH host key for {host}',
 };

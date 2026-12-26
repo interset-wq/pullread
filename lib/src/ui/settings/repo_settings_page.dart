@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../git/git_credentials.dart';
+import '../../git/ssh_host_keys.dart';
 import '../../git/sync_policy.dart';
 import '../../i18n/app_strings.dart';
 import '../../platforms/git_platform.dart';
@@ -28,6 +30,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
   bool _savedFlash = false;
   Timer? _flashTimer;
   List<GitCredential> _credentials = const [];
+  Map<String, SshHostKey> _sshHostKeys = const {};
   bool _credentialsLoaded = false;
 
   AppPrefs get _prefs => widget.prefs;
@@ -58,11 +61,282 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
 
   Future<void> _loadCredentials() async {
     final saved = await GitCredentialStore.listSaved();
+    final hosts = await SshHostKeyStore.loadAll();
     if (!mounted) return;
     setState(() {
       _credentials = saved;
+      _sshHostKeys = hosts;
       _credentialsLoaded = true;
     });
+  }
+
+  Future<void> _pickSshKeyFile(TextEditingController keyCtrl) async {
+    final strings = context.s;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await openFile();
+      if (picked == null || !mounted) return;
+      final length = await picked.length();
+      if (length > 128 * 1024) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings('settings.repo.credentials.sshKeyInvalid')),
+          ),
+        );
+        return;
+      }
+      final text = await picked.readAsString();
+      if (!isLikelySshPrivateKey(text)) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings('settings.repo.credentials.sshKeyInvalid')),
+          ),
+        );
+        return;
+      }
+      keyCtrl.text = '${text.trim()}\n';
+    } on Object {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(strings('settings.repo.credentials.sshKeyInvalid')),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _addSshCredential() async {
+    final strings = context.s;
+    final hostCtrl = TextEditingController();
+    final portCtrl = TextEditingController();
+    final userCtrl = TextEditingController();
+    final keyCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    final draft =
+        await showDialog<
+          ({
+            String host,
+            int? port,
+            String username,
+            String privateKey,
+            String passphrase,
+          })
+        >(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(strings('settings.repo.credentials.addSshTitle')),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    key: const ValueKey('credential-ssh-host-field'),
+                    controller: hostCtrl,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.host'),
+                      hintText: strings('settings.repo.credentials.hostHint'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('credential-ssh-port-field'),
+                    controller: portCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.port'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('credential-ssh-username-field'),
+                    controller: userCtrl,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.username'),
+                      helperText: strings(
+                        'settings.repo.credentials.usernameHintSsh',
+                      ),
+                      helperMaxLines: 2,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('credential-ssh-private-key-field'),
+                    controller: keyCtrl,
+                    minLines: 3,
+                    maxLines: 5,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: strings('settings.repo.credentials.sshKey'),
+                      helperText: strings(
+                        'settings.repo.credentials.sshKeyHint',
+                      ),
+                      helperMaxLines: 2,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('credential-ssh-import-button'),
+                      onPressed: () => unawaited(_pickSshKeyFile(keyCtrl)),
+                      icon: const Icon(Icons.file_open_outlined, size: 18),
+                      label: Text(
+                        strings('settings.repo.credentials.importKeyFile'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('credential-ssh-passphrase-field'),
+                    controller: passCtrl,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: strings(
+                        'settings.repo.credentials.sshPassphrase',
+                      ),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(strings('common.cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  var host = hostCtrl.text.trim();
+                  if (host.contains('://')) {
+                    final uri = Uri.tryParse(host);
+                    if (uri != null && uri.host.isNotEmpty) host = uri.host;
+                  }
+                  host = host.toLowerCase();
+                  final portText = portCtrl.text.trim();
+                  final port = portText.isEmpty ? null : int.tryParse(portText);
+                  var username = userCtrl.text.trim();
+                  if (username.isEmpty) username = 'git';
+                  final privateKey = keyCtrl.text.trim();
+                  if (host.isEmpty || privateKey.isEmpty) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          strings('settings.repo.credentials.sshRequired'),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  if (!isLikelySshPrivateKey(privateKey)) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          strings('settings.repo.credentials.sshKeyInvalid'),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  if (portText.isNotEmpty &&
+                      (port == null || port < 1 || port > 65535)) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          strings('settings.repo.credentials.portInvalid'),
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogContext, (
+                    host: host,
+                    port: port,
+                    username: username,
+                    privateKey: '$privateKey\n',
+                    passphrase: passCtrl.text,
+                  ));
+                },
+                child: Text(strings('common.save')),
+              ),
+            ],
+          ),
+        );
+    if (draft == null) return;
+    final credential = GitCredential.ssh(
+      host: draft.host,
+      port: draft.port,
+      username: draft.username,
+      privateKey: draft.privateKey,
+      passphrase: draft.passphrase,
+    );
+    await GitCredentialStore.remember(credential, persist: true);
+    await _loadCredentials();
+    if (!mounted) return;
+    final host = credential.port == null
+        ? credential.host
+        : '${credential.host}:${credential.port}';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          strings(
+            'settings.repo.credentials.saved',
+            args: {'user': credential.username, 'host': host},
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteSshHostKey(SshHostKey key) async {
+    final strings = context.s;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings('settings.repo.credentials.sshHosts.deleteTitle')),
+        content: Text(
+          strings(
+            'settings.repo.credentials.sshHosts.deleteBody',
+            args: {'host': key.displayHost},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings('common.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(strings('common.delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await SshHostKeyStore.delete(key.id);
+    await _loadCredentials();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          strings(
+            'settings.repo.credentials.sshHosts.deleted',
+            args: {'host': key.displayHost},
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _addCredential() async {
@@ -218,7 +492,9 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
         title: Text(strings('settings.repo.credentials.deleteTitle')),
         content: Text(
           strings(
-            'settings.repo.credentials.deleteBody',
+            credential.isSsh
+                ? 'settings.repo.credentials.deleteBodySsh'
+                : 'settings.repo.credentials.deleteBody',
             args: {'user': credential.username, 'host': host},
           ),
         ),
@@ -473,8 +749,10 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                       for (final credential in _credentials)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const SettingsIconTile(
-                            icon: Icons.key_outlined,
+                          leading: SettingsIconTile(
+                            icon: credential.isSsh
+                                ? Icons.vpn_key_outlined
+                                : Icons.key_outlined,
                           ),
                           title: Text(
                             credential.username,
@@ -482,7 +760,9 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            credential.port == null
+                            credential.isSsh
+                                ? '${context.s('settings.repo.credentials.sshKind')} · ${credential.port == null ? credential.host : '${credential.host}:${credential.port}'}'
+                                : credential.port == null
                                 ? credential.host
                                 : '${credential.host}:${credential.port}',
                             maxLines: 1,
@@ -499,15 +779,26 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                         ),
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () => unawaited(_addCredential()),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: Text(
-                            context.s('settings.repo.credentials.add'),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => unawaited(_addCredential()),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: Text(
+                              context.s('settings.repo.credentials.add'),
+                            ),
                           ),
-                        ),
+                          TextButton.icon(
+                            key: const ValueKey('add-ssh-credential'),
+                            onPressed: () => unawaited(_addSshCredential()),
+                            icon: const Icon(Icons.vpn_key_outlined, size: 18),
+                            label: Text(
+                              context.s('settings.repo.credentials.addSsh'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -515,6 +806,39 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
               ),
             ],
           ),
+          if (_sshHostKeys.isNotEmpty)
+            SettingsSection(
+              title: context.s('settings.repo.credentials.sshHosts.title'),
+              help: context.s('settings.repo.credentials.sshHosts.help'),
+              children: [
+                for (final hostKey
+                    in _sshHostKeys.values.toList()
+                      ..sort((a, b) => a.id.compareTo(b.id)))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const SettingsIconTile(
+                      icon: Icons.verified_user_outlined,
+                    ),
+                    title: Text(
+                      hostKey.displayHost,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      hostKey.fingerprint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: IconButton(
+                      tooltip: context.s(
+                        'settings.repo.credentials.sshHosts.deleteTooltip',
+                      ),
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => unawaited(_deleteSshHostKey(hostKey)),
+                    ),
+                  ),
+              ],
+            ),
           SettingsSection(
             title: context.s('settings.repo.syncSection'),
             children: [

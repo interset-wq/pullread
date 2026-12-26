@@ -40,6 +40,7 @@ dependencies:
   highlight: ^0.7.0
   flutter_svg: ^2.3.2
   archive: ^4.5.2
+  crypto: ^3.0.8
   git2dart_binaries: 1.14.0
   url_launcher: ^6.3.3
   # 刻意锁在 2.3.2（classic channel）：2.5.x 的 Pigeon/JNI 实现在部分设备上

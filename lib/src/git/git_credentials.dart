@@ -6,11 +6,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../platforms/git_platform.dart';
 import '../platforms/repo_url.dart';
 
-/// Credentials for one HTTPS Git host/account.
+/// Authentication method stored in a [GitCredential].
+enum GitCredentialKind { token, ssh }
+
+/// Credentials for one Git host/account: HTTPS token/basic auth or an SSH key.
 ///
-/// The secret is kept only in memory or in the platform secure storage
-/// (Keychain / Keystore). It is never written to repository URLs, `.git/config`,
-/// repository `.meta` files, backups or logs.
+/// Secrets (token, SSH private key and passphrase) are kept only in memory or
+/// in the platform secure storage (Keychain / Keystore). They are never
+/// written to repository URLs, `.git/config`, repository `.meta` files,
+/// backups or logs.
 @immutable
 class GitCredential {
   const GitCredential({
@@ -18,25 +22,54 @@ class GitCredential {
     this.port,
     required this.username,
     required this.secret,
-  });
+  }) : kind = GitCredentialKind.token,
+       privateKey = '',
+       passphrase = '';
 
+  const GitCredential.ssh({
+    required this.host,
+    this.port,
+    required this.username,
+    required this.privateKey,
+    this.passphrase = '',
+  }) : kind = GitCredentialKind.ssh,
+       secret = '';
+
+  final GitCredentialKind kind;
   final String host;
   final int? port;
   final String username;
+
+  /// HTTPS token or password (empty for SSH credentials).
   final String secret;
+
+  /// OpenSSH/PEM private key text (empty for token credentials).
+  final String privateKey;
+
+  /// Optional passphrase for an encrypted SSH private key.
+  final String passphrase;
+
+  bool get isSsh => kind == GitCredentialKind.ssh;
 
   String get normalizedHost => host.trim().toLowerCase();
 
   int? get normalizedPort => port;
 
   /// Stable lookup id stored in `.meta` (never contains the secret).
-  String get id => credentialId(host: host, port: port, username: username);
+  String get id => isSsh
+      ? sshCredentialId(host: host, port: port, username: username)
+      : credentialId(host: host, port: port, username: username);
 
   Map<String, Object?> toJson() => {
+    'kind': kind.name,
     'host': host,
     'port': port,
     'username': username,
-    'secret': secret,
+    if (isSsh) ...{
+      'privateKey': privateKey,
+      'passphrase': passphrase,
+    } else
+      'secret': secret,
   };
 
   static GitCredential? fromJson(Object? raw) {
@@ -44,13 +77,26 @@ class GitCredential {
     final host = raw['host'];
     final port = raw['port'];
     final username = raw['username'];
-    final secret = raw['secret'];
     if (host is! String || host.trim().isEmpty) return null;
     if (username is! String || username.trim().isEmpty) return null;
+    final normalizedPort = port is int && port > 0 ? port : null;
+    if (raw['kind'] == GitCredentialKind.ssh.name) {
+      final privateKey = raw['privateKey'];
+      if (privateKey is! String || privateKey.trim().isEmpty) return null;
+      final passphrase = raw['passphrase'];
+      return GitCredential.ssh(
+        host: host.trim(),
+        port: normalizedPort,
+        username: username.trim(),
+        privateKey: privateKey,
+        passphrase: passphrase is String ? passphrase : '',
+      );
+    }
+    final secret = raw['secret'];
     if (secret is! String || secret.isEmpty) return null;
     return GitCredential(
       host: host.trim(),
-      port: port is int && port > 0 ? port : null,
+      port: normalizedPort,
       username: username.trim(),
       secret: secret,
     );
@@ -58,11 +104,11 @@ class GitCredential {
 
   @override
   String toString() =>
-      'GitCredential(host: $host, port: $port, username: $username, '
-      'secret: <redacted>)';
+      'GitCredential(kind: ${kind.name}, host: $host, port: $port, '
+      'username: $username, secret: <redacted>)';
 }
 
-/// Normalized credential id: `host[:port]/username`.
+/// Normalized HTTPS credential id: `host[:port]/username`.
 String credentialId({
   required String host,
   int? port,
@@ -72,6 +118,16 @@ String credentialId({
   final u = username.trim();
   return port == null || port <= 0 ? '$h/$u' : '$h:$port/$u';
 }
+
+/// Normalized SSH credential id: `ssh:host[:port]/username`.
+///
+/// Prefixed so an SSH key and an HTTPS token for the same host/account can be
+/// stored side by side without overwriting each other.
+String sshCredentialId({
+  required String host,
+  int? port,
+  required String username,
+}) => 'ssh:${credentialId(host: host, port: port, username: username)}';
 
 /// Default usernames for token auth when the user leaves username blank.
 String defaultGitUsername(GitPlatform platform) => switch (platform) {
@@ -88,6 +144,58 @@ String? resolveGitUsername({
   if (trimmed.isNotEmpty) return trimmed;
   final fallback = defaultGitUsername(platform);
   return fallback.isEmpty ? null : fallback;
+}
+
+/// SSH login username: explicit input, then the URL's `user@` part, otherwise
+/// the standard `git` account used by GitHub/GitLab/Gitee/GitCode/AtomGit and
+/// most self-hosted servers.
+String resolveSshUsername({required String url, String input = ''}) {
+  final trimmed = input.trim();
+  if (trimmed.isNotEmpty) return trimmed;
+  final fromUrl = parseSshUrl(url)?.username.trim() ?? '';
+  if (fromUrl.isNotEmpty) return fromUrl;
+  return 'git';
+}
+
+/// Cheap format check for a pasted/imported SSH private key. It rejects public
+/// keys and obviously truncated text before hitting libgit2; cryptographic
+/// validity is still verified by libgit2 during authentication.
+bool isLikelySshPrivateKey(String text) {
+  final trimmed = text.trim();
+  if (trimmed.length < 64 || trimmed.length > 100000) return false;
+  if (!RegExp(r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----').hasMatch(trimmed)) {
+    return false;
+  }
+  if (!RegExp(r'-----END [A-Z0-9 ]*PRIVATE KEY-----').hasMatch(trimmed)) {
+    return false;
+  }
+  if (trimmed.contains('PUBLIC KEY-----')) return false;
+  return true;
+}
+
+/// Builds an SSH key credential from a clone URL and key input.
+///
+/// Returns null when the URL is not an SSH address, the key looks incomplete,
+/// or no username can be resolved.
+GitCredential? buildSshCredential({
+  required String url,
+  String username = '',
+  required String privateKey,
+  String passphrase = '',
+}) {
+  final parts = parseSshUrl(url);
+  if (parts == null) return null;
+  final key = privateKey.trim();
+  if (!isLikelySshPrivateKey(key)) return null;
+  final user = resolveSshUsername(url: url, input: username);
+  if (user.isEmpty) return null;
+  return GitCredential.ssh(
+    host: parts.host,
+    port: parts.port,
+    username: user,
+    privateKey: '$key\n',
+    passphrase: passphrase,
+  );
 }
 
 /// Builds a credential from a repository URL and form inputs.
@@ -118,8 +226,10 @@ GitCredential? buildGitCredential({
 int? credentialPortForUri(Uri uri) {
   if (!uri.hasPort) return null;
   final port = uri.port;
-  if ((uri.scheme == 'https' && port == 443) ||
-      (uri.scheme == 'http' && port == 80)) {
+  final scheme = uri.scheme.toLowerCase();
+  if ((scheme == 'https' && port == 443) ||
+      (scheme == 'http' && port == 80) ||
+      (scheme == 'ssh' && port == 22)) {
     return null;
   }
   return port;
@@ -202,6 +312,24 @@ class GitCredentialStore {
 
   static void clearMemory() => _memory.clear();
 
+  /// Shared secure-storage access for small auxiliary JSON blobs such as the
+  /// SSH known-host key pin store.
+  static Future<String?> readAux(String key) async {
+    try {
+      return await _backend.read(key);
+    } on Object {
+      return null;
+    }
+  }
+
+  static Future<void> writeAux(String key, String value) async {
+    try {
+      await _backend.write(key, value);
+    } on Object {
+      // Secure storage unavailable: callers fall back to memory/session state.
+    }
+  }
+
   static Future<Map<String, GitCredential>> _readSaved() async {
     try {
       final raw = await _backend.read(storageKey);
@@ -269,7 +397,12 @@ class GitCredentialStore {
     required String host,
     int? port,
     required String username,
-  }) => lookup(credentialId(host: host, port: port, username: username));
+    GitCredentialKind kind = GitCredentialKind.token,
+  }) => lookup(
+    kind == GitCredentialKind.ssh
+        ? sshCredentialId(host: host, port: port, username: username)
+        : credentialId(host: host, port: port, username: username),
+  );
 
   static Future<List<GitCredential>> listSaved() async {
     final saved = await _readSaved();
@@ -298,6 +431,17 @@ class GitCredentialStore {
     required GitPlatform platform,
     String username = '',
   }) async {
+    if (isSshUrl(url)) {
+      final parts = parseSshUrl(url);
+      if (parts == null) return null;
+      final resolved = resolveSshUsername(url: url, input: username);
+      return find(
+        host: parts.host,
+        port: parts.port,
+        username: resolved,
+        kind: GitCredentialKind.ssh,
+      );
+    }
     final uri = Uri.tryParse(url.trim());
     if (uri == null || uri.host.isEmpty) return null;
     final resolved = resolveGitUsername(platform: platform, input: username);

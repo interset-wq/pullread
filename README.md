@@ -72,8 +72,10 @@ Chinese can be selected in **Settings → Language**.
   or standalone HTML file from the system share sheet or Files app without
   cloning a repository; PullRead reads a temporary offline copy and deletes it
   when you close the reader.
-- **Flexible sources**: public or HTTPS-token private repositories, branch
-  selection and offline switching, and Android local folders through SAF.
+- **Flexible sources**: public repositories, HTTPS-token private repositories
+  and SSH-key private repositories (paste or import an OpenSSH key, with host
+  key pinning), branch selection and offline switching, and Android local
+  folders through SAF.
 - **Offline data safety**: remote image cache, `.meta/` backup and restore, and
   all reader assets bundled in the app.
 

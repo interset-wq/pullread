@@ -246,4 +246,43 @@ void main() {
     expect(find.textContaining('Invalid branch name'), findsOneWidget);
     expect(find.text('正在克隆仓库…'), findsNothing);
   });
+
+  testWidgets('clone dialog shows SSH key fields for SSH repository URLs', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await pumpHome(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.first, 'git@github.com:owner/notes.git');
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('clone-ssh-key-field')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('clone-ssh-passphrase-field')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('clone-ssh-import-button')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('clone-private-toggle')), findsNothing);
+    expect(find.byKey(const ValueKey('clone-token-field')), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('clone-ssh-key-field')),
+      'not a private key',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Clone'));
+    await tester.pump();
+    expect(find.textContaining('complete SSH private key'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
 }

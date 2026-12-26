@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'dart:typed_data';
+
 import 'package:pullread/src/git/git_credentials.dart';
+import 'package:pullread/src/git/ssh_host_keys.dart';
 import 'package:pullread/src/ui/settings/repo_settings_page.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -87,5 +91,92 @@ void main() {
     expect(saved, hasLength(1));
     expect(saved.single.id, 'git.example.com:8443/bob');
     expect(saved.single.secret, 'new-secret');
+  });
+
+  testWidgets('can add and delete an SSH key credential', (tester) async {
+    const sampleKey = '''
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
+-----END OPENSSH PRIVATE KEY-----
+''';
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(MaterialApp(home: RepoSettingsPage(prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Add SSH key'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add SSH key'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-ssh-host-field')),
+      'github.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-ssh-private-key-field')),
+      sampleKey,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('credential-ssh-passphrase-field')),
+      'key-passphrase',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('git'), findsOneWidget);
+    expect(find.text('SSH · github.com'), findsOneWidget);
+    expect(find.textContaining('PRIVATE KEY'), findsNothing);
+    expect(find.textContaining('key-passphrase'), findsNothing);
+
+    final saved = await GitCredentialStore.listSaved();
+    expect(saved, hasLength(1));
+    expect(saved.single.isSsh, isTrue);
+    expect(saved.single.id, 'ssh:github.com/git');
+    expect(saved.single.privateKey, endsWith('\n'));
+    expect(saved.single.passphrase, 'key-passphrase');
+
+    await tester.ensureVisible(find.byTooltip('Delete credential'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete credential'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('saved SSH key'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(await GitCredentialStore.listSaved(), isEmpty);
+  });
+
+  testWidgets('trusted SSH host keys show fingerprints and can be forgotten', (
+    tester,
+  ) async {
+    final key = SshHostKey(
+      host: 'github.com',
+      algorithm: 'ssh-ed25519',
+      rawKey: Uint8List.fromList(List.generate(51, (i) => i)),
+    );
+    await SshHostKeyStore.rememberAll([key]);
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(MaterialApp(home: RepoSettingsPage(prefs: prefs)));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Trusted SSH host keys'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Trusted SSH host keys'), findsOneWidget);
+    expect(find.text('github.com'), findsOneWidget);
+    expect(find.text(key.fingerprint), findsOneWidget);
+
+    await tester.ensureVisible(find.byTooltip('Forget host key'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Forget host key'));
+    await tester.pumpAndSettle();
+    expect(find.text('Forget SSH host key?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(await SshHostKeyStore.loadAll(), isEmpty);
+    expect(find.text('Trusted SSH host keys'), findsNothing);
   });
 }

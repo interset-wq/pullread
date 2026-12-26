@@ -59,14 +59,19 @@ void _installErrorLogging() {
 
 /// 把不经过 pub 分发、但会随应用打包的许可证注册到 Flutter 的许可证页。
 ///
-/// pub 包的 LICENSE 由 Flutter 构建时自动收集进 NOTICES；这里的 libgit2
-/// （git2dart_binaries 提供）与 JetBrains Mono 字体不在其中，需要手动登记，
+/// pub 包的 LICENSE 由 Flutter 构建时自动收集进 NOTICES；这里的 libgit2、
+/// libssh2（git2dart_binaries 提供）与 JetBrains Mono 字体不在其中，需要手动登记，
 /// 否则「关于 → 开源许可证」会漏掉原生库和字体。
 void _registerBundledLicenses() {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
       'libgit2',
     ], await rootBundle.loadString('LICENSES/libgit2-COPYING.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'libssh2',
+    ], await rootBundle.loadString('LICENSES/libssh2-BSD-3-Clause.txt'));
   });
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [

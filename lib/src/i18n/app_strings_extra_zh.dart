@@ -8,8 +8,7 @@ const _zhValuesExtra = <String, String>{
   'sync.error.empty': '同步失败：未知错误，请重试',
   'sync.error.repoEmpty': '仓库是空的：远端还没有任何提交，暂时没有内容可阅读',
   'sync.error.noSpace': '设备存储空间不足，无法完成同步；请清理空间后重试',
-  'sync.error.unsupportedUrl':
-      '仓库地址格式不受支持：请使用 https:// 或 http:// 开头的仓库地址；私有仓库请填写 Token',
+  'sync.error.unsupportedUrl': '仓库地址格式不受支持：请使用 https://、http:// 或 SSH（git@host:owner/repo.git）地址；私有仓库请填写凭据',
   'sync.error.authWithCredential':
       '无法访问仓库：认证失败或没有权限，请检查 Token 是否有效、是否过期，或重新填写私有仓库凭据',
   'sync.error.auth':
@@ -199,4 +198,51 @@ const _zhValuesExtra = <String, String>{
   'settings.reading.autoHideChrome.subtitle': '滚动时隐藏顶栏和底栏，关闭后保持常驻',
   'settings.reading.autoHideChrome.help':
       '向下滚动时隐藏顶栏和底栏，向上滚动或点击正文可恢复显示；关闭后顶栏和底栏始终显示。',
+
+  'sync.error.sshHostKeyChanged':
+      'SSH 主机密钥校验失败（{host}）：服务器提供的密钥与已固定的不一致（{fingerprint}）。'
+      '如果服务器迁移或轮换了密钥，请在「设置 → 仓库与同步」中清除已信任的 SSH 主机密钥。',
+  'sync.error.authWithSshKey':
+      '无法访问仓库：SSH 认证失败。请检查私钥是否有效、口令是否正确，以及对应公钥是否已添加到 '
+      'Git 托管平台并具备读取权限。',
+  'sync.error.sshAuth':
+      '无法访问仓库：该 SSH 仓库需要密钥。请在添加仓库时粘贴或导入私钥，或先在'
+      '「设置 → 仓库与同步」中保存 SSH 密钥。',
+  'sync.error.notFoundWithSshKey':
+      '远端仓库不存在或无权访问：请检查仓库地址以及该 SSH 密钥所属账号是否可以访问此仓库',
+  'sync.error.notFoundSsh': '远端仓库不存在或为私有仓库：请检查仓库地址；私有 SSH 仓库请在添加仓库时填写 SSH 密钥',
+  'sync.error.readRefsSsh': '无法读取远端仓库引用：请确认地址正确；私有 SSH 仓库需要提供有效的 SSH 密钥',
+
+  'clone.urlHint': 'notes · owner/notes · https://… · git@host:owner/repo.git',
+  'clone.sshKey': 'SSH 私钥',
+  'clone.sshKeyHelp':
+      '粘贴 OpenSSH 私钥，或导入密钥文件；留空则使用该域名已保存的 SSH 密钥。'
+      '首次连接会信任并固定服务器主机密钥。',
+  'clone.sshPassphrase': '密钥口令（可选）',
+  'clone.sshImportKey': '导入密钥文件',
+  'clone.sshKeyRequired': '请输入或导入该仓库的 SSH 私钥，或先在设置中为该域名保存 SSH 密钥',
+  'clone.sshKeyInvalid': '内容看起来不是完整的 SSH 私钥',
+
+  'settings.repo.credentials.addSsh': '添加 SSH 密钥',
+  'settings.repo.credentials.addSshTitle': '添加或更新 SSH 密钥',
+  'settings.repo.credentials.sshKey': 'SSH 私钥',
+  'settings.repo.credentials.sshKeyHint': 'OpenSSH 格式私钥；公钥保留在 Git 托管平台',
+  'settings.repo.credentials.sshPassphrase': '密钥口令（可选）',
+  'settings.repo.credentials.importKeyFile': '导入密钥文件',
+  'settings.repo.credentials.usernameHintSsh':
+      '通常为 git（GitHub、GitLab、Gitee、GitCode、AtomGit）',
+  'settings.repo.credentials.sshRequired': '域名和 SSH 私钥均为必填',
+  'settings.repo.credentials.deleteBodySsh':
+      '删除 {host} 上用户 {user} 的已保存 SSH 密钥？之后同步现有私有仓库时需要重新填写 SSH 密钥。',
+  'settings.repo.credentials.sshKeyInvalid': '内容看起来不是完整的 SSH 私钥',
+  'settings.repo.credentials.sshKind': 'SSH',
+  'settings.repo.credentials.sshHosts.title': '已信任的 SSH 主机密钥',
+  'settings.repo.credentials.sshHosts.help':
+      '首次连接时接受并固定服务器主机密钥；若服务器密钥意外变化，同步会失败，'
+      '需要在这里删除旧记录后才能重新信任。',
+  'settings.repo.credentials.sshHosts.deleteTooltip': '忘记主机密钥',
+  'settings.repo.credentials.sshHosts.deleteTitle': '忘记 SSH 主机密钥？',
+  'settings.repo.credentials.sshHosts.deleteBody':
+      '忘记 {host} 的已固定主机密钥？下次连接时会重新信任服务器密钥。',
+  'settings.repo.credentials.sshHosts.deleted': '已忘记 {host} 的 SSH 主机密钥',
 };

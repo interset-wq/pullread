@@ -10,9 +10,11 @@ engineering rules for changing the code live in
 - **Framework**: Flutter / Dart 3 (Flutter 3.47+). Android and iOS/iPadOS share
   the same UI and business code.
 - **Git layer**: libgit2 FFI (`git2dart`) uses only read-only capabilities such
-  as clone, fetch, pull and checkout. Git operations run in a background isolate,
-  and native errors are converted to ordinary exceptions before crossing the
-  isolate boundary.
+  as clone, fetch, pull and checkout. HTTPS token/password auth and SSH key auth
+  (libssh2 bundled by `git2dart_binaries`) both run inside the isolate; SSH
+  server host keys are pinned on first use and mismatches are rejected. Git
+  operations run in a background isolate, and native errors are converted to
+  ordinary exceptions before crossing the isolate boundary.
 - **Body rendering**: the offline WebView frontend in `assets/reader/` renders
   Markdown, GFM, raw HTML, notebooks, math, code and Mermaid diagrams. Notes and
   repository images are served by a loopback HTTP server with a random token;
@@ -23,7 +25,8 @@ engineering rules for changing the code live in
   DOMPurify first. The WebView pipeline is the only Markdown renderer.
 - **Local capabilities**: `saf` (Android SAF), `path_provider`,
   `shared_preferences`, `flutter_secure_storage` (Keychain / Keystore for
-  private repository tokens), `gal` / `share_plus` (image saving and sharing)
+  private repository tokens, SSH private keys/passphrases and pinned host keys),
+  `gal` / `share_plus` (image saving and sharing)
   and `webview_flutter`. Binary/document artifacts use a small native
   `pullread/artifact` channel: Android copies the file into
   `cache/artifact_preview` and launches `ACTION_VIEW` through a read-only
@@ -86,9 +89,10 @@ engineering rules for changing the code live in
   state), bookmarks, annotations, read-aloud positions and book metadata are
   stored as JSON in `.meta/` next to each repository. Pulls never overwrite
   this directory.
-- Private repository credentials are stored through `flutter_secure_storage` in
-  the platform Keychain / Keystore and are excluded from repository files,
-  `.meta/` and backups.
+- Private repository credentials (HTTPS tokens, SSH private keys and
+  passphrases), along with pinned SSH host keys, are stored through
+  `flutter_secure_storage` in the platform Keychain / Keystore and are excluded
+  from repository files, `.meta/` and backups.
 - The remote image cache lives in app-private storage with a 200 MB
   least-recently-used limit; metadata backups are `.zip` archives validated on
   import.
