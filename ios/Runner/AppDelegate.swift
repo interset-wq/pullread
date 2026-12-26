@@ -36,6 +36,7 @@ final class TapFeedbackPlayer {
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let tapFeedback = TapFeedbackPlayer()
+  private let artifactPreview = ArtifactPreview()
 
   override func application(
     _ application: UIApplication,
@@ -582,7 +583,7 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
       forKey: "printableRect"
     )
     let formatter = web.viewPrintFormatter()
-    renderer.addPrintFormatter(formatter, startingAtPage: 0)
+    renderer.addPrintFormatter(formatter, startingAtPageAt: 0)
 
     let data = NSMutableData()
     let metadata: [String: Any] = [kCGPDFContextTitle as String: title]
