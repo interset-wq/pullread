@@ -114,6 +114,10 @@ body.
 
 ### Fixed
 
+- Immersive reading chrome no longer auto-scrolls or flickers between hidden
+  and visible states: WebView viewport/resize/reflow changes are excluded from
+  scroll-direction chrome toggles, breaking the resize → scrollY adjustment →
+  chrome toggle feedback loop.
 - Startup splash animation is no longer cut off by the fast bootstrap path:
   the app stays on the animated brand splash until the Lottie entrance finishes
   (or immediately proceeds when system animations are disabled).
