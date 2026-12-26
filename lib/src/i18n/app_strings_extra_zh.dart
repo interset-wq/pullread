@@ -164,7 +164,7 @@ const _zhValuesExtra = <String, String>{
   'settings.data.backupGuideStep4':
       '4. 同名来源的元数据会被备份覆盖，其他本地记录保留；完成提示会列出恢复的文件与设置数量。',
   'settings.data.backupGuideIncluded':
-      '包含：阅读进度、书签、批注、收藏、合集、阅读队列、最近阅读与搜索历史、已保存搜索、元数据索引和白名单设置。',
+      '包含：阅读进度、朗读位置、书签、批注、收藏、合集、阅读队列、最近阅读与搜索历史、已保存搜索、元数据索引和白名单设置。',
   'settings.data.backupGuideExcluded':
       '不包含：仓库文件、本地文件夹授权、Git 凭证和图片缓存；仓库需重新克隆，本地文件夹需重新授权。',
   'settings.data.exportSubtitleLast': '上次备份 {time} · 打包并分享 .zip',
@@ -178,4 +178,19 @@ const _zhValuesExtra = <String, String>{
   'books.exportPdf': '导出为 PDF',
   'books.exportPdfSubtitle': '固定 A4 排版，保留公式、图表与代码块',
   'reader.exportPdf': '导出为 PDF',
+
+  'reader.readAloud': '朗读',
+  'reader.readAloudPause': '暂停朗读',
+  'reader.readAloudResume': '继续朗读',
+  'reader.readAloudStop': '停止朗读',
+  'reader.readAloudRestart': '从头朗读',
+  'reader.readAloudSpeed': '朗读速度',
+  'reader.readAloudSpeedValue': '{rate}×',
+  'reader.readAloudProgress': '{index} / {total}',
+  'reader.readAloudEmpty': '这篇文档没有可朗读的文字',
+  'reader.readAloudFailed': '无法开始朗读',
+  'reader.readAloudFinished': '朗读完毕',
+  'reader.readAloudPaused': '已暂停',
+  'reader.readAloudNotificationTitle': '朗读 · {title}',
+  'reader.readAloudChannelName': '朗读',
 };

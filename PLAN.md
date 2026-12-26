@@ -706,7 +706,17 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       guide and latest-backup time, and `docs/backup.md` documents exporting,
       sharing, importing and what metadata/settings are excluded; no cloud
       account or sync service is required.
-- [ ] TTS / read-aloud with background playback and position persistence.
+- [x] TTS / read-aloud with background playback and position persistence.
+      The reader menu starts narration from the rendered WebView text (headings,
+      paragraphs, list items and table cells; code blocks and diagrams are
+      skipped) with the current paragraph highlighted and scrolled into view.
+      Android uses a `mediaPlayback` foreground service with system
+      `TextToSpeech`, a partial wake lock and notification pause/stop controls;
+      iOS uses `AVSpeechSynthesizer` with a playback audio session and the
+      `audio` background mode. The in-app bar provides pause/resume, stop,
+      restart and 0.5×–2.0× speed persisted in settings; read-aloud position is
+      stored per note/chapter in `.meta` and book mode continues into the next
+      readable chapter.
 - [x] Export books to EPUB from Book details (self-contained EPUB 3 with
       embedded images/cover, rewritten chapter links and well-formed XHTML).
 - [x] Export notes and books to fixed-layout PDF through the bundled WebView

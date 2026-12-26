@@ -230,6 +230,14 @@ same WebView.
   margins, alignment, paragraph spacing/indent and extra text scaling globally
   or override them per repository or book. A separate code font is available for
   code blocks.
+- **Read aloud**: start text-to-speech from the reader menu. The rendered
+  headings, paragraphs, list items and table cells are read in order (code
+  blocks and diagrams are skipped), the active paragraph is highlighted and
+  scrolled into view, and a compact bar controls pause/resume, stop, restart and
+  0.5×–2.0× speed. Narration continues in the background or with the screen
+  locked (Android foreground media service with notification controls; iOS
+  playback audio session), remembers the current paragraph per note/chapter in
+  `.meta`, and continues into the next readable chapter in book Pages mode.
 - **Favourites and history**: the home page aggregates favourites and continue
   reading; recent reading is available in Settings.
 - Raw source view and copy full text (Markdown / plain text); the reader menu

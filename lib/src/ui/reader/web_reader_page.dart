@@ -22,6 +22,7 @@ import '../../local/local_folder_service.dart';
 import '../../notes/ipynb_images.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
+import '../../reader/read_aloud.dart';
 import '../../reader/reader_typography.dart';
 import '../../theme/app_prefs.dart';
 import '../../utils/uri_text.dart';
@@ -45,6 +46,7 @@ import 'reader_controller.dart';
 import 'reader_copy_full_text.dart';
 import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
+import 'read_aloud_bar.dart';
 import 'reader_typography_sheet.dart';
 import 'reading_chrome.dart';
 import 'reading_wakelock.dart';
@@ -55,6 +57,7 @@ part 'web_reader_page_book.dart';
 part 'web_reader_page_bridge.dart';
 part 'web_reader_page_chrome.dart';
 part 'web_reader_page_links.dart';
+part 'web_reader_page_tts.dart';
 part 'web_reader_widgets.dart';
 
 /// Web 渲染阅读页：正文交给离线打包的 markdown-it + DOMPurify +
@@ -159,6 +162,14 @@ class _WebReaderPageState extends State<WebReaderPage> {
   final BookChapterHistory _chapterHistory = BookChapterHistory();
   _BookJump? _pendingBookJump;
 
+  final ReadAloudController _readAloud = ReadAloudController.instance;
+  int? _readAloudSession;
+  int _readAloudSeenIndex = -1;
+  int _readAloudErrorSeen = 0;
+  int _readAloudCompletionSeen = 0;
+  bool _readAloudNextChapter = false;
+  bool _readAloudStarting = false;
+
   bool get _bookMode => widget.book != null;
 
   /// 单本书排版覆盖的存储键；非书模式为 null。
@@ -186,6 +197,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _chrome = widget.chromeController ?? ReadingChromeController();
     _ownsChrome = widget.chromeController == null;
     _chrome.addListener(_onChromeChanged);
+    _readAloud.addListener(_onReadAloudChanged);
+    _readAloudErrorSeen = _readAloud.errorSerial;
+    _readAloudCompletionSeen = _readAloud.completionSerial;
     final initial = widget.book?.initialPage;
     _activePath = initial?.path ?? widget.note.relativePath;
     _currentIndex = initial == null ? -1 : widget.book!.pages.indexOf(initial);
@@ -454,6 +468,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Future<void> _retry() async {
+    await _stopReadAloud();
+    _readAloudNextChapter = false;
     _closeOldServer();
     _server = null;
     _web = null;
@@ -478,6 +494,15 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _findController.dispose();
     _findFocus.dispose();
     _chrome.removeListener(_onChromeChanged);
+    _readAloud.removeListener(_onReadAloudChanged);
+    if (_readAloudSession != null &&
+        _readAloud.sessionId == _readAloudSession) {
+      _saveReadAloudPosition(
+        _bookMode ? _activePath : widget.note.relativePath,
+        _readAloud.index,
+      );
+      unawaited(_readAloud.stop());
+    }
     if (_ownsChrome) _chrome.dispose();
     HardwareKeyboard.instance.removeHandler(_handleVolumeKey);
     if (AppPrefs.instance?.keepScreenOn ?? false) {
@@ -624,6 +649,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   /// 编辑（仅本地镜像 md）：保存后重建服务与页面，让修改立即生效。
   Future<void> _openEditor() async {
+    await _stopReadAloud();
+    if (!mounted) return;
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute<bool>(
@@ -741,24 +768,23 @@ class _WebReaderPageState extends State<WebReaderPage> {
     if (_bookMode) return null;
     if (_siblings.length < 2 || _siblingIndex < 0) return null;
     final scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          border: Border(top: BorderSide(color: scheme.outlineVariant)),
-        ),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: ReaderPrevNextNav(
-          siblings: _siblings,
-          index: _siblingIndex,
-          onOpen: _openSibling,
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: ReaderPrevNextNav(
+        siblings: _siblings,
+        index: _siblingIndex,
+        onOpen: _openSibling,
       ),
     );
   }
 
   void _reload() {
+    unawaited(_stopReadAloud());
+    _readAloudNextChapter = false;
     _readyTimer?.cancel();
     _chrome.show();
     setState(() {
@@ -883,7 +909,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
                         ),
                       ),
               ),
-        bottomNavigationBar: chromeVisible ? _buildFooterNav() : null,
+        bottomNavigationBar: _buildBottomArea(),
         body: Stack(
           children: [
             Positioned.fill(

@@ -189,6 +189,9 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         _chapterHistory.recordDeparture(_activePath);
       }
     }
+    if (changed && _readAloudSession != null) {
+      unawaited(_stopReadAloud());
+    }
     _updateUi(() {
       _loading = false;
       _error = null;
@@ -231,6 +234,17 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     _sendAppearance();
     _applyReadyAnnotations();
     unawaited(_evaluate('window.reader && window.reader.requestMarkdown()'));
+    if (_readAloudNextChapter) {
+      _readAloudNextChapter = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(
+            _startReadAloud(fromStart: true, fromBookContinuation: true),
+          );
+        }
+      });
+      return;
+    }
     final query = _findController.text.trim();
     final searching = _findOpen && query.isNotEmpty;
     if (searching) {

@@ -34,8 +34,12 @@ engineering rules for changing the code live in
   that is deleted on close. Fixed-layout PDF export uses a `pullread/pdf`
   channel: Android prints the loopback print page with a hidden WebView and
   `PrintDocumentAdapter`; iOS paginates an offscreen `WKWebView` print
-  formatter with `UIPrintPageRenderer`. Repository files stay read-only, and
-  `HexView` provides a paginated fallback.
+  formatter with `UIPrintPageRenderer`. Read-aloud uses a `pullread/tts`
+  channel: the WebView extracts readable paragraph chunks, Android speaks them
+  through `TextToSpeech` in a foreground `mediaPlayback` service with a wake
+  lock and notification controls, and iOS uses `AVSpeechSynthesizer` with a
+  playback audio session and the `audio` background mode. Repository files stay
+  read-only, and `HexView` provides a paginated fallback.
 - **Localization**: all user-facing strings go through the in-app `AppStrings`
   layer in `lib/src/i18n/` (English and Simplified Chinese, following the system
   language by default). New UI must not hardcode display text.
@@ -73,8 +77,9 @@ engineering rules for changing the code live in
 - User preferences use `shared_preferences`.
 - Reading progress, favourites, recent reading, update markers, the latest
   pull review snapshot (line summaries, size-limited diff text and reviewed
-  state), bookmarks, annotations and book metadata are stored as JSON in
-  `.meta/` next to each repository. Pulls never overwrite this directory.
+  state), bookmarks, annotations, read-aloud positions and book metadata are
+  stored as JSON in `.meta/` next to each repository. Pulls never overwrite
+  this directory.
 - Private repository credentials are stored through `flutter_secure_storage` in
   the platform Keychain / Keystore and are excluded from repository files,
   `.meta/` and backups.

@@ -203,6 +203,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_evaluate('window.reader && window.reader.openSearch()'));
       case 'pageToc':
         unawaited(_showToc());
+      case 'readAloud':
+        unawaited(_toggleReadAloud());
       case 'appearance':
         unawaited(_showAppearanceSheet());
       case 'precacheImages':
@@ -296,6 +298,11 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         ),
         tile('bookSearch', Icons.manage_search, strings('reader.bookSearch')),
       ],
+      tile(
+        'readAloud',
+        Icons.record_voice_over_outlined,
+        strings('reader.readAloud'),
+      ),
       tile(
         'pageToc',
         Icons.toc,
