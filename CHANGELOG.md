@@ -13,6 +13,12 @@ body.
   Markdown headings, tables, task lists and code blocks as well-formed XHTML,
   local images and the cover are embedded, chapter-to-chapter links are
   rewritten, and missing or repository-escaping images are skipped safely.
+- Background sync schedule and conflict handling: background sync can now run on
+  launch, every 15 minutes, hourly, every 6 hours or daily while PullRead is
+  open, including when returning to the app after an elapsed interval. Failed
+  or diverged syncs are saved per repository and stay visible on the home
+  repository card and a repository-page banner with Retry or Re-clone actions,
+  clearing automatically after the next successful sync.
 - Collections: add or remove a note from named collections in the reader menu
   (create new collections inline), browse cross-source collections grouped by
   name with opening and per-item removal, stored in each source's `.meta`

@@ -31,6 +31,98 @@ class _TreeEntry {
   bool get isDir => dirRel != null;
 }
 
+/// Persisted sync failure banner shown on repository pages until resolved.
+class _SyncIssueBanner extends StatelessWidget {
+  const _SyncIssueBanner({
+    required this.issue,
+    required this.onRetry,
+    required this.onReclone,
+    required this.onDismiss,
+  });
+
+  final SyncIssue issue;
+  final VoidCallback onRetry;
+  final VoidCallback onReclone;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final strings = context.strings;
+    final foreground = theme.colorScheme.onErrorContainer;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        key: const ValueKey('repo-sync-issue-banner'),
+        color: theme.colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                issue.diverged ? Icons.sync_problem : Icons.error_outline,
+                size: 20,
+                color: foreground,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      strings(
+                        issue.diverged
+                            ? 'repo.syncConflictTitle'
+                            : 'repo.syncFailedTitle',
+                      ),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      issue.message,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: foreground,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: [
+                        if (issue.diverged)
+                          TextButton(
+                            onPressed: onReclone,
+                            child: Text(strings('repo.syncReclone')),
+                          )
+                        else
+                          TextButton(
+                            onPressed: onRetry,
+                            child: Text(strings('repo.syncRetry')),
+                          ),
+                        TextButton(
+                          onPressed: onDismiss,
+                          child: Text(strings('repo.syncDismiss')),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 断链清单：按来源文件分组展示，可一键复制。
 class _BrokenLinksSheet extends StatelessWidget {
   const _BrokenLinksSheet({required this.broken});
@@ -399,8 +491,8 @@ extension _RepoPageGitOps on _RepoPageState {
           fromCommit: outcome.fromCommit,
           toCommit: outcome.toCommit,
         );
-        _loadRecentChanges();
       }
+      _loadRecentChanges();
       await _refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -424,7 +516,13 @@ extension _RepoPageGitOps on _RepoPageState {
         error: e,
         stackTrace: st,
       );
+      RepoMeta.recordSyncFailure(
+        widget.repoDir.path,
+        message: e.message,
+        diverged: e.diverged,
+      );
       if (!mounted) return;
+      _loadRecentChanges();
       if (e.diverged) {
         // 远端改写了提交历史，本地永远无法 fast-forward：询问是否重新克隆
         await _offerReclone();
@@ -442,7 +540,13 @@ extension _RepoPageGitOps on _RepoPageState {
         error: e,
         stackTrace: st,
       );
+      RepoMeta.recordSyncFailure(
+        widget.repoDir.path,
+        message: '$e',
+        diverged: false,
+      );
       if (mounted) {
+        _loadRecentChanges();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(strings('repo.syncFailed', args: {'error': e})),
@@ -583,6 +687,7 @@ extension _RepoPageGitOps on _RepoPageState {
         branch: GitSyncService.readHeadBranch(repoPath),
         credentialId: credential?.id,
       );
+      if (mounted) _loadRecentChanges();
       await task.finish(kind: CloneFinishKind.success);
       cloneTasks.markReposChanged();
       if (mounted) await _refresh();
@@ -763,6 +868,7 @@ extension _RepoPageBookHelpers on _RepoPageState {
   void _loadRecentChanges() {
     _setStateInPart(() {
       _recentChanges = RepoMeta.readRecentChanges(widget.repoDir.path);
+      _syncIssue = RepoMeta.readSyncIssue(widget.repoDir.path);
     });
   }
 

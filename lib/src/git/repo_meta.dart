@@ -228,6 +228,23 @@ class BookShelfMeta {
   }
 }
 
+/// Persisted outcome of the most recent failed background or manual sync.
+class SyncIssue {
+  const SyncIssue({
+    required this.message,
+    required this.diverged,
+    required this.at,
+  });
+
+  final String message;
+
+  /// True when local and remote histories diverged and fast-forward is
+  /// impossible; the repository needs a re-clone to resume updates.
+  final bool diverged;
+
+  final DateTime at;
+}
+
 /// 仓库元数据（纯本地展示用）：克隆来源、分支、最近打开的文件。
 /// 存于 `<reposRoot>/.meta/<仓库名>.json` —— 刻意放在克隆仓库之外，
 /// 不污染只读仓库内容，pull 也不会触碰它。
@@ -238,6 +255,7 @@ class RepoMeta {
     this.lastOpened,
     this.syncedAt,
     this.credentialId,
+    this.syncIssue,
   });
 
   final String? url;
@@ -251,6 +269,9 @@ class RepoMeta {
   /// Contains only `host[:port]/username`, never the token or password.
   final String? credentialId;
 
+  /// Details of the latest failed sync, cleared by the next success.
+  final SyncIssue? syncIssue;
+
   /// 一条最近阅读记录（全局）。
   const RepoMeta.recent({
     required this.lastOpened,
@@ -258,6 +279,7 @@ class RepoMeta {
     this.branch,
     this.syncedAt,
     this.credentialId,
+    this.syncIssue,
   });
 
   /// 进度/收藏/历史条目数量上限，防止 meta 文件无限膨胀。
@@ -317,12 +339,22 @@ class RepoMeta {
   static RepoMeta? read(String repoRoot) {
     final raw = _readRaw(repoRoot);
     if (raw.isEmpty) return null;
+    final message = raw['syncError'];
     return RepoMeta(
       url: raw['url'] as String?,
       branch: raw['branch'] as String?,
       lastOpened: raw['lastOpened'] as String?,
       syncedAt: DateTime.tryParse((raw['syncedAt'] as String?) ?? ''),
       credentialId: raw['credentialId'] as String?,
+      syncIssue: message is String && message.isNotEmpty
+          ? SyncIssue(
+              message: message,
+              diverged: raw['syncDiverged'] == true,
+              at:
+                  DateTime.tryParse((raw['syncErrorAt'] as String?) ?? '') ??
+                  DateTime.fromMillisecondsSinceEpoch(0),
+            )
+          : null,
     );
   }
 
@@ -358,6 +390,9 @@ class RepoMeta {
       raw.remove('credentialId');
     }
     raw['syncedAt'] = DateTime.now().toIso8601String();
+    raw.remove('syncError');
+    raw.remove('syncErrorAt');
+    raw.remove('syncDiverged');
     _write(repoRoot, raw);
   }
 
@@ -371,6 +406,52 @@ class RepoMeta {
   static void touchSynced(String repoRoot) {
     final raw = _readRaw(repoRoot);
     raw['syncedAt'] = DateTime.now().toIso8601String();
+    raw.remove('syncError');
+    raw.remove('syncErrorAt');
+    raw.remove('syncDiverged');
+    _write(repoRoot, raw);
+  }
+
+  /// Persists a failed sync so background failures stay visible until resolved.
+  static void recordSyncFailure(
+    String repoRoot, {
+    required String message,
+    required bool diverged,
+    DateTime? at,
+  }) {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) return;
+    final raw = _readRaw(repoRoot);
+    raw['syncError'] = trimmed.length > 300
+        ? '${trimmed.substring(0, 299)}…'
+        : trimmed;
+    raw['syncDiverged'] = diverged;
+    raw['syncErrorAt'] = (at ?? DateTime.now()).toIso8601String();
+    _write(repoRoot, raw);
+  }
+
+  static SyncIssue? readSyncIssue(String repoRoot) {
+    final raw = _readRaw(repoRoot);
+    final message = raw['syncError'];
+    if (message is! String || message.isEmpty) return null;
+    return SyncIssue(
+      message: message,
+      diverged: raw['syncDiverged'] == true,
+      at:
+          DateTime.tryParse((raw['syncErrorAt'] as String?) ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+
+  static void clearSyncIssue(String repoRoot) {
+    final raw = _readRaw(repoRoot);
+    if (raw.remove('syncError') == null &&
+        raw['syncErrorAt'] == null &&
+        raw['syncDiverged'] == null) {
+      return;
+    }
+    raw.remove('syncErrorAt');
+    raw.remove('syncDiverged');
     _write(repoRoot, raw);
   }
 

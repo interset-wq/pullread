@@ -13,6 +13,7 @@ import '../git/git_credentials.dart';
 import '../git/repo_auth.dart';
 import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
+import '../git/sync_policy.dart';
 import '../git/sync_service.dart';
 import '../local/local_folder_service.dart';
 import '../local/loose_file_service.dart';
@@ -54,8 +55,9 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _sync = GitSyncService();
+  bool _autoSyncing = false;
   List<Directory>? _repos;
   List<LocalFolder>? _localFolders;
 
@@ -108,6 +110,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final cloneTasks = CloneTaskController.instance;
     _cloning = cloneTasks.isCloning;
     _seenReposRevision = cloneTasks.reposRevision;
@@ -239,7 +242,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_silentPullAll(startup: false));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     CloneTaskController.instance.removeListener(_onCloneTaskChanged);
     ReaderTabController.instance.removeListener(_onTabControllerChanged);
     _looseInbox.cancel();
@@ -433,40 +444,64 @@ class _HomePageState extends State<HomePage> {
     await _loadLocals();
   }
 
-  /// 启动时后台静默更新所有仓库：不转圈、不弹提示，完成后仅刷新列表。
-  /// 受设置「自动拉取同步」开关控制（默认关闭——下拉刷新即可手动同步）。
-  Future<void> _silentPullAll() async {
-    if (!(AppPrefs.instance?.silentPull ?? false)) return;
-    // 等首轮仓库列表就绪再更新，避免与克隆/手动更新并发
-    await _loadRepos();
-    if (!mounted) return;
-    final repos = _repos;
-    if (repos == null || repos.isEmpty) return;
-    final strings = context.strings;
-    final sync = GitSyncService();
-    for (final repo in repos) {
-      try {
-        final credential = await credentialForRepo(repo.path);
-        final outcome = await sync.pull(
-          repoDir: repo,
-          credential: credential,
-          strings: strings,
-        );
-        RepoMeta.touchSynced(repo.path);
-        if (outcome.result != PullResult.upToDate) {
-          RepoMeta.setRecentChanges(
-            repo.path,
-            outcome.changes,
-            fromCommit: outcome.fromCommit,
-            toCommit: outcome.toCommit,
-          );
-          await BookIndex.refresh(repo.path);
-        }
-      } on Exception {
-        // 静默失败：离线时保持本地内容可用
-      }
+  /// 启动时或回到前台到达同步间隔后，后台静默更新所有仓库：不转圈、
+  /// 不弹提示，完成后仅刷新列表。失败持久化到仓库 meta，便于卡片与仓库
+  /// 页提示冲突或失败原因；离线时本地内容仍可正常阅读。
+  Future<void> _silentPullAll({bool startup = true}) async {
+    if (_autoSyncing || _updatingAll || _cloning) return;
+    final prefs = AppPrefs.instance;
+    if (!(prefs?.silentPull ?? false)) return;
+    final now = DateTime.now();
+    if (!startup &&
+        !isAutoSyncDue(
+          frequency: prefs!.syncFrequency,
+          lastAttemptAt: prefs.lastAutoSyncAt,
+          now: now,
+        )) {
+      return;
     }
-    await _loadRepos();
+    _autoSyncing = true;
+    try {
+      // 等首轮仓库列表就绪再更新，避免与克隆/手动更新并发
+      await _loadRepos();
+      if (!mounted) return;
+      final repos = _repos;
+      if (repos == null || repos.isEmpty) return;
+      final strings = context.strings;
+      await prefs?.markAutoSyncAttempt(now);
+      final sync = GitSyncService();
+      for (final repo in repos) {
+        try {
+          final credential = await credentialForRepo(repo.path);
+          final outcome = await sync.pull(
+            repoDir: repo,
+            credential: credential,
+            strings: strings,
+          );
+          RepoMeta.touchSynced(repo.path);
+          if (outcome.result != PullResult.upToDate) {
+            RepoMeta.setRecentChanges(
+              repo.path,
+              outcome.changes,
+              fromCommit: outcome.fromCommit,
+              toCommit: outcome.toCommit,
+            );
+            await BookIndex.refresh(repo.path);
+          }
+        } on SyncException catch (e) {
+          RepoMeta.recordSyncFailure(
+            repo.path,
+            message: e.message,
+            diverged: e.diverged,
+          );
+        } on Object catch (e) {
+          RepoMeta.recordSyncFailure(repo.path, message: '$e', diverged: false);
+        }
+      }
+      if (mounted) await _loadRepos();
+    } finally {
+      _autoSyncing = false;
+    }
   }
 
   /// 打开标签页：仓库 + 本地文件夹镜像一起聚合（跨来源）。
@@ -971,7 +1006,20 @@ class _HomePageState extends State<HomePage> {
                 await BookIndex.refresh(repo.path);
                 updated++;
               }
+            } on SyncException catch (e) {
+              RepoMeta.recordSyncFailure(
+                repo.path,
+                message: e.message,
+                diverged: e.diverged,
+              );
+              failed++;
+              firstFailure ??= '$name: $e';
             } on Object catch (e) {
+              RepoMeta.recordSyncFailure(
+                repo.path,
+                message: '$e',
+                diverged: false,
+              );
               failed++;
               firstFailure ??= '$name: $e';
             }

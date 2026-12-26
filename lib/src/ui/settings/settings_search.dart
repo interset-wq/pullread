@@ -346,6 +346,12 @@ const List<SettingsEntry> kSettingsEntries = [
       'pull',
       'update',
       'startup',
+      'schedule',
+      'interval',
+      'frequency',
+      '定时',
+      '间隔',
+      '频率',
     ],
   ),
   SettingsEntry(

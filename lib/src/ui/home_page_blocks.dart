@@ -917,6 +917,7 @@ extension _HomePageLayout on _HomePageState {
   HomeRepoCard _repoCard(Directory repo, {required bool large}) {
     final name = repo.path.split(Platform.pathSeparator).last;
     final meta = RepoMeta.read(repo.path);
+    final issue = meta?.syncIssue;
     return HomeRepoCard(
       name: name,
       source: meta?.source,
@@ -925,6 +926,12 @@ extension _HomePageLayout on _HomePageState {
       pinned: RepoMeta.isPinned(repo.path),
       fileCount: large ? NoteIndexCache.read(repo.path)?.length : null,
       large: large,
+      syncIssue: issue == null
+          ? null
+          : context.s(
+              issue.diverged ? 'home.syncConflictHint' : 'home.syncFailedHint',
+            ),
+      syncIssueConflict: issue?.diverged ?? false,
       onTap: () => _openRepo(repo),
       onTogglePin: () {
         RepoMeta.togglePin(repo.path);

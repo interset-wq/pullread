@@ -696,7 +696,11 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
 - [x] Update inbox refinements: search changed files, filter by change type,
       mark individual rows read without opening and show per-source review
       progress, with a localized no-match state.
-- [ ] Scheduled/background pull policy and update conflict handling.
+- [x] Scheduled/background pull policy and update conflict handling.
+      Background sync is configurable (launch or 15 min/hourly/6 h/daily while
+      the app is open, including foreground resumes after the interval) and
+      failed or diverged syncs persist per repository, surface on home cards
+      and the repository page, and clear after a successful sync.
 - [ ] Cross-device sync or documented backup workflow for `.meta/` (design after
       export/import exists).
 - [ ] TTS / read-aloud with background playback and position persistence.

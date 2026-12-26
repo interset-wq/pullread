@@ -860,11 +860,11 @@ const _enValues = <String, String>{
   'settings.repo.ownerSaved': 'Saved',
   'settings.repo.silentPull.title': 'Background sync',
   'settings.repo.silentPull.subtitle':
-      'Update all repositories in the background at startup',
+      'Update all repositories quietly while the app is open',
   'settings.repo.silentPull.help':
-      'When on, silently pulls every repository in the background at startup; '
-      'off by default. Pull to refresh or use the repository page refresh '
-      'button to sync manually at any time.',
+      'When on, silently pulls all repositories at startup and on the '
+      'schedule below while the app is open; off by default. Pull to refresh '
+      'or use the repository sync button to update manually anytime.',
   'settings.repo.treeMode.title': 'Tree mode',
   'settings.repo.treeMode.subtitle':
       'Expand folders inline without drilling in',

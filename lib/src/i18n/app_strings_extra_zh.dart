@@ -133,4 +133,24 @@ const _zhValuesExtra = <String, String>{
   'updates.noMatchesTitle': '没有匹配的更新',
   'updates.noMatchesHint': '试试其他关键词或切换筛选条件。',
   'updates.clearFilters': '清除筛选',
+
+  'home.syncConflictHint': '同步暂停：远端历史已分叉',
+  'home.syncFailedHint': '上次同步失败 · 点按查看',
+
+  'repo.syncConflictTitle': '同步暂停：历史已分叉',
+  'repo.syncFailedTitle': '上次同步失败',
+  'repo.syncRetry': '重试同步',
+  'repo.syncReclone': '重新克隆仓库',
+  'repo.syncDismiss': '忽略',
+
+  'settings.repo.syncFrequency.title': '同步频率',
+  'settings.repo.syncFrequency.subtitle': '启动之后间隔多久再次检查更新',
+  'settings.repo.syncFrequency.help':
+      '每次启动会同步一次，之后回到应用且距离上次已超过所选间隔时会再次同步。'
+      '失败或分叉的同步会保留在仓库卡片和仓库页提示中。',
+  'settings.repo.syncFrequency.launch': '仅启动时',
+  'settings.repo.syncFrequency.15m': '每 15 分钟',
+  'settings.repo.syncFrequency.hourly': '每小时',
+  'settings.repo.syncFrequency.6h': '每 6 小时',
+  'settings.repo.syncFrequency.daily': '每天',
 };
