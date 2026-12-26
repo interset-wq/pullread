@@ -356,6 +356,27 @@ void main() {
     expect(find.text('No search history'), findsOneWidget);
   });
 
+  testWidgets('data page opens the cross-device backup guide', (tester) async {
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(MaterialApp(home: DataSettingsPage(prefs: prefs)));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.scrollUntilVisible(
+      find.text('Move to another device'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to another device'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('save or share the .zip'), findsOneWidget);
+    expect(find.textContaining('Git credentials'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Git credentials'), findsNothing);
+  });
+
   testWidgets('data page follows the Chinese locale', (tester) async {
     final prefs = await AppPrefs.load();
     await tester.pumpWidget(

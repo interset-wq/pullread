@@ -37,6 +37,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   String _reposRoot = '';
   String _localRoot = '';
   DateTime? _lastAutoBackupAt;
+  DateTime? _lastBackupAt;
   bool _busy = false;
   int? _recentsCount;
   int? _starsCount;
@@ -66,11 +67,14 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       localRoot = '';
     }
     DateTime? lastAuto;
+    DateTime? lastBackup;
     if (docsRoot.isNotEmpty) {
       try {
         lastAuto = MetaBackup.lastAutoBackupAt(docsRoot);
+        lastBackup = MetaBackup.latestBackupAt(docsRoot);
       } on Object {
         lastAuto = null;
+        lastBackup = null;
       }
     }
     var pendingCount = 0;
@@ -99,6 +103,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       _reposRoot = reposRoot;
       _localRoot = localRoot;
       _lastAutoBackupAt = lastAuto;
+      _lastBackupAt = lastBackup;
       _recentsCount = counts.recents;
       _starsCount = counts.stars;
       _pendingCount = pendingCount;
@@ -228,6 +233,7 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
         strings: strings,
       );
       if (!mounted) return;
+      setState(() => _lastBackupAt = result.createdAt);
       _snack(
         strings(
           'settings.data.exported',
@@ -376,6 +382,64 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
     }
   }
 
+  Future<void> _showBackupGuide() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        final strings = dialogContext.strings;
+        Widget step(String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Icon(
+                  Icons.circle,
+                  size: 6,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(text)),
+            ],
+          ),
+        );
+        return AlertDialog(
+          title: Text(strings('settings.data.backupGuideTitle')),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                step(strings('settings.data.backupGuideStep1')),
+                step(strings('settings.data.backupGuideStep2')),
+                step(strings('settings.data.backupGuideStep3')),
+                step(strings('settings.data.backupGuideStep4')),
+                const SizedBox(height: 4),
+                Text(
+                  strings('settings.data.backupGuideIncluded'),
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  strings('settings.data.backupGuideExcluded'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(strings('common.close')),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _snack(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -492,10 +556,22 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
               help: strings('settings.data.backupHelp'),
               children: [
                 SettingsNavTile(
+                  anchor: 'backupGuide',
+                  icon: Icons.devices_outlined,
+                  title: strings('settings.data.backupGuideTitle'),
+                  subtitle: strings('settings.data.backupGuideSubtitle'),
+                  onTap: _showBackupGuide,
+                ),
+                SettingsNavTile(
                   anchor: 'exportBackup',
                   icon: Icons.upload_file_outlined,
                   title: strings('settings.data.exportTitle'),
-                  subtitle: strings('settings.data.exportSubtitle'),
+                  subtitle: _lastBackupAt == null
+                      ? strings('settings.data.exportSubtitle')
+                      : strings(
+                          'settings.data.exportSubtitleLast',
+                          args: {'time': _formatBackupTime(_lastBackupAt!)},
+                        ),
                   enabled: !_busy,
                   onTap: _exportBackup,
                 ),
