@@ -103,6 +103,11 @@ same WebView.
   preloaded, and book covers/remote images can be cached for offline reading.
 - Per-chapter scroll positions and book-level "last read" progress are stored in
   `.meta`, so pull updates or missing chapters do not lose the reader's place.
+- **Export as EPUB**: from **Book details**, package the book into a
+  self-contained EPUB 3 file for another e-reader. Local images and the cover
+  are embedded, chapter links point at the generated spine files, raw HTML is
+  escaped into well-formed XHTML, and the archive opens in the system share
+  sheet without modifying repository files.
 
 ## Clone, branches and sync
 

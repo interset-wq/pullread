@@ -64,8 +64,8 @@ Chinese can be selected in **Settings → Language**.
 - **Reading tools**: immersive reading chrome (scroll to hide bars, tap for
   full screen, explicit exit control across note/book/code views), bookmarks,
   named collections, searchable highlights and annotations, reading queue,
-  progress, favourites, typography controls, raw source view and copy/export
-  actions.
+  progress, favourites, typography controls, raw source view, copy/export
+  actions and EPUB export for books.
 - **Loose single-file reading**: share or open one Markdown, Jupyter notebook
   or standalone HTML file from the system share sheet or Files app without
   cloning a repository; PullRead reads a temporary offline copy and deletes it
