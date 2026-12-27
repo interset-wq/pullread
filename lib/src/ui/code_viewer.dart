@@ -70,6 +70,9 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   /// 非空表示内容是 Git LFS 指针：保留原文展示，并在顶部提示实际内容未下载。
   LfsPointer? _lfsPointer;
 
+  /// 每次重新读取递增；过期的异步读取不能覆盖较新的编码选择结果。
+  int _loadGeneration = 0;
+
   @override
   void initState() {
     super.initState();
@@ -110,21 +113,22 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
   }
 
   Future<String> _load() async {
+    final generation = ++_loadGeneration;
+    final encodingOverride = _encodingOverride;
     // 大文件（日志、生成代码、压缩包误判等）整文件高亮会卡死 UI 甚至 OOM：
     // 只读前 5 MB，并在正文上方提示已截断。
     final file = File(widget.path);
     final totalBytes = await file.length();
-    _totalBytes = totalBytes;
-    _truncated = totalBytes > kCodeViewerMaxBytes;
+    final truncated = totalBytes > kCodeViewerMaxBytes;
     final raf = await file.open();
     Uint8List bytes;
     try {
-      bytes = await raf.read(_truncated ? kCodeViewerMaxBytes : totalBytes);
+      bytes = await raf.read(truncated ? kCodeViewerMaxBytes : totalBytes);
     } finally {
       await raf.close();
     }
     final detected = detectTextEncoding(bytes);
-    final encoding = _encodingOverride ?? detected;
+    final encoding = encodingOverride ?? detected;
     String text;
     var fallback = false;
     try {
@@ -139,6 +143,9 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
         text = String.fromCharCodes(bytes);
       }
     }
+    if (generation != _loadGeneration) return text;
+    _totalBytes = totalBytes;
+    _truncated = truncated;
     _detectedEncoding = detected;
     _encoding = encoding;
     _decodeFallback = fallback;

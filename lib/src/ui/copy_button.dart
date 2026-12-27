@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,12 +17,20 @@ class CopyButton extends StatefulWidget {
 
 class _CopyButtonState extends State<CopyButton> {
   bool _copied = false;
+  Timer? _resetTimer;
+
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.code));
     if (!mounted) return;
+    _resetTimer?.cancel();
     setState(() => _copied = true);
-    Future<void>.delayed(const Duration(seconds: 2), () {
+    _resetTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _copied = false);
     });
   }
