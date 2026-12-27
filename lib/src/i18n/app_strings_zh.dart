@@ -821,8 +821,6 @@ const _zhValues = <String, String>{
   'about.licensesSubtitle': '第三方依赖、libgit2 与字体',
   'about.licenseTitle': '项目许可证',
   'about.homepageTitle': '项目主页',
-  'about.latestTitle': '获取最新版本',
-  'about.latestSubtitle': '前往 GitHub Releases 下载最新 APK',
   'about.tagline': '克隆一次，常读常新。',
 
   'settings.recent.section': '最近打开',

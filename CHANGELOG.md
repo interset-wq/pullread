@@ -8,6 +8,11 @@ body.
 
 ### Added
 
+- In-app update checks: PullRead checks GitHub Releases at launch and from
+  About → Check for updates, compares versions, shows release notes and
+  downloads the Android APK with progress, asking for the unknown-apps
+  permission when needed before handing it to the system installer; iOS opens
+  the release download page in the browser.
 - SSH key public-key copy: pasting, importing or generating an OpenSSH private
   key in the Add repository or Add SSH key dialog now shows its derived public
   key with one-tap copy, and saved SSH keys in Settings offer a copy-public-key

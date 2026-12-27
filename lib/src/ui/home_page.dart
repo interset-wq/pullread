@@ -46,6 +46,7 @@ import 'settings/settings_page.dart';
 import 'settings/theme_mode_selector.dart';
 import 'ssh_key_actions.dart';
 import 'tag_page.dart';
+import 'update/update_check.dart';
 import 'updates_page.dart';
 
 part 'home_page_blocks.dart';
@@ -69,6 +70,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 全局搜索和续读卡都需要真实目录，提前解析好避免每帧 await。
   List<Directory> _localMirrors = const [];
   bool _cloning = false;
+  bool _launchUpdateChecked = false;
   // 克隆通知：监听 CloneTaskController 后按其版本号刷新仓库列表。
   int _seenReposRevision = 0;
 
@@ -683,6 +685,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return pa.compareTo(pb);
     });
     setState(() => _repos = dirs);
+    if (!_launchUpdateChecked) {
+      _launchUpdateChecked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(checkForUpdateOnLaunch(context));
+      });
+    }
     unawaited(_refreshUpdateCount());
     unawaited(_refreshBookIndexesFromCache(dirs));
   }

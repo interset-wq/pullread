@@ -351,4 +351,33 @@ const _enValuesExtra = <String, String>{
   'ssh.publicKeyCopied': 'Public key copied to clipboard',
   'ssh.generated': 'New ed25519 key generated',
   'ssh.generateFailed': 'Could not generate SSH key',
+
+  'about.updateTitle': 'Check for updates',
+  'about.updateSubtitle': 'Check GitHub Releases for a newer version',
+  'about.updateChecking': 'Checking for updates…',
+  'update.title': 'Update available',
+  'update.versionLine': 'v{version} is available. You are on v{current}.',
+  'update.notesTitle': "What's new",
+  'update.later': 'Later',
+  'update.download': 'Download update',
+  'update.downloading': 'Downloading…',
+  'update.downloadingPercent': 'Downloading… {percent}%',
+  'update.install': 'Install update',
+  'update.openSettings': 'Open settings',
+  'update.permissionHint':
+      'Allow “Install unknown apps” for PullRead in system settings, then '
+      'return here to continue.',
+  'update.openRelease': 'Open download page',
+  'update.releaseHint':
+      'The release page opens in your browser to download the latest build.',
+  'update.retry': 'Try again',
+  'update.errorDownload':
+      'Could not download the update. Check your connection and try again.',
+  'update.errorInstall':
+      'Could not open the system installer. Please try again.',
+  'update.errorSettings': 'Could not open the system settings page.',
+  'update.errorOpen': 'Could not open the release page.',
+  'update.errorCheck': 'Could not check for updates. Try again later.',
+  'update.errorVersion': 'Could not read the current app version.',
+  'update.upToDate': 'PullRead is up to date (v{version}).',
 };

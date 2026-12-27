@@ -63,6 +63,34 @@ final class TapFeedbackPlayer {
     ReadAloudHandler.shared.register(
       with: engineBridge.applicationRegistrar.messenger()
     )
+    let appIconChannel = FlutterMethodChannel(
+      name: "app_icon",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    appIconChannel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "getInfo":
+        let bundle = Bundle.main
+        let info = bundle.infoDictionary ?? [:]
+        let versionName = info["CFBundleShortVersionString"] as? String ?? ""
+        let versionCode: Int
+        if let raw = info["CFBundleVersion"] as? String {
+          versionCode = Int(raw) ?? 0
+        } else if let raw = info["CFBundleVersion"] as? NSNumber {
+          versionCode = raw.intValue
+        } else {
+          versionCode = 0
+        }
+        let payload: [String: Any] = [
+          "packageName": bundle.bundleIdentifier ?? "",
+          "versionName": versionName,
+          "versionCode": versionCode,
+        ]
+        result(payload)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
     let feedbackChannel = FlutterMethodChannel(
       name: "app_feedback",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
 import '../../theme/app_prefs.dart';
+import '../../update/app_version.dart';
 import 'about_page.dart';
 import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
@@ -48,15 +48,8 @@ class _SettingsPageState extends State<SettingsPage> {
     } on Object {
       pendingCount = 0;
     }
-    String? version;
-    try {
-      final info = await const MethodChannel('app_icon')
-          .invokeMethod<Map<Object?, Object?>>('getInfo')
-          .timeout(const Duration(seconds: 3));
-      version = info?['versionName']?.toString();
-    } on Object {
-      version = null;
-    }
+    final info = await readAppVersionInfo();
+    final version = info?.versionName;
     if (!mounted) return;
     setState(() {
       _pendingCount = pendingCount;

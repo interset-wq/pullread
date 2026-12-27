@@ -14,6 +14,9 @@
                  android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
                  android:maxSdkVersion="29" />
+    <!-- 应用内检查更新：下载新版 APK 后交给系统包安装器；API 26+ 还需用户在
+         系统设置中允许「安装未知应用」。 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:label="PullRead"
         android:name="${applicationName}"

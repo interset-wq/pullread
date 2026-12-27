@@ -25,6 +25,7 @@ class MainActivity : FlutterActivity() {
     private val cloneChannelName = "app_clone"
     private val artifactChannelName = "pullread/artifact"
     private val pdfChannelName = "pullread/pdf"
+    private val updaterChannelName = "pullread/updater"
     private val looseFileInbox = LooseFileInbox(this)
     private val selectionMenu = SelectionMenuBridge()
     private var pdfExporter: PdfExporter? = null
@@ -115,6 +116,9 @@ class MainActivity : FlutterActivity() {
         pdfExporter = exporter
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfChannelName)
             .setMethodCallHandler { call, result -> exporter.handle(call, result) }
+        val updateInstaller = UpdateInstaller(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updaterChannelName)
+            .setMethodCallHandler { call, result -> updateInstaller.handle(call, result) }
         val readAloud = ReadAloudBridge(this) { requestNotificationPermissionIfNeeded() }
         readAloudBridge = readAloud
         readAloud.attach(flutterEngine.dartExecutor.binaryMessenger)

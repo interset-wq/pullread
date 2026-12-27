@@ -987,8 +987,6 @@ const _enValues = <String, String>{
   'about.licensesSubtitle': 'Third-party dependencies, libgit2 and fonts',
   'about.licenseTitle': 'Project license',
   'about.homepageTitle': 'Project homepage',
-  'about.latestTitle': 'Get the latest version',
-  'about.latestSubtitle': 'Download the latest APK from GitHub Releases',
   'about.tagline': 'Clone once. Read, pull, repeat.',
 
   'settings.recent.section': 'Recently opened',
