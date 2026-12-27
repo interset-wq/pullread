@@ -30,6 +30,10 @@ body.
 - Reading metadata no longer crashes when a `.meta` file has malformed field
   types: repository info, progress, read-aloud position, stars, bookmarks and
   recent-reading entries are decoded defensively and healed on the next save.
+- Android text-selection Highlight and Note actions now stay bound to the
+  visible reader page: opening a linked note on top of another page and closing
+  it again no longer leaves the underlying reader with a dead selection menu,
+  and a covered route no longer disables the active page's menu.
 - Tapping the code-block copy button again restarts its 2-second copied state
   instead of letting an earlier timer clear it early, and switching code
   viewer encodings quickly can no longer apply an older decode after the
