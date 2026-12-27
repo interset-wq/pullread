@@ -74,8 +74,9 @@ Chinese can be selected in **Settings → Language**.
   when you close the reader.
 - **Flexible sources**: public repositories, HTTPS-token private repositories
   and SSH-key private repositories (paste/import or generate an OpenSSH ed25519
-  key in the app, with host key pinning), branch selection and offline
-  switching, and Android local folders through SAF.
+  key in the app, copy its public key now or from saved keys later, with host
+  key pinning), branch selection and offline switching, and Android local
+  folders through SAF.
 - **Offline data safety**: remote image cache, `.meta/` backup and restore, and
   all reader assets bundled in the app.
 

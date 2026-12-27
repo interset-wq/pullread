@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/git/git_credentials.dart';
 import 'package:pullread/src/git/ssh_host_keys.dart';
 import 'package:pullread/src/git/ssh_key_generator.dart';
+import 'package:pullread/src/git/ssh_public_key.dart';
 import 'package:pullread/src/git/sync_service.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/platforms/git_platform.dart';
@@ -331,6 +332,26 @@ LogLevel ERROR
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  test('extracts public keys from plain and encrypted OpenSSH keys', () {
+    if (setupFailure != null) return;
+    String publicLine(String path) {
+      final parts = File('$path.pub')
+          .readAsStringSync()
+          .trim()
+          .split(RegExp(r'\s+'));
+      return '${parts[0]} ${parts[1]}';
+    }
+
+    expect(
+      extractSshPublicKeyFromPrivateKey(clientKey),
+      publicLine('${temp.path}/client_key'),
+    );
+    expect(
+      extractSshPublicKeyFromPrivateKey(encryptedKey),
+      publicLine('${temp.path}/client_enc'),
+    );
+  });
 
   test(
     'an in-app generated ed25519 key authenticates against the SSH server',

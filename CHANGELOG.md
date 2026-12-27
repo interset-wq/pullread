@@ -4,6 +4,15 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Added
+
+- SSH key public-key copy: pasting, importing or generating an OpenSSH private
+  key in the Add repository or Add SSH key dialog now shows its derived public
+  key with one-tap copy, and saved SSH keys in Settings offer a copy-public-key
+  action without exposing the private key.
+
 ## v3.2.0 (2026-12-27)
 
 ### Added

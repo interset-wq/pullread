@@ -349,7 +349,6 @@ extension _HomePageCloneDialog on _HomePageState {
     unawaited(_prefillFromClipboard(urlCtrl));
     var isPrivate = false;
     var rememberCredential = true;
-    String? generatedSshPublicKey;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -437,11 +436,6 @@ extension _HomePageCloneDialog on _HomePageState {
                                   ),
                                   onPressed: () async {
                                     await _importSshKeyFile(sshKeyCtrl);
-                                    if (context.mounted) {
-                                      setDialogState(
-                                        () => generatedSshPublicKey = null,
-                                      );
-                                    }
                                   },
                                   icon: const Icon(
                                     Icons.file_open_outlined,
@@ -457,16 +451,11 @@ extension _HomePageCloneDialog on _HomePageState {
                                     final messenger = ScaffoldMessenger.of(
                                       context,
                                     );
-                                    final publicKey = await generateSshKeyInto(
+                                    await generateSshKeyInto(
                                       sshKeyCtrl,
                                       messenger: messenger,
                                       strings: strings,
                                     );
-                                    if (publicKey != null && context.mounted) {
-                                      setDialogState(
-                                        () => generatedSshPublicKey = publicKey,
-                                      );
-                                    }
                                   },
                                   icon: const Icon(
                                     Icons.auto_awesome_outlined,
@@ -476,12 +465,24 @@ extension _HomePageCloneDialog on _HomePageState {
                                 ),
                               ],
                             ),
-                            if (generatedSshPublicKey != null) ...[
-                              const SizedBox(height: 8),
-                              SshPublicKeyPreview(
-                                publicKey: generatedSshPublicKey!,
-                              ),
-                            ],
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: sshKeyCtrl,
+                              builder: (context, value, _) {
+                                final publicKey =
+                                    extractSshPublicKeyFromPrivateKey(
+                                      value.text,
+                                    );
+                                if (publicKey == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: SshPublicKeyPreview(
+                                    publicKey: publicKey,
+                                  ),
+                                );
+                              },
+                            ),
                             const SizedBox(height: 12),
                             TextField(
                               key: const ValueKey('clone-ssh-passphrase-field'),
