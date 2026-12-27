@@ -7,8 +7,9 @@ import '../../books/user_books.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
-import '../reader/book_reader_page.dart';
+import '../dialog_lifecycle_scope.dart';
 import '../home_feed.dart';
+import '../reader/book_reader_page.dart';
 import 'book_editor_page.dart';
 
 /// 从仓库目录树创建电子书：像浏览仓库源码树一样勾选文章或整个目录
@@ -344,29 +345,28 @@ class _BookCreateFromTreePageState extends State<BookCreateFromTreePage> {
     ];
     if (paths.isEmpty) return;
     final defaultName = widget.repoRoot.path.split(RegExp(r'[\\/]')).last;
-    final name = await showDialog<String>(
+    final controller = TextEditingController(text: defaultName);
+    final name = await showDialogWithControllers<String>(
       context: context,
-      builder: (dialogContext) {
-        final controller = TextEditingController(text: defaultName);
-        return AlertDialog(
-          title: Text(dialogContext.s('books.bookTitle')),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            onSubmitted: (_) => Navigator.pop(dialogContext, controller.text),
+      controllers: [controller],
+      builder: (dialogContext) => AlertDialog(
+        title: Text(dialogContext.s('books.bookTitle')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          onSubmitted: (_) => Navigator.pop(dialogContext, controller.text),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(dialogContext.s('common.cancel')),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(dialogContext.s('common.cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, controller.text),
-              child: Text(dialogContext.s('books.create')),
-            ),
-          ],
-        );
-      },
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(dialogContext.s('books.create')),
+          ),
+        ],
+      ),
     );
     if (name == null || name.trim().isEmpty) return;
     final chapters = [

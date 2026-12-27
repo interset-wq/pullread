@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../../books/user_books.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
 import '../../notes/note_scanner.dart';
+import '../dialog_lifecycle_scope.dart';
 
 /// 创建 / 编辑用户电子书：编辑器就是目录树本身。
 ///
@@ -268,17 +270,18 @@ class _BookEditorPageState extends State<BookEditorPage> {
     _persist();
   }
 
-  void _renameChapter(int index) {
+  Future<void> _renameChapter(int index) async {
     final chapter = _chapters[index];
     final controller = TextEditingController(text: chapter.title);
-    showDialog<void>(
+    final value = await showDialogWithControllers<String>(
       context: context,
+      controllers: [controller],
       builder: (dialogContext) => AlertDialog(
         title: Text(dialogContext.s('books.renameChapter')),
         content: TextField(
           controller: controller,
           autofocus: true,
-          onSubmitted: (_) => Navigator.pop(dialogContext),
+          onSubmitted: (_) => Navigator.pop(dialogContext, controller.text),
         ),
         actions: [
           TextButton(
@@ -286,24 +289,23 @@ class _BookEditorPageState extends State<BookEditorPage> {
             child: Text(dialogContext.s('common.cancel')),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
             child: Text(dialogContext.s('books.confirm')),
           ),
         ],
       ),
-    ).then((_) {
-      final title = controller.text.trim();
-      if (title.isEmpty || title == chapter.title) return;
-      if (!mounted) return;
-      setState(() {
-        _chapters[index] = UserChapter(
-          path: chapter.path,
-          title: title,
-          depth: chapter.depth,
-        );
-      });
-      _persist();
+    );
+    final title = value?.trim() ?? '';
+    if (title.isEmpty || title == chapter.title) return;
+    if (!mounted || index >= _chapters.length) return;
+    setState(() {
+      _chapters[index] = UserChapter(
+        path: chapter.path,
+        title: title,
+        depth: chapter.depth,
+      );
     });
+    _persist();
   }
 
   /// 添加章节：目录树浏览（与仓库页的目录树一致），只列受支持的格式；
@@ -706,7 +708,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
                               case 'demote':
                                 _changeDepth(i, 1);
                               case 'rename':
-                                _renameChapter(i);
+                                unawaited(_renameChapter(i));
                               case 'remove':
                                 _removeChapter(i);
                             }

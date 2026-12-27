@@ -10,9 +10,11 @@ Future<String?> generateSshKeyInto(
   TextEditingController keyCtrl, {
   required ScaffoldMessengerState messenger,
   required AppStrings strings,
+  bool Function()? isActive,
 }) async {
   try {
     final pair = await generateSshEd25519Key();
+    if (isActive != null && !isActive()) return null;
     keyCtrl.text = pair.privateKey;
     messenger.showSnackBar(
       SnackBar(
@@ -22,9 +24,11 @@ Future<String?> generateSshKeyInto(
     );
     return pair.publicKey;
   } on Object {
-    messenger.showSnackBar(
-      SnackBar(content: Text(strings('ssh.generateFailed'))),
-    );
+    if (isActive == null || isActive()) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(strings('ssh.generateFailed'))),
+      );
+    }
     return null;
   }
 }

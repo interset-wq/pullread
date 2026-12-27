@@ -289,9 +289,13 @@ extension _HomePageCloneDialog on _HomePageState {
   /// 剪贴板快速导入（剪贴板导入）：克隆页打开时读取剪贴板，
   /// 内容是仓库地址（完整 URL 或 `owner/repo` 短格式）则自动填充；
   /// 识别失败静默不打扰。
-  Future<void> _prefillFromClipboard(TextEditingController ctrl) async {
+  Future<void> _prefillFromClipboard(
+    TextEditingController ctrl, {
+    required bool Function() isActive,
+  }) async {
     try {
       final text = (await Clipboard.getData('text/plain'))?.text?.trim();
+      if (!isActive()) return;
       if (text == null || text.isEmpty || text.length > 500) return;
       final isHttpUrl =
           (text.startsWith('http://') || text.startsWith('https://')) &&
@@ -306,11 +310,15 @@ extension _HomePageCloneDialog on _HomePageState {
   }
 
   /// 导入 SSH 私钥文件（例如从文件管理器/下载目录选择的 id_ed25519）。
-  Future<void> _importSshKeyFile(TextEditingController keyCtrl) async {
+  Future<void> _importSshKeyFile(
+    TextEditingController keyCtrl, {
+    required bool Function() isActive,
+  }) async {
     try {
       final picked = await openFile();
-      if (picked == null || !mounted) return;
+      if (picked == null || !mounted || !isActive()) return;
       final length = await picked.length();
+      if (!mounted || !isActive()) return;
       if (length > 128 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -320,6 +328,7 @@ extension _HomePageCloneDialog on _HomePageState {
         return;
       }
       final text = await picked.readAsString();
+      if (!mounted || !isActive()) return;
       if (!isLikelySshPrivateKey(text)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -330,7 +339,7 @@ extension _HomePageCloneDialog on _HomePageState {
       }
       keyCtrl.text = '${text.trim()}\n';
     } on Object {
-      if (mounted) {
+      if (mounted && isActive()) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.s('clone.sshKeyInvalid'))),
         );
@@ -346,11 +355,20 @@ extension _HomePageCloneDialog on _HomePageState {
     final sshKeyCtrl = TextEditingController();
     final sshPassphraseCtrl = TextEditingController();
     final prefs = AppPrefs.instance;
-    unawaited(_prefillFromClipboard(urlCtrl));
+    var dialogActive = true;
+    unawaited(_prefillFromClipboard(urlCtrl, isActive: () => dialogActive));
     var isPrivate = false;
     var rememberCredential = true;
-    final ok = await showDialog<bool>(
+    final ok = await showDialogWithControllers<bool>(
       context: context,
+      controllers: [
+        urlCtrl,
+        branchCtrl,
+        usernameCtrl,
+        tokenCtrl,
+        sshKeyCtrl,
+        sshPassphraseCtrl,
+      ],
       builder: (dialogContext) {
         final strings = dialogContext.strings;
         return StatefulBuilder(
@@ -435,7 +453,10 @@ extension _HomePageCloneDialog on _HomePageState {
                                     'clone-ssh-import-button',
                                   ),
                                   onPressed: () async {
-                                    await _importSshKeyFile(sshKeyCtrl);
+                                    await _importSshKeyFile(
+                                      sshKeyCtrl,
+                                      isActive: () => dialogActive,
+                                    );
                                   },
                                   icon: const Icon(
                                     Icons.file_open_outlined,
@@ -455,6 +476,7 @@ extension _HomePageCloneDialog on _HomePageState {
                                       sshKeyCtrl,
                                       messenger: messenger,
                                       strings: strings,
+                                      isActive: () => dialogActive,
                                     );
                                   },
                                   icon: const Icon(
@@ -593,6 +615,7 @@ extension _HomePageCloneDialog on _HomePageState {
         );
       },
     );
+    dialogActive = false;
     final rawUrlInput = urlCtrl.text;
     final branchInput = branchCtrl.text.trim();
     final usernameInput = usernameCtrl.text;

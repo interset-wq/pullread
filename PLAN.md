@@ -743,6 +743,16 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
 Release: **v3.1.0** (2026-12-26, WebView-only rendering, EPUB/PDF export, scheduled sync and conflict handling, cross-device backup guide and read-aloud).
 Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/generation and host key pinning).
 
+## Phase 9 — Polish and bug fixing (ongoing)
+
+Release: **v3.2.1+** (patch releases as polish lands).
+
+- [x] Dialog lifecycle and async safety: dialogs that create text controllers
+      (clone repository, add repository credentials, rename a book chapter,
+      create a book from a directory tree) dispose them after the route fully
+      closes, guard clipboard/file-picker/key-generation callbacks after
+      dismissal, and canceling chapter rename keeps the original title.
+
 ## Release procedure (every milestone)
 
 1. Ensure `flutter analyze --fatal-infos` and `flutter test` pass locally; CI
