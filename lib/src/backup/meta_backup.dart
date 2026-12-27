@@ -81,6 +81,7 @@ class MetaBackup {
 
   static const _stringKeys = {
     'themeMode',
+    'appLanguage',
     'gitPlatform',
     'defaultOwner',
     'codeFont',
@@ -106,6 +107,8 @@ class MetaBackup {
     'tapFeedback',
     'hapticFeedback',
     'autoBackupEnabled',
+    'showRepoBooks',
+    'autoHideChrome',
   };
   static const _intKeys = {'fontIndex', 'codeFoldThreshold'};
   static const _doubleKeys = {
@@ -114,8 +117,9 @@ class MetaBackup {
     'paragraphSpacing',
     'paragraphIndent',
     'textScaleMultiplier',
+    'readAloudRate',
   };
-  static const _listKeys = {'ignoreRules', 'searchHistory'};
+  static const _listKeys = {'ignoreRules', 'searchHistory', 'savedSearches'};
 
   /// 当前 SharedPreferences 中允许进入备份的设置。
   static Future<Map<String, Object?>> readBackupSettings() async {

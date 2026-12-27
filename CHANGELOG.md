@@ -20,6 +20,10 @@ body.
   dispose them after the dialog route closes, and async clipboard/file-picker/
   key-generation callbacks no longer touch a dismissed dialog.
 - Canceling the chapter rename dialog no longer applies the edited title.
+- Settings backup/restore now carries interface language, saved searches,
+  repository bookshelf visibility, read-aloud speed and the auto-hide reader
+  header preference; these keys were already allowlisted but were skipped when
+  building the backup.
 
 ## v3.2.0 (2026-12-27)
 
