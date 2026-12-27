@@ -410,4 +410,5 @@ const _enValuesExtra = <String, String>{
   'native.noContinue': 'Nothing in progress yet',
   'native.widgetEmptyTitle': 'Open PullRead',
   'native.widgetEmptySubtitle': 'Pick up where you left off',
+  'native.widgetOpen': 'Open app',
 };

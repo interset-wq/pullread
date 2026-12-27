@@ -5,4 +5,5 @@
     <string name="widget_default_header">PullRead · Continue reading</string>
     <string name="widget_default_title">Open PullRead</string>
     <string name="widget_default_subtitle">Pick up where you left off</string>
+    <string name="widget_default_cta">Continue reading</string>
 </resources>

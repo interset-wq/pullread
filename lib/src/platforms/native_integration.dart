@@ -52,6 +52,11 @@ class NativeWidgetPayload {
     required this.subtitle,
     this.progress = -1,
     this.action = NativeShortcutAction.continueReading,
+    this.coverBase = '#1F6F54',
+    this.coverSecond = '#15523E',
+    this.coverAccent = '#F5B301',
+    this.coverInitial = '?',
+    this.cta = '',
   });
 
   final String header;
@@ -62,6 +67,13 @@ class NativeWidgetPayload {
   final double progress;
   final NativeShortcutAction action;
 
+  /// Generated cover palette shared with the Flutter bookshelf covers.
+  final String coverBase;
+  final String coverSecond;
+  final String coverAccent;
+  final String coverInitial;
+  final String cta;
+
   Map<String, Object?> toJson() {
     final value = progress.isFinite ? progress : -1.0;
     return {
@@ -70,6 +82,11 @@ class NativeWidgetPayload {
       'subtitle': subtitle,
       'progress': value < 0 ? -1.0 : value.clamp(0.0, 1.0),
       'action': nativeShortcutId(action),
+      'coverBase': coverBase,
+      'coverSecond': coverSecond,
+      'coverAccent': coverAccent,
+      'coverInitial': coverInitial,
+      'cta': cta,
     };
   }
 }

@@ -152,6 +152,11 @@ class NativeIntegrationBridge(private val context: Context) {
             .putString("subtitle", args["subtitle"] as? String ?: "")
             .putFloat("progress", progress.toFloat())
             .putString("action", args["action"] as? String ?: "continue")
+            .putString("coverBase", args["coverBase"] as? String ?: "")
+            .putString("coverSecond", args["coverSecond"] as? String ?: "")
+            .putString("coverAccent", args["coverAccent"] as? String ?: "")
+            .putString("coverInitial", args["coverInitial"] as? String ?: "")
+            .putString("cta", args["cta"] as? String ?: "")
             .apply()
         PullReadWidgetProvider.updateAll(context)
     }

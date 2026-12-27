@@ -5,4 +5,5 @@
     <string name="widget_default_header">PullRead · 继续阅读</string>
     <string name="widget_default_title">打开 PullRead</string>
     <string name="widget_default_subtitle">继续上次的阅读</string>
+    <string name="widget_default_cta">继续阅读</string>
 </resources>

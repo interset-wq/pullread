@@ -303,4 +303,5 @@ const _zhValuesExtra = <String, String>{
   'native.noContinue': '暂无可继续阅读的内容',
   'native.widgetEmptyTitle': '打开 PullRead',
   'native.widgetEmptySubtitle': '继续上次的阅读',
+  'native.widgetOpen': '打开应用',
 };

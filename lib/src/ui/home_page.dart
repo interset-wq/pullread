@@ -15,6 +15,7 @@ import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
 import '../git/sync_policy.dart';
 import '../git/sync_service.dart';
+import '../books/book_cover_style.dart';
 import '../books/book_shelf.dart';
 import '../local/local_folder_service.dart';
 import '../local/loose_file_service.dart';
@@ -870,24 +871,49 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'books.progressPercent',
       args: {'percent': (progress * 100).round()},
     );
+    final continueTitle = resumeEntry?.fileName ?? shelfBook?.title;
+    final coverStyle = generatedBookCoverStyle(
+      continueTitle ?? strings('native.widgetEmptyTitle'),
+    );
+    final coverJson = coverStyle.toJson();
+    NativeWidgetPayload buildPayload({
+      required String title,
+      required String subtitle,
+      required double widgetProgress,
+      required String cta,
+    }) {
+      return NativeWidgetPayload(
+        header: header,
+        title: title,
+        subtitle: subtitle,
+        progress: widgetProgress,
+        cta: cta,
+        coverBase: coverJson['base']! as String,
+        coverSecond: coverJson['second']! as String,
+        coverAccent: coverJson['accent']! as String,
+        coverInitial: coverJson['initial']! as String,
+      );
+    }
+
     final payload = resumeEntry != null
-        ? NativeWidgetPayload(
-            header: header,
+        ? buildPayload(
             title: resumeEntry.fileName,
             subtitle: '${_sourceLabel(resumeEntry)} · $percentLabel',
-            progress: progress,
+            widgetProgress: progress,
+            cta: strings('books.continueReading'),
           )
         : shelfBook != null
-        ? NativeWidgetPayload(
-            header: header,
+        ? buildPayload(
             title: shelfBook.title,
             subtitle: '${shelfBook.repoName} · $percentLabel',
-            progress: progress,
+            widgetProgress: progress,
+            cta: strings('books.continueReading'),
           )
-        : NativeWidgetPayload(
-            header: header,
+        : buildPayload(
             title: strings('native.widgetEmptyTitle'),
             subtitle: strings('native.widgetEmptySubtitle'),
+            widgetProgress: -1,
+            cta: strings('native.widgetOpen'),
           );
     unawaited(
       NativeIntegration.instance.sync(shortcuts: shortcuts, widget: payload),

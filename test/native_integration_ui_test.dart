@@ -132,6 +132,9 @@ void main() {
     expect(payload['title'], '02-note.md');
     expect(payload['subtitle'], 'math · 已读 42%');
     expect(payload['progress'], closeTo(0.42, 0.001));
+    expect(payload['cta'], '继续阅读');
+    expect(payload['coverBase'], matches(RegExp(r'^#[0-9a-f]{6}$')));
+    expect(payload['coverInitial'], '0');
 
     Future<void> emitAction(String action) async {
       await messenger.handlePlatformMessage(

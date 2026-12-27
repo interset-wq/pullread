@@ -48,6 +48,11 @@ void main() {
       'subtitle': 'math · 50% read',
       'progress': 0.5,
       'action': 'continue',
+      'coverBase': '#1F6F54',
+      'coverSecond': '#15523E',
+      'coverAccent': '#F5B301',
+      'coverInitial': '?',
+      'cta': '',
     });
     const hidden = NativeWidgetPayload(
       header: 'h',
