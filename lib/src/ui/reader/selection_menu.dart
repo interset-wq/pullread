@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Host bridge for selecting text in the reader.
@@ -13,26 +14,55 @@ import 'package:flutter/services.dart';
 class SelectionMenuChannel {
   SelectionMenuChannel(this._onAction);
 
-  static const MethodChannel _channel = MethodChannel('pullread/selection');
+  static const MethodChannel channel = MethodChannel('pullread/selection');
+
+  @visibleForTesting
+  static bool debugForceNativeMenu = false;
 
   /// Platform natively merges reader actions into its selection menu.
-  static bool get usesNativeMenu => Platform.isAndroid;
+  static bool get usesNativeMenu => debugForceNativeMenu || Platform.isAndroid;
+
+  /// The channel is process-wide, while each reader page owns its channel
+  /// instance. Route actions to the page that most recently enabled the menu
+  /// instead of whatever instance happened to configure or dispose last.
+  static SelectionMenuChannel? _active;
+  static bool _handlerInstalled = false;
 
   final Future<void> Function(String action) _onAction;
-  bool _attached = false;
+
+  static void _ensureHandler() {
+    if (_handlerInstalled) return;
+    _handlerInstalled = true;
+    channel.setMethodCallHandler(_handle);
+  }
+
+  static Future<Object?> _handle(MethodCall call) async {
+    if (call.method == 'action' && call.arguments is String) {
+      final active = _active;
+      if (active == null) return null;
+      await active._onAction(call.arguments as String);
+      return 'ok';
+    }
+    return null;
+  }
 
   Future<void> configure({
     required String highlightLabel,
     required String noteLabel,
     required bool enabled,
   }) async {
-    if (!Platform.isAndroid) return;
-    if (!_attached) {
-      _channel.setMethodCallHandler(_handle);
-      _attached = true;
+    if (!usesNativeMenu) return;
+    if (!enabled) {
+      // A background route losing its modal focus must not disable the menu
+      // of the reader page that is still on top.
+      if (!identical(_active, this)) return;
+      _active = null;
+    } else {
+      _ensureHandler();
+      _active = this;
     }
     try {
-      await _channel.invokeMethod<void>('configure', {
+      await channel.invokeMethod<void>('configure', {
         'enabled': enabled,
         'highlight': highlightLabel,
         'note': noteLabel,
@@ -45,29 +75,32 @@ class SelectionMenuChannel {
   }
 
   Future<void> finishNativeMenu() async {
-    if (!Platform.isAndroid) return;
+    if (!usesNativeMenu) return;
     try {
-      await _channel.invokeMethod<void>('finish');
+      await channel.invokeMethod<void>('finish');
     } on Object {
       // No active ActionMode or host not attached.
     }
   }
 
-  Future<Object?> _handle(MethodCall call) async {
-    if (call.method == 'action' && call.arguments is String) {
-      await _onAction(call.arguments as String);
-      return 'ok';
-    }
-    return null;
-  }
-
   void dispose() {
-    if (!Platform.isAndroid) return;
-    _channel.setMethodCallHandler(null);
-    _attached = false;
-    _channel
+    if (!usesNativeMenu) return;
+    if (!identical(_active, this)) return;
+    _active = null;
+    // The handler stays installed within the process so the reader page
+    // underneath can re-enable the menu without losing native actions.
+    channel
         .invokeMethod<void>('configure', {'enabled': false})
         .catchError((Object _) {});
+  }
+
+  /// Resets process-wide routing state between widget tests.
+  @visibleForTesting
+  static void resetForTest() {
+    _active = null;
+    _handlerInstalled = false;
+    channel.setMethodCallHandler(null);
+    debugForceNativeMenu = false;
   }
 }
 
