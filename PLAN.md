@@ -762,6 +762,9 @@ Release: **v3.2.1+** (patch releases as polish lands).
       open the release page. Launch checks stay silent on failure, manual checks
       report up-to-date and error states, and native version info now comes from
       both Android and iOS.
+- [x] Reader end-of-note pager: scrolling to the bottom of a note reveals the
+      previous/next navigation footer even while the header stays auto-hidden;
+      scrolling up, tapping to hide chrome or reloading clears it again.
 - [x] Reader header readability and edge-to-edge color: long note titles wrap
       to two lines, and the app bar, system status bar and page share the same
       reader background when the chrome is visible or auto-hidden.

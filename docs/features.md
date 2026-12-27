@@ -64,10 +64,13 @@ surface.
   clipboard bridge).
 - **Immersive reading**: scrolling down hides the reader chrome and scrolling
   up reveals it; tapping the reading surface toggles full screen and system
-  back restores the chrome across note, book Pages and code views. No floating
-  exit button is shown, and the WebView keeps a constant layout size while
-  header/footer visibility is applied through internal content insets, so
-  auto-hiding cannot resize the viewport or reverse an in-flight scroll.
+  back restores the chrome across note, book Pages and code views. Reaching the
+  bottom of a note reveals its previous/next pager automatically even while the
+  header remains hidden, and scrolling up, tapping to hide chrome or reloading
+  hides it again. No floating exit button is shown, and the WebView keeps a
+  constant layout size while header/footer visibility is applied through
+  internal content insets, so auto-hiding cannot resize the viewport or reverse
+  an in-flight scroll.
   Settings → Reading & Display → Reading behavior has an **Auto-hide reader
   header** switch for readers who prefer the header always visible. Links,
   images, annotations, task controls, selection toolbars and active selections

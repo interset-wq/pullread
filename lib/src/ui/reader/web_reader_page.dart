@@ -153,6 +153,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool _manualScroll = false;
   DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// 滑到页面底部时单独露出上一篇/下一篇条，即使顶栏仍处于隐藏状态；
+  /// 用户向上滚动、点按切换全屏或重载页面后清除。
+  bool _showFooterAtBottom = false;
+
   bool _findOpen = false;
   int _findTotal = 0;
   int _findIndex = 0;
@@ -567,6 +571,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   void _onChromeChanged() {
+    if (_chrome.visible && _showFooterAtBottom) {
+      _showFooterAtBottom = false;
+    }
     if (mounted) setState(() {});
   }
 
@@ -588,6 +595,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
       _server = null;
       _web = null;
       _chrome.reset();
+      _showFooterAtBottom = false;
       _bootStarted = true;
       _chapterHistory.clear();
       _pendingBookJump = null;
@@ -902,6 +910,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     setState(() {
       _loading = true;
       _error = null;
+      _showFooterAtBottom = false;
     });
     _readyTimer = Timer(const Duration(seconds: 20), () {
       if (mounted && _loading) {

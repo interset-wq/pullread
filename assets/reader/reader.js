@@ -1087,6 +1087,7 @@
       fraction: fraction,
       heading: currentHeadingIndex(),
       manual: userInteracted && allowDirection,
+      atBottom: max <= 1 || max - y <= 4,
     };
     if (direction) payload.direction = direction;
     if (siteMode && currentDoc) {

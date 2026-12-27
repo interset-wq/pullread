@@ -272,7 +272,9 @@ extension _WebReaderPageReadAloud on _WebReaderPageState {
   }
 
   Widget? _buildBottomArea() {
-    final footer = _chrome.visible ? _buildFooterNav() : null;
+    final footer = (_chrome.visible || _showFooterAtBottom)
+        ? _buildFooterNav()
+        : null;
     final ttsActive = _readAloudActive;
     if (!ttsActive && footer == null) return null;
     return SafeArea(

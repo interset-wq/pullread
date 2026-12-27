@@ -32,6 +32,9 @@ body.
 
 ### Fixed
 
+- Reaching the bottom of a note now reveals the previous/next pager
+  automatically even when the reader header is hidden; scrolling up or tapping
+  to enter full screen hides it again.
 - Note reader titles can wrap onto two lines so long English titles are
   readable instead of being truncated on the first line.
 - Reader chrome now uses the same paper background as the rendered page for
