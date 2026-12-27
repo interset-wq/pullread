@@ -231,10 +231,22 @@ void main() {
     expect(titles('首行缩进', zh), contains('首行缩进'));
     expect(titles('动态字体', zh), contains('字号额外缩放'));
     expect(titles('顶栏', zh), contains('滚动隐藏阅读顶栏'));
+    expect(titles('章节编号', zh), contains('目录章节编号'));
+    expect(titles('纸色', zh), contains('阅读纸色'));
+    expect(titles('oled', zh), contains('阅读纸色'));
+    expect(titles('中文', zh), contains('语言'));
+    expect(titles('同步频率', zh), contains('同步频率'));
     expect(
       titles('immersive', AppStrings.en),
       contains('Auto-hide reader header'),
     );
+    expect(
+      titles('chapter numbering', AppStrings.en),
+      contains('TOC chapter numbering'),
+    );
+    expect(titles('paper color', AppStrings.en), contains('Reading paper'));
+    expect(titles('language', AppStrings.en), contains('Language'));
+    expect(titles('sync schedule', AppStrings.en), contains('Sync schedule'));
     expect(titles('诊断', zh), contains('诊断日志'));
     expect(titles('日志', zh), contains('诊断日志'));
     expect(titles('书籍', zh), contains('仓库页书籍区'));
@@ -273,6 +285,24 @@ void main() {
     final dy = tester.getTopLeft(find.text('Code fold threshold')).dy;
     expect(dy, greaterThanOrEqualTo(0));
     expect(dy, lessThan(600));
+  });
+
+  testWidgets('settings search jumps to the language page', (tester) async {
+    final prefs = await pumpSettings(tester);
+    await tester.tap(find.byTooltip('Search settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '简体中文');
+    await tester.pumpAndSettle();
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Language · Interface'), findsOneWidget);
+
+    await tester.tap(find.text('Language'));
+    await tester.pumpAndSettle();
+    expect(prefs.appLanguage.name, 'system');
+    expect(find.text('Follow system'), findsOneWidget);
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(prefs.appLanguage.name, 'english');
   });
 
   testWidgets('settings search UI follows the Chinese locale', (tester) async {
