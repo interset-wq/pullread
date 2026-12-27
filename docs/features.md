@@ -206,12 +206,13 @@ same WebView.
 
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
-- **Bookshelf**: a responsive cover grid shows books on the shelf (with a
-  continue-reading hero card, a horizontal recent row, search, status/format/
-  repository filters and pin/sort controls) above the compact "Detected in
-  repositories" cards for books not yet added. Shelf, continue, recent, detail
-  and detected covers share the compact 3:4 cover presentation with 8 px corners
-  and no shadow, and generated covers use a deterministic title-based palette.
+- **Bookshelf**: a responsive cover grid shows three books per row on phones
+  (with a continue-reading hero card, a horizontal recent row, search, status/
+  format/repository filters and pin/sort controls) above the compact "Detected
+  in repositories" cards for books not yet added. Shelf, continue, recent,
+  detail and detected covers all keep the same 3:4 aspect ratio with 8 px
+  corners and no shadow, and generated covers use a deterministic title-based
+  palette.
 - **PDF, Office and media artifacts**: PDF, Office/ebook documents,
   audio/video, archives, fonts, design files and other binaries stay visible in
   the file tree (and in mirrored local folders). Opening an artifact tries the

@@ -26,9 +26,10 @@ body.
 ### Changed
 
 - The bookshelf keeps its responsive cover grid instead of switching to a plain
-  list, and its cards adopt the compact "Detected in repositories" cover style:
-  3:4 covers with 8 px corners and no shadow across grid, continue, recent and
-  detail views, sharing the generated-cover palette with PDF export.
+  list, shows three covers per row on phones, and its cards adopt the compact
+  "Detected in repositories" cover style: 3:4 covers with 8 px corners and no
+  shadow across grid, continue, recent and detail views, sharing the
+  generated-cover palette with PDF export.
 - PDF export now runs in the background like repository cloning: the blocking
   progress dialog is gone, an app-wide banner and Android progress notification
   show per-chapter rendering and print progress with a cancel action, the user

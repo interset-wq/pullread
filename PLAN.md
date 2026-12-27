@@ -771,9 +771,9 @@ Release: **v3.2.1+** (patch releases as polish lands).
       finishes even if the reader page is closed. Long 100-chapter books
       complete and open the share sheet when done.
 - [x] Bookshelf cover polish and PDF covers: the shelf keeps its responsive
-      cover grid while cards adopt the compact 3:4 "Detected in repositories"
-      cover style (8 px corners, no shadow) across grid, hero, recent and detail
-      covers. Exported book and note PDFs start with a cover/title page using the
+      cover grid with three covers per row on phones while cards adopt the
+      compact 3:4 "Detected in repositories" cover style (8 px corners, no
+      shadow) across grid, hero, recent and detail covers. Exported book and note PDFs start with a cover/title page using the
       real cover image or a deterministic generated cover palette shared with
       the app, plus title/author/description/tags and a localized PullRead
       footer; detected-book action buttons wrap cleanly on 320 px screens.

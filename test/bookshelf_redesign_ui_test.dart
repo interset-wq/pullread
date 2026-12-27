@@ -378,7 +378,7 @@ void main() {
     expect(columns(), 3);
     tester.view.physicalSize = const Size(320, 800);
     await tester.pumpAndSettle();
-    expect(columns(), 2);
+    expect(columns(), 3);
     tester.view.physicalSize = const Size(820, 900);
     await tester.pumpAndSettle();
     expect(columns(), 4);
@@ -395,6 +395,10 @@ void main() {
     final gridCover = coverIn(cardFor('Beta'));
     expect(gridCover.borderRadius, 8);
     expect(gridCover.showShadow, isFalse);
+    final gridCoverSize = tester.getSize(
+      find.descendant(of: cardFor('Beta'), matching: find.byType(BookCover)),
+    );
+    expect(gridCoverSize.width / gridCoverSize.height, closeTo(0.75, 0.01));
 
     final heroCover = coverIn(find.byType(ShelfHeroCard));
     expect(heroCover.width! / heroCover.height!, closeTo(0.75, 0.001));
