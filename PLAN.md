@@ -739,6 +739,7 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       size and reading appearance. No additional rendering dependency.
 
 Release: **v3.1.0** (2026-12-26, WebView-only rendering, EPUB/PDF export, scheduled sync and conflict handling, cross-device backup guide and read-aloud).
+Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/generation and host key pinning).
 
 ## Release procedure (every milestone)
 
