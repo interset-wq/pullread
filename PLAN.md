@@ -759,6 +759,10 @@ Release: **v3.2.1+** (patch releases as polish lands).
 - [x] Settings search coverage: interface language, reading paper color, TOC
       chapter numbering and background sync schedule are searchable from the
       settings search page, and selecting language opens its settings page.
+- [x] Selection menu ownership: Android native selection actions route to the
+      active reader page, covered pages cannot disable the top page's menu and
+      disposing a pushed reader no longer breaks Highlight/Note in the reader
+      underneath.
 
 ## Release procedure (every milestone)
 

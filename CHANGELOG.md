@@ -27,6 +27,10 @@ body.
 - Settings search now finds interface language, reading paper color, TOC chapter
   numbering and background sync schedule, and the language result opens its
   own language page.
+- Android text-selection Highlight and Note actions now stay bound to the
+  visible reader page: opening a linked note on top of another page and closing
+  it again no longer leaves the underlying reader with a dead selection menu,
+  and a covered route no longer disables the active page's menu.
 
 ## v3.2.0 (2026-12-27)
 
