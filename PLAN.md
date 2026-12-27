@@ -759,6 +759,10 @@ Release: **v3.2.1+** (patch releases as polish lands).
 - [x] Settings search coverage: interface language, reading paper color, TOC
       chapter numbering and background sync schedule are searchable from the
       settings search page, and selecting language opens its settings page.
+- [x] Metadata decoding safety: malformed or partially restored `.meta` field
+      types are ignored instead of crashing repository cards, reading progress,
+      bookmarks, stars, recents or read-aloud resume, and the next save rewrites
+      the affected state cleanly.
 
 ## Release procedure (every milestone)
 
