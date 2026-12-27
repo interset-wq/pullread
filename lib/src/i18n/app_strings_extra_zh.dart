@@ -189,6 +189,8 @@ const _zhValuesExtra = <String, String>{
   'pdf.notificationFailedTitle': 'PDF 导出失败：{title}',
   'pdf.notificationFailedText': '打开 PullRead 后重试',
   'pdf.shareFailed': 'PDF 已生成，但无法打开分享面板',
+  'pdf.pullreadGeneratedBy': '由 PullRead 生成',
+  'pdf.pullreadProject': 'github.com/interset-wq/pullread',
   'pdf.shareSubject': '{title} · PDF',
   'pdf.bookShareText': 'PDF 电子书 · {count} 章',
   'pdf.noteShareText': '由 PullRead 导出',

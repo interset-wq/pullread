@@ -111,7 +111,11 @@ class BookCandidateCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Row(
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
+                overflowSpacing: 4,
                 children: [
                   if (onAdd != null)
                     FilledButton.tonalIcon(
@@ -137,7 +141,6 @@ class BookCandidateCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                  const Spacer(),
                   TextButton(
                     onPressed: onTap,
                     child: Text(context.s(openLabelKey)),

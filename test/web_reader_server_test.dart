@@ -136,6 +136,11 @@ void main() {
     expect(script.body, contains("new URL('../api/page'"));
     expect(script.body, contains('mermaid.parse(source)'));
     expect(script.body, contains('vendor/mermaid.min.js'));
+    expect(script.body, contains('buildCoverPage'));
+    expect(script.body, contains('buildGeneratedCover'));
+    expect(script.body, contains('buildPullreadFooter'));
+    expect(script.body, contains('print-cover-art'));
+    expect(script.body, contains('print-pullread'));
 
     final css = await _get(Uri.parse('${server.origin}/reader/print.css'));
     expect(css.status, HttpStatus.ok);
@@ -143,6 +148,8 @@ void main() {
     expect(css.body, contains('@page'));
     expect(css.body, contains('break-before: page'));
     expect(css.body, contains('white-space: pre-wrap'));
+    expect(css.body, contains('.print-cover-art'));
+    expect(css.body, contains('.print-pullread'));
 
     final noteUri = server.printUri();
     expect(noteUri.path, startsWith('/t/'));
@@ -281,6 +288,9 @@ void main() {
     });
     expect(json['noteBaseUrl'], '${server.origin}/repo/docs/');
     expect(json['repoBaseUrl'], '${server.origin}/repo/');
+    final generatedCover = json['generatedCover'] as Map<String, dynamic>;
+    expect(generatedCover['base'], matches(RegExp(r'^#[0-9a-f]{6}$')));
+    expect(generatedCover['initial'], '演');
   });
 
   test('notebook 单篇内嵌图片改写到侧存储路由并受 token 保护', () async {
@@ -646,6 +656,12 @@ void main() {
         expect(siteJson['description'], '测试简介');
         expect(siteJson['coverUrl'], '${bookServer.origin}/repo/docs/ch1.png');
         expect(siteJson['bookBaseUrl'], '${bookServer.origin}/repo/');
+        final generatedCover =
+            siteJson['generatedCover'] as Map<String, dynamic>;
+        expect(generatedCover['base'], matches(RegExp(r'^#[0-9a-f]{6}$')));
+        expect(generatedCover['second'], matches(RegExp(r'^#[0-9a-f]{6}$')));
+        expect(generatedCover['accent'], matches(RegExp(r'^#[0-9a-f]{6}$')));
+        expect(generatedCover['initial'], isNotEmpty);
         final pages = siteJson['pages'] as List<dynamic>;
         expect(pages, hasLength(3));
         expect((pages.first as Map)['route'], '');

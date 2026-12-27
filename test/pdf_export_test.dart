@@ -132,6 +132,11 @@ void main() {
     expect(script, contains("setPdfProgress('print', 0, 0)"));
     expect(script, contains('yieldToBrowser'));
     expect(script, contains('setTimeout(finish, 150)'));
+    expect(script, contains('buildCoverPage'));
+    expect(script, contains('buildGeneratedCover'));
+    expect(script, contains('buildPullreadFooter'));
+    expect(script, contains('print-cover-art'));
+    expect(script, contains('print-pullread'));
   });
 
   test('rejects non-loopback URLs before calling native code', () async {

@@ -81,7 +81,10 @@ engineering rules for changing the code live in
    PDF export loads the same server's `reader/print.html` page in a hidden,
    touch-passive native WebView, renders the note or all book chapters
    sequentially with progress hooks, waits for math/Mermaid/images/fonts, then
-   paginates to A4 without a fixed timeout. `PdfExportTaskController` drives an
+   paginates to A4 without a fixed timeout. Book and note exports start with a
+   cover/title page generated from the API's `generatedCover` palette (shared
+   with the Flutter `BookCover` widget) or the real cover image, and end the
+   cover page with a localized PullRead footer. `PdfExportTaskController` drives an
    app-wide progress banner and Android foreground-service notification with
    cancel, and `LocalReaderServer.retain` leases keep the print server alive if
    the reader page closes mid-export. Single notes, book chapters, notebooks,

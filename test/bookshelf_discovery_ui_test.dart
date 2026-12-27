@@ -60,4 +60,19 @@ void main() {
     expect(find.text('Add to shelf'), findsNothing);
     expect(find.text('Detected in repositories'), findsNothing);
   });
+
+  testWidgets('detected book cards avoid overflow on narrow screens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: BooksHomePage(sources: [repo])));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Add to shelf'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+  });
 }

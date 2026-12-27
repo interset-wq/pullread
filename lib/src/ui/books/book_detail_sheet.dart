@@ -186,7 +186,9 @@ class _BookDetailSheetState extends State<BookDetailSheet> {
                     coverPath: _book.coverPath,
                     author: _book.author,
                     width: 92,
-                    height: 138,
+                    height: 123,
+                    borderRadius: 8,
+                    showShadow: false,
                   ),
                   const SizedBox(width: 14),
                   Expanded(

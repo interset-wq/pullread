@@ -269,6 +269,8 @@ const _enValuesExtra = <String, String>{
   'pdf.notificationFailedTitle': 'PDF export failed: {title}',
   'pdf.notificationFailedText': 'Open PullRead to try again',
   'pdf.shareFailed': 'PDF exported, but the share sheet could not open',
+  'pdf.pullreadGeneratedBy': 'Generated with PullRead',
+  'pdf.pullreadProject': 'github.com/interset-wq/pullread',
   'pdf.shareSubject': '{title} · PDF',
   'pdf.bookShareText': 'PDF book · {count} chapters',
   'pdf.noteShareText': 'Exported from PullRead',

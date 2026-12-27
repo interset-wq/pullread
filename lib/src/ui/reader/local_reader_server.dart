@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../../books/book_cover_style.dart';
 import '../../books/book_site.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/ipynb.dart';
@@ -450,6 +451,7 @@ class LocalReaderServer {
       'notePath': _noteRelativePath,
       'noteBaseUrl': noteBase,
       'repoBaseUrl': repoBase,
+      'generatedCover': generatedBookCoverStyle(document.title).toJson(),
     });
   }
 
@@ -524,6 +526,7 @@ class LocalReaderServer {
       'author': site.author,
       'description': site.description,
       'coverUrl': ?coverUrl,
+      'generatedCover': generatedBookCoverStyle(site.title).toJson(),
       'rootPath': site.rootPath,
       'contentBasePath': site.contentBasePath,
       'homePath': site.homePath,

@@ -115,7 +115,12 @@ same WebView.
   or current note into a fixed-layout A4 PDF through the same offline WebView
   engine. Math, Mermaid diagrams, tables, images and highlighted code blocks
   keep their layout, long code lines wrap, chapters start on new pages and
-  books include a title page with cover, author and description. Export runs
+  every export begins with a cover/title page: the repository cover image when
+  present, otherwise the same generated cover palette as the bookshelf, with
+  title, author/date, description, tags and a localized PullRead footer (app
+  name, tagline, "Generated with PullRead" and project URL). Single-note exports
+  use the note's metadata cover when available and no longer repeat the title
+  and byline above the article body. Export runs
   in the background without blocking the app: an in-app banner and Android
   progress notification show chapter progress and PDF-writing status with
   cancel, long books continue without a fixed timeout, and the file opens in
@@ -201,6 +206,12 @@ same WebView.
 
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
+- **Bookshelf**: a responsive cover grid shows books on the shelf (with a
+  continue-reading hero card, a horizontal recent row, search, status/format/
+  repository filters and pin/sort controls) above the compact "Detected in
+  repositories" cards for books not yet added. Shelf, continue, recent, detail
+  and detected covers share the compact 3:4 cover presentation with 8 px corners
+  and no shadow, and generated covers use a deterministic title-based palette.
 - **PDF, Office and media artifacts**: PDF, Office/ebook documents,
   audio/video, archives, fonts, design files and other binaries stay visible in
   the file tree (and in mirrored local folders). Opening an artifact tries the

@@ -17,9 +17,18 @@ body.
   key in the Add repository or Add SSH key dialog now shows its derived public
   key with one-tap copy, and saved SSH keys in Settings offer a copy-public-key
   action without exposing the private key.
+- PDF cover pages: every exported book and single-note PDF now opens with a
+  cover/title page. It uses the repository's cover image when present, otherwise
+  the same deterministic generated cover palette as the bookshelf, followed by
+  the title, author/date, description and tags, and a localized PullRead footer
+  with the app name, tagline, "Generated with PullRead" and the project URL.
 
 ### Changed
 
+- The bookshelf keeps its responsive cover grid instead of switching to a plain
+  list, and its cards adopt the compact "Detected in repositories" cover style:
+  3:4 covers with 8 px corners and no shadow across grid, continue, recent and
+  detail views, sharing the generated-cover palette with PDF export.
 - PDF export now runs in the background like repository cloning: the blocking
   progress dialog is gone, an app-wide banner and Android progress notification
   show per-chapter rendering and print progress with a cancel action, the user
@@ -37,6 +46,9 @@ body.
 
 ### Fixed
 
+- Detected-book cards no longer overflow their action buttons on narrow
+  (320 px) screens; the Add to shelf/Open buttons stack end-aligned when they do
+  not fit on one line.
 - Long book PDF exports no longer fail at a fixed 60-second timeout: the
   timeout was removed, exports report progress as chapters render and during
   PDF writing, can be cancelled from the banner or notification, and keep
