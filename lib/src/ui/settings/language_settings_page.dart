@@ -10,9 +10,12 @@ import 'settings_components.dart';
 /// Settings → Language: follow the system locale (default) or choose
 /// English / Simplified Chinese.
 class LanguageSettingsPage extends StatelessWidget {
-  const LanguageSettingsPage({required this.prefs, super.key});
+  const LanguageSettingsPage({required this.prefs, this.focus, super.key});
 
   final AppPrefs prefs;
+
+  /// 从设置搜索进入时要滚动到的锚点 id。
+  final String? focus;
 
   @override
   Widget build(BuildContext context) {
@@ -21,23 +24,27 @@ class LanguageSettingsPage extends StatelessWidget {
       animation: prefs,
       builder: (context, _) => SettingsSubpage(
         title: context.s('language.title'),
+        focus: focus,
         children: [
           SettingsSection(
             children: [
-              RadioGroup<AppLanguage>(
-                groupValue: prefs.appLanguage,
-                onChanged: (value) {
-                  if (value != null) unawaited(prefs.setAppLanguage(value));
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final language in AppLanguage.values)
-                      RadioListTile<AppLanguage>(
-                        value: language,
-                        title: Text(context.s(language.labelKey)),
-                      ),
-                  ],
+              SettingsAnchor(
+                id: 'language',
+                child: RadioGroup<AppLanguage>(
+                  groupValue: prefs.appLanguage,
+                  onChanged: (value) {
+                    if (value != null) unawaited(prefs.setAppLanguage(value));
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final language in AppLanguage.values)
+                        RadioListTile<AppLanguage>(
+                          value: language,
+                          title: Text(context.s(language.labelKey)),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],

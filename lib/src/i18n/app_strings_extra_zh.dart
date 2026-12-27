@@ -1,6 +1,7 @@
 part of 'app_strings.dart';
 
 const _zhValuesExtra = <String, String>{
+  'settings.search.section.language': '界面',
   'sync.error.invalidRepoName': '仓库名不合法，已取消克隆（不会删除任何本地文件）',
   'sync.error.cloneInterrupted': '克隆失败：连接中断',
   'sync.error.cloneTimeout': '克隆超时（10 分钟无进展）：网络过慢或仓库过大，请检查网络后重试',

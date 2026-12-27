@@ -756,6 +756,9 @@ Release: **v3.2.1+** (patch releases as polish lands).
       has a supported value type, so language, saved searches, repository
       bookshelf visibility, read-aloud speed and auto-hide header preference
       survive backup export/import.
+- [x] Settings search coverage: interface language, reading paper color, TOC
+      chapter numbering and background sync schedule are searchable from the
+      settings search page, and selecting language opens its settings page.
 
 ## Release procedure (every milestone)
 

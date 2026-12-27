@@ -5,12 +5,21 @@ import '../../theme/app_prefs.dart';
 import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
 import 'file_display_settings_page.dart';
+import 'language_settings_page.dart';
 import 'reading_settings_page.dart';
 import 'recent_settings_page.dart';
 import 'repo_settings_page.dart';
 
 /// 设置搜索可跳转的页面。
-enum SettingsTarget { reading, recents, appearance, repo, fileDisplay, data }
+enum SettingsTarget {
+  reading,
+  recents,
+  appearance,
+  repo,
+  fileDisplay,
+  language,
+  data,
+}
 
 /// 一条可被搜索的设置项。`anchor` 与子页里的 [SettingsAnchor.id] 对应。
 ///
@@ -41,6 +50,7 @@ class SettingsEntry {
     SettingsTarget.appearance => 'settings.appearance.title',
     SettingsTarget.repo => 'settings.repo.title',
     SettingsTarget.fileDisplay => 'settings.fileDisplay.title',
+    SettingsTarget.language => 'settings.language.title',
     SettingsTarget.data => 'settings.data.title',
   };
 
@@ -209,6 +219,26 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['折叠', '展开', 'details', '摘要', 'expand', 'collapse'],
   ),
   SettingsEntry(
+    titleKey: 'settings.reading.tocNumbering.title',
+    sectionKey: 'settings.search.section.readingBehavior',
+    target: SettingsTarget.reading,
+    anchor: 'tocNumbering',
+    icon: Icons.format_list_numbered_rtl,
+    aliases: [
+      '目录',
+      '编号',
+      '章节',
+      '章节编号',
+      '目录编号',
+      '标题编号',
+      'toc',
+      'numbering',
+      'chapter',
+      'heading',
+      'index',
+    ],
+  ),
+  SettingsEntry(
     titleKey: 'settings.search.entry.obsidianCompat',
     sectionKey: 'settings.search.section.readingBehavior',
     target: SettingsTarget.reading,
@@ -295,6 +325,27 @@ const List<SettingsEntry> kSettingsEntries = [
     ],
   ),
   SettingsEntry(
+    titleKey: 'settings.appearance.paperSection',
+    sectionKey: 'settings.search.section.theme',
+    target: SettingsTarget.appearance,
+    anchor: 'readingPaper',
+    icon: Icons.format_color_fill_outlined,
+    aliases: [
+      '纸色',
+      '纸张',
+      '底色',
+      '背景',
+      '暖色',
+      '白纸',
+      '纯黑',
+      'oled',
+      'sepia',
+      'paper',
+      'paper color',
+      'background',
+    ],
+  ),
+  SettingsEntry(
     titleKey: 'settings.search.entry.appIcon',
     sectionKey: 'settings.search.section.appIcon',
     target: SettingsTarget.appearance,
@@ -323,6 +374,24 @@ const List<SettingsEntry> kSettingsEntries = [
       'vibration',
       'sound',
       'feedback',
+    ],
+  ),
+  SettingsEntry(
+    titleKey: 'settings.language.title',
+    sectionKey: 'settings.search.section.language',
+    target: SettingsTarget.language,
+    anchor: 'language',
+    icon: Icons.translate_outlined,
+    aliases: [
+      '语言',
+      '界面语言',
+      '中文',
+      '简体中文',
+      '英文',
+      'language',
+      'locale',
+      'english',
+      'chinese',
     ],
   ),
   SettingsEntry(
@@ -373,6 +442,27 @@ const List<SettingsEntry> kSettingsEntries = [
       '定时',
       '间隔',
       '频率',
+    ],
+  ),
+  SettingsEntry(
+    titleKey: 'settings.repo.syncFrequency.title',
+    sectionKey: 'settings.repo.syncSection',
+    target: SettingsTarget.repo,
+    anchor: 'syncFrequency',
+    icon: Icons.schedule_outlined,
+    aliases: [
+      '自动',
+      '同步',
+      '频率',
+      '定时',
+      '间隔',
+      '周期',
+      '计划',
+      'schedule',
+      'frequency',
+      'interval',
+      'periodic',
+      'sync',
     ],
   ),
   SettingsEntry(
@@ -623,6 +713,10 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
         focus: entry.anchor,
       ),
       SettingsTarget.fileDisplay => FileDisplaySettingsPage(
+        prefs: widget.prefs,
+        focus: entry.anchor,
+      ),
+      SettingsTarget.language => LanguageSettingsPage(
         prefs: widget.prefs,
         focus: entry.anchor,
       ),

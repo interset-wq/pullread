@@ -24,6 +24,9 @@ body.
   repository bookshelf visibility, read-aloud speed and the auto-hide reader
   header preference; these keys were already allowlisted but were skipped when
   building the backup.
+- Settings search now finds interface language, reading paper color, TOC chapter
+  numbering and background sync schedule, and the language result opens its
+  own language page.
 
 ## v3.2.0 (2026-12-27)
 

@@ -1,6 +1,7 @@
 part of 'app_strings.dart';
 
 const _enValuesExtra = <String, String>{
+  'settings.search.section.language': 'Interface',
   'sync.error.invalidRepoName':
       'Invalid repository name; clone cancelled (no local files were deleted)',
   'sync.error.cloneInterrupted': 'Clone failed: connection interrupted',
