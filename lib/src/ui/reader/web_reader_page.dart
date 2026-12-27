@@ -181,6 +181,10 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool _readAloudNextChapter = false;
   bool _readAloudStarting = false;
 
+  /// 每次加载/重试递增；过期的启动流程不得挂载 WebView 或覆盖错误状态。
+  int _bootGeneration = 0;
+  bool _retryInFlight = false;
+
   bool get _bookMode => widget.book != null;
 
   /// 单本书排版覆盖的存储键；非书模式为 null。
@@ -307,8 +311,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Future<void> _boot() async {
+    final generation = ++_bootGeneration;
     if (_bookMode) {
-      await _bootBook();
+      await _bootBook(generation);
       return;
     }
     _readyTimer?.cancel();
@@ -324,7 +329,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     );
     try {
       final markdown = await controller.load(normalizeHtml: false);
-      if (!mounted) return;
+      if (!mounted || generation != _bootGeneration) return;
       _rawMarkdown = markdown;
       final (savedFraction, savedHeading) = RepoMeta.readProgressInfo(
         widget.repoRoot,
@@ -348,7 +353,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         ui: webReaderUiLabels(strings),
         lang: webReaderLangTag(strings),
       );
-      if (!mounted) {
+      if (!mounted || generation != _bootGeneration) {
         await server.close();
         return;
       }
@@ -368,9 +373,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
         paragraphIndent: typography.paragraphIndent,
       );
       _title = controller.displayTitle;
-      await _attachWeb(server, uri);
+      await _attachWeb(server, uri, generation);
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _bootGeneration) return;
       setState(() {
         _loading = false;
         _error = context.s('reader.openWebFailed', args: {'message': e});
@@ -378,7 +383,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
   }
 
-  Future<void> _bootBook() async {
+  Future<void> _bootBook(int generation) async {
     _readyTimer?.cancel();
     _closeOldServer();
     _server = null;
@@ -407,7 +412,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         ui: webReaderUiLabels(strings),
         lang: webReaderLangTag(strings),
       );
-      if (!mounted) {
+      if (!mounted || generation != _bootGeneration) {
         await server.close();
         return;
       }
@@ -427,9 +432,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
         paragraphSpacing: typography.paragraphSpacing,
         paragraphIndent: typography.paragraphIndent,
       );
-      await _attachWeb(server, uri);
+      await _attachWeb(server, uri, generation);
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _bootGeneration) return;
       setState(() {
         _loading = false;
         _error = context.s('reader.pagesOpenFailed', args: {'message': e});
@@ -437,58 +442,93 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
   }
 
-  Future<void> _attachWeb(LocalReaderServer server, Uri uri) async {
-    final theme = Theme.of(context);
-    final web = WebViewController();
-    await web.setJavaScriptMode(JavaScriptMode.unrestricted);
-    await web.setBackgroundColor(theme.colorScheme.surface);
-    await web.addJavaScriptChannel('Reader', onMessageReceived: _onJsMessage);
-    _originPrefix = '${server.origin}/';
-    await web.setNavigationDelegate(
-      NavigationDelegate(
-        onNavigationRequest: (request) {
-          // 不允许页面自行离开本地文档；正文里的链接统一走 JS 桥。
-          if (request.isMainFrame &&
-              _originPrefix.isNotEmpty &&
-              !request.url.startsWith(_originPrefix)) {
-            return NavigationDecision.prevent;
-          }
-          return NavigationDecision.navigate;
-        },
-        onPageFinished: (_) {
-          unawaited(_sendChromeInsets());
-        },
-        onWebResourceError: (error) {
-          if (error.isForMainFrame == true && mounted) {
-            final message = error.description;
-            setState(() {
-              _loading = false;
-              _error = context.s(
-                'reader.pageLoadFailed',
-                args: {'message': message},
-              );
-            });
-          }
-        },
-      ),
-    );
+  bool _isCurrentBoot(int generation) =>
+      mounted && generation == _bootGeneration;
+
+  /// 仅当页面仍持有该服务时关闭并清空，避免 dispose/重试后的重复关闭。
+  Future<void> _releaseServer(LocalReaderServer server) async {
+    if (!identical(_server, server)) return;
+    _server = null;
+    await server.close();
+  }
+
+  Future<void> _attachWeb(
+    LocalReaderServer server,
+    Uri uri,
+    int generation,
+  ) async {
+    // 提前接管服务：即使配置 WebView 期间页面销毁/重试，dispose 也能关掉。
     _server = server;
-    _web = web;
-    _readyTimer = Timer(const Duration(seconds: 20), () {
-      if (mounted && _loading) {
-        setState(() {
-          _loading = false;
-          _error = context.s('reader.pageLoadTimeout');
-        });
+    try {
+      final theme = Theme.of(context);
+      final web = WebViewController();
+      await web.setJavaScriptMode(JavaScriptMode.unrestricted);
+      if (!_isCurrentBoot(generation)) {
+        await _releaseServer(server);
+        return;
       }
-    });
-    if (mounted) {
+      await web.setBackgroundColor(theme.colorScheme.surface);
+      if (!_isCurrentBoot(generation)) {
+        await _releaseServer(server);
+        return;
+      }
+      await web.addJavaScriptChannel('Reader', onMessageReceived: _onJsMessage);
+      if (!_isCurrentBoot(generation)) {
+        await _releaseServer(server);
+        return;
+      }
+      _originPrefix = '${server.origin}/';
+      await web.setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: (request) {
+            // 不允许页面自行离开本地文档；正文里的链接统一走 JS 桥。
+            if (request.isMainFrame &&
+                _originPrefix.isNotEmpty &&
+                !request.url.startsWith(_originPrefix)) {
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          },
+          onPageFinished: (_) {
+            unawaited(_sendChromeInsets());
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame == true && _isCurrentBoot(generation)) {
+              final message = error.description;
+              setState(() {
+                _loading = false;
+                _error = context.s(
+                  'reader.pageLoadFailed',
+                  args: {'message': message},
+                );
+              });
+            }
+          },
+        ),
+      );
+      if (!_isCurrentBoot(generation)) {
+        await _releaseServer(server);
+        return;
+      }
+      _web = web;
+      _readyTimer?.cancel();
+      _readyTimer = Timer(const Duration(seconds: 20), () {
+        if (mounted && _loading) {
+          setState(() {
+            _loading = false;
+            _error = context.s('reader.pageLoadTimeout');
+          });
+        }
+      });
       setState(() {
         _loading = true;
         _error = null;
       });
+      await web.loadRequest(uri);
+    } on Object {
+      await _releaseServer(server);
+      rethrow;
     }
-    await web.loadRequest(uri);
   }
 
   /// part 扩展不是 State 子类，不能直接访问受保护的 [setState]；
@@ -510,27 +550,35 @@ class _WebReaderPageState extends State<WebReaderPage> {
   }
 
   Future<void> _retry() async {
-    await _stopReadAloud();
-    _readAloudNextChapter = false;
-    _closeOldServer();
-    _server = null;
-    _web = null;
-    _chrome.reset();
-    _bootStarted = true;
-    _chapterHistory.clear();
-    _pendingBookJump = null;
-    _allowBookPop = false;
-    _suppressHistoryPush = false;
-    setState(() {
-      _loading = true;
-      _error = null;
-      _toc = const [];
-    });
-    await _boot();
+    if (_retryInFlight) return;
+    _retryInFlight = true;
+    try {
+      await _stopReadAloud();
+      if (!mounted) return;
+      _readAloudNextChapter = false;
+      _closeOldServer();
+      _server = null;
+      _web = null;
+      _chrome.reset();
+      _bootStarted = true;
+      _chapterHistory.clear();
+      _pendingBookJump = null;
+      _allowBookPop = false;
+      _suppressHistoryPush = false;
+      setState(() {
+        _loading = true;
+        _error = null;
+        _toc = const [];
+      });
+      await _boot();
+    } finally {
+      _retryInFlight = false;
+    }
   }
 
   @override
   void dispose() {
+    _bootGeneration++;
     _readyTimer?.cancel();
     _findDebounce?.cancel();
     _findController.dispose();
@@ -555,6 +603,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     }
     if (_manualScroll) _saveProgress(force: true);
     final server = _server;
+    _server = null;
     if (server != null) unawaited(server.close());
     super.dispose();
   }
