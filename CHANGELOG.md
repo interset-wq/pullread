@@ -13,6 +13,14 @@ body.
   key with one-tap copy, and saved SSH keys in Settings offer a copy-public-key
   action without exposing the private key.
 
+### Fixed
+
+- Dialogs that create text controllers (clone repository, add repository
+  credentials, rename a book chapter, create a book from a directory tree) now
+  dispose them after the dialog route closes, and async clipboard/file-picker/
+  key-generation callbacks no longer touch a dismissed dialog.
+- Canceling the chapter rename dialog no longer applies the edited title.
+
 ## v3.2.0 (2026-12-27)
 
 ### Added

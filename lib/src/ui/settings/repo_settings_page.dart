@@ -10,6 +10,7 @@ import '../../git/sync_policy.dart';
 import '../../i18n/app_strings.dart';
 import '../../platforms/git_platform.dart';
 import '../../theme/app_prefs.dart';
+import '../dialog_lifecycle_scope.dart';
 import '../ssh_key_actions.dart';
 import 'settings_components.dart';
 
@@ -82,13 +83,17 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
     });
   }
 
-  Future<void> _pickSshKeyFile(TextEditingController keyCtrl) async {
+  Future<void> _pickSshKeyFile(
+    TextEditingController keyCtrl, {
+    required bool Function() isActive,
+  }) async {
     final strings = context.s;
     final messenger = ScaffoldMessenger.of(context);
     try {
       final picked = await openFile();
-      if (picked == null || !mounted) return;
+      if (picked == null || !mounted || !isActive()) return;
       final length = await picked.length();
+      if (!mounted || !isActive()) return;
       if (length > 128 * 1024) {
         messenger.showSnackBar(
           SnackBar(
@@ -98,6 +103,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
         return;
       }
       final text = await picked.readAsString();
+      if (!mounted || !isActive()) return;
       if (!isLikelySshPrivateKey(text)) {
         messenger.showSnackBar(
           SnackBar(
@@ -108,7 +114,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
       }
       keyCtrl.text = '${text.trim()}\n';
     } on Object {
-      if (mounted) {
+      if (mounted && isActive()) {
         messenger.showSnackBar(
           SnackBar(
             content: Text(strings('settings.repo.credentials.sshKeyInvalid')),
@@ -125,8 +131,9 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
     final userCtrl = TextEditingController();
     final keyCtrl = TextEditingController();
     final passCtrl = TextEditingController();
+    var dialogActive = true;
     final draft =
-        await showDialog<
+        await showDialogWithControllers<
           ({
             String host,
             int? port,
@@ -136,6 +143,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
           })
         >(
           context: context,
+          controllers: [hostCtrl, portCtrl, userCtrl, keyCtrl, passCtrl],
           builder: (dialogContext) => AlertDialog(
             title: Text(strings('settings.repo.credentials.addSshTitle')),
             content: SingleChildScrollView(
@@ -201,7 +209,12 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                     children: [
                       OutlinedButton.icon(
                         key: const ValueKey('credential-ssh-import-button'),
-                        onPressed: () => unawaited(_pickSshKeyFile(keyCtrl)),
+                        onPressed: () => unawaited(
+                          _pickSshKeyFile(
+                            keyCtrl,
+                            isActive: () => dialogActive,
+                          ),
+                        ),
                         icon: const Icon(Icons.file_open_outlined, size: 18),
                         label: Text(
                           strings('settings.repo.credentials.importKeyFile'),
@@ -215,6 +228,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                             keyCtrl,
                             messenger: messenger,
                             strings: strings,
+                            isActive: () => dialogActive,
                           );
                         },
                         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
@@ -314,6 +328,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
             ],
           ),
         );
+    dialogActive = false;
     if (draft == null) return;
     final credential = GitCredential.ssh(
       host: draft.host,
@@ -387,10 +402,11 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
     final userCtrl = TextEditingController();
     final tokenCtrl = TextEditingController();
     final draft =
-        await showDialog<
+        await showDialogWithControllers<
           ({String host, int? port, String username, String secret})
         >(
           context: context,
+          controllers: [hostCtrl, portCtrl, userCtrl, tokenCtrl],
           builder: (dialogContext) => AlertDialog(
             title: Text(strings('settings.repo.credentials.addTitle')),
             content: SingleChildScrollView(

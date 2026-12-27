@@ -29,6 +29,7 @@ import 'annotations_page.dart';
 import 'bookmarks_page.dart';
 import 'brand_splash.dart';
 import 'desktop_shortcuts.dart';
+import 'dialog_lifecycle_scope.dart';
 import 'global_search_page.dart';
 import 'home_feed.dart';
 import 'books/books_home_page.dart';
