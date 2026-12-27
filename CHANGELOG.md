@@ -34,6 +34,10 @@ body.
   visible reader page: opening a linked note on top of another page and closing
   it again no longer leaves the underlying reader with a dead selection menu,
   and a covered route no longer disables the active page's menu.
+- Tapping the code-block copy button again restarts its 2-second copied state
+  instead of letting an earlier timer clear it early, and switching code
+  viewer encodings quickly can no longer apply an older decode after the
+  latest choice.
 
 ## v3.2.0 (2026-12-27)
 
