@@ -9,6 +9,9 @@ import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
 import '../review/change_review.dart';
 import 'git_credentials.dart';
+import 'repo_meta.dart';
+import 'ssh_host_key_verifier.dart';
+import 'ssh_host_keys.dart';
 
 export '../review/change_review.dart' show RepoChange, ChangeKind;
 
@@ -63,6 +66,7 @@ class GitSyncService {
     _prepareTarget(targetPath, parentDir: parentDir.path, strings: strings);
     final url = stripUrlUserInfo(repo.cloneUrl);
     final auth = _credentialArgs(credential);
+    final knownHosts = SshHostKey.encodeMap(await SshHostKeyStore.loadAll());
     final port = ReceivePort();
     final isolate = await Isolate.spawn(_cloneEntry, <Object?>[
       url,
@@ -70,13 +74,15 @@ class GitSyncService {
       port.sendPort,
       auth,
       strings.locale.languageCode,
+      knownHosts,
     ]);
     var ok = false;
     // true = 克隆 isolate 可能正停在 libgit2 原生代码里（传输进行中），
     // 不能用 immediate kill 打断，否则进程崩溃（app 直接退出）
     var inNative = false;
     try {
-      // 进度消息为 [0, received, total, bytes]；最终消息 true / 错误字符串
+      // 进度消息为 [0, received, total, bytes]；成功消息 [1, 新固定的主机密钥]；
+      // 失败为错误字符串
       await for (final msg in port.timeout(idleTimeout)) {
         if (msg is List && msg.isNotEmpty && msg[0] == 0) {
           onProgress?.call(
@@ -94,6 +100,12 @@ class GitSyncService {
         }
         if (msg is String) {
           throw SyncException(msg);
+        }
+        if (msg is List && msg.isNotEmpty && msg[0] == 1) {
+          final newKeys = SshHostKey.decodeMap(msg.length > 1 ? msg[1] : null);
+          await SshHostKeyStore.rememberAll(newKeys.values);
+          ok = true;
+          break;
         }
         ok = true;
         break;
@@ -163,42 +175,79 @@ class GitSyncService {
     }
   }
 
-  /// isolate 入口：克隆结果经 port 回传（成功 true，失败为错误字符串）。
-  /// 原生异常对象不能跨 isolate 发送，这里统一转字符串。
+  /// isolate 入口：克隆结果经 port 回传（成功 [1, 新主机密钥]，
+  /// 失败为错误字符串）。原生异常对象不能跨 isolate 发送，统一转字符串。
   static void _cloneEntry(List<Object?> args) {
     final url = args[0] as String;
     final path = args[1] as String;
     final send = args[2] as SendPort;
-    final auth = args.length > 3 ? args[3] as List<Object?>? : null;
+    final auth = args.length > 3 ? args[3] : null;
     final strings = AppStrings.forLanguageCode(
       args.length > 4 ? args[4] as String? : null,
     );
+    final knownHosts = args.length > 5 ? args[5] : null;
+    final ssh = isSshUrl(url)
+        ? SshHostKeyVerifier.forUrl(url, known: knownHosts)
+        : null;
     try {
-      _cloneAt(url, path, send, auth);
-      send.send(true);
+      _cloneAt(url, path, send, auth, ssh);
+      send.send(<Object?>[1, ssh?.observedJson ?? const <String, Object?>{}]);
     } on Object catch (e) {
       send.send(
         friendlyErrorMessage(
           '$e',
           usedCredential: auth != null,
+          ssh: isSshUrl(url),
           strings: strings,
         ),
       );
     }
   }
 
-  static List<Object?>? _credentialArgs(GitCredential? credential) {
+  static Map<String, Object?>? _credentialArgs(GitCredential? credential) {
     if (credential == null) return null;
-    return <Object?>[credential.username, credential.secret];
+    return <String, Object?>{
+      'kind': credential.kind.name,
+      'username': credential.username,
+      if (credential.isSsh) ...{
+        'privateKey': credential.privateKey,
+        'passphrase': credential.passphrase,
+      } else
+        'secret': credential.secret,
+    };
   }
 
-  static UserPass? _userPass(List<Object?>? auth) {
-    if (auth == null || auth.length < 2) return null;
-    final username = auth[0];
-    final password = auth[1];
-    if (username is! String || password is! String) return null;
-    if (username.isEmpty || password.isEmpty) return null;
-    return UserPass(username: username, password: password);
+  static bool _isSshAuth(Object? auth) =>
+      auth is Map && auth['kind'] == GitCredentialKind.ssh.name;
+
+  static Credentials? _credentialsFromArgs(Object? auth) {
+    if (auth is! Map) return null;
+    final username = auth['username'];
+    if (username is! String || username.isEmpty) return null;
+    if (auth['kind'] == GitCredentialKind.ssh.name) {
+      final privateKey = auth['privateKey'];
+      if (privateKey is! String || privateKey.isEmpty) return null;
+      final passphrase = auth['passphrase'];
+      return KeypairFromMemory(
+        username: username,
+        pubKey: '',
+        privateKey: privateKey,
+        passPhrase: passphrase is String ? passphrase : '',
+      );
+    }
+    final secret = auth['secret'];
+    if (secret is! String || secret.isEmpty) return null;
+    return UserPass(username: username, password: secret);
+  }
+
+  static SshHostKeyVerifier? _sshVerifierForUrl(
+    String url,
+    Object? knownHosts,
+  ) => isSshUrl(url) ? SshHostKeyVerifier.forUrl(url, known: knownHosts) : null;
+
+  static bool _repoUrlIsSsh(String path) {
+    final url = RepoMeta.read(path)?.url;
+    return url != null && isSshUrl(url);
   }
 
   /// 把 libgit2 的英文错误换成用户能看懂、可行动的中文提示。
@@ -209,6 +258,7 @@ class GitSyncService {
   static String friendlyErrorMessage(
     String raw, {
     bool usedCredential = false,
+    bool ssh = false,
     AppStrings strings = AppStrings.en,
   }) {
     var text = raw.trim();
@@ -219,6 +269,17 @@ class GitSyncService {
       (match) => '${match.group(1)}<redacted>@',
     );
     if (text.isEmpty) return strings('sync.error.empty');
+    final hostKeyMismatch = RegExp('$sshHostKeyMismatchMarker(\\S+)\\|(\\S+)')
+        .firstMatch(text);
+    if (hostKeyMismatch != null) {
+      return strings(
+        'sync.error.sshHostKeyChanged',
+        args: {
+          'host': hostKeyMismatch.group(1) ?? '',
+          'fingerprint': hostKeyMismatch.group(2) ?? '',
+        },
+      );
+    }
     final lower = text.toLowerCase();
     if (lower.contains("reference 'refs/heads/") &&
         lower.contains('not found')) {
@@ -235,10 +296,19 @@ class GitSyncService {
         lower.contains('invalid repository')) {
       return strings('sync.error.unsupportedUrl');
     }
+    if (lower.contains('host key') || lower.contains('hostkey')) {
+      return strings(
+        'sync.error.sshHostKeyChanged',
+        args: {'host': '', 'fingerprint': 'unknown'},
+      );
+    }
     if (lower.contains('authentication') ||
         lower.contains('authorization') ||
+        lower.contains('authenticate') ||
         lower.contains('incorrect credentials') ||
         lower.contains('invalid credential') ||
+        lower.contains('publickey') ||
+        lower.contains('private key') ||
         lower.contains('could not read username') ||
         lower.contains('could not read password') ||
         lower.contains('permission denied') ||
@@ -246,7 +316,11 @@ class GitSyncService {
         lower.contains('401') ||
         lower.contains('403')) {
       return strings(
-        usedCredential ? 'sync.error.authWithCredential' : 'sync.error.auth',
+        usedCredential
+            ? (ssh
+                  ? 'sync.error.authWithSshKey'
+                  : 'sync.error.authWithCredential')
+            : (ssh ? 'sync.error.sshAuth' : 'sync.error.auth'),
       );
     }
     if (lower.contains('repository not found') ||
@@ -254,12 +328,14 @@ class GitSyncService {
         lower.contains('404')) {
       return strings(
         usedCredential
-            ? 'sync.error.notFoundWithCredential'
-            : 'sync.error.notFound',
+            ? (ssh
+                  ? 'sync.error.notFoundWithSshKey'
+                  : 'sync.error.notFoundWithCredential')
+            : (ssh ? 'sync.error.notFoundSsh' : 'sync.error.notFound'),
       );
     }
     if (lower.contains('could not read refs')) {
-      return strings('sync.error.readRefs');
+      return strings(ssh ? 'sync.error.readRefsSsh' : 'sync.error.readRefs');
     }
     if (lower.contains('failed to resolve address') ||
         lower.contains('could not resolve') ||
@@ -297,10 +373,12 @@ class GitSyncService {
     String url,
     String path,
     SendPort send,
-    List<Object?>? auth,
+    Object? auth,
+    SshHostKeyVerifier? ssh,
   ) {
     final callbacks = Callbacks(
-      credentials: _userPass(auth),
+      credentials: _credentialsFromArgs(auth),
+      certificateCheck: ssh?.check,
       transferProgress: (stats) => send.send(<Object?>[
         0,
         stats.receivedObjects,
@@ -308,8 +386,17 @@ class GitSyncService {
         stats.receivedBytes,
       ]),
     );
-    final r = Repository.clone(url: url, localPath: path, callbacks: callbacks);
-    r.free();
+    try {
+      final r = Repository.clone(
+        url: url,
+        localPath: path,
+        callbacks: callbacks,
+      );
+      r.free();
+    } on Object {
+      if (ssh?.mismatch != null) ssh!.throwMismatch();
+      rethrow;
+    }
   }
 
   /// 列出远端仓库的分支名（升序，不含 `HEAD`），用于克隆前选择分支。
@@ -325,11 +412,22 @@ class GitSyncService {
     if (url.trim().isEmpty) {
       throw SyncException(strings('sync.error.emptyUrl'));
     }
+    final normalizedUrl = stripUrlUserInfo(url.trim());
     final auth = _credentialArgs(credential);
+    final knownHosts = SshHostKey.encodeMap(await SshHostKeyStore.loadAll());
     try {
-      return await Isolate.run(
-        () => _listRemoteBranchesAt(stripUrlUserInfo(url.trim()), auth),
+      final raw = await Isolate.run(
+        () => _listRemoteBranchesAt(normalizedUrl, auth, knownHosts),
       ).timeout(const Duration(seconds: 30));
+      final result = raw;
+      final newKeys = SshHostKey.decodeMap(
+        result.length > 1 ? result[1] : null,
+      );
+      await SshHostKeyStore.rememberAll(newKeys.values);
+      final branches = result.isNotEmpty ? result[0] : null;
+      return branches is List
+          ? branches.whereType<String>().toList()
+          : const <String>[];
     } on TimeoutException {
       throw SyncException(strings('sync.error.remoteBranchesTimeout'));
     } on SyncException {
@@ -338,6 +436,7 @@ class GitSyncService {
       final message = friendlyErrorMessage(
         '$e',
         usedCredential: credential != null,
+        ssh: isSshUrl(normalizedUrl),
         strings: strings,
       );
       throw SyncException(
@@ -346,7 +445,12 @@ class GitSyncService {
     }
   }
 
-  static List<String> _listRemoteBranchesAt(String url, List<Object?>? auth) {
+  static List<Object?> _listRemoteBranchesAt(
+    String url,
+    Object? auth,
+    Object? knownHosts,
+  ) {
+    final ssh = _sshVerifierForUrl(url, knownHosts);
     final temp = Directory.systemTemp.createTempSync('pullread-remote-refs-');
     try {
       final repo = Repository.init(path: temp.path, bare: true);
@@ -354,20 +458,33 @@ class GitSyncService {
         final remote = Remote.create(repo: repo, name: 'origin', url: url);
         try {
           final names = <String>{};
-          for (final ref in remote.ls(
-            callbacks: Callbacks(credentials: _userPass(auth)),
-          )) {
-            if (!ref.name.startsWith('refs/heads/')) continue;
-            final short = ref.name.substring('refs/heads/'.length);
-            // 符号引用/非法分支名不作为可选项
-            if (short.isEmpty || short == 'HEAD' || !isSafeBranchName(short)) {
-              continue;
+          try {
+            for (final ref in remote.ls(
+              callbacks: Callbacks(
+                credentials: _credentialsFromArgs(auth),
+                certificateCheck: ssh?.check,
+              ),
+            )) {
+              if (!ref.name.startsWith('refs/heads/')) continue;
+              final short = ref.name.substring('refs/heads/'.length);
+              // 符号引用/非法分支名不作为可选项
+              if (short.isEmpty ||
+                  short == 'HEAD' ||
+                  !isSafeBranchName(short)) {
+                continue;
+              }
+              names.add(short);
             }
-            names.add(short);
+          } on Object {
+            if (ssh?.mismatch != null) ssh!.throwMismatch();
+            rethrow;
           }
           final sorted = names.toList()
             ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-          return sorted;
+          return <Object?>[
+            sorted,
+            ssh?.observedJson ?? const <String, Object?>{},
+          ];
         } finally {
           remote.free();
         }
@@ -624,15 +741,25 @@ class GitSyncService {
   }) async {
     final path = repoDir.path;
     final auth = _credentialArgs(credential);
+    final sshHint = (credential?.isSsh ?? false) || _repoUrlIsSsh(path);
+    final knownHosts = SshHostKey.encodeMap(await SshHostKeyStore.loadAll());
     try {
-      return await Isolate.run(() {
+      final raw = await Isolate.run(() {
         try {
-          return _checkAt(path, auth);
+          return _checkAt(path, auth, knownHosts);
         } catch (e) {
           // 原生错误对象不能跨 isolate 发送，统一转普通异常
           throw Exception('$e');
         }
       }).timeout(remoteCheckTimeout);
+      final result = raw;
+      final newKeys = SshHostKey.decodeMap(result['sshHostKeys']);
+      await SshHostKeyStore.rememberAll(newKeys.values);
+      return RemoteStatus(
+        behind: result['behind'] is int ? result['behind'] as int : 0,
+        upToDate: result['upToDate'] == true,
+        diverged: result['diverged'] == true,
+      );
     } on TimeoutException {
       throw SyncException(strings('sync.error.checkTimeout'));
     } on SyncException {
@@ -642,18 +769,36 @@ class GitSyncService {
         friendlyErrorMessage(
           '$e',
           usedCredential: credential != null,
+          ssh: sshHint,
           strings: strings,
         ),
       );
     }
   }
 
-  static RemoteStatus _checkAt(String path, List<Object?>? auth) {
+  static Map<String, Object?> _checkAt(
+    String path,
+    Object? auth,
+    Object? knownHosts,
+  ) {
     final r = Repository.open(path);
     try {
       final remote = Remote.lookup(repo: r, name: 'origin');
-      remote.fetch(callbacks: Callbacks(credentials: _userPass(auth)));
-      remote.free();
+      final ssh = _sshVerifierForUrl(remote.url, knownHosts);
+      try {
+        remote.fetch(
+          callbacks: Callbacks(
+            credentials: _credentialsFromArgs(auth),
+            certificateCheck: ssh?.check,
+          ),
+        );
+      } on Object {
+        if (ssh?.mismatch != null) ssh!.throwMismatch();
+        rethrow;
+      } finally {
+        remote.free();
+      }
+      final observed = ssh?.observedJson ?? const <String, Object?>{};
       final branch = _currentBranch(r);
       final remoteOid = Reference.nameToId(
         repo: r,
@@ -663,7 +808,12 @@ class GitSyncService {
       final localOid = head.target;
       head.free();
       if (remoteOid.sha == localOid.sha) {
-        return const RemoteStatus(behind: 0, upToDate: true);
+        return {
+          'behind': 0,
+          'upToDate': true,
+          'diverged': false,
+          'sshHostKeys': observed,
+        };
       }
       // 从远端头出发、排除本地头可达的提交 → 正是本地没有的新提交
       final walker = RevWalk(r)
@@ -679,11 +829,12 @@ class GitSyncService {
           ..hide(remoteOid);
         diverged = ahead.walk(limit: 1).isNotEmpty;
       }
-      return RemoteStatus(
-        behind: behind,
-        upToDate: behind == 0,
-        diverged: diverged,
-      );
+      return {
+        'behind': behind,
+        'upToDate': behind == 0,
+        'diverged': diverged,
+        'sshHostKeys': observed,
+      };
     } finally {
       r.free();
     }
@@ -706,11 +857,13 @@ class GitSyncService {
     final path = repoDir.path;
     final port = ReceivePort();
     final auth = _credentialArgs(credential);
+    final knownHosts = SshHostKey.encodeMap(await SshHostKeyStore.loadAll());
     await Isolate.spawn(_pullEntry, <Object?>[
       path,
       port.sendPort,
       auth,
       strings.locale.languageCode,
+      knownHosts,
     ]);
     try {
       // 消息协议：进度 [0, received, total, bytes]；
@@ -734,6 +887,10 @@ class GitSyncService {
               final parsed = RepoChange.fromJson(raw);
               if (parsed != null) changes.add(parsed);
             }
+            final newKeys = SshHostKey.decodeMap(
+              msg.length > 5 ? msg[5] : null,
+            );
+            await SshHostKeyStore.rememberAll(newKeys.values);
             return PullOutcome(
               msg[1] == 'ff' ? PullResult.fastForwarded : PullResult.upToDate,
               changes: changes,
@@ -757,18 +914,21 @@ class GitSyncService {
   static void _pullEntry(List<Object?> args) {
     final path = args[0] as String;
     final send = args[1] as SendPort;
-    final auth = args.length > 2 ? args[2] as List<Object?>? : null;
+    final auth = args.length > 2 ? args[2] : null;
     final strings = AppStrings.forLanguageCode(
       args.length > 3 ? args[3] as String? : null,
     );
+    final knownHosts = args.length > 4 ? args[4] : null;
     try {
-      final outcome = _pullAt(path, send, auth, strings);
+      final result = _pullAt(path, send, auth, strings, knownHosts);
+      final outcome = result.outcome;
       send.send(<Object?>[
         1,
         outcome.result == PullResult.fastForwarded ? 'ff' : 'same',
         [for (final c in outcome.changes) c.toJson()],
         outcome.fromCommit,
         outcome.toCommit,
+        result.sshHostKeys,
       ]);
     } on SyncException catch (e) {
       send.send(<Object?>[2, e.message, e.diverged]);
@@ -778,6 +938,7 @@ class GitSyncService {
         friendlyErrorMessage(
           '$e',
           usedCredential: auth != null,
+          ssh: _isSshAuth(auth) || _repoUrlIsSsh(path),
           strings: strings,
         ),
         false,
@@ -785,27 +946,37 @@ class GitSyncService {
     }
   }
 
-  static PullOutcome _pullAt(
+  static ({PullOutcome outcome, Map<String, Object?> sshHostKeys}) _pullAt(
     String path,
     SendPort progress,
-    List<Object?>? auth,
+    Object? auth,
     AppStrings strings,
+    Object? knownHosts,
   ) {
     final r = Repository.open(path);
     try {
       final remote = Remote.lookup(repo: r, name: 'origin');
-      remote.fetch(
-        callbacks: Callbacks(
-          credentials: _userPass(auth),
-          transferProgress: (stats) => progress.send(<Object?>[
-            0,
-            stats.receivedObjects,
-            stats.totalObjects,
-            stats.receivedBytes,
-          ]),
-        ),
-      );
-      remote.free();
+      final ssh = _sshVerifierForUrl(remote.url, knownHosts);
+      final observed = ssh?.observedJson ?? const <String, Object?>{};
+      try {
+        remote.fetch(
+          callbacks: Callbacks(
+            credentials: _credentialsFromArgs(auth),
+            certificateCheck: ssh?.check,
+            transferProgress: (stats) => progress.send(<Object?>[
+              0,
+              stats.receivedObjects,
+              stats.totalObjects,
+              stats.receivedBytes,
+            ]),
+          ),
+        );
+      } on Object {
+        if (ssh?.mismatch != null) ssh!.throwMismatch();
+        rethrow;
+      } finally {
+        remote.free();
+      }
 
       final branch = _currentBranch(r);
       final remoteOid = Reference.nameToId(
@@ -816,7 +987,10 @@ class GitSyncService {
       final analysis = Merge.analysis(repo: r, theirHead: remoteOid);
       final results = analysis.result;
       if (results.contains(GitMergeAnalysis.upToDate)) {
-        return const PullOutcome(PullResult.upToDate);
+        return (
+          outcome: const PullOutcome(PullResult.upToDate),
+          sshHostKeys: observed,
+        );
       }
       if (!results.contains(GitMergeAnalysis.fastForward)) {
         throw SyncException(strings('sync.error.diverged'), diverged: true);
@@ -828,11 +1002,14 @@ class GitSyncService {
       final localRef = Reference.lookup(repo: r, name: 'refs/heads/$branch');
       Reference.setTarget(repo: r, name: localRef.name, target: remoteOid);
       _checkoutHead(r);
-      return PullOutcome(
-        PullResult.fastForwarded,
-        changes: _changedFiles(r, from: localOid, to: remoteOid),
-        fromCommit: localOid.sha,
-        toCommit: remoteOid.sha,
+      return (
+        outcome: PullOutcome(
+          PullResult.fastForwarded,
+          changes: _changedFiles(r, from: localOid, to: remoteOid),
+          fromCommit: localOid.sha,
+          toCommit: remoteOid.sha,
+        ),
+        sshHostKeys: observed,
       );
     } finally {
       r.free();

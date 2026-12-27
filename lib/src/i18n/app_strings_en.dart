@@ -338,8 +338,8 @@ const _enValues = <String, String>{
   'books.openBook': 'Open',
   'books.inRepoSection': 'Books in this repository',
   'repo.missingCredential':
-      'The saved credential for this private repository is missing. Add the '
-      'token again in Settings, or remove and re-add the repository.',
+      'The saved credential for this private repository is missing. Re-add '
+      'the token or SSH key in Settings, or remove and re-add the repository.',
   'books.detectedSection': 'Detected in repositories',
   'books.detectedHint':
       'Book-like repositories and docs sites found automatically.',
@@ -426,8 +426,8 @@ const _enValues = <String, String>{
       'Could not resolve the address: enter a full URL or owner/repo, or set '
       'a default username in Settings',
   'clone.urlCredentialsForbidden':
-      'Do not put usernames or tokens in the repository URL; use the private '
-      'repository credential fields instead',
+      'Do not put passwords or tokens in the repository URL; use the '
+      'credential fields instead (an SSH username such as git@ is allowed)',
   'clone.invalidRepoUrl':
       'Could not recognise the repository URL: the repository name must be '
       'non-empty, not start with a dot, and contain no path separators or '
@@ -477,8 +477,8 @@ const _enValues = <String, String>{
   'settings.repo.subtitle': 'Platform, username & sync',
   'settings.repo.credentials.title': 'Saved private repository credentials',
   'settings.repo.credentials.help':
-      'Used for private repository clone, pull and update checks. Secrets are '
-      'stored in the system secure storage and are never shown again.',
+      'Used for private repository clone, pull and update checks. Tokens and '
+      'SSH keys are stored in system secure storage and never shown again.',
   'settings.repo.credentials.empty': 'No saved credentials',
   'settings.repo.credentials.add': 'Add credential',
   'settings.repo.credentials.addTitle': 'Add or update credential',

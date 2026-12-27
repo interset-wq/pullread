@@ -6,6 +6,16 @@ body.
 
 ## Unreleased
 
+### Added
+
+- SSH clone and private-repository support: paste/import an OpenSSH private key
+  (with optional passphrase) or generate a new ed25519 key pair in the app and
+  copy its public key, use SCP-style `git@host:owner/repo.git`, `git+ssh://` or
+  `ssh://` addresses, save SSH keys per host/account in Settings, and pin server
+  host keys on first use with mismatch protection. Clone, branch listing, pull,
+  update checks and re-clone all work over SSH; private keys, passphrases and
+  pins stay in system secure storage.
+
 ### Fixed
 
 - Immersive reader chrome no longer janks or reverses scrolling when the

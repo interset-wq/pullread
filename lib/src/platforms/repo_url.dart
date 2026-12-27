@@ -19,7 +19,7 @@ typedef RepoUrlParts = ({String owner, String name});
 /// (`https://host/owner/repo`, optional trailing slash, query or fragment) as
 /// well as short `owner/repo` input; an owner-only or empty path is rejected.
 RepoUrlParts? parseRepoUrl(String url) {
-  final trimmed = url.trim();
+  final trimmed = normalizeGitUrl(url);
   if (trimmed.isEmpty) return null;
   Uri uri;
   try {
@@ -45,17 +45,90 @@ RepoUrlParts? parseRepoUrl(String url) {
   return (owner: owner, name: name);
 }
 
-/// Whether [url] embeds a username/password (`user:token@host`).
-bool urlHasUserInfo(String url) {
-  final uri = Uri.tryParse(url.trim());
-  return uri != null && uri.userInfo.isNotEmpty;
+/// Parts of an SSH clone URL after SCP-style normalisation.
+typedef SshUrlParts = ({String host, int? port, String username, String path});
+
+final RegExp _scpLikePattern = RegExp(
+  r'^(?<user>[A-Za-z0-9._-]+)@(?<host>\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+):(?<path>[^\s]+)$',
+);
+
+/// Normalises Git clone URL forms that libgit2 and the UI should both accept.
+///
+/// Turns `git+ssh://` into `ssh://` and SCP-style `git@host:owner/repo.git`
+/// addresses into `ssh://git@host/owner/repo.git`; every other input is
+/// returned trimmed. Pure helper so URL handling stays testable.
+String normalizeGitUrl(String url) {
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return trimmed;
+  final lower = trimmed.toLowerCase();
+  if (lower.startsWith('git+ssh://')) {
+    return 'ssh://${trimmed.substring('git+ssh://'.length)}';
+  }
+  if (lower.startsWith('ssh://')) {
+    return 'ssh://${trimmed.substring('ssh://'.length)}';
+  }
+  if (lower.contains('://')) return trimmed;
+  final match = _scpLikePattern.firstMatch(trimmed);
+  if (match == null) return trimmed;
+  final user = match.namedGroup('user')!;
+  final host = match.namedGroup('host')!;
+  var path = match.namedGroup('path')!;
+  while (path.startsWith('/')) {
+    path = path.substring(1);
+  }
+  if (path.isEmpty) return trimmed;
+  return 'ssh://$user@$host/$path';
 }
 
-/// Removes username/password from [url] so it can be stored safely.
+/// Whether [url] is an SSH clone address (`ssh://…`, `git+ssh://…` or
+/// SCP-style `git@host:owner/repo.git`).
+bool isSshUrl(String url) {
+  final normalized = normalizeGitUrl(url);
+  final uri = Uri.tryParse(normalized);
+  return uri != null &&
+      uri.scheme.toLowerCase() == 'ssh' &&
+      uri.host.isNotEmpty;
+}
+
+/// Parses an SSH URL into host, optional non-default port, login username and
+/// repository path. Returns null for other schemes or incomplete addresses.
+SshUrlParts? parseSshUrl(String url) {
+  final normalized = normalizeGitUrl(url);
+  final uri = Uri.tryParse(normalized);
+  if (uri == null || uri.scheme.toLowerCase() != 'ssh' || uri.host.isEmpty) {
+    return null;
+  }
+  var username = uri.userInfo;
+  if (username.contains(':')) {
+    username = username.split(':').first;
+  }
+  final port = uri.hasPort && uri.port != 22 ? uri.port : null;
+  if (uri.path.isEmpty || uri.path == '/') return null;
+  return (host: uri.host, port: port, username: username, path: uri.path);
+}
+
+/// Whether [url] embeds a password/token (`user:token@host`). An SSH login
+/// username such as `git@github.com` is not a secret and is allowed.
+bool urlHasUserInfo(String url) {
+  final uri = Uri.tryParse(normalizeGitUrl(url));
+  if (uri == null || uri.userInfo.isEmpty) return false;
+  if (uri.scheme.toLowerCase() == 'ssh') {
+    return uri.userInfo.contains(':');
+  }
+  return true;
+}
+
+/// Removes embedded secrets from [url] so it can be stored safely. SSH login
+/// usernames are kept because SSH needs them for authentication.
 String stripUrlUserInfo(String url) {
-  final trimmed = url.trim();
-  final uri = Uri.tryParse(trimmed);
-  if (uri == null || uri.userInfo.isEmpty) return trimmed;
+  final normalized = normalizeGitUrl(url);
+  final uri = Uri.tryParse(normalized);
+  if (uri == null || uri.userInfo.isEmpty) return normalized;
+  if (uri.scheme.toLowerCase() == 'ssh') {
+    if (!uri.userInfo.contains(':')) return normalized;
+    final user = uri.userInfo.split(':').first;
+    return uri.replace(userInfo: user).toString();
+  }
   return uri.replace(userInfo: '').toString();
 }
 

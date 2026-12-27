@@ -280,7 +280,8 @@ const _zhValues = <String, String>{
   'books.startReading': '开始阅读',
   'books.openBook': '打开',
   'books.inRepoSection': '本仓库中的书',
-  'repo.missingCredential': '缺少已保存的私有仓库凭据：请先在设置中重新保存 Token，或删除后重新添加仓库。',
+  'repo.missingCredential':
+      '缺少已保存的私有仓库凭据：请先在设置中重新保存 Token 或 SSH 密钥，或删除后重新添加仓库。',
   'books.detectedSection': '在仓库中发现的书',
   'books.detectedHint': '自动识别的书籍类仓库与文档站点。',
   'books.fromRepo': '来自 {name}',
@@ -356,7 +357,8 @@ const _zhValues = <String, String>{
   'clone.noRemoteBranches': '远端没有可选分支',
   'clone.useDefaultBranch': '使用默认分支',
   'clone.unresolvedUrl': '无法解析地址：可输入完整 URL、用户名/仓库名，或在设置中先填写默认用户名',
-  'clone.urlCredentialsForbidden': '请勿在仓库地址中填写用户名或 Token，请改用私有仓库凭据字段',
+  'clone.urlCredentialsForbidden':
+      '请勿在仓库地址中填写密码或 Token，请改用凭据字段（SSH 地址中的 git@ 用户名可保留）',
   'clone.invalidRepoUrl': '无法识别仓库地址：仓库名不能为空、不能以点开头，也不能包含路径分隔符等非法字符',
   'clone.invalidBranch': '分支名不合法：不能包含空格、.. 或路径特殊字符',
   'clone.usernameRequired': '请输入该私有仓库的用户名（GitHub / GitLab 可使用默认用户名）',
@@ -393,7 +395,7 @@ const _zhValues = <String, String>{
   'settings.repo.subtitle': '平台、用户名与同步',
   'settings.repo.credentials.title': '已保存的私有仓库凭据',
   'settings.repo.credentials.help':
-      '用于私有仓库的克隆、拉取和检查更新。Token 保存在系统安全存储中，'
+      '用于私有仓库的克隆、拉取和检查更新。Token 与 SSH 私钥保存在系统安全存储中，'
       '保存后不再回显。',
   'settings.repo.credentials.empty': '尚未保存凭据',
   'settings.repo.credentials.add': '添加凭据',

@@ -18,6 +18,8 @@ straightforward.
 | --- | --- | --- | --- |
 | [`git2dart`](https://pub.dev/packages/git2dart) | 0.5.6 | MIT | Dart FFI bindings for libgit2 (clone / fetch / pull / checkout) |
 | [`git2dart_binaries`](https://pub.dev/packages/git2dart_binaries) | 1.14.0 | MIT | libgit2 binaries and CA certificate bootstrap for each platform |
+| [`crypto`](https://pub.dev/packages/crypto) | 3.0.8 | BSD-3-Clause | SHA-256 fingerprints for pinned SSH host keys |
+| [`cryptography`](https://pub.dev/packages/cryptography) | 2.9.0 | Apache-2.0 | Pure-Dart Ed25519 key generation for in-app SSH keys |
 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) | 11.2.0 | BSD-3-Clause | System secure storage for private repository credentials |
 | [`markdown`](https://pub.dev/packages/markdown) | 7.3.1 | BSD-3-Clause | Markdown parsing |
 | [`flutter_highlight`](https://pub.dev/packages/flutter_highlight) | 0.7.0 | MIT | highlight.js bindings for code highlighting |
@@ -46,6 +48,7 @@ straightforward.
 | --- | --- | --- | --- |
 | Flutter SDK / Dart SDK | Flutter 3.47+ | BSD-3-Clause | App framework and engine; build artifacts include NOTICES |
 | libgit2 | Provided by `git2dart_binaries` 1.14.0 | GPL-2.0 **with linking exception** | Local Git implementation; the exception allows distribution together with PullRead. Full text: [`LICENSES/libgit2-COPYING.txt`](LICENSES/libgit2-COPYING.txt); source: <https://github.com/libgit2/libgit2> |
+| libssh2 | Provided by `git2dart_binaries` 1.14.0 (1.11.1) | BSD-3-Clause | SSH transport for clone/fetch/pull; unmodified. Full text: [`LICENSES/libssh2-BSD-3-Clause.txt`](LICENSES/libssh2-BSD-3-Clause.txt); source: <https://libssh2.org/> |
 | CA certificate bundle | `cacert.pem` bundled with `git2dart_binaries` (from curl / Mozilla) | MPL-2.0 | Used only for HTTPS certificate validation; unmodified |
 | JetBrains Mono | 2.211 | SIL OFL-1.1 | Code font; full text: [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt) |
 | Material Icons | Bundled with Flutter | Apache-2.0 | UI icons |
@@ -71,7 +74,7 @@ libgit2 must continue to comply with GPL-2.0.
 
 ## 3. Complete dependency inventory
 
-The table below covers all 127 hosted packages in `pubspec.lock` (excluding
+The table below covers all 128 hosted packages in `pubspec.lock` (excluding
 packages shipped with the Flutter/Dart SDK). "Transitive" means pulled in
 indirectly by a direct dependency and still bundled with the app; "Development"
 means used only for builds, icon generation and tests, and not included in the
@@ -117,7 +120,8 @@ app package.
 | [`code_assets`](https://pub.dev/packages/code_assets) | 2.1.0 | BSD-3-Clause | Transitive |
 | [`collection`](https://pub.dev/packages/collection) | 1.19.1 | BSD-3-Clause | Transitive |
 | [`cross_file`](https://pub.dev/packages/cross_file) | 0.3.5+5 | BSD-3-Clause | Transitive |
-| [`crypto`](https://pub.dev/packages/crypto) | 3.0.8 | BSD-3-Clause | Transitive |
+| [`crypto`](https://pub.dev/packages/crypto) | 3.0.8 | BSD-3-Clause | Runtime |
+| [`cryptography`](https://pub.dev/packages/cryptography) | 2.9.0 | Apache-2.0 | Runtime |
 | [`dbus`](https://pub.dev/packages/dbus) | 0.8.0 | MPL-2.0 | Transitive |
 | [`equatable`](https://pub.dev/packages/equatable) | 2.1.0 | MIT | Transitive |
 | [`fake_async`](https://pub.dev/packages/fake_async) | 1.3.3 | Apache-2.0 | Transitive |
@@ -211,7 +215,7 @@ app package.
 
 - BSD-3-Clause: 104 (mostly official Flutter plugins and the `package:test` ecosystem)
 - MIT: 18
-- Apache-2.0: 4 (including `clock`, `fake_async`, `material_color_utilities`)
+- Apache-2.0: 5 (including `clock`, `fake_async`, `material_color_utilities`, `cryptography`)
 - MPL-2.0: 1 (`dbus`, a desktop plugin dependency)
 
 All of these licenses allow commercial use, modification and redistribution.
@@ -226,8 +230,8 @@ not modify them).
 
 - During a Flutter build, each pub package's `LICENSE` is collected into the
   `NOTICES` asset automatically;
-- `lib/main.dart` additionally registers libgit2, JetBrains Mono and the
-  licenses of the frontend libraries bundled offline under `assets/reader/`
+- `lib/main.dart` additionally registers libgit2, libssh2, JetBrains Mono and
+  the licenses of the frontend libraries bundled offline under `assets/reader/`
   (markdown-it / DOMPurify / KaTeX / highlight.js / mermaid), so full texts for
   native components, fonts and web-reader dependencies are available in the app.
 
