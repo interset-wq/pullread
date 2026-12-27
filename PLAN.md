@@ -752,6 +752,10 @@ Release: **v3.2.1+** (patch releases as polish lands).
       create a book from a directory tree) dispose them after the route fully
       closes, guard clipboard/file-picker/key-generation callbacks after
       dismissal, and canceling chapter rename keeps the original title.
+- [x] Backup setting type coverage: every key in `AppPrefs` backup allowlist
+      has a supported value type, so language, saved searches, repository
+      bookshelf visibility, read-aloud speed and auto-hide header preference
+      survive backup export/import.
 
 ## Release procedure (every milestone)
 

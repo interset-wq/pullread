@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/i18n/app_locale.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:path/path.dart' as p;
 import 'package:pullread/src/backup/meta_backup.dart';
@@ -161,6 +162,76 @@ void main() {
     expect(settings['fontIndex'], 4);
     expect(settings.containsKey('localFolders'), isFalse);
     expect(settings.containsKey('unrelatedKey'), isFalse);
+  });
+
+  test('白名单中的每个设置键都能导出并恢复', () async {
+    final sample = <String, Object>{
+      'themeMode': 'dark',
+      'appLanguage': 'simplifiedChinese',
+      'fontIndex': 2,
+      'gitPlatform': 'gitlab',
+      'defaultOwner': 'owner',
+      'codeFont': 'JetBrains Mono',
+      'keepScreenOn': true,
+      'codeLineNumbers': true,
+      'codeFoldThreshold': 50,
+      'lineHeight': 1.6,
+      'pageMargin': 16.0,
+      'codeFoldEnabled': true,
+      'appIcon': 'book',
+      'swipePaging': true,
+      'wideTable': true,
+      'ignoreDefaults': false,
+      'ignoreRules': ['node_modules'],
+      'detailsExpanded': true,
+      'silentPull': false,
+      'syncFrequency': 'daily',
+      'treeMode': false,
+      'searchHistory': ['flutter'],
+      'savedSearches': [
+        jsonEncode({'name': 'Notes', 'query': 'flutter'}),
+      ],
+      'dirTags': true,
+      'tocNumbering': true,
+      'paperLight': 'sepia',
+      'paperDark': 'soft',
+      'obsidianCompat': true,
+      'tapFeedback': true,
+      'hapticFeedback': true,
+      'bodyFont': 'serif',
+      'readerTextAlign': 'justify',
+      'paragraphSpacing': 1.2,
+      'paragraphIndent': 1.0,
+      'textScaleMultiplier': 1.1,
+      'autoBackupEnabled': true,
+      'showRepoBooks': true,
+      'readAloudRate': 1.5,
+      'autoHideChrome': false,
+    };
+    expect(sample.keys.toSet(), AppPrefs.kBackupPreferenceKeys);
+
+    SharedPreferences.setMockInitialValues(sample);
+    final exported = await MetaBackup.readBackupSettings();
+    expect(exported.keys.toSet(), AppPrefs.kBackupPreferenceKeys);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await AppPrefs.load();
+    expect(prefs.appLanguage, AppLanguage.system);
+
+    await MetaBackup.importBytes(
+      docsRoot: docs.path,
+      bytes: _validBackup(settings: exported),
+      prefs: prefs,
+    );
+
+    expect(prefs.appLanguage, AppLanguage.simplifiedChinese);
+    expect(prefs.showRepoBooks, isTrue);
+    expect(prefs.readAloudRate, 1.5);
+    expect(prefs.autoHideChrome, isFalse);
+    expect(prefs.savedSearches.single.name, 'Notes');
+    expect(prefs.savedSearches.single.query, 'flutter');
+    expect(prefs.mode, ThemeMode.dark);
+    expect(prefs.platform.name, 'gitlab');
   });
 
   test('导入合并覆盖同名文件、保留本地额外文件并先做安全快照', () async {
