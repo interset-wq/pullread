@@ -160,6 +160,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
+    final repo = Directory(
+      '${docs.path}${Platform.pathSeparator}repos'
+      '${Platform.pathSeparator}math',
+    );
+    RepoMeta.saveProgressInfo(repo.path, '02-note.md', 0.63, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final refreshed = calls.lastWhere((call) => call.method == 'updateWidget');
+    expect((refreshed.arguments as Map)['progress'], closeTo(0.63, 0.001));
+
     await tester.pumpWidget(const SizedBox());
   });
 

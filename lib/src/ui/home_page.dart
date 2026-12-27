@@ -262,6 +262,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_silentPullAll(startup: false));
+      _refreshNativeSummary();
     }
   }
 
@@ -758,16 +759,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }
         final shelfBook = _shelfContinueBook(repos, _localMirrors);
         if (shelfBook != null) {
-          unawaited(
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => BookReaderPage(
-                  repoRoot: shelfBook.repoRoot,
-                  rootPath: shelfBook.rootPath,
-                ),
-              ),
-            ),
-          );
+          unawaited(_openBookFromNative(shelfBook));
           return;
         }
         setState(() => _footerTab = 0);
@@ -775,6 +767,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           SnackBar(content: Text(context.s('native.noContinue'))),
         );
     }
+  }
+
+  Future<void> _openBookFromNative(ShelfBook book) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            BookReaderPage(repoRoot: book.repoRoot, rootPath: book.rootPath),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _refreshNativeSummary() {
+    if (!mounted || _repos == null) return;
+    final repos = _repos!;
+    final recentsAll = collectHomeRecentEntries(
+      repos,
+      _localMirrors,
+      limit: 50,
+    );
+    final resume = _continueEntry(recentsAll);
+    final shelfContinue = resume == null
+        ? _shelfContinueBook(repos, _localMirrors)
+        : null;
+    _emitNativeIntegration(resume?.entry, resume?.fraction, shelfContinue);
   }
 
   ShelfBook? _shelfContinueBook(
@@ -807,6 +824,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _syncNativeIntegration(
+    HomeRecentEntry? resumeEntry,
+    double? fraction,
+    ShelfBook? shelfBook,
+  ) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _emitNativeIntegration(resumeEntry, fraction, shelfBook);
+    });
+  }
+
+  void _emitNativeIntegration(
     HomeRecentEntry? resumeEntry,
     double? fraction,
     ShelfBook? shelfBook,
@@ -861,12 +889,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             title: strings('native.widgetEmptyTitle'),
             subtitle: strings('native.widgetEmptySubtitle'),
           );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(
-        NativeIntegration.instance.sync(shortcuts: shortcuts, widget: payload),
-      );
-    });
+    unawaited(
+      NativeIntegration.instance.sync(shortcuts: shortcuts, widget: payload),
+    );
   }
 
   void _showThemeSheet(AppPrefs prefs) {
