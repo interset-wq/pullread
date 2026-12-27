@@ -889,7 +889,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final book = widget.book;
-    final noteSubtitle = context.s('reader.webRender');
     final titleWidget = _bookMode
         ? ReaderBookHeader(
             bookTitle: book!.title,
@@ -905,7 +904,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           );
-    final subtitle = _bookMode ? null : noteSubtitle;
     final bottomHeight = (_findOpen ? 88.0 : 0.0) + (_bookMode ? 3.0 : 0.0);
     final chromeVisible = _chrome.visible;
     final mediaPadding = MediaQuery.paddingOf(context);
@@ -927,22 +925,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         appBar: !chromeVisible
             ? null
             : AppBar(
-                title: subtitle == null
-                    ? titleWidget
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          titleWidget,
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                title: titleWidget,
                 actions: [
                   if (_bookMode)
                     IconButton(

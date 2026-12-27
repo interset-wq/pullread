@@ -49,6 +49,7 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(find.text('Web render'), findsNothing);
 
       await tester.tap(find.byTooltip('More'));
       await tester.pump();

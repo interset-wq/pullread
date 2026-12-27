@@ -747,6 +747,8 @@ Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/genera
 
 Release: **v3.2.1+** (patch releases as polish lands).
 
+- [x] Reader header cleanup: the note reader title bar drops the redundant
+      "Web render" subtitle so long note titles get the full header width.
 - [x] Reader menu consolidation: font size and typography are reachable only
       through Reading appearance instead of being duplicated as menu tiles,
       duplicate TOC and Back entries are removed from the overflow menu, and

@@ -15,6 +15,8 @@ body.
 
 ### Fixed
 
+- The note reader header no longer shows a redundant "Web render" subtitle
+  under the note title, leaving more room for the title itself.
 - Reader overflow menu is streamlined: font size and typography now live only
   in Reading appearance (which shows the current size and opens typography and
   layout), duplicate table-of-contents and Back entries are removed (book

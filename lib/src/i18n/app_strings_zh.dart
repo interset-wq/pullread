@@ -471,7 +471,6 @@ const _zhValues = <String, String>{
   'reader.pageLoadTimeout': '页面加载超时，请重试。',
   'reader.pagesOpenFailed': '无法打开 Pages 阅读器：{message}',
   'reader.retry': '重试',
-  'reader.webRender': '网页渲染',
   'reader.tocTitle': '目录 · {count} 项',
   'reader.untitledHeading': '未命名标题',
   'reader.noHeadings': '这篇文档没有标题',

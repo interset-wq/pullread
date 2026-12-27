@@ -557,7 +557,6 @@ const _enValues = <String, String>{
   'reader.pageLoadTimeout': 'Page load timed out. Please retry.',
   'reader.pagesOpenFailed': 'Could not open Pages reader: {message}',
   'reader.retry': 'Retry',
-  'reader.webRender': 'Web render',
   'reader.tocTitle': 'Contents · {count}',
   'reader.untitledHeading': 'Untitled heading',
   'reader.noHeadings': 'This document has no headings',
