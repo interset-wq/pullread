@@ -31,6 +31,32 @@
   var MATH_PIPE_PLACEHOLDER = '\uE000';
   var MAX_BOOK_PAGES = 500;
 
+  function setPdfProgress(stage, done, total) {
+    window.__pullreadPdfProgress = {
+      stage: stage || '',
+      done: done || 0,
+      total: total || 0,
+    };
+  }
+
+  // Yield through a MessageChannel task instead of setTimeout so long book
+  // exports keep the renderer responsive even when timers are throttled in the
+  // background.
+  function yieldToBrowser() {
+    return new Promise(function (resolve) {
+      if (typeof MessageChannel === 'function') {
+        var channel = new MessageChannel();
+        channel.port1.onmessage = function () {
+          channel.port1.close();
+          resolve();
+        };
+        channel.port2.postMessage(0);
+      } else {
+        setTimeout(resolve, 0);
+      }
+    });
+  }
+
   function uiLabel(key, fallback) {
     if (appUi && Object.prototype.hasOwnProperty.call(appUi, key)) {
       var value = appUi[key];
@@ -806,55 +832,215 @@
     return response.json();
   }
 
-  function buildTitlePage(site) {
-    var section = document.createElement('section');
-    section.className = 'print-title-page';
-    var coverUrl = typeof site.coverUrl === 'string' ? site.coverUrl.trim() : '';
+  function safeCssColor(value, fallback) {
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim())
+      ? value.trim()
+      : fallback;
+  }
+
+  function generatedCoverStyle(source, title) {
+    var raw = source && typeof source === 'object' ? source : {};
+    var fallbackInitial = String(title || '?').trim().charAt(0).toUpperCase() || '?';
+    return {
+      base: safeCssColor(raw.base, '#1f6f54'),
+      second: safeCssColor(raw.second, '#15523e'),
+      accent: safeCssColor(raw.accent, '#f5b301'),
+      initial:
+        typeof raw.initial === 'string' && raw.initial.trim()
+          ? raw.initial.trim().slice(0, 2)
+          : fallbackInitial,
+    };
+  }
+
+  function buildGeneratedCover(title, author, source) {
+    var style = generatedCoverStyle(source, title);
+    var cover = document.createElement('div');
+    cover.className = 'print-cover-art';
+    cover.style.background =
+      'linear-gradient(135deg, ' + style.base + ', ' + style.second + ')';
+    var circle = document.createElement('span');
+    circle.className = 'print-cover-circle';
+    cover.appendChild(circle);
+    var initial = document.createElement('span');
+    initial.className = 'print-cover-initial';
+    initial.textContent = style.initial;
+    cover.appendChild(initial);
+    var accent = document.createElement('span');
+    accent.className = 'print-cover-accent';
+    accent.style.backgroundColor = style.accent;
+    cover.appendChild(accent);
+    var titleEl = document.createElement('div');
+    titleEl.className = 'print-cover-title';
+    titleEl.textContent =
+      typeof title === 'string' && title.trim() ? title.trim() : 'Untitled';
+    cover.appendChild(titleEl);
+    var authorText = typeof author === 'string' ? author.trim() : '';
+    if (authorText) {
+      cover.classList.add('has-author');
+      var authorEl = document.createElement('div');
+      authorEl.className = 'print-cover-author';
+      authorEl.textContent = authorText;
+      cover.appendChild(authorEl);
+    }
+    return cover;
+  }
+
+  function buildCoverBlock(options) {
+    var wrap = document.createElement('div');
+    wrap.className = 'print-cover-wrap';
+    function useGeneratedCover() {
+      wrap.textContent = '';
+      wrap.appendChild(
+        buildGeneratedCover(options.title, options.author, options.generatedCover)
+      );
+    }
+    var coverUrl = typeof options.coverUrl === 'string' ? options.coverUrl.trim() : '';
     if (coverUrl) {
       var img = document.createElement('img');
       img.className = 'print-cover';
-      img.src = coverUrl;
       img.alt = uiLabel('coverAlt', 'Cover');
-      img.addEventListener('error', function () {
-        img.remove();
-      });
-      section.appendChild(img);
+      img.src = coverUrl;
+      img.addEventListener('error', useGeneratedCover, { once: true });
+      wrap.appendChild(img);
+    } else {
+      useGeneratedCover();
     }
+    return wrap;
+  }
+
+  function buildPullreadFooter() {
+    var footer = document.createElement('footer');
+    footer.className = 'print-pullread';
+    var brand = document.createElement('div');
+    brand.className = 'print-pullread-brand';
+    brand.textContent = uiLabel('pullreadName', 'PullRead');
+    footer.appendChild(brand);
+    var tagline = document.createElement('div');
+    tagline.className = 'print-pullread-tagline';
+    tagline.textContent = uiLabel(
+      'pullreadTagline',
+      'Clone once. Read, pull, repeat.'
+    );
+    footer.appendChild(tagline);
+    var meta = document.createElement('div');
+    meta.className = 'print-pullread-meta';
+    meta.textContent =
+      uiLabel('pullreadGeneratedBy', 'Generated with PullRead') +
+      ' · ' +
+      uiLabel('pullreadProject', 'github.com/interset-wq/pullread');
+    footer.appendChild(meta);
+    return footer;
+  }
+
+  function buildCoverPage(options) {
+    var section = document.createElement('section');
+    section.className = 'print-title-page';
+    var main = document.createElement('div');
+    main.className = 'print-title-page-main';
+    main.appendChild(buildCoverBlock(options));
+
     var title = document.createElement('h1');
     title.className = 'print-title';
     title.textContent =
-      typeof site.title === 'string' && site.title.trim()
-        ? site.title.trim()
+      typeof options.title === 'string' && options.title.trim()
+        ? options.title.trim()
         : 'Untitled';
-    section.appendChild(title);
-    var author = typeof site.author === 'string' ? site.author.trim() : '';
-    if (author) {
+    main.appendChild(title);
+
+    var byline = [options.author, options.date]
+      .filter(function (value) {
+        return typeof value === 'string' && value.trim();
+      })
+      .map(function (value) {
+        return value.trim();
+      })
+      .join(' · ');
+    if (byline) {
       var authorLine = document.createElement('p');
       authorLine.className = 'print-author';
-      authorLine.textContent = author;
-      section.appendChild(authorLine);
+      authorLine.textContent = byline;
+      main.appendChild(authorLine);
     }
+
     var description =
-      typeof site.description === 'string' ? site.description.trim() : '';
+      typeof options.description === 'string' ? options.description.trim() : '';
     if (description) {
       var desc = document.createElement('p');
       desc.className = 'print-description';
       desc.textContent = description;
-      section.appendChild(desc);
+      main.appendChild(desc);
     }
+
+    var tags = Array.isArray(options.tags)
+      ? options.tags
+          .map(function (tag) {
+            return String(tag == null ? '' : tag).trim();
+          })
+          .filter(function (tag) {
+            return !!tag;
+          })
+      : [];
+    if (tags.length) {
+      var tagBox = document.createElement('div');
+      tagBox.className = 'print-tags';
+      tags.forEach(function (tag) {
+        var chip = document.createElement('span');
+        chip.className = 'print-tag';
+        chip.textContent = '#' + tag;
+        tagBox.appendChild(chip);
+      });
+      main.appendChild(tagBox);
+    }
+    section.appendChild(main);
+    section.appendChild(buildPullreadFooter());
     return section;
   }
 
+  function buildTitlePage(site) {
+    return buildCoverPage({
+      title: typeof site.title === 'string' ? site.title : 'Untitled',
+      author: typeof site.author === 'string' ? site.author : '',
+      description:
+        typeof site.description === 'string' ? site.description : '',
+      coverUrl: typeof site.coverUrl === 'string' ? site.coverUrl : '',
+      generatedCover: site.generatedCover,
+    });
+  }
+
+  function noteCoverOptions(doc) {
+    var meta =
+      doc && doc.meta && typeof doc.meta === 'object' ? doc.meta : {};
+    var metaCover = typeof meta.cover === 'string' ? meta.cover.trim() : '';
+    return {
+      title:
+        typeof doc.title === 'string' && doc.title.trim()
+          ? doc.title.trim()
+          : 'Untitled',
+      author: typeof meta.author === 'string' ? meta.author.trim() : '',
+      date: typeof meta.date === 'string' ? meta.date.trim() : '',
+      description:
+        typeof meta.description === 'string' ? meta.description.trim() : '',
+      tags: Array.isArray(meta.tags) ? meta.tags : [],
+      coverUrl: metaCover ? resolveImageResource(metaCover) : '',
+      generatedCover: doc.generatedCover,
+    };
+  }
+
   async function renderNote() {
+    setPdfProgress('note', 0, 0);
     var base = new URL('../api/note', location.href).toString();
     var doc = await fetchJson(base);
+    noteBaseUrl = doc.noteBaseUrl || doc.baseUrl || '';
+    repoBaseUrl = doc.repoBaseUrl || doc.baseUrl || '';
+    var coverPage = buildCoverPage(noteCoverOptions(doc));
+    root.appendChild(coverPage);
+    await waitForImages(coverPage, 8000);
     var article = document.createElement('article');
     article.className = 'print-chapter print-note';
     root.appendChild(article);
     await renderDocumentInto(article, doc, {
-      showHeader: true,
-      title: doc.title || '',
-      meta: true,
+      showHeader: false,
+      meta: false,
     });
     if (!article.textContent.trim() && !article.querySelector('img, svg')) {
       throw new Error(uiLabel('noChapters', 'No readable content to export'));
@@ -868,13 +1054,19 @@
     root.appendChild(titlePage);
     await waitForImages(titlePage, 8000);
     var pages = Array.isArray(site.pages) ? site.pages : [];
+    var totalPages = Math.min(pages.length, MAX_BOOK_PAGES);
     var rendered = 0;
-    for (var i = 0; i < pages.length && i < MAX_BOOK_PAGES; i++) {
+    setPdfProgress('book', 0, totalPages);
+    for (var i = 0; i < totalPages; i++) {
       var page = pages[i] || {};
       var pageUrl = new URL('../api/page', location.href);
       pageUrl.searchParams.set('path', page.path || '');
       var doc = await fetchJson(pageUrl.toString());
-      if (doc && doc.missing) continue;
+      if (doc && doc.missing) {
+        setPdfProgress('book', i + 1, totalPages);
+        await yieldToBrowser();
+        continue;
+      }
       var article = document.createElement('article');
       article.className = 'print-chapter';
       root.appendChild(article);
@@ -885,6 +1077,8 @@
       });
       await waitForImages(article);
       rendered++;
+      setPdfProgress('book', i + 1, totalPages);
+      await yieldToBrowser();
     }
     if (!rendered) {
       throw new Error(uiLabel('noChapters', 'No readable chapters in this book'));
@@ -893,6 +1087,7 @@
 
   async function main() {
     try {
+      setPdfProgress('prepare', 0, 0);
       if (bookMode) {
         await renderBook();
       } else {
@@ -906,10 +1101,27 @@
         }
       }
       await new Promise(function (resolve) {
-        requestAnimationFrame(function () {
-          requestAnimationFrame(resolve);
-        });
+        var settled = false;
+        function finish() {
+          if (settled) return;
+          settled = true;
+          resolve();
+        }
+        var frames = 0;
+        function tick() {
+          frames++;
+          if (frames >= 2) {
+            finish();
+            return;
+          }
+          requestAnimationFrame(tick);
+        }
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(tick);
+        }
+        setTimeout(finish, 150);
       });
+      setPdfProgress('print', 0, 0);
       window.__pullreadPdfReady = true;
     } catch (e) {
       window.__pullreadPdfError = String(e && e.message ? e.message : e);

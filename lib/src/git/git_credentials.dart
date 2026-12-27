@@ -398,11 +398,34 @@ class GitCredentialStore {
     int? port,
     required String username,
     GitCredentialKind kind = GitCredentialKind.token,
-  }) => lookup(
-    kind == GitCredentialKind.ssh
-        ? sshCredentialId(host: host, port: port, username: username)
-        : credentialId(host: host, port: port, username: username),
-  );
+  }) async {
+    if (kind == GitCredentialKind.ssh) {
+      final direct = await lookup(
+        sshCredentialId(host: host, port: port, username: username),
+      );
+      if (direct != null) return direct;
+      // GitHub's standard host and ssh.github.com:443 are the same account;
+      // keys saved by either built-in path authenticate both addresses.
+      final h = host.trim().toLowerCase();
+      final alias = switch ((h, port)) {
+        ('github.com', null) ||
+        ('github.com', 22) => (host: 'ssh.github.com', port: 443),
+        ('ssh.github.com', 443) => (host: 'github.com', port: null),
+        _ => null,
+      };
+      if (alias != null) {
+        return lookup(
+          sshCredentialId(
+            host: alias.host,
+            port: alias.port,
+            username: username,
+          ),
+        );
+      }
+      return null;
+    }
+    return lookup(credentialId(host: host, port: port, username: username));
+  }
 
   static Future<List<GitCredential>> listSaved() async {
     final saved = await _readSaved();
@@ -444,13 +467,24 @@ class GitCredentialStore {
     }
     final uri = Uri.tryParse(url.trim());
     if (uri == null || uri.host.isEmpty) return null;
+    final port = credentialPortForUri(uri);
     final resolved = resolveGitUsername(platform: platform, input: username);
-    if (resolved == null) return null;
-    return find(
-      host: uri.host,
-      port: credentialPortForUri(uri),
-      username: resolved,
-    );
+    if (resolved != null) {
+      final exact = await find(host: uri.host, port: port, username: resolved);
+      if (exact != null) return exact;
+    }
+    // Self-hosted hosts often have no default token username; a single saved
+    // token for that host/port is unambiguous and can be used automatically.
+    final saved = await listSaved();
+    final matches = saved
+        .where(
+          (credential) =>
+              !credential.isSsh &&
+              credential.normalizedHost == uri.host.toLowerCase() &&
+              credential.normalizedPort == port,
+        )
+        .toList();
+    return matches.length == 1 ? matches.single : null;
   }
 }
 

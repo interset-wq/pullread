@@ -108,10 +108,40 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
     await tester.tap(find.text('Add SSH key'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
+    // Mainstream platforms use built-in SSH addresses; only Other shows host
+    // and username fields.
+    await tester.tap(find.byKey(const ValueKey('ssh-platform-github')));
+    await tester.pumpAndSettle();
+    expect(
       find.byKey(const ValueKey('credential-ssh-host-field')),
-      'github.com',
+      findsNothing,
     );
+    expect(
+      find.byKey(const ValueKey('credential-ssh-port-field')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('credential-ssh-username-field')),
+      findsNothing,
+    );
+    expect(
+      find.text('Will be saved as git@ssh.github.com:443'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('ssh-platform-other')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('credential-ssh-host-field')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('credential-ssh-username-field')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('ssh-platform-github')));
+    await tester.pumpAndSettle();
+
     await tester.enterText(
       find.byKey(const ValueKey('credential-ssh-private-key-field')),
       sampleKey,
@@ -124,14 +154,17 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
     await tester.pumpAndSettle();
 
     expect(find.text('git'), findsOneWidget);
-    expect(find.text('SSH · github.com'), findsOneWidget);
+    expect(find.text('SSH · ssh.github.com:443'), findsOneWidget);
     expect(find.textContaining('PRIVATE KEY'), findsNothing);
     expect(find.textContaining('key-passphrase'), findsNothing);
 
     final saved = await GitCredentialStore.listSaved();
     expect(saved, hasLength(1));
     expect(saved.single.isSsh, isTrue);
-    expect(saved.single.id, 'ssh:github.com/git');
+    expect(saved.single.id, 'ssh:ssh.github.com:443/git');
+    expect(saved.single.host, 'ssh.github.com');
+    expect(saved.single.port, 443);
+    expect(saved.single.username, 'git');
     expect(saved.single.privateKey, endsWith('\n'));
     expect(saved.single.passphrase, 'key-passphrase');
 
@@ -171,10 +204,8 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
     await tester.tap(find.text('Add SSH key'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const ValueKey('credential-ssh-host-field')),
-      'github.com',
-    );
+    await tester.tap(find.byKey(const ValueKey('ssh-platform-github')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.byKey(const ValueKey('credential-ssh-generate-button')),
     );
@@ -228,11 +259,11 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
     final saved = await GitCredentialStore.listSaved();
     expect(saved, hasLength(1));
     expect(saved.single.isSsh, isTrue);
-    expect(saved.single.id, 'ssh:github.com/git');
+    expect(saved.single.id, 'ssh:ssh.github.com:443/git');
     expect(saved.single.privateKey, generatedPrivateKey);
 
     final copySaved = find.byKey(
-      const ValueKey('copy-ssh-public-key-ssh:github.com/git'),
+      const ValueKey('copy-ssh-public-key-ssh:ssh.github.com:443/git'),
     );
     expect(copySaved, findsOneWidget);
     calls.clear();

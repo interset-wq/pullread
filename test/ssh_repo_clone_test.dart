@@ -316,7 +316,7 @@ LogLevel ERROR
           isA<SyncException>().having(
             (e) => e.message,
             'message',
-            contains('SSH repository requires a key'),
+            contains('SSH repository needs a saved key'),
           ),
         ),
       );

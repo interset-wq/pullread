@@ -132,6 +132,9 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
     final keyCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     var dialogActive = true;
+    var selectedPlatform = _prefs.platform == GitPlatform.other
+        ? GitPlatform.github
+        : _prefs.platform;
     final draft =
         await showDialogWithControllers<
           ({
@@ -144,189 +147,313 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
         >(
           context: context,
           controllers: [hostCtrl, portCtrl, userCtrl, keyCtrl, passCtrl],
-          builder: (dialogContext) => AlertDialog(
-            title: Text(strings('settings.repo.credentials.addSshTitle')),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    key: const ValueKey('credential-ssh-host-field'),
-                    controller: hostCtrl,
-                    keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: strings('settings.repo.credentials.host'),
-                      hintText: strings('settings.repo.credentials.hostHint'),
-                      border: const OutlineInputBorder(),
-                    ),
+          builder: (dialogContext) {
+            final dialogStrings = dialogContext.strings;
+            return StatefulBuilder(
+              builder: (context, setDialogState) {
+                final preset = selectedPlatform.sshEndpoint;
+                return AlertDialog(
+                  title: Text(
+                    dialogStrings('settings.repo.credentials.addSshTitle'),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('credential-ssh-port-field'),
-                    controller: portCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: strings('settings.repo.credentials.port'),
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('credential-ssh-username-field'),
-                    controller: userCtrl,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: strings('settings.repo.credentials.username'),
-                      helperText: strings(
-                        'settings.repo.credentials.usernameHintSsh',
-                      ),
-                      helperMaxLines: 2,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('credential-ssh-private-key-field'),
-                    controller: keyCtrl,
-                    minLines: 3,
-                    maxLines: 5,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: strings('settings.repo.credentials.sshKey'),
-                      helperText: strings(
-                        'settings.repo.credentials.sshKeyHint',
-                      ),
-                      helperMaxLines: 2,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      OutlinedButton.icon(
-                        key: const ValueKey('credential-ssh-import-button'),
-                        onPressed: () => unawaited(
-                          _pickSshKeyFile(
-                            keyCtrl,
-                            isActive: () => dialogActive,
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          dialogStrings('settings.repo.credentials.platform'),
+                          style: Theme.of(context).textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final platform in kSshKeyPlatforms)
+                              ChoiceChip(
+                                key: ValueKey('ssh-platform-${platform.name}'),
+                                label: Text(platform.label(dialogStrings)),
+                                selected: selectedPlatform == platform,
+                                onSelected: (_) => setDialogState(
+                                  () => selectedPlatform = platform,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (preset != null)
+                          Container(
+                            key: const ValueKey('ssh-built-in-endpoint'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest
+                                  .withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  dialogStrings(
+                                    'settings.repo.credentials.sshBuiltIn',
+                                    args: {
+                                      'user': preset.username,
+                                      'host': preset.displayHost,
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  dialogStrings(
+                                    'settings.repo.credentials.sshBuiltInHelp',
+                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else ...[
+                          TextField(
+                            key: const ValueKey('credential-ssh-host-field'),
+                            controller: hostCtrl,
+                            keyboardType: TextInputType.url,
+                            decoration: InputDecoration(
+                              labelText: dialogStrings(
+                                'settings.repo.credentials.host',
+                              ),
+                              hintText: dialogStrings(
+                                'settings.repo.credentials.hostHint',
+                              ),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            key: const ValueKey('credential-ssh-port-field'),
+                            controller: portCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: dialogStrings(
+                                'settings.repo.credentials.port',
+                              ),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            key: const ValueKey(
+                              'credential-ssh-username-field',
+                            ),
+                            controller: userCtrl,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            decoration: InputDecoration(
+                              labelText: dialogStrings(
+                                'settings.repo.credentials.username',
+                              ),
+                              helperText: dialogStrings(
+                                'settings.repo.credentials.usernameHintSsh',
+                              ),
+                              helperMaxLines: 2,
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const ValueKey(
+                            'credential-ssh-private-key-field',
+                          ),
+                          controller: keyCtrl,
+                          minLines: 3,
+                          maxLines: 5,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          decoration: InputDecoration(
+                            labelText: dialogStrings(
+                              'settings.repo.credentials.sshKey',
+                            ),
+                            helperText: dialogStrings(
+                              'settings.repo.credentials.sshKeyHint',
+                            ),
+                            helperMaxLines: 2,
+                            border: const OutlineInputBorder(),
                           ),
                         ),
-                        icon: const Icon(Icons.file_open_outlined, size: 18),
-                        label: Text(
-                          strings('settings.repo.credentials.importKeyFile'),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            OutlinedButton.icon(
+                              key: const ValueKey(
+                                'credential-ssh-import-button',
+                              ),
+                              onPressed: () => unawaited(
+                                _pickSshKeyFile(
+                                  keyCtrl,
+                                  isActive: () => dialogActive,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.file_open_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                dialogStrings(
+                                  'settings.repo.credentials.importKeyFile',
+                                ),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              key: const ValueKey(
+                                'credential-ssh-generate-button',
+                              ),
+                              onPressed: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                await generateSshKeyInto(
+                                  keyCtrl,
+                                  messenger: messenger,
+                                  strings: dialogStrings,
+                                  isActive: () => dialogActive,
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.auto_awesome_outlined,
+                                size: 18,
+                              ),
+                              label: Text(dialogStrings('ssh.generate')),
+                            ),
+                          ],
                         ),
-                      ),
-                      OutlinedButton.icon(
-                        key: const ValueKey('credential-ssh-generate-button'),
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          await generateSshKeyInto(
-                            keyCtrl,
-                            messenger: messenger,
-                            strings: strings,
-                            isActive: () => dialogActive,
-                          );
-                        },
-                        icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                        label: Text(strings('ssh.generate')),
-                      ),
-                    ],
-                  ),
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: keyCtrl,
-                    builder: (context, value, _) {
-                      final publicKey = extractSshPublicKeyFromPrivateKey(
-                        value.text,
-                      );
-                      if (publicKey == null) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: SshPublicKeyPreview(publicKey: publicKey),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('credential-ssh-passphrase-field'),
-                    controller: passCtrl,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: strings(
-                        'settings.repo.credentials.sshPassphrase',
-                      ),
-                      border: const OutlineInputBorder(),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: keyCtrl,
+                          builder: (context, value, _) {
+                            final publicKey = extractSshPublicKeyFromPrivateKey(
+                              value.text,
+                            );
+                            if (publicKey == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: SshPublicKeyPreview(publicKey: publicKey),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const ValueKey(
+                            'credential-ssh-passphrase-field',
+                          ),
+                          controller: passCtrl,
+                          obscureText: true,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          decoration: InputDecoration(
+                            labelText: dialogStrings(
+                              'settings.repo.credentials.sshPassphrase',
+                            ),
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(strings('common.cancel')),
-              ),
-              FilledButton(
-                onPressed: () {
-                  var host = hostCtrl.text.trim();
-                  if (host.contains('://')) {
-                    final uri = Uri.tryParse(host);
-                    if (uri != null && uri.host.isNotEmpty) host = uri.host;
-                  }
-                  host = host.toLowerCase();
-                  final portText = portCtrl.text.trim();
-                  final port = portText.isEmpty ? null : int.tryParse(portText);
-                  var username = userCtrl.text.trim();
-                  if (username.isEmpty) username = 'git';
-                  final privateKey = keyCtrl.text.trim();
-                  if (host.isEmpty || privateKey.isEmpty) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          strings('settings.repo.credentials.sshRequired'),
-                        ),
-                      ),
-                    );
-                    return;
-                  }
-                  if (!isLikelySshPrivateKey(privateKey)) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          strings('settings.repo.credentials.sshKeyInvalid'),
-                        ),
-                      ),
-                    );
-                    return;
-                  }
-                  if (portText.isNotEmpty &&
-                      (port == null || port < 1 || port > 65535)) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          strings('settings.repo.credentials.portInvalid'),
-                        ),
-                      ),
-                    );
-                    return;
-                  }
-                  Navigator.pop(dialogContext, (
-                    host: host,
-                    port: port,
-                    username: username,
-                    privateKey: '$privateKey\n',
-                    passphrase: passCtrl.text,
-                  ));
-                },
-                child: Text(strings('common.save')),
-              ),
-            ],
-          ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: Text(dialogStrings('common.cancel')),
+                    ),
+                    FilledButton(
+                      onPressed: () {
+                        String host;
+                        int? port;
+                        String username;
+                        if (preset == null) {
+                          host = hostCtrl.text.trim();
+                          if (host.contains('://')) {
+                            final uri = Uri.tryParse(host);
+                            if (uri != null && uri.host.isNotEmpty) {
+                              host = uri.host;
+                            }
+                          }
+                          host = host.toLowerCase();
+                          final portText = portCtrl.text.trim();
+                          port = portText.isEmpty
+                              ? null
+                              : int.tryParse(portText);
+                          username = userCtrl.text.trim();
+                          if (username.isEmpty) username = 'git';
+                          if (portText.isNotEmpty &&
+                              (port == null || port < 1 || port > 65535)) {
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  dialogStrings(
+                                    'settings.repo.credentials.portInvalid',
+                                  ),
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                        } else {
+                          host = preset.host;
+                          port = preset.port;
+                          username = preset.username;
+                        }
+                        final privateKey = keyCtrl.text.trim();
+                        if (host.isEmpty || privateKey.isEmpty) {
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                dialogStrings(
+                                  'settings.repo.credentials.sshRequired',
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        if (!isLikelySshPrivateKey(privateKey)) {
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                dialogStrings(
+                                  'settings.repo.credentials.sshKeyInvalid',
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        Navigator.pop(dialogContext, (
+                          host: host,
+                          port: port,
+                          username: username,
+                          privateKey: '$privateKey\n',
+                          passphrase: passCtrl.text,
+                        ));
+                      },
+                      child: Text(dialogStrings('common.save')),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
         );
     dialogActive = false;
     if (draft == null) return;

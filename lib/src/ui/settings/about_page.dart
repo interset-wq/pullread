@@ -1,44 +1,52 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../diagnostics/app_log.dart';
 import '../../i18n/app_strings.dart';
+import '../../update/app_update_installer.dart';
+import '../../update/app_update_service.dart';
+import '../../update/app_version.dart';
+import '../update/update_dialog.dart';
 import 'settings_components.dart';
 
-const String kReleaseUrl = 'https://github.com/interset-wq/pullread/releases';
-
 class AboutPage extends StatefulWidget {
-  const AboutPage({super.key});
+  const AboutPage({
+    super.key,
+    this.updateService,
+    this.installer,
+    this.isAndroid,
+  });
+
+  /// Test overrides for the update checker and Android installer.
+  final AppUpdateService? updateService;
+  final UpdateInstaller? installer;
+  final bool? isAndroid;
 
   @override
   State<AboutPage> createState() => _AboutPageState();
 }
 
 class _AboutPageState extends State<AboutPage> {
-  static const _channel = MethodChannel('app_icon');
   static const _repoUrl = 'https://github.com/interset-wq/pullread';
   static const _licenseUrl = '$_repoUrl/blob/main/LICENSE';
 
-  Map<Object?, Object?>? _info;
+  late final AppUpdateService _updateService;
+  AppVersionInfo? _info;
+  bool _checkingUpdate = false;
 
   @override
   void initState() {
     super.initState();
+    _updateService = widget.updateService ?? AppUpdateService();
     _load();
   }
 
   Future<void> _load() async {
-    try {
-      final info = await _channel
-          .invokeMethod<Map<Object?, Object?>>('getInfo')
-          .timeout(const Duration(seconds: 3));
-      if (mounted && info != null) setState(() => _info = info);
-    } on Object {
-      // 通道不可用时仅显示静态信息
-    }
+    final info = await readAppVersionInfo();
+    if (mounted && info != null) setState(() => _info = info);
   }
 
   Future<void> _open(Uri uri) async {
@@ -49,13 +57,64 @@ class _AboutPageState extends State<AboutPage> {
     }
   }
 
+  void _showSnack(String message) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _checkForUpdates() async {
+    if (_checkingUpdate) return;
+    final strings = context.s;
+    setState(() => _checkingUpdate = true);
+    UpdateCheckResult? result;
+    String? failureKey;
+    try {
+      result = await _updateService.check();
+    } on UpdateCheckException catch (e) {
+      failureKey = e.error == UpdateCheckError.noVersion
+          ? 'update.errorVersion'
+          : 'update.errorCheck';
+    } on Object catch (e) {
+      AppLog.instance.warn(
+        'update',
+        'manual update check failed',
+        details: '$e',
+      );
+      failureKey = 'update.errorCheck';
+    }
+    if (!mounted) return;
+    setState(() => _checkingUpdate = false);
+    if (failureKey != null) {
+      _showSnack(strings(failureKey));
+      return;
+    }
+    final check = result!;
+    final release = check.release;
+    if (release == null) {
+      _showSnack(
+        strings(
+          'update.upToDate',
+          args: {'version': check.currentVersion.toString()},
+        ),
+      );
+      return;
+    }
+    await showUpdateAvailableDialog(
+      context,
+      release: release,
+      currentVersion: check.currentVersion.toString(),
+      service: _updateService,
+      installer: widget.installer,
+      isAndroid: widget.isAndroid,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = context.s;
-    final version = _info == null
-        ? null
-        : '${_info!['versionName']}+${_info!['versionCode']}';
+    final version = _info?.displayVersion;
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
@@ -102,7 +161,7 @@ class _AboutPageState extends State<AboutPage> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.tag_outlined),
                   title: Text(strings('about.packageName')),
-                  subtitle: Text('${_info!['packageName']}'),
+                  subtitle: Text(_info!.packageName ?? ''),
                 ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -162,17 +221,27 @@ class _AboutPageState extends State<AboutPage> {
                 trailing: const Icon(Icons.open_in_new, size: 18),
                 onTap: () => _open(Uri.parse(_repoUrl)),
               ),
-              // 「获取最新版本」只对 Android 有意义：Releases 目前只发布 APK，
-              // iOS 用户应该按项目文档自行签名 CI 的未签名 IPA。
-              if (Platform.isAndroid)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.system_update_outlined),
-                  title: Text(strings('about.latestTitle')),
-                  subtitle: Text(strings('about.latestSubtitle')),
-                  trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () => _open(Uri.parse(kReleaseUrl)),
+              ListTile(
+                key: const ValueKey('about-update-check'),
+                contentPadding: EdgeInsets.zero,
+                leading: _checkingUpdate
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.system_update_alt_outlined),
+                title: Text(strings('about.updateTitle')),
+                subtitle: Text(
+                  _checkingUpdate
+                      ? strings('about.updateChecking')
+                      : strings('about.updateSubtitle'),
                 ),
+                trailing: _checkingUpdate
+                    ? null
+                    : const Icon(Icons.refresh, size: 20),
+                onTap: _checkingUpdate ? null : _checkForUpdates,
+              ),
               const SizedBox(height: 24),
               Center(
                 child: Text(

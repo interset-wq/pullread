@@ -64,10 +64,13 @@ surface.
   clipboard bridge).
 - **Immersive reading**: scrolling down hides the reader chrome and scrolling
   up reveals it; tapping the reading surface toggles full screen and system
-  back restores the chrome across note, book Pages and code views. No floating
-  exit button is shown, and the WebView keeps a constant layout size while
-  header/footer visibility is applied through internal content insets, so
-  auto-hiding cannot resize the viewport or reverse an in-flight scroll.
+  back restores the chrome across note, book Pages and code views. Reaching the
+  bottom of a note reveals its previous/next pager automatically even while the
+  header remains hidden, and scrolling up, tapping to hide chrome or reloading
+  hides it again. No floating exit button is shown, and the WebView keeps a
+  constant layout size while header/footer visibility is applied through
+  internal content insets, so auto-hiding cannot resize the viewport or reverse
+  an in-flight scroll.
   Settings → Reading & Display → Reading behavior has an **Auto-hide reader
   header** switch for readers who prefer the header always visible. Links,
   images, annotations, task controls, selection toolbars and active selections
@@ -112,9 +115,17 @@ same WebView.
   or current note into a fixed-layout A4 PDF through the same offline WebView
   engine. Math, Mermaid diagrams, tables, images and highlighted code blocks
   keep their layout, long code lines wrap, chapters start on new pages and
-  books include a title page with cover, author and description. The file opens
-  in the system share sheet; output is independent of screen size and reader
-  appearance.
+  every export begins with a cover/title page: the repository cover image when
+  present, otherwise the same generated cover palette as the bookshelf, with
+  title, author/date, description, tags and a localized PullRead footer (app
+  name, tagline, "Generated with PullRead" and project URL). Single-note exports
+  use the note's metadata cover when available and no longer repeat the title
+  and byline above the article body. Export runs
+  in the background without blocking the app: an in-app banner and Android
+  progress notification show chapter progress and PDF-writing status with
+  cancel, long books continue without a fixed timeout, and the file opens in
+  the system share sheet when ready. Output is independent of screen size and
+  reader appearance.
 - **Export as EPUB**: from **Book details**, package the book into a
   self-contained EPUB 3 file for another e-reader. Local images and the cover
   are embedded, chapter links point at the generated spine files, raw HTML is
@@ -125,25 +136,29 @@ same WebView.
 
 - **Any Git host**: GitHub, Gitee, GitCode, GitLab and self-hosted Gitea
   repositories all work from their full repository URL. The platform enum is used
-  only for source display and short-URL expansion; no platform REST API is
-  called.
-- **Private repositories**: enable **Private repository** in the Add repository
-  dialog and enter a read-only personal access token (GitHub/GitLab can use
-  default usernames; self-hosted servers accept your username). Credentials live
-  in system secure storage (Keychain / Keystore) and never appear in URLs,
-  `.git/config`, `.meta` or backups. Clone, branch listing, pull and update
-  checks authenticate automatically. Saved credentials show only host and
-  username in **Settings → Repositories & Sync** and can be deleted there.
+  for source display, short-URL expansion and built-in SSH endpoints; no
+  platform REST API is called.
+- **Private repositories**: save read-only HTTPS tokens once in **Settings →
+  Repositories & Sync → Add credential** (GitHub/GitLab can use default
+  usernames; self-hosted servers accept your username). The Add repository
+  dialog only asks for the repository address and an optional branch; it shows
+  which saved credential will be used and links to Settings when a token or SSH
+  key is missing. Credentials live in system secure storage (Keychain / Keystore)
+  and never appear in URLs, `.git/config`, `.meta` or backups. Clone, branch
+  listing, pull and update checks authenticate automatically. Saved credentials
+  show only host and username in Settings and can be deleted there.
 - **SSH private repositories**: use any `git@host:owner/repo.git`,
-  `git+ssh://` or `ssh://git@host[:port]/owner/repo.git` address. Paste or
-  import an OpenSSH private key (with an optional passphrase) in the Add
-  repository dialog, or save the key once with **Settings → Repositories & Sync
-  → Add SSH key**. Both dialogs also have a **Generate key** action that creates
-  a new ed25519 key pair in the app, fills the private key field, and shows the
-  public key with one-tap copy for pasting into the Git host; pasting, importing
-  or generating any OpenSSH key in either dialog shows its derived public key,
-  and saved OpenSSH keys in Settings also expose a copy-public-key action.
-  Saved SSH keys are keyed by host/port/username and work for
+  `git+ssh://` or `ssh://git@host[:port]/owner/repo.git` address. Save the key
+  once under **Settings → Repositories & Sync → Add SSH key**: mainstream
+  platforms (GitHub, GitLab, Gitee, GitCode, AtomGit) have built-in SSH
+  addresses and usernames, so only the key (paste, import or **Generate key**)
+  and an optional passphrase are needed; GitHub uses the built-in
+  `ssh.github.com:443` endpoint and stored GitHub keys also work for
+  `github.com`. **Other** reveals custom host/port/username fields. The public
+  key is derived immediately for one-tap copying, and saved OpenSSH keys in
+  Settings also expose a copy-public-key action. Short `owner/repo` or repo
+  input only expands to an HTTPS URL for the default platform; SSH always needs
+  a full address. Saved SSH keys are keyed by host/port/username and work for
   clone, branch listing, pull, update checks and re-clone. Server host keys are
   accepted on first connection and pinned (trust on first use); a changed host
   key fails with the server fingerprint until the pin is forgotten in Settings.
@@ -191,6 +206,13 @@ same WebView.
 
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
+- **Bookshelf**: a responsive cover grid shows three books per row on phones
+  (with a continue-reading hero card, a horizontal recent row, search, status/
+  format/repository filters and pin/sort controls) above the compact "Detected
+  in repositories" cards for books not yet added. Shelf, continue, recent,
+  detail and detected covers all keep the same 3:4 aspect ratio with 8 px
+  corners and no shadow, and generated covers use a deterministic title-based
+  palette.
 - **PDF, Office and media artifacts**: PDF, Office/ebook documents,
   audio/video, archives, fonts, design files and other binaries stay visible in
   the file tree (and in mirrored local folders). Opening an artifact tries the

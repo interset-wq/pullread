@@ -747,6 +747,44 @@ Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/genera
 
 Release: **v3.2.1+** (patch releases as polish lands).
 
+- [x] Simpler clone and SSH setup: the Add repository dialog only collects the
+      address and optional branch, looks up saved credentials automatically
+      (showing the selected key/token and linking to Settings when an SSH key
+      is missing), and keeps validation errors inline. Add SSH key offers
+      built-in mainstream endpoints with only the key required (GitHub uses
+      `ssh.github.com:443`; stored GitHub keys also authenticate `github.com`),
+      and shorthand `owner/repo` expands only to HTTPS, never SSH.
+- [x] In-app update checks: launch and About → Check for updates query the
+      latest GitHub Release, compare semantic versions, show release notes and
+      offer installation. Android downloads the APK into app cache with
+      progress, requests unknown-apps permission when needed and launches the
+      system package installer through FileProvider; iOS and other platforms
+      open the release page. Launch checks stay silent on failure, manual checks
+      report up-to-date and error states, and native version info now comes from
+      both Android and iOS.
+- [x] Background PDF export: PDF generation no longer shows a blocking modal
+      dialog or uses a fixed wall-clock timeout. A global controller mirrors
+      progress to an app-wide banner and (on Android) a foreground-service
+      notification with cancel, print.js reports per-chapter rendering and
+      PDF-writing stages, the hidden WebView is passive so it cannot intercept
+      touches, and retained local reader servers stay alive until the export
+      finishes even if the reader page is closed. Long 100-chapter books
+      complete and open the share sheet when done.
+- [x] Bookshelf cover polish and PDF covers: the shelf keeps its responsive
+      cover grid with three covers per row on phones while cards adopt the
+      compact 3:4 "Detected in repositories" cover style (8 px corners, no
+      shadow) across grid, hero, recent and detail covers. Exported book and note PDFs start with a cover/title page using the
+      real cover image or a deterministic generated cover palette shared with
+      the app, plus title/author/description/tags and a localized PullRead
+      footer; detected-book action buttons wrap cleanly on 320 px screens.
+- [x] Reader end-of-note pager: scrolling to the bottom of a note reveals the
+      previous/next navigation footer even while the header stays auto-hidden;
+      scrolling up, tapping to hide chrome or reloading clears it again.
+- [x] Reader header readability and edge-to-edge color: long note titles wrap
+      to two lines, and the app bar, system status bar and page share the same
+      reader background when the chrome is visible or auto-hidden.
+- [x] Reader header cleanup: the note reader title bar drops the redundant
+      "Web render" subtitle so long note titles get the full header width.
 - [x] Reader menu consolidation: font size and typography are reachable only
       through Reading appearance instead of being duplicated as menu tiles,
       duplicate TOC and Back entries are removed from the overflow menu, and

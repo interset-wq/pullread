@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,12 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pullread/src/books/book.dart';
 import 'package:pullread/src/books/book_site.dart';
+import 'package:pullread/src/notes/note_index.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:pullread/src/ui/code_view.dart';
 import 'package:pullread/src/ui/code_viewer.dart';
+import 'package:pullread/src/ui/reader/reader_nav.dart';
 import 'package:pullread/src/ui/reader/reading_chrome.dart';
 import 'package:pullread/src/ui/reader/web_reader_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'support/fake_webview_platform.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -74,6 +80,7 @@ void main() {
     expect(script, contains("post({ type: 'contentTap' })"));
     expect(script, contains('function isContentTapTarget'));
     expect(script, contains('payload.direction = direction'));
+    expect(script, contains('atBottom:'));
     expect(script, contains('lastScrollDirection'));
     // Resize/reflow from hiding chrome must not be reported as a user scroll
     // direction, otherwise viewport height changes can oscillate forever.
@@ -336,6 +343,139 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AppBar), findsOneWidget);
       expect(find.byKey(const ValueKey('code-exit-fullscreen')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'note footer appears at the bottom even while the header stays hidden',
+    (tester) async {
+      final parent = Directory.systemTemp.createTempSync(
+        'pullread-footer-bottom-',
+      );
+      addTearDown(() {
+        try {
+          parent.deleteSync(recursive: true);
+        } on Object {
+          // Ignore Windows handle-lock errors.
+        }
+      });
+      final repo = Directory(p.join(parent.path, 'repo'))..createSync();
+      final a = File(p.join(repo.path, 'a.md'))
+        ..writeAsStringSync('# A\n\nbody a\n');
+      final b = File(p.join(repo.path, 'b.md'))
+        ..writeAsStringSync('# B\n\nbody b\n');
+      final modified = DateTime(2026, 12, 27);
+      final noteA = NoteFile(
+        relativePath: 'a.md',
+        absolutePath: a.path,
+        modified: modified,
+        sizeBytes: a.lengthSync(),
+      );
+      final noteB = NoteFile(
+        relativePath: 'b.md',
+        absolutePath: b.path,
+        modified: modified,
+        sizeBytes: b.lengthSync(),
+      );
+      final indexDir = Directory(p.join(parent.path, '.meta', 'index'))
+        ..createSync(recursive: true);
+      File(p.join(indexDir.path, 'repo.json'))
+          .writeAsStringSync(NoteIndexCache.encode([noteA, noteB]));
+
+      final fakeWebView = installFakeWebViewPlatform();
+      final chrome = ReadingChromeController();
+      addTearDown(chrome.dispose);
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: WebReaderPage(
+              note: noteA,
+              repoRoot: repo.path,
+              chromeController: chrome,
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+      final channel = fakeWebView.controllers.single.channels['Reader']!;
+      void send(Map<String, Object?> data) => channel.onMessageReceived(
+        JavaScriptMessage(message: jsonEncode(data)),
+      );
+
+      send({'type': 'ready', 'title': 'A', 'toc': []});
+      await tester.pump();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(ReaderPrevNextNav), findsOneWidget);
+
+      send({
+        'type': 'scroll',
+        'fraction': 0.4,
+        'manual': true,
+        'direction': 'down',
+        'atBottom': false,
+      });
+      await tester.pump();
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(ReaderPrevNextNav), findsNothing);
+
+      send({
+        'type': 'scroll',
+        'fraction': 1.0,
+        'manual': true,
+        'direction': 'down',
+        'atBottom': true,
+      });
+      await tester.pump();
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(ReaderPrevNextNav), findsOneWidget);
+
+      send({
+        'type': 'scroll',
+        'fraction': 0.9,
+        'manual': true,
+        'direction': 'up',
+        'atBottom': false,
+      });
+      await tester.pump();
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(ReaderPrevNextNav), findsOneWidget);
+
+      send({
+        'type': 'scroll',
+        'fraction': 0.5,
+        'manual': true,
+        'direction': 'down',
+        'atBottom': false,
+      });
+      await tester.pump();
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(ReaderPrevNextNav), findsNothing);
+
+      send({
+        'type': 'scroll',
+        'fraction': 1.0,
+        'manual': true,
+        'direction': 'down',
+        'atBottom': true,
+      });
+      await tester.pump();
+      expect(find.byType(ReaderPrevNextNav), findsOneWidget);
+
+      // Tapping the surface enters full screen and hides the footer again.
+      send({'type': 'contentTap'});
+      await tester.pump();
+      expect(find.byType(AppBar), findsOneWidget);
+      send({'type': 'contentTap'});
+      await tester.pump();
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(ReaderPrevNextNav), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
     },
   );
 }

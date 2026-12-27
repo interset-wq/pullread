@@ -69,6 +69,10 @@ const Map<String, String> webReaderUiLabelKeys = {
   'imageStillFailed': 'reader.imageStillFailed',
   'markdownParseFailed': 'reader.markdownParseFailed',
   'noteLoadFailed': 'reader.noteLoadFailed',
+  'pullreadName': 'about.appName',
+  'pullreadTagline': 'about.tagline',
+  'pullreadGeneratedBy': 'pdf.pullreadGeneratedBy',
+  'pullreadProject': 'pdf.pullreadProject',
 };
 
 /// Localized labels passed to the bundled WebView frontend (notes and Pages

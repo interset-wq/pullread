@@ -8,6 +8,7 @@ import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/notes/note_index.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
+import 'package:pullread/src/ui/books/book_cover.dart';
 import 'package:pullread/src/ui/books/book_detail_sheet.dart';
 import 'package:pullread/src/ui/books/books_home_page.dart';
 import 'package:pullread/src/ui/books/bookshelf_widgets.dart';
@@ -103,7 +104,7 @@ void main() {
     if (parent.existsSync()) parent.deleteSync(recursive: true);
   });
 
-  List<String> gridTitles(WidgetTester tester) => tester
+  List<String> cardTitles(WidgetTester tester) => tester
       .widgetList<ShelfBookGridCard>(find.byType(ShelfBookGridCard))
       .map((card) => card.book.title)
       .toList();
@@ -146,7 +147,7 @@ void main() {
     expect(find.text('75% read'), findsWidgets);
     expect(find.text('Recently read'), findsOneWidget);
     expect(find.text('On shelf (2)'), findsOneWidget);
-    expect(gridTitles(tester), ['Beta', 'Alpha']);
+    expect(cardTitles(tester), ['Beta', 'Alpha']);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
     await tester.pumpAndSettle();
     expect(find.text('Detected in repositories'), findsOneWidget);
@@ -197,17 +198,17 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Beta');
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Beta']);
+    expect(cardTitles(tester), ['Beta']);
     expect(find.text('Detected in repositories'), findsNothing);
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Beta', 'Alpha']);
+    expect(cardTitles(tester), ['Beta', 'Alpha']);
 
     await tester.tap(find.text('Status: All'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Finished'));
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Alpha']);
+    expect(cardTitles(tester), ['Alpha']);
     expect(find.text('Status: Finished'), findsOneWidget);
 
     await tester.tap(find.text('Status: Finished'));
@@ -219,7 +220,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear filters'));
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Beta', 'Alpha']);
+    expect(cardTitles(tester), ['Beta', 'Alpha']);
 
     await tester.ensureVisible(find.text('Format: All'));
     await tester.pumpAndSettle();
@@ -227,7 +228,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Docsify'));
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Alpha']);
+    expect(cardTitles(tester), ['Alpha']);
 
     await tester.tap(find.byTooltip('Clear filters'));
     await tester.pumpAndSettle();
@@ -237,7 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'beta_repo'));
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Beta']);
+    expect(cardTitles(tester), ['Beta']);
   });
 
   testWidgets('sorting and long-press pinning reorder the shelf', (
@@ -245,7 +246,7 @@ void main() {
   ) async {
     seed();
     await pumpShelf(tester);
-    expect(gridTitles(tester), ['Beta', 'Alpha']);
+    expect(cardTitles(tester), ['Beta', 'Alpha']);
 
     Finder menuItem(String text) => find.ancestor(
       of: find.text(text),
@@ -255,23 +256,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(menuItem('Title'));
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Alpha', 'Beta']);
+    expect(cardTitles(tester), ['Alpha', 'Beta']);
 
     await tester.tap(find.byTooltip('Sort'));
     await tester.pumpAndSettle();
     await tester.tap(menuItem('Recently read'));
     await tester.pumpAndSettle();
-    expect(gridTitles(tester), ['Beta', 'Alpha']);
+    expect(cardTitles(tester), ['Beta', 'Alpha']);
 
     await tester.longPress(cardFor('Alpha'));
     await tester.pumpAndSettle();
     expect(RepoMeta.readBookShelfMeta(alphaRepo.path, '').pinned, isTrue);
-    expect(gridTitles(tester), ['Alpha', 'Beta']);
+    expect(cardTitles(tester), ['Alpha', 'Beta']);
 
     await tester.longPress(cardFor('Alpha'));
     await tester.pumpAndSettle();
     expect(RepoMeta.readBookShelfMeta(alphaRepo.path, '').pinned, isFalse);
-    expect(gridTitles(tester), ['Beta', 'Alpha']);
+    expect(cardTitles(tester), ['Beta', 'Alpha']);
   });
 
   testWidgets('book detail updates status, pin and opens source repository', (
@@ -361,7 +362,7 @@ void main() {
 
     expect(UserBookStore.read(alphaRepo.path), isEmpty);
     expect(find.byType(BookDetailSheet), findsNothing);
-    expect(gridTitles(tester), ['Beta']);
+    expect(cardTitles(tester), ['Beta']);
   });
 
   testWidgets('grid adapts columns to phone and tablet widths', (tester) async {
@@ -377,10 +378,37 @@ void main() {
     expect(columns(), 3);
     tester.view.physicalSize = const Size(320, 800);
     await tester.pumpAndSettle();
-    expect(columns(), 2);
+    expect(columns(), 3);
     tester.view.physicalSize = const Size(820, 900);
     await tester.pumpAndSettle();
     expect(columns(), 4);
+  });
+
+  testWidgets('shelf covers use detected-book 3:4 style', (tester) async {
+    seed();
+    await pumpShelf(tester);
+
+    expect(find.byType(ShelfBookGridSliver), findsOneWidget);
+    BookCover coverIn(Finder ancestor) => tester.widget<BookCover>(
+      find.descendant(of: ancestor, matching: find.byType(BookCover)),
+    );
+    final gridCover = coverIn(cardFor('Beta'));
+    expect(gridCover.borderRadius, 8);
+    expect(gridCover.showShadow, isFalse);
+    final gridCoverSize = tester.getSize(
+      find.descendant(of: cardFor('Beta'), matching: find.byType(BookCover)),
+    );
+    expect(gridCoverSize.width / gridCoverSize.height, closeTo(0.75, 0.01));
+
+    final heroCover = coverIn(find.byType(ShelfHeroCard));
+    expect(heroCover.width! / heroCover.height!, closeTo(0.75, 0.001));
+    expect(heroCover.borderRadius, 8);
+    expect(heroCover.showShadow, isFalse);
+
+    final recentCover = coverIn(find.byType(ShelfRecentCard));
+    expect(recentCover.width! / recentCover.height!, closeTo(0.75, 0.001));
+    expect(recentCover.borderRadius, 8);
+    expect(recentCover.showShadow, isFalse);
   });
 
   testWidgets('shelf controls render localized Chinese labels', (tester) async {

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../books/book_cover_style.dart';
 import '../repo_image.dart';
 
 /// Book cover with a consistent 2:3 presentation.
@@ -104,30 +105,11 @@ class _GenerativeCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cleanTitle = title.trim().isEmpty ? '?' : title.trim();
-    final seed = cleanTitle.runes.fold<int>(
-      0,
-      (acc, rune) => (acc * 31 + rune) & 0x7fffffff,
-    );
-    final hue = (seed % 360).toDouble();
-    final base = HSLColor.fromAHSL(
-      1,
-      hue,
-      dark ? 0.38 : 0.46,
-      dark ? 0.30 : 0.42,
-    ).toColor();
-    final second = HSLColor.fromAHSL(
-      1,
-      (hue + 38) % 360,
-      dark ? 0.42 : 0.50,
-      dark ? 0.20 : 0.32,
-    ).toColor();
-    final accent = HSLColor.fromAHSL(
-      1,
-      (hue + 170) % 360,
-      0.45,
-      dark ? 0.72 : 0.86,
-    ).toColor();
-    final initial = String.fromCharCode(cleanTitle.runes.first).toUpperCase();
+    final style = generatedBookCoverStyle(cleanTitle, dark: dark);
+    final base = style.base;
+    final second = style.second;
+    final accent = style.accent;
+    final initial = style.initial;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite

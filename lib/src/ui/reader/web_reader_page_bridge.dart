@@ -65,21 +65,33 @@ extension _WebReaderPageBridge on _WebReaderPageState {
           if (path is String && path.isNotEmpty && path != _activePath) break;
         }
         final direction = data['direction'];
-        if (data['manual'] == true && direction is String) {
+        final manual = data['manual'] == true;
+        final atBottom = data['atBottom'] == true;
+        if (manual) {
           if (direction == 'down') {
             _chrome.handleScrollDirection(1);
           } else if (direction == 'up') {
             _chrome.handleScrollDirection(-1);
           }
+          if (direction == 'up') {
+            if (_showFooterAtBottom) {
+              _updateUi(() => _showFooterAtBottom = false);
+            }
+          } else if (atBottom && !_chrome.visible && !_showFooterAtBottom) {
+            _updateUi(() => _showFooterAtBottom = true);
+          }
         }
         _fraction = fraction.clamp(0.0, 1.0);
         _heading = (data['heading'] as num?)?.toInt() ?? -1;
-        if (data['manual'] == true) {
+        if (manual) {
           _manualScroll = true;
           _saveProgress();
         }
       case 'contentTap':
         _chrome.toggle();
+        if (_showFooterAtBottom) {
+          _updateUi(() => _showFooterAtBottom = false);
+        }
       case 'link':
         final href = data['href'];
         if (href is String) unawaited(_openLink(href));

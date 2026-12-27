@@ -8,13 +8,62 @@ body.
 
 ### Added
 
+- In-app update checks: PullRead checks GitHub Releases at launch and from
+  About → Check for updates, compares versions, shows release notes and
+  downloads the Android APK with progress, asking for the unknown-apps
+  permission when needed before handing it to the system installer; iOS opens
+  the release download page in the browser.
 - SSH key public-key copy: pasting, importing or generating an OpenSSH private
   key in the Add repository or Add SSH key dialog now shows its derived public
   key with one-tap copy, and saved SSH keys in Settings offer a copy-public-key
   action without exposing the private key.
+- PDF cover pages: every exported book and single-note PDF now opens with a
+  cover/title page. It uses the repository's cover image when present, otherwise
+  the same deterministic generated cover palette as the bookshelf, followed by
+  the title, author/date, description and tags, and a localized PullRead footer
+  with the app name, tagline, "Generated with PullRead" and the project URL.
+
+### Changed
+
+- The bookshelf keeps its responsive cover grid instead of switching to a plain
+  list, shows three covers per row on phones, and its cards adopt the compact
+  "Detected in repositories" cover style: 3:4 covers with 8 px corners and no
+  shadow across grid, continue, recent and detail views, sharing the
+  generated-cover palette with PDF export.
+- PDF export now runs in the background like repository cloning: the blocking
+  progress dialog is gone, an app-wide banner and Android progress notification
+  show per-chapter rendering and print progress with a cancel action, the user
+  can keep navigating or reading while the PDF builds, and the share sheet opens
+  when the file is ready.
+- Clone and SSH credential flow is simpler: the Add repository dialog now only
+  asks for the address and optional branch, automatically uses credentials saved
+  in Settings, shows which saved SSH key or token will be used, keeps inline
+  validation errors in the dialog, and links to Settings when an SSH key is
+  missing. Add SSH key has built-in SSH addresses and usernames for GitHub,
+  GitLab, Gitee, GitCode and AtomGit (only the key is needed; custom host/port/
+  username fields appear for Other), GitHub uses `ssh.github.com:443` and stored
+  GitHub keys work with both `github.com` and `ssh.github.com:443`, and
+  `owner/repo` shortcut input only expands to HTTPS, never SSH.
 
 ### Fixed
 
+- Detected-book cards no longer overflow their action buttons on narrow
+  (320 px) screens; the Add to shelf/Open buttons stack end-aligned when they do
+  not fit on one line.
+- Long book PDF exports no longer fail at a fixed 60-second timeout: the
+  timeout was removed, exports report progress as chapters render and during
+  PDF writing, can be cancelled from the banner or notification, and keep
+  their local print server alive if the reader page is closed mid-export.
+- Reaching the bottom of a note now reveals the previous/next pager
+  automatically even when the reader header is hidden; scrolling up or tapping
+  to enter full screen hides it again.
+- Note reader titles can wrap onto two lines so long English titles are
+  readable instead of being truncated on the first line.
+- Reader chrome now uses the same paper background as the rendered page for
+  the app bar and the area behind the transparent system status bar; hiding
+  the header no longer leaves a different-colored strip above the note.
+- The note reader header no longer shows a redundant "Web render" subtitle
+  under the note title, leaving more room for the title itself.
 - Reader overflow menu is streamlined: font size and typography now live only
   in Reading appearance (which shows the current size and opens typography and
   layout), duplicate table-of-contents and Back entries are removed (book

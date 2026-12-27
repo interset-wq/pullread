@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
+import 'package:pullread/src/ui/reader/reading_chrome.dart';
 import 'package:pullread/src/ui/reader/web_reader_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,6 +51,20 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(find.text('Web render'), findsNothing);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        Colors.white,
+      );
+      final appBarTexts = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(Text),
+            ),
+          )
+          .toList();
+      expect(appBarTexts.where((text) => text.maxLines == 2), hasLength(1));
 
       await tester.tap(find.byTooltip('More'));
       await tester.pump();
@@ -88,6 +104,82 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('Typography'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+    },
+  );
+
+  testWidgets(
+    'hidden reader chrome keeps status bar and page background matched',
+    (tester) async {
+      const darkPage = Color(0xFF0D1117);
+      final repo = Directory.systemTemp.createTempSync(
+        'pullread-reader-dark-chrome-',
+      );
+      addTearDown(() {
+        try {
+          repo.deleteSync(recursive: true);
+        } on Object {
+          // Ignore Windows handle-lock errors.
+        }
+      });
+      File(p.join(repo.path, 'demo.md'))
+          .writeAsStringSync('# Hello\n\nbody text\n');
+      final chrome = ReadingChromeController();
+      addTearDown(chrome.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF1F6F54),
+              brightness: Brightness.dark,
+            ),
+          ),
+          home: WebReaderPage(
+            note: NoteFile(
+              relativePath: 'demo.md',
+              absolutePath: p.join(repo.path, 'demo.md'),
+              modified: DateTime(2026, 12, 27),
+              sizeBytes: 24,
+            ),
+            repoRoot: repo.path,
+            chromeController: chrome,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        darkPage,
+      );
+      expect(
+        tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+        darkPage,
+      );
+      final visibleRegion = tester
+          .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+            find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+          );
+      expect(visibleRegion.value.statusBarColor, Colors.transparent);
+      expect(visibleRegion.value.statusBarIconBrightness, Brightness.light);
+
+      chrome.hide();
+      await tester.pump();
+      expect(find.byType(AppBar), findsNothing);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        darkPage,
+      );
+      final hiddenRegion = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+      );
+      expect(hiddenRegion.value.statusBarColor, Colors.transparent);
+      expect(hiddenRegion.value.statusBarIconBrightness, Brightness.light);
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(

@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../../books/book_cover_style.dart';
 import '../../books/book_site.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/ipynb.dart';
@@ -68,6 +69,12 @@ class LocalReaderServer {
 
   final Map<String, Uint8List> _assetCache = {};
   final Map<String, _CachedBookText> _bookTextCache = {};
+
+  /// 活跃使用者计数：页面和后台 PDF 导出可同时持有同一个回环服务。
+  /// 只有所有持有者都释放后才真正关闭 HTTP 服务（页面关闭后导出仍能读完）。
+  int _holders = 1;
+  bool _closeStarted = false;
+  Future<void>? _closeFuture;
 
   /// 允许通过 `/repo/` 读取的扩展名：只提供正文会用到的媒体，
   /// 不把仓库里的 HTML/JS 暴露成可执行页面。
@@ -326,8 +333,33 @@ class LocalReaderServer {
     return instance;
   }
 
-  Future<void> close() async {
-    await _server.close(force: true);
+  /// 额外持有一个服务租约，供后台 PDF 导出在当前阅读页关闭后继续读取。
+  LocalReaderServerLease retain() {
+    if (_holders <= 0 || _closeStarted) {
+      throw StateError('LocalReaderServer is already closed');
+    }
+    _holders++;
+    return LocalReaderServerLease._(this);
+  }
+
+  /// 释放当前持有者（页面/导出）；最后一个持有者退出时关闭服务。
+  Future<void> close() {
+    if (_holders > 0) _holders--;
+    return _maybeClose();
+  }
+
+  Future<void> _releaseLease() {
+    if (_holders > 0) _holders--;
+    return _maybeClose();
+  }
+
+  Future<void> _maybeClose() {
+    if (_holders > 0) return _closeFuture ?? Future<void>.value();
+    if (_closeStarted) return _closeFuture ?? Future<void>.value();
+    _closeStarted = true;
+    final closing = _server.close(force: true);
+    _closeFuture = closing;
+    return closing;
   }
 
   static String _randomToken() {
@@ -419,6 +451,7 @@ class LocalReaderServer {
       'notePath': _noteRelativePath,
       'noteBaseUrl': noteBase,
       'repoBaseUrl': repoBase,
+      'generatedCover': generatedBookCoverStyle(document.title).toJson(),
     });
   }
 
@@ -493,6 +526,7 @@ class LocalReaderServer {
       'author': site.author,
       'description': site.description,
       'coverUrl': ?coverUrl,
+      'generatedCover': generatedBookCoverStyle(site.title).toJson(),
       'rootPath': site.rootPath,
       'contentBasePath': site.contentBasePath,
       'homePath': site.homePath,
@@ -1106,4 +1140,18 @@ class _CachedBookText {
   final String? title;
   final Map<String, Object?> meta;
   final String markdown;
+}
+
+/// [LocalReaderServer.retain] 返回的租约；重复释放无副作用。
+class LocalReaderServerLease {
+  LocalReaderServerLease._(this._server);
+
+  final LocalReaderServer _server;
+  bool _released = false;
+
+  Future<void> release() {
+    if (_released) return Future<void>.value();
+    _released = true;
+    return _server._releaseLease();
+  }
 }

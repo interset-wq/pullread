@@ -12,13 +12,12 @@ import '../../books/book_outline.dart';
 import '../../books/book_shelf.dart';
 import '../../books/book_site.dart';
 import '../../diagnostics/app_log.dart';
-import '../../export/pdf_export.dart';
 import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
 import '../../notes/note_index.dart';
 import '../../theme/app_prefs.dart';
 import '../home_feed.dart';
-import '../pdf_export_progress.dart';
+import '../pdf_export_task.dart';
 import '../reader/book_pages_page.dart';
 import '../reader/book_reader_page.dart';
 import '../reader/local_reader_server.dart';
@@ -795,6 +794,12 @@ class _BooksHomePageState extends State<BooksHomePage>
   Future<void> _exportPdf(ShelfBook book) async {
     final strings = context.strings;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final controller = PdfExportTaskController.instance;
+    if (controller.isExporting) {
+      messenger?.showSnackBar(SnackBar(content: Text(strings('pdf.busy'))));
+      return;
+    }
+    LocalReaderServer? server;
     try {
       var files = NoteIndexCache.read(book.repoRoot);
       if (files == null) {
@@ -824,7 +829,7 @@ class _BooksHomePageState extends State<BooksHomePage>
         initialPath: outline.chapters.first.path,
         strings: strings,
       );
-      final server = await LocalReaderServer.startBook(
+      server = await LocalReaderServer.startBook(
         repoRoot: book.repoRoot,
         site: site,
         obsidianCompat: AppPrefs.instance?.obsidianCompat ?? false,
@@ -835,30 +840,21 @@ class _BooksHomePageState extends State<BooksHomePage>
         await server.close();
         return;
       }
-      late File file;
-      try {
-        file = await runPdfExportTask<File>(
-          context,
-          label: strings('pdf.exporting'),
-          task: () => PdfExporter.exportUrl(
-            url: server.printUri(book: true).toString(),
-            title: book.title,
-          ),
-        );
-      } finally {
-        await server.close();
-      }
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: 'application/pdf')],
-          subject: strings('pdf.shareSubject', args: {'title': book.title}),
-          text: strings(
-            'pdf.bookShareText',
-            args: {'count': outline.chapters.length},
-          ),
+      final exportServer = server;
+      server = null;
+      await launchBackgroundPdfExport(
+        context: context,
+        url: exportServer.printUri(book: true).toString(),
+        title: book.title,
+        shareSubject: strings('pdf.shareSubject', args: {'title': book.title}),
+        shareText: strings(
+          'pdf.bookShareText',
+          args: {'count': outline.chapters.length},
         ),
+        cleanup: exportServer.close,
       );
     } on Object catch (e, st) {
+      await server?.close();
       AppLog.instance.error(
         'books',
         'pdf export failed',

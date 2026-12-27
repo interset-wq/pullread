@@ -68,7 +68,9 @@ class ShelfHeroCard extends StatelessWidget {
                   coverPath: book.coverPath,
                   author: book.author,
                   width: 84,
-                  height: 126,
+                  height: 112,
+                  borderRadius: 8,
+                  showShadow: false,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -219,9 +221,9 @@ class ShelfRecentCard extends StatelessWidget {
                     repoRoot: book.repoRoot,
                     coverPath: book.coverPath,
                     author: book.author,
-                    width: 46,
-                    height: 69,
-                    borderRadius: 7,
+                    width: 48,
+                    height: 64,
+                    borderRadius: 8,
                     showShadow: false,
                   ),
                   const SizedBox(width: 10),
@@ -304,7 +306,8 @@ class ShelfBookGridCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
+            AspectRatio(
+              aspectRatio: 3 / 4,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -313,6 +316,8 @@ class ShelfBookGridCard extends StatelessWidget {
                     repoRoot: book.repoRoot,
                     coverPath: book.coverPath,
                     author: book.author,
+                    borderRadius: 8,
+                    showShadow: false,
                   ),
                   Positioned(
                     left: 6,
@@ -400,7 +405,7 @@ class ShelfBookGridSliver extends StatelessWidget {
   final ValueChanged<ShelfBook> onLongPress;
 
   static int _columnsFor(double width) {
-    if (width < 340) return 2;
+    if (width < 280) return 2;
     if (width < 600) return 3;
     if (width < 900) return 4;
     if (width < 1200) return 5;
@@ -419,8 +424,8 @@ class ShelfBookGridSliver extends StatelessWidget {
           final cardWidth = (width - spacing * (columns - 1)) / columns;
           final scaler = MediaQuery.textScalerOf(context);
           final textBlock =
-              scaler.scale(12.5) * 1.22 * 2 + scaler.scale(10.5) + 22;
-          final extent = cardWidth * 1.5 + textBlock;
+              scaler.scale(12.5) * 1.22 * 2 + scaler.scale(10.5) * 1.35 + 12;
+          final extent = cardWidth * 4 / 3 + textBlock;
           return SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,

@@ -37,9 +37,11 @@ engineering rules for changing the code live in
   `ACTION_VIEW`/`ACTION_SEND` intents and iOS `UIScene` file URLs; native code
   copies the incoming file (20 MB cap) and Dart opens a temporary workspace
   that is deleted on close. Fixed-layout PDF export uses a `pullread/pdf`
-  channel: Android prints the loopback print page with a hidden WebView and
-  `PrintDocumentAdapter`; iOS paginates an offscreen `WKWebView` print
-  formatter with `UIPrintPageRenderer`. Read-aloud uses a `pullread/tts`
+  channel (with `cancel` and native-to-Dart progress) plus a
+  `pullread/pdf_task` notification channel: Android prints the loopback print
+  page with a passive hidden WebView and `PrintDocumentAdapter` while a
+  foreground service keeps progress/cancel notifications; iOS paginates an
+  offscreen `WKWebView` print formatter with `UIPrintPageRenderer`. Read-aloud uses a `pullread/tts`
   channel: the WebView extracts readable paragraph chunks, Android speaks them
   through `TextToSpeech` in a foreground `mediaPlayback` service with a wake
   lock and notification controls, and iOS uses `AVSpeechSynthesizer` with a
@@ -76,12 +78,18 @@ engineering rules for changing the code live in
    Markdown editor preview starts a temporary in-memory `LocalReaderServer`
    with the unsaved editor text and renders it with the same WebView frontend
    (copy bridge and error retry included), closing it when returning to edit.
-   PDF export loads the same server's `reader/print.html` page in a hidden
-   native WebView, renders the note or all book chapters sequentially, waits
-   for math/Mermaid/images/fonts, then paginates to A4. Single notes, book
-   chapters, notebooks, editor preview and raw views all route through the
-   WebView stack or the shared code viewer; no native Flutter Markdown renderer
-   remains.
+   PDF export loads the same server's `reader/print.html` page in a hidden,
+   touch-passive native WebView, renders the note or all book chapters
+   sequentially with progress hooks, waits for math/Mermaid/images/fonts, then
+   paginates to A4 without a fixed timeout. Book and note exports start with a
+   cover/title page generated from the API's `generatedCover` palette (shared
+   with the Flutter `BookCover` widget) or the real cover image, and end the
+   cover page with a localized PullRead footer. `PdfExportTaskController` drives an
+   app-wide progress banner and Android foreground-service notification with
+   cancel, and `LocalReaderServer.retain` leases keep the print server alive if
+   the reader page closes mid-export. Single notes, book chapters, notebooks,
+   editor preview and raw views all route through the WebView stack or the
+   shared code viewer; no native Flutter Markdown renderer remains.
 
 ## Data storage
 

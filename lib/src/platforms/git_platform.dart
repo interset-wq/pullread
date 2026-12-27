@@ -1,4 +1,5 @@
 import '../i18n/app_strings.dart';
+import 'repo_url.dart';
 
 /// 支持的 git 托管平台。
 enum GitPlatform {
@@ -22,6 +23,94 @@ enum GitPlatform {
   /// Localized display label (brand names stay the same; `other` is translated).
   String label(AppStrings strings) =>
       this == other ? strings('platform.other') : displayName;
+
+  /// Built-in SSH endpoint for mainstream hosts; null for self-hosted `other`.
+  SshPlatformEndpoint? get sshEndpoint => switch (this) {
+    GitPlatform.github => const SshPlatformEndpoint(
+      host: 'ssh.github.com',
+      port: 443,
+    ),
+    GitPlatform.gitlab => const SshPlatformEndpoint(host: 'gitlab.com'),
+    GitPlatform.gitee => const SshPlatformEndpoint(host: 'gitee.com'),
+    GitPlatform.gitcode => const SshPlatformEndpoint(host: 'gitcode.com'),
+    GitPlatform.atomgit => const SshPlatformEndpoint(host: 'atomgit.com'),
+    GitPlatform.other => null,
+  };
+}
+
+/// Built-in SSH host, port and login account for a mainstream Git host.
+class SshPlatformEndpoint {
+  const SshPlatformEndpoint({
+    required this.host,
+    this.port,
+    this.username = 'git',
+  });
+
+  final String host;
+  final int? port;
+  final String username;
+
+  String get displayHost => port == null ? host : '$host:$port';
+
+  String get address => 'ssh://$username@$displayHost';
+}
+
+/// Built-in platforms offered in Add SSH key, with self-hosted `other` last.
+const List<GitPlatform> kSshKeyPlatforms = [
+  GitPlatform.github,
+  GitPlatform.gitlab,
+  GitPlatform.gitee,
+  GitPlatform.gitcode,
+  GitPlatform.atomgit,
+  GitPlatform.other,
+];
+
+/// Maps a mainstream host's SSH address to the app's built-in endpoint.
+///
+/// GitHub uses the official `ssh.github.com:443` endpoint because port 22 is
+/// blocked on many networks; custom non-default ports are kept untouched.
+String applyBuiltInSshEndpoint(String normalizedUrl) {
+  final parts = parseSshUrl(normalizedUrl);
+  if (parts == null || parts.port != null) return normalizedUrl;
+  if (parts.host.toLowerCase() != 'github.com') return normalizedUrl;
+  final endpoint = GitPlatform.github.sshEndpoint!;
+  final user = parts.username.isEmpty ? endpoint.username : parts.username;
+  return 'ssh://$user@${endpoint.host}:${endpoint.port}${parts.path}';
+}
+
+/// Resolves clone input into a repository URL.
+///
+/// Full HTTP(S) and SSH addresses are returned normalized; SSH GitHub
+/// addresses are mapped to the built-in endpoint. Short `owner/repo` or
+/// `repo` input only expands to an HTTPS URL (never SSH).
+String? resolveCloneInput(
+  String input, {
+  required GitPlatform platform,
+  required String defaultOwner,
+}) {
+  final value = input.trim();
+  if (value.isEmpty) return null;
+  final lower = value.toLowerCase();
+  if (isSshUrl(value)) {
+    return applyBuiltInSshEndpoint(normalizeGitUrl(value));
+  }
+  if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    return normalizeGitUrl(value);
+  }
+  final parts = value.split('/').where((part) => part.isNotEmpty).toList();
+  final owner = switch (parts.length) {
+    2 => parts[0],
+    1 => defaultOwner.trim(),
+    _ => null,
+  };
+  final repo = parts.isEmpty ? '' : parts.last;
+  if (owner == null || owner.isEmpty || repo.isEmpty) return null;
+  final webBase = platform.webBase.trim();
+  if (webBase.isEmpty) return null;
+  final base = webBase.endsWith('/')
+      ? webBase.substring(0, webBase.length - 1)
+      : webBase;
+  return '$base/$owner/$repo.git';
 }
 
 /// 按 URL 猜平台：识别不出时返回 [GitPlatform.other]。
