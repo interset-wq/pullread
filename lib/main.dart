@@ -19,6 +19,7 @@ import 'src/i18n/app_strings.dart';
 import 'src/theme/app_prefs.dart';
 import 'src/ui/brand_splash.dart';
 import 'src/ui/home_page.dart';
+import 'src/ui/pdf_export_task.dart';
 import 'src/ui/tap_feedback.dart';
 
 Future<void> main() async {
@@ -300,7 +301,18 @@ class _ReaderAppState extends State<ReaderApp> {
             themeMode: prefs.mode,
             builder: (context, child) => TapFeedbackRegion(
               enabled: prefs.tapFeedback,
-              child: child ?? const SizedBox.shrink(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  child ?? const SizedBox.shrink(),
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: PdfExportProgressBanner(),
+                  ),
+                ],
+              ),
             ),
             home: const HomePage(),
           ),

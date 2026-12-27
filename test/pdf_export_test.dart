@@ -1,11 +1,10 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/src/export/pdf_export.dart';
-import 'package:pullread/src/ui/pdf_export_progress.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -51,25 +50,39 @@ void main() {
     });
 
     test('caps long titles by runes without breaking unicode', () {
-      final name = PdfExporter.fileNameFor('中' * 100);
+      final longTitle = String.fromCharCode(0x4E2D) * 100;
+      final name = PdfExporter.fileNameFor(longTitle);
       expect(name.runes.length, 84); // 80 runes + ".pdf"
       expect(name.endsWith('.pdf'), isTrue);
     });
   });
 
   test(
-    'exportUrl forwards loopback URL and returns the generated PDF',
+    'exportUrl forwards loopback URL and progress without a fixed timeout',
     () async {
       String? seenUrl;
       String? seenOutput;
       String? seenTitle;
+      final progress = <PdfExportProgress>[];
       messenger.setMockMethodCallHandler(PdfExporter.channel, (call) async {
         expect(call.method, 'exportPdf');
         final args = Map<String, dynamic>.from(call.arguments as Map);
         seenUrl = args['url'] as String?;
         seenOutput = args['outputPath'] as String?;
         seenTitle = args['title'] as String?;
-        expect(args['timeoutMs'], PdfExporter.defaultTimeout.inMilliseconds);
+        expect(args.containsKey('timeoutMs'), isFalse);
+        const codec = StandardMethodCodec();
+        await messenger.handlePlatformMessage(
+          PdfExporter.channel.name,
+          codec.encodeMethodCall(
+            const MethodCall('onProgress', {
+              'stage': 'book',
+              'done': 2,
+              'total': 5,
+            }),
+          ),
+          (_) {},
+        );
         final output = File(seenOutput!);
         await output.writeAsBytes([0x25, 0x50, 0x44, 0x46], flush: true);
         return {'ok': true, 'bytes': 4};
@@ -78,15 +91,48 @@ void main() {
       final file = await PdfExporter.exportUrl(
         url: 'http://127.0.0.1:4321/t/token/reader/print.html?mode=book',
         title: 'A & <Book>',
+        onProgress: progress.add,
       );
 
       expect(seenUrl, contains('127.0.0.1:4321'));
       expect(seenTitle, 'A & <Book>');
       expect(seenOutput, endsWith('A & Book.pdf'));
+      expect(progress, hasLength(1));
+      expect(progress.single.stage, 'book');
+      expect(progress.single.done, 2);
+      expect(progress.single.total, 5);
+      expect(progress.single.fraction, 0.4);
       expect(file.path, seenOutput);
       expect(file.readAsBytesSync(), [0x25, 0x50, 0x44, 0x46]);
     },
   );
+
+  test(
+    'cancelActive calls native cancel and tolerates missing plugins',
+    () async {
+      MethodCall? call;
+      messenger.setMockMethodCallHandler(PdfExporter.channel, (incoming) async {
+        call = incoming;
+        return true;
+      });
+      await PdfExporter.cancelActive();
+      expect(call?.method, 'cancel');
+
+      messenger.setMockMethodCallHandler(PdfExporter.channel, (incoming) async {
+        throw MissingPluginException('no native handler');
+      });
+      await PdfExporter.cancelActive();
+    },
+  );
+
+  test('print page reports chapter progress and yields between chapters', () {
+    final script = File('assets/reader/print.js').readAsStringSync();
+    expect(script, contains("setPdfProgress('book', 0, totalPages)"));
+    expect(script, contains("setPdfProgress('book', i + 1, totalPages)"));
+    expect(script, contains("setPdfProgress('print', 0, 0)"));
+    expect(script, contains('yieldToBrowser'));
+    expect(script, contains('setTimeout(finish, 150)'));
+  });
 
   test('rejects non-loopback URLs before calling native code', () async {
     var called = false;
@@ -102,7 +148,7 @@ void main() {
   });
 
   test(
-    'surfaces native failure and missing output as PdfExportException',
+    'surfaces native failure, cancellation and missing output as exceptions',
     () async {
       messenger.setMockMethodCallHandler(
         PdfExporter.channel,
@@ -114,11 +160,31 @@ void main() {
           title: 'x',
         ),
         throwsA(
-          isA<PdfExportException>().having(
-            (error) => error.message,
-            'message',
-            'print failed',
-          ),
+          isA<PdfExportException>()
+              .having((error) => error.message, 'message', 'print failed')
+              .having((error) => error.cancelled, 'cancelled', isFalse),
+        ),
+      );
+
+      messenger.setMockMethodCallHandler(PdfExporter.channel, (call) async {
+        throw PlatformException(
+          code: 'cancelled',
+          message: 'PDF export was cancelled',
+        );
+      });
+      await expectLater(
+        PdfExporter.exportUrl(
+          url: 'http://localhost:4321/t/token/reader/print.html',
+          title: 'x',
+        ),
+        throwsA(
+          isA<PdfExportException>()
+              .having(
+                (error) => error.message,
+                'message',
+                'PDF export was cancelled',
+              )
+              .having((error) => error.cancelled, 'cancelled', isTrue),
         ),
       );
 
@@ -135,33 +201,4 @@ void main() {
       );
     },
   );
-
-  testWidgets('progress dialog is shown and dismissed around the task', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: ElevatedButton(
-              onPressed: () => runPdfExportTask<void>(
-                context,
-                label: 'Exporting PDF…',
-                task: () async {
-                  await Future<void>.delayed(const Duration(milliseconds: 50));
-                },
-              ),
-              child: const Text('start'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('start'));
-    await tester.pump();
-    expect(find.text('Exporting PDF…'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 80));
-    await tester.pumpAndSettle();
-    expect(find.text('Exporting PDF…'), findsNothing);
-  });
 }

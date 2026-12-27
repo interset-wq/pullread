@@ -247,8 +247,28 @@ const _enValuesExtra = <String, String>{
   'settings.data.exportSubtitleLast': 'Last backup {time} · share a .zip',
 
   'pdf.exporting': 'Exporting PDF…',
+  'pdf.exportingTitle': 'Exporting {title}',
+  'pdf.started':
+      'Background PDF export started for “{title}”; progress is shown in '
+      'notifications',
+  'pdf.busy':
+      'A PDF export is already running; wait for it to finish or cancel it '
+      'first',
   'pdf.empty': 'No readable content to export',
   'pdf.failed': 'Could not export PDF: {error}',
+  'pdf.cancelled': 'PDF export cancelled',
+  'pdf.cancelling': 'Cancelling…',
+  'pdf.preparing': 'Preparing document…',
+  'pdf.renderingNote': 'Rendering note…',
+  'pdf.preparingChapters': 'Preparing {total} chapters…',
+  'pdf.renderingChapters': 'Rendering chapter {done} / {total}',
+  'pdf.printing': 'Writing PDF pages…',
+  'pdf.notificationChannel': 'PDF export progress',
+  'pdf.notificationDoneTitle': 'PDF ready: {title}',
+  'pdf.notificationDoneText': 'Tap to open PullRead and share',
+  'pdf.notificationFailedTitle': 'PDF export failed: {title}',
+  'pdf.notificationFailedText': 'Open PullRead to try again',
+  'pdf.shareFailed': 'PDF exported, but the share sheet could not open',
   'pdf.shareSubject': '{title} · PDF',
   'pdf.bookShareText': 'PDF book · {count} chapters',
   'pdf.noteShareText': 'Exported from PullRead',

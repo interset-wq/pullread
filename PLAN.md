@@ -762,6 +762,14 @@ Release: **v3.2.1+** (patch releases as polish lands).
       open the release page. Launch checks stay silent on failure, manual checks
       report up-to-date and error states, and native version info now comes from
       both Android and iOS.
+- [x] Background PDF export: PDF generation no longer shows a blocking modal
+      dialog or uses a fixed wall-clock timeout. A global controller mirrors
+      progress to an app-wide banner and (on Android) a foreground-service
+      notification with cancel, print.js reports per-chapter rendering and
+      PDF-writing stages, the hidden WebView is passive so it cannot intercept
+      touches, and retained local reader servers stay alive until the export
+      finishes even if the reader page is closed. Long 100-chapter books
+      complete and open the share sheet when done.
 - [x] Reader end-of-note pager: scrolling to the bottom of a note reveals the
       previous/next navigation footer even while the header stays auto-hidden;
       scrolling up, tapping to hide chrome or reloading clears it again.

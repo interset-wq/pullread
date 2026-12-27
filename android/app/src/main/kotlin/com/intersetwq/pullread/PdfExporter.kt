@@ -1,6 +1,7 @@
 package com.intersetwq.pullread
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
@@ -8,6 +9,8 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.print.PdfBridge
 import android.print.PrintAttributes
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceError
@@ -24,26 +27,53 @@ import java.io.File
  * Android's Chromium print adapter. The Dart side owns the tokenised loopback
  * server and only passes loopback URLs; the output file is a temporary cache
  * copy shared after the export completes.
+ *
+ * The job runs without a wall-clock timeout (long books can take minutes and
+ * report progress per chapter) and can be cancelled from the in-app banner or
+ * the foreground notification. The hidden WebView is passive so it never
+ * intercepts touches while the user keeps using the app.
  */
-class PdfExporter(private val activity: Activity) {
+class PdfExporter(
+    private val activity: Activity,
+    private val onProgress: (Map<String, Any>) -> Unit = {},
+) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var webView: WebView? = null
-    private var timeoutRunnable: Runnable? = null
     private var outputFd: ParcelFileDescriptor? = null
     private var outputFile: File? = null
     private var documentTitle: String = "PullRead"
     private var pendingResult: MethodChannel.Result? = null
     private var finished = true
+    private var lastProgressKey: String? = null
+
+    private class PassiveWebView(context: Context) : WebView(context) {
+        override fun dispatchTouchEvent(ev: MotionEvent?): Boolean = false
+
+        override fun dispatchGenericMotionEvent(ev: MotionEvent?): Boolean = false
+
+        override fun dispatchKeyEvent(event: KeyEvent?): Boolean = false
+    }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != "exportPdf") {
-            result.notImplemented()
-            return
+        when (call.method) {
+            "exportPdf" -> handleExport(call, result)
+            "cancel" -> {
+                mainHandler.post {
+                    val active = !finished
+                    if (active) {
+                        fail("PDF export was cancelled", "cancelled")
+                    }
+                    result.success(active)
+                }
+            }
+            else -> result.notImplemented()
         }
+    }
+
+    private fun handleExport(call: MethodCall, result: MethodChannel.Result) {
         val url = call.argument<String>("url") ?: ""
         val outputPath = call.argument<String>("outputPath") ?: ""
         val title = call.argument<String>("title") ?: "PullRead"
-        val timeoutMs = call.argument<Number>("timeoutMs")?.toLong() ?: 60000L
         val uri = Uri.parse(url)
         val host = uri.host
         if (uri.scheme != "http" || (host != "127.0.0.1" && host != "localhost")) {
@@ -54,14 +84,13 @@ class PdfExporter(private val activity: Activity) {
             result.error("bad_args", "outputPath is required", null)
             return
         }
-        val timeout = timeoutMs.coerceIn(5000L, 180000L)
         mainHandler.post {
             if (!finished) {
                 result.error("busy", "Another PDF export is already running", null)
                 return@post
             }
             try {
-                startExport(uri, File(outputPath), title, timeout, result)
+                startExport(uri, File(outputPath), title, result)
             } catch (e: Exception) {
                 result.error("failed", e.message ?: "Could not start PDF export", null)
             }
@@ -72,17 +101,17 @@ class PdfExporter(private val activity: Activity) {
         uri: Uri,
         file: File,
         title: String,
-        timeoutMs: Long,
         result: MethodChannel.Result,
     ) {
         finished = false
+        lastProgressKey = null
         pendingResult = result
         outputFile = file
         documentTitle = title.trim().ifEmpty { "PullRead" }
         file.parentFile?.mkdirs()
         if (file.exists()) file.delete()
 
-        val web = WebView(activity)
+        val web = PassiveWebView(activity)
         webView = web
         web.setBackgroundColor(Color.WHITE)
         web.settings.javaScriptEnabled = true
@@ -129,9 +158,6 @@ class PdfExporter(private val activity: Activity) {
                 ),
             )
         }
-        val timeout = Runnable { fail("PDF export timed out") }
-        timeoutRunnable = timeout
-        mainHandler.postDelayed(timeout, timeoutMs)
         web.resumeTimers()
         web.loadUrl(uri.toString())
     }
@@ -144,23 +170,48 @@ class PdfExporter(private val activity: Activity) {
             val script =
                 "(function(){try{" +
                     "if(window.__pullreadPdfError){return 'ERR:'+window.__pullreadPdfError;}" +
-                    "if(window.__pullreadPdfReady===true){return 'OK';}" +
-                    "return 'WAIT';}catch(e){return 'ERR:'+e;}})()"
+                    "var p=window.__pullreadPdfProgress||{};" +
+                    "var state=window.__pullreadPdfReady===true?'OK':'WAIT';" +
+                    "return state+'|'+(p.stage||'')+'|'+(p.done||0)+'|'+(p.total||0);" +
+                    "}catch(e){return 'ERR:'+e;}})()"
             web.evaluateJavascript(script) { raw ->
                 if (finished) return@evaluateJavascript
                 val value = decodeJsString(raw)
                 when {
-                    value == "OK" -> mainHandler.postDelayed(
-                        { if (!finished) printToPdf(web) },
-                        250L,
-                    )
                     value.startsWith("ERR:") -> fail(
                         "Print page failed: ${value.removePrefix("ERR:")}",
                     )
-                    else -> schedulePoll()
+                    else -> handlePollResult(web, value)
                 }
             }
         }, 180L)
+    }
+
+    private fun handlePollResult(web: WebView, value: String) {
+        val parts = value.split("|")
+        val state = parts.getOrNull(0).orEmpty()
+        val stage = parts.getOrNull(1).orEmpty()
+        val done = parts.getOrNull(2)?.toIntOrNull() ?: 0
+        val total = parts.getOrNull(3)?.toIntOrNull() ?: 0
+        if (stage.isNotEmpty() || total > 0) {
+            reportProgress(stage, done, total)
+        }
+        if (state == "OK") {
+            reportProgress("print", 0, 0)
+            mainHandler.postDelayed(
+                { if (!finished) printToPdf(web) },
+                250L,
+            )
+        } else {
+            schedulePoll()
+        }
+    }
+
+    private fun reportProgress(stage: String, done: Int, total: Int) {
+        val key = "$stage|$done|$total"
+        if (key == lastProgressKey) return
+        lastProgressKey = key
+        onProgress(mapOf("stage" to stage, "done" to done, "total" to total))
     }
 
     private fun decodeJsString(raw: String?): String {
@@ -175,6 +226,7 @@ class PdfExporter(private val activity: Activity) {
     private fun printToPdf(web: WebView) {
         if (finished) return
         val file = outputFile ?: return
+        reportProgress("print", 0, 0)
         val adapter = web.createPrintDocumentAdapter(documentTitle)
         val attributes =
             PrintAttributes.Builder()
@@ -225,18 +277,26 @@ class PdfExporter(private val activity: Activity) {
         result?.success(mapOf("ok" to true, "bytes" to bytes))
     }
 
-    private fun fail(message: String) {
+    private fun fail(message: String, code: String = "failed") {
         if (finished) return
         val result = pendingResult
         finish(deleteFile = true)
-        result?.error("failed", message, null)
+        result?.error(code, message, null)
+    }
+
+    /// Cancels the active export from the notification cancel action.
+    fun cancelActive() {
+        mainHandler.post {
+            if (!finished) {
+                fail("PDF export was cancelled", "cancelled")
+            }
+        }
     }
 
     private fun finish(deleteFile: Boolean) {
         finished = true
+        lastProgressKey = null
         pendingResult = null
-        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
-        timeoutRunnable = null
         try {
             outputFd?.close()
         } catch (_: Exception) {
@@ -264,7 +324,7 @@ class PdfExporter(private val activity: Activity) {
 
     fun dispose() {
         if (!finished) {
-            fail("PDF export was cancelled")
+            fail("PDF export was cancelled", "cancelled")
         }
     }
 }

@@ -144,6 +144,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:stopWithTask="true" />
+        <!-- 后台 PDF 导出进度通知：前台服务（dataSync）保持进程存活 -->
+        <service
+            android:name=".PdfTaskNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="true" />
         <!-- 朗读：mediaPlayback 前台服务在后台/锁屏时持续 TTS，通知栏提供暂停/停止 -->
         <service
             android:name=".ReadAloudService"
@@ -152,6 +158,9 @@
         <!-- 通知栏「取消」按钮广播：转发取消请求到 Dart 克隆任务 -->
         <receiver
             android:name=".CloneCancelReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".PdfTaskCancelReceiver"
             android:exported="false" />
         <!-- 二进制资产的系统查看器：只读暴露 cache/artifact_preview 下的副本 -->
         <provider

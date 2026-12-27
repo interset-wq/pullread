@@ -20,6 +20,11 @@ body.
 
 ### Changed
 
+- PDF export now runs in the background like repository cloning: the blocking
+  progress dialog is gone, an app-wide banner and Android progress notification
+  show per-chapter rendering and print progress with a cancel action, the user
+  can keep navigating or reading while the PDF builds, and the share sheet opens
+  when the file is ready.
 - Clone and SSH credential flow is simpler: the Add repository dialog now only
   asks for the address and optional branch, automatically uses credentials saved
   in Settings, shows which saved SSH key or token will be used, keeps inline
@@ -32,6 +37,10 @@ body.
 
 ### Fixed
 
+- Long book PDF exports no longer fail at a fixed 60-second timeout: the
+  timeout was removed, exports report progress as chapters render and during
+  PDF writing, can be cancelled from the banner or notification, and keep
+  their local print server alive if the reader page is closed mid-export.
 - Reaching the bottom of a note now reveals the previous/next pager
   automatically even when the reader header is hidden; scrolling up or tapping
   to enter full screen hides it again.

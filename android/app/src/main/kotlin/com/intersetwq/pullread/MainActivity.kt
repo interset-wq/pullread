@@ -25,6 +25,7 @@ class MainActivity : FlutterActivity() {
     private val cloneChannelName = "app_clone"
     private val artifactChannelName = "pullread/artifact"
     private val pdfChannelName = "pullread/pdf"
+    private val pdfTaskChannelName = "pullread/pdf_task"
     private val updaterChannelName = "pullread/updater"
     private val looseFileInbox = LooseFileInbox(this)
     private val selectionMenu = SelectionMenuBridge()
@@ -112,10 +113,60 @@ class MainActivity : FlutterActivity() {
         val artifactViewer = ArtifactViewer(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, artifactChannelName)
             .setMethodCallHandler { call, result -> artifactViewer.handle(call, result) }
-        val exporter = PdfExporter(this)
+        val pdfChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfChannelName)
+        val exporter = PdfExporter(this) { progress ->
+            try {
+                pdfChannel.invokeMethod("onProgress", progress)
+            } catch (e: Exception) {
+                // Flutter 引擎销毁或页面离开：进度事件忽略即可
+            }
+        }
         pdfExporter = exporter
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfChannelName)
-            .setMethodCallHandler { call, result -> exporter.handle(call, result) }
+        pdfChannel.setMethodCallHandler { call, result -> exporter.handle(call, result) }
+        PdfTaskNotifications.onCancel = { exporter.cancelActive() }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pdfTaskChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        requestNotificationPermissionIfNeeded()
+                        try {
+                            PdfTaskNotifications.start(
+                                applicationContext,
+                                call.argument<String>("channelName") ?: "",
+                                call.argument<String>("cancelLabel") ?: "",
+                                call.argument<String>("cancellingDetail") ?: "",
+                                call.argument<String>("notificationTitle") ?: "",
+                                call.argument<String>("detail") ?: "",
+                                call.argument<Boolean>("cancellable") ?: true,
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("failed", e.message, null)
+                        }
+                    }
+                    "update" -> {
+                        PdfTaskNotifications.update(
+                            applicationContext,
+                            call.argument<String>("notificationTitle") ?: "",
+                            call.argument<String>("detail") ?: "",
+                            call.argument<Number>("fraction")?.toDouble() ?: -1.0,
+                            call.argument<Boolean>("cancellable") ?: true,
+                        )
+                        result.success(true)
+                    }
+                    "finish" -> {
+                        PdfTaskNotifications.finish(
+                            applicationContext,
+                            call.argument<String>("kind") ?: "",
+                            call.argument<String>("resultTitle"),
+                            call.argument<String>("resultText"),
+                        )
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         val updateInstaller = UpdateInstaller(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updaterChannelName)
             .setMethodCallHandler { call, result -> updateInstaller.handle(call, result) }
@@ -247,6 +298,8 @@ class MainActivity : FlutterActivity() {
         // Flutter 引擎随 Activity 销毁，克隆 isolate 无法继续；清掉前台通知，
         // 避免系统状态栏留下无法结束的克隆进度。
         CloneNotifications.abort(applicationContext)
+        PdfTaskNotifications.abort(applicationContext)
+        PdfTaskNotifications.onCancel = null
         if (isFinishing) ReadAloudService.stop(applicationContext, notify = false)
         readAloudBridge?.dispose()
         readAloudBridge = null

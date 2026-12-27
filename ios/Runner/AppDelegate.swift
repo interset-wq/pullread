@@ -432,6 +432,14 @@ final class PdfExportHandler: NSObject {
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    if call.method == "cancel" {
+      let jobs = Array(active.values)
+      for job in jobs {
+        job.cancel()
+      }
+      result(!jobs.isEmpty)
+      return
+    }
     guard call.method == "exportPdf" else {
       result(FlutterMethodNotImplemented)
       return
@@ -456,15 +464,17 @@ final class PdfExportHandler: NSObject {
       return
     }
     let title = (args["title"] as? String) ?? "PullRead"
-    let rawTimeout = (args["timeoutMs"] as? NSNumber)?.doubleValue ?? 60000
-    let timeout = min(max(rawTimeout / 1000.0, 5.0), 180.0)
     let id = UUID().uuidString
     let job = PdfExportJob(
       url: url,
       outputPath: outputPath,
       title: title,
-      timeout: timeout
-    ) { [weak self] payload, error in
+      onProgress: { [weak self] progress in
+        DispatchQueue.main.async {
+          self?.channel?.invokeMethod("onProgress", arguments: progress)
+        }
+      }
+    ) { [weak self] payload, errorCode, error in
       DispatchQueue.main.async {
         self?.active.removeValue(forKey: id)
         if let payload = payload {
@@ -472,7 +482,7 @@ final class PdfExportHandler: NSObject {
         } else {
           result(
             FlutterError(
-              code: "failed",
+              code: errorCode ?? "failed",
               message: error ?? "PDF export failed",
               details: nil
             )
@@ -489,23 +499,23 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
   private let url: URL
   private let outputPath: String
   private let title: String
-  private let timeout: TimeInterval
-  private let completion: ([String: Any]?, String?) -> Void
+  private let onProgress: ([String: Any]) -> Void
+  private let completion: ([String: Any]?, String?, String?) -> Void
   private var webView: WKWebView?
-  private var timeoutItem: DispatchWorkItem?
+  private var lastProgressKey: String?
   private var finished = false
 
   init(
     url: URL,
     outputPath: String,
     title: String,
-    timeout: TimeInterval,
-    completion: @escaping ([String: Any]?, String?) -> Void
+    onProgress: @escaping ([String: Any]) -> Void,
+    completion: @escaping ([String: Any]?, String?, String?) -> Void
   ) {
     self.url = url
     self.outputPath = outputPath
     self.title = title
-    self.timeout = timeout
+    self.onProgress = onProgress
     self.completion = completion
     super.init()
   }
@@ -523,12 +533,6 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
     web.isHidden = true
     rootView?.addSubview(web)
     webView = web
-
-    let item = DispatchWorkItem { [weak self] in
-      self?.finish(nil, "PDF export timed out")
-    }
-    timeoutItem = item
-    DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: item)
     web.load(URLRequest(url: url))
   }
 
@@ -573,8 +577,10 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
     let script =
       "(function(){try{" +
       "if(window.__pullreadPdfError){return 'ERR:'+window.__pullreadPdfError;}" +
-      "if(window.__pullreadPdfReady===true){return 'OK';}" +
-      "return 'WAIT';}catch(e){return 'ERR:'+e;}})()"
+      "var p=window.__pullreadPdfProgress||{};" +
+      "var state=window.__pullreadPdfReady===true?'OK':'WAIT';" +
+      "return state+'|'+(p.stage||'')+'|'+(p.done||0)+'|'+(p.total||0);" +
+      "}catch(e){return 'ERR:'+e;}})()"
     web.evaluateJavaScript(script) { [weak self] value, error in
       DispatchQueue.main.async {
         guard let self = self, !self.finished else { return }
@@ -583,12 +589,23 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
           return
         }
         let text = (value as? String) ?? ""
-        if text == "OK" {
+        if text.hasPrefix("ERR:") {
+          self.finish(nil, "Print page failed: \(text.dropFirst(4))")
+          return
+        }
+        let parts = text.split(separator: "|", omittingEmptySubsequences: false)
+        let state = parts.count > 0 ? String(parts[0]) : ""
+        let stage = parts.count > 1 ? String(parts[1]) : ""
+        let done = parts.count > 2 ? Int(parts[2]) ?? 0 : 0
+        let total = parts.count > 3 ? Int(parts[3]) ?? 0 : 0
+        if !stage.isEmpty || total > 0 {
+          self.reportProgress(stage: stage, done: done, total: total)
+        }
+        if state == "OK" {
+          self.reportProgress(stage: "print", done: 0, total: 0)
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             self?.printToPDF()
           }
-        } else if text.hasPrefix("ERR:") {
-          self.finish(nil, "Print page failed: \(text.dropFirst(4))")
         } else {
           self.schedulePoll()
         }
@@ -596,8 +613,20 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
     }
   }
 
+  private func reportProgress(stage: String, done: Int, total: Int) {
+    let key = "\(stage)|\(done)|\(total)"
+    if key == lastProgressKey { return }
+    lastProgressKey = key
+    onProgress(["stage": stage, "done": done, "total": total])
+  }
+
+  func cancel() {
+    finish(nil, "PDF export was cancelled", code: "cancelled")
+  }
+
   private func printToPDF() {
     guard !finished, let web = webView else { return }
+    reportProgress(stage: "print", done: 0, total: 0)
     let pageWidth: CGFloat = 595.28
     let pageHeight: CGFloat = 841.89
     let paperRect = CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight)
@@ -638,16 +667,19 @@ private final class PdfExportJob: NSObject, WKNavigationDelegate {
     }
   }
 
-  private func finish(_ payload: [String: Any]?, _ error: String?) {
+  private func finish(
+    _ payload: [String: Any]?,
+    _ error: String?,
+    code: String = "failed"
+  ) {
     guard !finished else { return }
     finished = true
-    timeoutItem?.cancel()
-    timeoutItem = nil
+    lastProgressKey = nil
     webView?.stopLoading()
     webView?.navigationDelegate = nil
     webView?.removeFromSuperview()
     webView = nil
-    completion(payload, error)
+    completion(payload, payload == nil ? code : nil, error)
   }
 }
 

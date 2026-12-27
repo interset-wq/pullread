@@ -115,9 +115,12 @@ same WebView.
   or current note into a fixed-layout A4 PDF through the same offline WebView
   engine. Math, Mermaid diagrams, tables, images and highlighted code blocks
   keep their layout, long code lines wrap, chapters start on new pages and
-  books include a title page with cover, author and description. The file opens
-  in the system share sheet; output is independent of screen size and reader
-  appearance.
+  books include a title page with cover, author and description. Export runs
+  in the background without blocking the app: an in-app banner and Android
+  progress notification show chapter progress and PDF-writing status with
+  cancel, long books continue without a fixed timeout, and the file opens in
+  the system share sheet when ready. Output is independent of screen size and
+  reader appearance.
 - **Export as EPUB**: from **Book details**, package the book into a
   self-contained EPUB 3 file for another e-reader. Local images and the cover
   are embedded, chapter links point at the generated spine files, raw HTML is

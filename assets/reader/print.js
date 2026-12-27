@@ -31,6 +31,32 @@
   var MATH_PIPE_PLACEHOLDER = '\uE000';
   var MAX_BOOK_PAGES = 500;
 
+  function setPdfProgress(stage, done, total) {
+    window.__pullreadPdfProgress = {
+      stage: stage || '',
+      done: done || 0,
+      total: total || 0,
+    };
+  }
+
+  // Yield through a MessageChannel task instead of setTimeout so long book
+  // exports keep the renderer responsive even when timers are throttled in the
+  // background.
+  function yieldToBrowser() {
+    return new Promise(function (resolve) {
+      if (typeof MessageChannel === 'function') {
+        var channel = new MessageChannel();
+        channel.port1.onmessage = function () {
+          channel.port1.close();
+          resolve();
+        };
+        channel.port2.postMessage(0);
+      } else {
+        setTimeout(resolve, 0);
+      }
+    });
+  }
+
   function uiLabel(key, fallback) {
     if (appUi && Object.prototype.hasOwnProperty.call(appUi, key)) {
       var value = appUi[key];
@@ -846,6 +872,7 @@
   }
 
   async function renderNote() {
+    setPdfProgress('note', 0, 0);
     var base = new URL('../api/note', location.href).toString();
     var doc = await fetchJson(base);
     var article = document.createElement('article');
@@ -868,13 +895,19 @@
     root.appendChild(titlePage);
     await waitForImages(titlePage, 8000);
     var pages = Array.isArray(site.pages) ? site.pages : [];
+    var totalPages = Math.min(pages.length, MAX_BOOK_PAGES);
     var rendered = 0;
-    for (var i = 0; i < pages.length && i < MAX_BOOK_PAGES; i++) {
+    setPdfProgress('book', 0, totalPages);
+    for (var i = 0; i < totalPages; i++) {
       var page = pages[i] || {};
       var pageUrl = new URL('../api/page', location.href);
       pageUrl.searchParams.set('path', page.path || '');
       var doc = await fetchJson(pageUrl.toString());
-      if (doc && doc.missing) continue;
+      if (doc && doc.missing) {
+        setPdfProgress('book', i + 1, totalPages);
+        await yieldToBrowser();
+        continue;
+      }
       var article = document.createElement('article');
       article.className = 'print-chapter';
       root.appendChild(article);
@@ -885,6 +918,8 @@
       });
       await waitForImages(article);
       rendered++;
+      setPdfProgress('book', i + 1, totalPages);
+      await yieldToBrowser();
     }
     if (!rendered) {
       throw new Error(uiLabel('noChapters', 'No readable chapters in this book'));
@@ -893,6 +928,7 @@
 
   async function main() {
     try {
+      setPdfProgress('prepare', 0, 0);
       if (bookMode) {
         await renderBook();
       } else {
@@ -906,10 +942,27 @@
         }
       }
       await new Promise(function (resolve) {
-        requestAnimationFrame(function () {
-          requestAnimationFrame(resolve);
-        });
+        var settled = false;
+        function finish() {
+          if (settled) return;
+          settled = true;
+          resolve();
+        }
+        var frames = 0;
+        function tick() {
+          frames++;
+          if (frames >= 2) {
+            finish();
+            return;
+          }
+          requestAnimationFrame(tick);
+        }
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(tick);
+        }
+        setTimeout(finish, 150);
       });
+      setPdfProgress('print', 0, 0);
       window.__pullreadPdfReady = true;
     } catch (e) {
       window.__pullreadPdfError = String(e && e.message ? e.message : e);
