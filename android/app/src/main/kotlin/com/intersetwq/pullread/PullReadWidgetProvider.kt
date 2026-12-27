@@ -44,7 +44,7 @@ class PullReadWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_progress, View.VISIBLE)
                 views.setProgressBar(R.id.widget_progress, 1000, (progress * 1000).roundToInt(), false)
             } else {
-                views.setViewVisibility(R.id.widget_progress, View.INVISIBLE)
+                views.setViewVisibility(R.id.widget_progress, View.GONE)
             }
 
             val intent = Intent(context, MainActivity::class.java).apply {
