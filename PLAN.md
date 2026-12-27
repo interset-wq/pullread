@@ -747,6 +747,9 @@ Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/genera
 
 Release: **v3.2.1+** (patch releases as polish lands).
 
+- [x] Reader header readability and edge-to-edge color: long note titles wrap
+      to two lines, and the app bar, system status bar and page share the same
+      reader background when the chrome is visible or auto-hidden.
 - [x] Reader header cleanup: the note reader title bar drops the redundant
       "Web render" subtitle so long note titles get the full header width.
 - [x] Reader menu consolidation: font size and typography are reachable only

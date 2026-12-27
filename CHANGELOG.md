@@ -15,6 +15,11 @@ body.
 
 ### Fixed
 
+- Note reader titles can wrap onto two lines so long English titles are
+  readable instead of being truncated on the first line.
+- Reader chrome now uses the same paper background as the rendered page for
+  the app bar and system status bar; hiding the header no longer leaves a
+  different-colored strip above the note.
 - The note reader header no longer shows a redundant "Web render" subtitle
   under the note title, leaving more room for the title itself.
 - Reader overflow menu is streamlined: font size and typography now live only

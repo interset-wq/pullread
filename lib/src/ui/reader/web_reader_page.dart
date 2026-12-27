@@ -60,6 +60,33 @@ part 'web_reader_page_links.dart';
 part 'web_reader_page_tts.dart';
 part 'web_reader_widgets.dart';
 
+/// 正文纸色，与 `assets/reader/reader.css` 的 `--bg` 保持一致；状态栏、
+/// 顶栏和隐藏顶栏后的安全区也使用同一底色，避免边缘出现色带。
+const Color _readerPageBackgroundLight = Color(0xFFFFFFFF);
+const Color _readerPageBackgroundDark = Color(0xFF0D1117);
+
+Color _readerPageBackground(ThemeData theme) =>
+    theme.brightness == Brightness.dark
+    ? _readerPageBackgroundDark
+    : _readerPageBackgroundLight;
+
+SystemUiOverlayStyle _readerOverlayStyle(ThemeData theme) {
+  final dark = theme.brightness == Brightness.dark;
+  final background = _readerPageBackground(theme);
+  return SystemUiOverlayStyle(
+    statusBarColor: background,
+    statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: background,
+    systemNavigationBarDividerColor: background,
+    systemNavigationBarIconBrightness: dark
+        ? Brightness.light
+        : Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
+  );
+}
+
 /// Web 渲染阅读页：正文交给离线打包的 markdown-it + DOMPurify +
 /// highlight.js + KaTeX，Flutter 只保留标题栏、目录、查找与进度桥。
 ///
@@ -466,7 +493,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         await _releaseServer(server);
         return;
       }
-      await web.setBackgroundColor(theme.colorScheme.surface);
+      await web.setBackgroundColor(_readerPageBackground(theme));
       if (!_isCurrentBoot(generation)) {
         await _releaseServer(server);
         return;
@@ -901,9 +928,12 @@ class _WebReaderPageState extends State<WebReaderPage> {
           )
         : Text(
             _title.isEmpty ? widget.note.fileName : _title,
-            maxLines: 1,
+            maxLines: 2,
+            softWrap: true,
             overflow: TextOverflow.ellipsis,
           );
+    final pageBackground = _readerPageBackground(theme);
+    final overlayStyle = _readerOverlayStyle(theme);
     final bottomHeight = (_findOpen ? 88.0 : 0.0) + (_bookMode ? 3.0 : 0.0);
     final chromeVisible = _chrome.visible;
     final mediaPadding = MediaQuery.paddingOf(context);
@@ -918,167 +948,173 @@ class _WebReaderPageState extends State<WebReaderPage> {
         }
         _handleSystemBack(didPop);
       },
-      child: Scaffold(
-        backgroundColor: theme.colorScheme.surface,
-        extendBodyBehindAppBar: true,
-        extendBody: true,
-        appBar: !chromeVisible
-            ? null
-            : AppBar(
-                title: titleWidget,
-                actions: [
-                  if (_bookMode)
-                    IconButton(
-                      tooltip: context.s('reader.bookToc'),
-                      icon: const Icon(Icons.menu_book_outlined),
-                      onPressed: () => unawaited(
-                        _evaluate(
-                          'window.reader && window.reader.toggleSidebar()',
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: Scaffold(
+          backgroundColor: pageBackground,
+          extendBodyBehindAppBar: true,
+          extendBody: true,
+          appBar: !chromeVisible
+              ? null
+              : AppBar(
+                  backgroundColor: pageBackground,
+                  systemOverlayStyle: overlayStyle,
+                  title: titleWidget,
+                  actions: [
+                    if (_bookMode)
+                      IconButton(
+                        tooltip: context.s('reader.bookToc'),
+                        icon: const Icon(Icons.menu_book_outlined),
+                        onPressed: () => unawaited(
+                          _evaluate(
+                            'window.reader && window.reader.toggleSidebar()',
+                          ),
                         ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: context.s('reader.tocTooltip'),
+                        onPressed: _toc.isEmpty ? null : _showToc,
+                        icon: const Icon(Icons.toc),
                       ),
-                    )
-                  else
-                    IconButton(
-                      tooltip: context.s('reader.tocTooltip'),
-                      onPressed: _toc.isEmpty ? null : _showToc,
-                      icon: const Icon(Icons.toc),
+                    PopupMenuButton<String>(
+                      tooltip: context.s('reader.more'),
+                      onSelected: _onMenu,
+                      itemBuilder: (context) => _menuItems(context),
                     ),
-                  PopupMenuButton<String>(
-                    tooltip: context.s('reader.more'),
-                    onSelected: _onMenu,
-                    itemBuilder: (context) => _menuItems(context),
-                  ),
-                ],
-                bottom: bottomHeight <= 0
-                    ? null
-                    : PreferredSize(
-                        preferredSize: Size.fromHeight(bottomHeight),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_findOpen)
-                              _FindBar(
-                                controller: _findController,
-                                focusNode: _findFocus,
-                                total: _findTotal,
-                                index: _findIndex,
-                                wholeWord: _findWholeWord,
-                                wrap: _findWrap,
-                                onChanged: _onFindChanged,
-                                onToggleWholeWord: _toggleFindWholeWord,
-                                onToggleWrap: _toggleFindWrap,
-                                onNext: () => _findNext(1),
-                                onPrevious: () => _findNext(-1),
-                                onClose: _closeFind,
-                              ),
-                            if (_bookMode)
-                              LinearProgressIndicator(
-                                value: _overallBookProgress,
-                                minHeight: 3,
-                              ),
-                          ],
-                        ),
-                      ),
-              ),
-        bottomNavigationBar: _buildBottomArea(),
-        body: Builder(
-          builder: (bodyContext) {
-            final innerPadding = MediaQuery.paddingOf(bodyContext);
-            final chromeTopInset = (innerPadding.top - safeTop).clamp(
-              0.0,
-              double.infinity,
-            );
-            final chromeBottomInset = (innerPadding.bottom - safeBottom).clamp(
-              0.0,
-              double.infinity,
-            );
-            _syncWebChromeInsets(chromeTopInset, chromeBottomInset);
-            return Stack(
-              children: [
-                Positioned.fill(
-                  child: Padding(
-                    padding: EdgeInsets.only(top: safeTop, bottom: safeBottom),
-                    child: _web == null
-                        ? const SizedBox.shrink()
-                        : WebViewWidget(controller: _web!),
-                  ),
-                ),
-                if (_loading)
-                  const Positioned.fill(
-                    child: ColoredBox(
-                      color: Color(0x66000000),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  ),
-                if (_error != null)
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: theme.colorScheme.surface,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
+                  ],
+                  bottom: bottomHeight <= 0
+                      ? null
+                      : PreferredSize(
+                          preferredSize: Size.fromHeight(bottomHeight),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (_findOpen)
+                                _FindBar(
+                                  controller: _findController,
+                                  focusNode: _findFocus,
+                                  total: _findTotal,
+                                  index: _findIndex,
+                                  wholeWord: _findWholeWord,
+                                  wrap: _findWrap,
+                                  onChanged: _onFindChanged,
+                                  onToggleWholeWord: _toggleFindWholeWord,
+                                  onToggleWrap: _toggleFindWrap,
+                                  onNext: () => _findNext(1),
+                                  onPrevious: () => _findNext(-1),
+                                  onClose: _closeFind,
+                                ),
+                              if (_bookMode)
+                                LinearProgressIndicator(
+                                  value: _overallBookProgress,
+                                  minHeight: 3,
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+          bottomNavigationBar: _buildBottomArea(),
+          body: Builder(
+            builder: (bodyContext) {
+              final innerPadding = MediaQuery.paddingOf(bodyContext);
+              final chromeTopInset = (innerPadding.top - safeTop).clamp(
+                0.0,
+                double.infinity,
+              );
+              final chromeBottomInset = (innerPadding.bottom - safeBottom)
+                  .clamp(0.0, double.infinity);
+              _syncWebChromeInsets(chromeTopInset, chromeBottomInset);
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: safeTop,
+                        bottom: safeBottom,
+                      ),
+                      child: _web == null
+                          ? const SizedBox.shrink()
+                          : WebViewWidget(controller: _web!),
+                    ),
+                  ),
+                  if (_loading)
+                    const Positioned.fill(
+                      child: ColoredBox(
+                        color: Color(0x66000000),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    ),
+                  if (_error != null)
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: pageBackground,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.error_outline,
+                                  size: 36,
+                                  color: theme.colorScheme.error,
+                                ),
+                                const SizedBox(height: 12),
+                                SelectableText(
+                                  _error!,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                                const SizedBox(height: 16),
+                                FilledButton.icon(
+                                  onPressed: _retry,
+                                  icon: const Icon(Icons.refresh),
+                                  label: Text(context.s('reader.retry')),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_bookMode && _chapterMissing)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: safeTop + chromeTopInset,
+                      child: Material(
+                        color: theme.colorScheme.errorContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
                               Icon(
-                                Icons.error_outline,
-                                size: 36,
-                                color: theme.colorScheme.error,
+                                Icons.warning_amber_rounded,
+                                size: 16,
+                                color: theme.colorScheme.onErrorContainer,
                               ),
-                              const SizedBox(height: 12),
-                              SelectableText(
-                                _error!,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: _retry,
-                                icon: const Icon(Icons.refresh),
-                                label: Text(context.s('reader.retry')),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  context.s('reader.chapterMissing'),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onErrorContainer,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-                if (_bookMode && _chapterMissing)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: safeTop + chromeTopInset,
-                    child: Material(
-                      color: theme.colorScheme.errorContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              size: 16,
-                              color: theme.colorScheme.onErrorContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                context.s('reader.chapterMissing'),
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.onErrorContainer,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
