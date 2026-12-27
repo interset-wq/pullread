@@ -27,6 +27,9 @@ body.
 - Settings search now finds interface language, reading paper color, TOC chapter
   numbering and background sync schedule, and the language result opens its
   own language page.
+- Reading metadata no longer crashes when a `.meta` file has malformed field
+  types: repository info, progress, read-aloud position, stars, bookmarks and
+  recent-reading entries are decoded defensively and healed on the next save.
 - Android text-selection Highlight and Note actions now stay bound to the
   visible reader page: opening a linked note on top of another page and closing
   it again no longer leaves the underlying reader with a dead selection menu,
