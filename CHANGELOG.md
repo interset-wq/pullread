@@ -17,6 +17,13 @@ body.
   key in the Add repository or Add SSH key dialog now shows its derived public
   key with one-tap copy, and saved SSH keys in Settings offer a copy-public-key
   action without exposing the private key.
+- System integrations: an Android home screen widget shows the current
+  continue-reading note or ebook with progress and opens directly into it, and
+  the app icon long-press menu on Android and iOS offers localized shortcuts
+  for Continue reading, Bookshelf, Search and Updates. Continue reading appears
+  only when something is in progress, and shortcut/widget actions route into
+  the running app (including cold starts) instead of launching a duplicate
+  task.
 - PDF cover pages: every exported book and single-note PDF now opens with a
   cover/title page. It uses the repository's cover image when present, otherwise
   the same deterministic generated cover palette as the bookshelf, followed by

@@ -41,7 +41,13 @@ engineering rules for changing the code live in
   `pullread/pdf_task` notification channel: Android prints the loopback print
   page with a passive hidden WebView and `PrintDocumentAdapter` while a
   foreground service keeps progress/cancel notifications; iOS paginates an
-  offscreen `WKWebView` print formatter with `UIPrintPageRenderer`. Read-aloud uses a `pullread/tts`
+  offscreen `WKWebView` print formatter with `UIPrintPageRenderer`. System
+  integration uses a `pullread/native` channel: Dart pushes localized launcher
+  shortcuts and the continue-reading widget payload, and native returns
+  shortcut/widget actions through `onAction` or a consumed pending action on
+  cold start. Android stores shortcuts with `ShortcutManager` and renders the
+  widget through `PullReadWidgetProvider` RemoteViews; iOS publishes dynamic
+  `UIApplicationShortcutItem` quick actions. Read-aloud uses a `pullread/tts`
   channel: the WebView extracts readable paragraph chunks, Android speaks them
   through `TextToSpeech` in a foreground `mediaPlayback` service with a wake
   lock and notification controls, and iOS uses `AVSpeechSynthesizer` with a

@@ -249,6 +249,12 @@ same WebView.
   implicit tags.
 - **Front matter metadata**: show `cover`, `author` / `date`, `description` and
   tags above the body in the WebView engine and Pages mode.
+- **System integration**: Android offers a home screen widget showing the
+  current continue-reading note or ebook (or a short empty-state prompt) with
+  reading progress and one-tap resume. The app icon long-press menu on Android
+  and iOS offers localized shortcuts for Continue reading (when a note or
+  shelf book is in progress), Bookshelf, Search and Updates; shortcuts and
+  widget taps route into the running app and work from cold starts.
 - **Broken-link check**: list dead relative links and images, including
   reference-style links and in-page anchor validation (heading slugs, duplicate
   headings, explicit HTML `id`/`name`), with a copyable report.

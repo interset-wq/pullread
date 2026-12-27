@@ -33,6 +33,88 @@ final class TapFeedbackPlayer {
   }
 }
 
+/// Native launcher quick actions and future home screen widget integration.
+final class NativeIntegrationBridge {
+  static let shared = NativeIntegrationBridge()
+  private static let typePrefix = "com.intersetwq.pullread."
+  private var channel: FlutterMethodChannel?
+  private var pendingAction: String?
+
+  func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "pullread/native",
+      binaryMessenger: messenger
+    )
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "getPendingAction":
+        let action = self?.pendingAction
+        self?.pendingAction = nil
+        result(action)
+      case "setShortcuts":
+        let args = call.arguments as? [String: Any]
+        let items = args?["shortcuts"] as? [[String: Any]] ?? []
+        self?.setShortcuts(items)
+        result(true)
+      case "updateWidget":
+        // The iOS WidgetKit extension will consume this payload once added.
+        result(true)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func setShortcuts(_ items: [[String: Any]]) {
+    let shortcuts: [UIApplicationShortcutItem] = items.compactMap { item in
+      guard let id = item["id"] as? String, !id.isEmpty,
+        let label = item["label"] as? String, !label.isEmpty
+      else { return nil }
+      let icon: UIApplicationShortcutIcon
+      switch id {
+      case "continue":
+        icon = UIApplicationShortcutIcon(type: .play)
+      case "bookshelf":
+        icon = UIApplicationShortcutIcon(type: .bookmark)
+      case "search":
+        icon = UIApplicationShortcutIcon(type: .search)
+      case "updates":
+        icon = UIApplicationShortcutIcon(type: .update)
+      default:
+        icon = UIApplicationShortcutIcon(type: .mark)
+      }
+      return UIApplicationShortcutItem(
+        type: Self.typePrefix + id,
+        localizedTitle: label,
+        localizedSubtitle: nil,
+        icon: icon,
+        userInfo: ["id": id]
+      )
+    }
+    DispatchQueue.main.async {
+      UIApplication.shared.shortcutItems = shortcuts
+    }
+  }
+
+  /// Called for both cold-start (`connectionOptions.shortcutItem`) and warm
+  /// quick-action launches. Stores the action until Flutter consumes it.
+  func handleShortcut(type: String) {
+    guard type.hasPrefix(Self.typePrefix) else { return }
+    let action = String(type.dropFirst(Self.typePrefix.count))
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.pendingAction = action
+      guard let channel = self.channel else { return }
+      channel.invokeMethod("onAction", arguments: action) { [weak self] _ in
+        if self?.pendingAction == action {
+          self?.pendingAction = nil
+        }
+      }
+    }
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let tapFeedback = TapFeedbackPlayer()
@@ -61,6 +143,9 @@ final class TapFeedbackPlayer {
       with: engineBridge.applicationRegistrar.messenger()
     )
     ReadAloudHandler.shared.register(
+      with: engineBridge.applicationRegistrar.messenger()
+    )
+    NativeIntegrationBridge.shared.register(
       with: engineBridge.applicationRegistrar.messenger()
     )
     let appIconChannel = FlutterMethodChannel(

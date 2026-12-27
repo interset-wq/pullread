@@ -10,7 +10,19 @@ class SceneDelegate: FlutterSceneDelegate {
     LooseFileInbox.shared.handle(
       urls: connectionOptions.urlContexts.map { $0.url }
     )
+    if let shortcut = connectionOptions.shortcutItem {
+      NativeIntegrationBridge.shared.handleShortcut(type: shortcut.type)
+    }
     super.scene(scene, willConnectTo: session, options: connectionOptions)
+  }
+
+  func windowScene(
+    _ windowScene: UIWindowScene,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    NativeIntegrationBridge.shared.handleShortcut(type: shortcutItem.type)
+    completionHandler(true)
   }
 
   override func scene(

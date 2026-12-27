@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">PullRead</string>
+    <string name="widget_description">继续阅读最近的笔记或电子书</string>
+    <string name="widget_default_header">PullRead · 继续阅读</string>
+    <string name="widget_default_title">打开 PullRead</string>
+    <string name="widget_default_subtitle">继续上次的阅读</string>
+</resources>
