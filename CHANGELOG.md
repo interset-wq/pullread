@@ -15,6 +15,10 @@ body.
 
 ### Fixed
 
+- Web reader loading now guards against page disposal and rapid retries:
+  overdue boot steps close their local server instead of leaking it or
+  attaching a WebView to a dead page, and repeated retry taps no longer start
+  parallel loads.
 - Dialogs that create text controllers (clone repository, add repository
   credentials, rename a book chapter, create a book from a directory tree) now
   dispose them after the dialog route closes, and async clipboard/file-picker/

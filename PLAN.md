@@ -747,6 +747,10 @@ Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/genera
 
 Release: **v3.2.1+** (patch releases as polish lands).
 
+- [x] Web reader boot lifecycle: disposing a page or retrying rapidly can no
+      longer leak local reader servers, attach a WebView after the page is
+      gone, overwrite a newer boot's error state, or run concurrent retry
+      loads.
 - [x] Dialog lifecycle and async safety: dialogs that create text controllers
       (clone repository, add repository credentials, rename a book chapter,
       create a book from a directory tree) dispose them after the route fully
