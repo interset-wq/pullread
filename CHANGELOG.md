@@ -30,6 +30,10 @@ body.
 - Reading metadata no longer crashes when a `.meta` file has malformed field
   types: repository info, progress, read-aloud position, stars, bookmarks and
   recent-reading entries are decoded defensively and healed on the next save.
+- Local-folder sync now keeps the existing mirror when the source folder or a
+  source file becomes unreadable: revoked permissions, missing mounts and
+  transient read errors no longer abort the sync or delete mirrored notes,
+  and unreadable files are retried on the next sync.
 
 ## v3.2.0 (2026-12-27)
 

@@ -763,6 +763,10 @@ Release: **v3.2.1+** (patch releases as polish lands).
       types are ignored instead of crashing repository cards, reading progress,
       bookmarks, stars, recents or read-aloud resume, and the next save rewrites
       the affected state cleanly.
+- [x] Local-folder mirror resilience: unreadable source directories or files
+      (revoked permissions, missing mount, transient read errors) keep the
+      existing mirror content, skip pruning, and retry on the next sync instead
+      of aborting or deleting notes.
 
 ## Release procedure (every milestone)
 
