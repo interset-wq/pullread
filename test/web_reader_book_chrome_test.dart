@@ -66,6 +66,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Page contents'), findsOneWidget);
     expect(find.text('Read aloud'), findsOneWidget);
+    expect(find.text('Reading appearance'), findsOneWidget);
+    final values = [
+      for (final item in tester.widgetList<PopupMenuItem<String>>(
+        find.byType(PopupMenuItem<String>),
+      ))
+        item.value,
+    ];
+    expect(values, isNot(contains('bookToc')));
+    expect(values, isNot(contains('font')));
+    expect(values, isNot(contains('typography')));
+    expect(values, isNot(contains('close')));
 
     // Dispose the page and let the loopback server start/close settle.
     await tester.pumpWidget(const SizedBox());

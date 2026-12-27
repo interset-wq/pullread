@@ -747,6 +747,10 @@ Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/genera
 
 Release: **v3.2.1+** (patch releases as polish lands).
 
+- [x] Reader menu consolidation: font size and typography are reachable only
+      through Reading appearance instead of being duplicated as menu tiles,
+      duplicate TOC and Back entries are removed from the overflow menu, and
+      raw source sits with the other rendering actions.
 - [x] Web reader boot lifecycle: disposing a page or retrying rapidly can no
       longer leak local reader servers, attach a WebView after the page is
       gone, overwrite a newer boot's error state, or run concurrent retry

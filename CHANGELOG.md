@@ -15,6 +15,11 @@ body.
 
 ### Fixed
 
+- Reader overflow menu is streamlined: font size and typography now live only
+  in Reading appearance (which shows the current size and opens typography and
+  layout), duplicate table-of-contents and Back entries are removed (book
+  contents stays on the app bar and page contents stays in the book menu), and
+  raw source moves under Rendering.
 - Web reader loading now guards against page disposal and rapid retries:
   overdue boot steps close their local server instead of leaking it or
   attaching a WebView to a dead page, and repeated retry taps no longer start

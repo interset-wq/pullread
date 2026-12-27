@@ -44,7 +44,6 @@ import 'reader_book_header.dart';
 import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
 import 'reader_copy_full_text.dart';
-import 'reader_font_sheet.dart';
 import 'reader_nav.dart';
 import 'read_aloud_bar.dart';
 import 'reader_typography_sheet.dart';
@@ -648,16 +647,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
       repoRoot: widget.repoRoot,
       relativePath: _activePath,
       title: _title.isEmpty ? _activeFileName : _title,
-    );
-  }
-
-  Future<void> _showFontSheet() async {
-    await showReadingFontSheet(
-      context,
-      onSelected: (_) {
-        _sendAppearance();
-        if (mounted) setState(() {});
-      },
     );
   }
 

@@ -197,8 +197,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
 
   void _onMenu(String value) {
     switch (value) {
-      case 'bookToc':
-        unawaited(_evaluate('window.reader && window.reader.toggleSidebar()'));
       case 'bookSearch':
         unawaited(_evaluate('window.reader && window.reader.openSearch()'));
       case 'pageToc':
@@ -219,10 +217,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_showCollectionPicker());
       case 'raw':
         _openRawSource();
-      case 'font':
-        unawaited(_showFontSheet());
-      case 'typography':
-        unawaited(_showReaderTypographySheet());
       case 'bookmark':
         _addBookmark();
       case 'bookmarks':
@@ -241,8 +235,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         _scrollToTop();
       case 'dir':
         _openRepoDir();
-      case 'close':
-        Navigator.pop(context);
     }
   }
 
@@ -291,12 +283,13 @@ extension _WebReaderPageChrome on _WebReaderPageState {
     return [
       header(strings('reader.sectionReading')),
       if (_bookMode) ...[
-        tile(
-          'bookToc',
-          Icons.library_books_outlined,
-          strings('reader.bookToc'),
-        ),
         tile('bookSearch', Icons.manage_search, strings('reader.bookSearch')),
+        tile(
+          'pageToc',
+          Icons.toc,
+          strings('reader.pageToc'),
+          detail: '${_toc.length}',
+        ),
       ],
       tile(
         'readAloud',
@@ -304,15 +297,10 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         strings('reader.readAloud'),
       ),
       tile(
-        'pageToc',
-        Icons.toc,
-        strings('reader.pageToc'),
-        detail: '${_toc.length}',
-      ),
-      tile(
         'appearance',
         Icons.brightness_6_outlined,
         strings('reader.appearance'),
+        detail: '${AppPrefs.instance?.readingFontSize.round() ?? 16} dp',
       ),
       tile('find', Icons.search, strings('reader.find')),
       tile(
@@ -331,21 +319,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         'collections',
         Icons.collections_bookmark_outlined,
         strings('reader.addToCollection'),
-      ),
-      tile('raw', Icons.code, strings('reader.rawSource')),
-      tile(
-        'font',
-        Icons.format_size,
-        strings('reader.fontSize'),
-        detail: '${AppPrefs.instance?.readingFontSize.round() ?? 16} dp',
-      ),
-      tile(
-        'typography',
-        Icons.text_format,
-        strings('reader.typography'),
-        detail: strings(
-          ReaderFontFamily.labelKey(_resolvedTypography().fontFamily),
-        ),
       ),
       header(strings('reader.sectionNavigation')),
       tile('top', Icons.vertical_align_top, strings('reader.top')),
@@ -387,6 +360,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       if (_isLocalMirrorMd)
         tile('edit', Icons.edit_outlined, strings('reader.edit')),
       header(strings('reader.sectionRendering')),
+      tile('raw', Icons.code, strings('reader.rawSource')),
       if (_bookMode)
         tile(
           'precacheImages',
@@ -394,7 +368,6 @@ extension _WebReaderPageChrome on _WebReaderPageState {
           strings('reader.preCacheImages'),
         ),
       tile('reload', Icons.refresh, strings('reader.reload')),
-      tile('close', Icons.arrow_back, strings('reader.back')),
     ];
   }
 }
