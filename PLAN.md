@@ -770,6 +770,10 @@ Release: **v3.2.1+** (patch releases as polish lands).
 - [x] Code viewer async safety: repeated code-block copy taps restart the
       copied indicator timer, the timer is cancelled on dispose, and stale file
       decode loads cannot overwrite a newer encoding choice.
+- [x] Local-folder mirror resilience: unreadable source directories or files
+      (revoked permissions, missing mount, transient read errors) keep the
+      existing mirror content, skip pruning, and retry on the next sync instead
+      of aborting or deleting notes.
 
 ## Release procedure (every milestone)
 

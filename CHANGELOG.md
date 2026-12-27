@@ -38,6 +38,10 @@ body.
   instead of letting an earlier timer clear it early, and switching code
   viewer encodings quickly can no longer apply an older decode after the
   latest choice.
+- Local-folder sync now keeps the existing mirror when the source folder or a
+  source file becomes unreadable: revoked permissions, missing mounts and
+  transient read errors no longer abort the sync or delete mirrored notes,
+  and unreadable files are retried on the next sync.
 
 ## v3.2.0 (2026-12-27)
 

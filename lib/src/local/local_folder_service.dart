@@ -262,26 +262,41 @@ class LocalFolderService {
     final saf = Saf();
     final seen = <String>{};
     var copied = 0;
-    await for (final entry in saf.walk(folder.uri)) {
-      final file = entry.file;
-      if (file.isDir) continue;
-      final rel = _key(entry.relativePath);
-      if (!_isMirrorable(_ext(rel))) continue;
-      if (file.length > maxMirrorBytes) continue;
-      seen.add(rel);
-      // 未写回的编辑：保留镜像版本，绝不用源侧旧内容覆盖
-      if (pending.contains(rel)) continue;
-      final mirrored = File(_abs(target, rel));
-      if (mirrored.existsSync() &&
-          !manifest.needsCopy(rel, file.length, file.lastModified)) {
-        continue;
+    var sourceReadable = false;
+    try {
+      await for (final entry in saf.walk(folder.uri)) {
+        final file = entry.file;
+        if (file.isDir) continue;
+        final rel = _key(entry.relativePath);
+        if (!_isMirrorable(_ext(rel))) continue;
+        if (file.length > maxMirrorBytes) continue;
+        seen.add(rel);
+        // 未写回的编辑：保留镜像版本，绝不用源侧旧内容覆盖
+        if (pending.contains(rel)) continue;
+        final mirrored = File(_abs(target, rel));
+        if (mirrored.existsSync() &&
+            !manifest.needsCopy(rel, file.length, file.lastModified)) {
+          continue;
+        }
+        try {
+          final bytes = await saf.readFileBytes(file.uri);
+          await _writeMirror(target, rel, bytes);
+        } on Object {
+          // 单个文件读取失败（占用/瞬态）时跳过，保留旧镜像，
+          // 不推进清单，下次同步再重试。
+          continue;
+        }
+        manifest.record(rel, file.length, file.lastModified);
+        copied++;
       }
-      final bytes = await saf.readFileBytes(file.uri);
-      await _writeMirror(target, rel, bytes);
-      manifest.record(rel, file.length, file.lastModified);
-      copied++;
+      sourceReadable = true;
+    } on Object {
+      // 授权失效/源目录整体不可读：保留现有镜像，只落盘已成功部分。
+      sourceReadable = false;
     }
-    final pruned = _prune(target, manifest, pending, seen);
+    final pruned = sourceReadable
+        ? _prune(target, manifest, pending, seen)
+        : false;
     _writeManifest(target, manifest);
     _writePending(target, pending);
     if (pruned) _pruneEmptyDirs(target);
@@ -295,32 +310,50 @@ class LocalFolderService {
     final src = Directory(folder.uri);
     final seen = <String>{};
     var copied = 0;
-    if (src.existsSync()) {
-      await for (final e in src.list(recursive: true, followLinks: false)) {
-        if (e is! File) continue;
-        final rel = _key(e.path.substring(src.path.length + 1));
-        if (!_isMirrorable(_ext(rel))) continue;
-        final stat = e.statSync();
-        if (stat.size > maxMirrorBytes) continue;
-        seen.add(rel);
-        if (pending.contains(rel)) continue;
-        final mirrored = File(_abs(target, rel));
-        if (mirrored.existsSync() &&
-            !manifest.needsCopy(
-              rel,
-              stat.size,
-              stat.modified.millisecondsSinceEpoch,
-            )) {
-          continue;
+    var sourceReadable = false;
+    try {
+      if (src.existsSync()) {
+        await for (final e in src.list(recursive: true, followLinks: false)) {
+          if (e is! File) continue;
+          final rel = _key(e.path.substring(src.path.length + 1));
+          if (!_isMirrorable(_ext(rel))) continue;
+          FileStat stat;
+          try {
+            stat = e.statSync();
+          } on Object {
+            // 文件刚被移走或无法 stat：保留镜像旧条目，交给下次同步处理
+            seen.add(rel);
+            continue;
+          }
+          if (stat.size > maxMirrorBytes) continue;
+          seen.add(rel);
+          if (pending.contains(rel)) continue;
+          final mirrored = File(_abs(target, rel));
+          if (mirrored.existsSync() &&
+              !manifest.needsCopy(
+                rel,
+                stat.size,
+                stat.modified.millisecondsSinceEpoch,
+              )) {
+            continue;
+          }
+          try {
+            await _writeMirror(target, rel, await e.readAsBytes());
+          } on Object {
+            // 单个文件不可读：保留旧镜像，不推进清单
+            continue;
+          }
+          manifest.record(rel, stat.size, stat.modified.millisecondsSinceEpoch);
+          copied++;
         }
-        await _writeMirror(target, rel, await e.readAsBytes());
-        manifest.record(rel, stat.size, stat.modified.millisecondsSinceEpoch);
-        copied++;
+        sourceReadable = true;
       }
+    } on Object {
+      // 源目录整体或子目录不可读（授权失效/被移动/权限拒绝）时不要清空
+      // 镜像：保留旧内容，用户至少还能读，恢复后增量同步。
+      sourceReadable = false;
     }
-    // 源目录整体不可读（授权失效/被移动）时不要清空镜像：保留旧内容，
-    // 用户至少还能读，重新授权后再同步
-    final pruned = src.existsSync()
+    final pruned = sourceReadable
         ? _prune(target, manifest, pending, seen)
         : false;
     _writeManifest(target, manifest);
