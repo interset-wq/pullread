@@ -165,7 +165,7 @@ void main() {
           .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
             find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
           );
-      expect(visibleRegion.value.statusBarColor, darkPage);
+      expect(visibleRegion.value.statusBarColor, Colors.transparent);
       expect(visibleRegion.value.statusBarIconBrightness, Brightness.light);
 
       chrome.hide();
@@ -178,7 +178,7 @@ void main() {
       final hiddenRegion = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
         find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
       );
-      expect(hiddenRegion.value.statusBarColor, darkPage);
+      expect(hiddenRegion.value.statusBarColor, Colors.transparent);
       expect(hiddenRegion.value.statusBarIconBrightness, Brightness.light);
 
       await tester.pumpWidget(const SizedBox());

@@ -74,7 +74,9 @@ SystemUiOverlayStyle _readerOverlayStyle(ThemeData theme) {
   final dark = theme.brightness == Brightness.dark;
   final background = _readerPageBackground(theme);
   return SystemUiOverlayStyle(
-    statusBarColor: background,
+    // 状态栏保持透明，让 Scaffold 的同色底透出来；不透明色块会盖住
+    // debug 模式右上角横幅等应用层内容。
+    statusBarColor: Colors.transparent,
     statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
     statusBarBrightness: dark ? Brightness.dark : Brightness.light,
     systemNavigationBarColor: background,
