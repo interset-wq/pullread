@@ -161,6 +161,58 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
       expect(text, contains('<redacted>'));
     });
 
+    test(
+      'GitHub SSH keys work for both github.com and ssh.github.com:443',
+      () async {
+        final backend = MemoryCredentialBackend();
+        GitCredentialStore.setBackendForTest(backend);
+        final builtIn = buildSshCredential(
+          url: 'ssh://git@ssh.github.com:443/owner/notes.git',
+          privateKey: sampleKey,
+        )!;
+        await GitCredentialStore.remember(builtIn, persist: true);
+        expect(builtIn.id, 'ssh:ssh.github.com:443/git');
+
+        final standard = await GitCredentialStore.lookupForUrl(
+          url: 'git@github.com:owner/notes.git',
+          platform: GitPlatform.github,
+        );
+        expect(standard?.id, builtIn.id);
+
+        GitCredentialStore.setBackendForTest(MemoryCredentialBackend());
+        final legacy = buildSshCredential(
+          url: 'git@github.com:owner/notes.git',
+          privateKey: sampleKey,
+        )!;
+        await GitCredentialStore.remember(legacy, persist: true);
+        final mapped = await GitCredentialStore.lookupForUrl(
+          url: 'ssh://git@ssh.github.com:443/owner/notes.git',
+          platform: GitPlatform.github,
+        );
+        expect(mapped?.id, legacy.id);
+      },
+    );
+
+    test(
+      'lookupForUrl uses the only saved token for a self-hosted host',
+      () async {
+        final backend = MemoryCredentialBackend();
+        GitCredentialStore.setBackendForTest(backend);
+        const token = GitCredential(
+          host: 'git.example.com',
+          port: 8443,
+          username: 'bob',
+          secret: 'secret',
+        );
+        await GitCredentialStore.remember(token, persist: true);
+        final found = await GitCredentialStore.lookupForUrl(
+          url: 'https://git.example.com:8443/team/notes.git',
+          platform: GitPlatform.other,
+        );
+        expect(found?.id, 'git.example.com:8443/bob');
+      },
+    );
+
     test('persists SSH credentials separately from HTTPS tokens', () async {
       final backend = MemoryCredentialBackend();
       GitCredentialStore.setBackendForTest(backend);
@@ -277,7 +329,7 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
       ssh: true,
       strings: AppStrings.en,
     );
-    expect(noKey, contains('this SSH repository requires a key'));
+    expect(noKey, contains('this SSH repository needs a saved key'));
 
     final mismatch = GitSyncService.friendlyErrorMessage(
       'Exception: __pullread_ssh_host_key_mismatch__github.com:2222|SHA256:abc',

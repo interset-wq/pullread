@@ -747,6 +747,13 @@ Release: **v3.2.0** (2026-12-27, SSH private repositories with key import/genera
 
 Release: **v3.2.1+** (patch releases as polish lands).
 
+- [x] Simpler clone and SSH setup: the Add repository dialog only collects the
+      address and optional branch, looks up saved credentials automatically
+      (showing the selected key/token and linking to Settings when an SSH key
+      is missing), and keeps validation errors inline. Add SSH key offers
+      built-in mainstream endpoints with only the key required (GitHub uses
+      `ssh.github.com:443`; stored GitHub keys also authenticate `github.com`),
+      and shorthand `owner/repo` expands only to HTTPS, never SSH.
 - [x] In-app update checks: launch and About → Check for updates query the
       latest GitHub Release, compare semantic versions, show release notes and
       offer installation. Android downloads the APK into app cache with

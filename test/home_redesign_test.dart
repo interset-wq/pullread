@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/main.dart';
+import 'package:pullread/src/git/git_credentials.dart';
 import 'package:pullread/src/notes/note_index.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:pullread/src/ui/home_feed.dart';
+import 'package:pullread/src/ui/settings/repo_settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 首页改版验收：区块顺序、互斥切换、去重/截断、平板横屏少内容态。
@@ -108,9 +110,11 @@ void main() {
       'localFolders': ['file:///tmp/local||本地笔记'],
     });
     PathProviderPlatform.instance = _FakePathProvider(docs.path);
+    GitCredentialStore.setBackendForTest(MemoryCredentialBackend());
   });
 
   tearDown(() {
+    GitCredentialStore.setBackendForTest(null);
     try {
       if (docs.existsSync()) docs.deleteSync(recursive: true);
     } on Object {
@@ -214,9 +218,7 @@ void main() {
     expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
-  testWidgets('clone dialog offers optional branch and validates it', (
-    tester,
-  ) async {
+  testWidgets('clone dialog only edits address and branch', (tester) async {
     await pumpHome(tester);
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pump();
@@ -224,14 +226,24 @@ void main() {
 
     expect(find.byKey(const ValueKey('clone-branch-field')), findsOneWidget);
     expect(find.byTooltip('Choose remote branch'), findsOneWidget);
-    expect(find.byKey(const ValueKey('clone-username-field')), findsNothing);
-    expect(find.byKey(const ValueKey('clone-token-field')), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('clone-private-toggle')));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('clone-username-field')), findsOneWidget);
-    expect(find.byKey(const ValueKey('clone-token-field')), findsOneWidget);
-    expect(find.byKey(const ValueKey('clone-remember-toggle')), findsOneWidget);
+    for (final key in [
+      'clone-ssh-key-field',
+      'clone-ssh-passphrase-field',
+      'clone-ssh-import-button',
+      'clone-private-toggle',
+      'clone-username-field',
+      'clone-token-field',
+      'clone-remember-toggle',
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+    }
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      findsNWidgets(2),
+    );
 
     final fields = find.descendant(
       of: find.byType(AlertDialog),
@@ -240,54 +252,32 @@ void main() {
     await tester.enterText(fields.at(0), 'https://example.com/owner/notes.git');
     await tester.enterText(fields.at(1), 'bad name');
     await tester.tap(find.widgetWithText(FilledButton, 'Clone'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-
-    expect(find.textContaining('Invalid branch name'), findsOneWidget);
-    expect(find.text('正在克隆仓库…'), findsNothing);
-  });
-
-  testWidgets('clone dialog can generate an SSH key and shows its public key', (
-    tester,
-  ) async {
-    tester.platformDispatcher.localesTestValue = const [Locale('en')];
-    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-    await pumpHome(tester);
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    final fields = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(
-      fields.first,
-      'ssh://git@github.com/owner/notes.git',
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('clone-ssh-generate-button')));
     await tester.pumpAndSettle();
 
-    final keyField = tester.widget<TextField>(
-      find.byKey(const ValueKey('clone-ssh-key-field')),
-    );
-    expect(
-      keyField.controller!.text,
-      startsWith('-----BEGIN OPENSSH PRIVATE KEY-----'),
-    );
-    expect(
-      find.byKey(const ValueKey('ssh-public-key-preview')),
-      findsOneWidget,
-    );
-    expect(find.textContaining('ssh-ed25519 '), findsWidgets);
+    expect(find.textContaining('Invalid branch name'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
   });
 
-  testWidgets('clone dialog shows SSH key fields for SSH repository URLs', (
+  testWidgets('clone dialog uses the saved GitHub key with built-in 443', (
     tester,
   ) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    const sampleKey = '''
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
+-----END OPENSSH PRIVATE KEY-----
+''';
+    await GitCredentialStore.remember(
+      GitCredential.ssh(
+        host: 'ssh.github.com',
+        port: 443,
+        username: 'git',
+        privateKey: sampleKey,
+      ),
+      persist: true,
+    );
     await pumpHome(tester);
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pump();
@@ -298,27 +288,75 @@ void main() {
       matching: find.byType(TextField),
     );
     await tester.enterText(fields.first, 'git@github.com:owner/notes.git');
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('clone-ssh-key-field')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('clone-ssh-passphrase-field')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('clone-ssh-import-button')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('clone-ssh-key-field')), findsNothing);
     expect(find.byKey(const ValueKey('clone-private-toggle')), findsNothing);
-    expect(find.byKey(const ValueKey('clone-token-field')), findsNothing);
-
-    await tester.enterText(
-      find.byKey(const ValueKey('clone-ssh-key-field')),
-      'not a private key',
+    expect(
+      find.textContaining('Using saved SSH key: git@ssh.github.com:443'),
+      findsOneWidget,
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Clone'));
+    expect(find.byKey(const ValueKey('clone-open-settings')), findsNothing);
+  });
+
+  testWidgets('clone dialog shows saved HTTPS credential status', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await GitCredentialStore.remember(
+      const GitCredential(
+        host: 'github.com',
+        username: 'x-access-token',
+        secret: 'token',
+      ),
+      persist: true,
+    );
+    await pumpHome(tester);
+    await tester.tap(find.byType(FloatingActionButton));
     await tester.pump();
-    expect(find.textContaining('complete SSH private key'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.first, 'https://github.com/owner/notes.git');
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Using saved credential: x-access-token@github.com'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('clone-token-field')), findsNothing);
+  });
+
+  testWidgets('clone dialog reports a missing SSH key and opens settings', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await pumpHome(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final fields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.first, 'git@gitlab.com:owner/notes.git');
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('No saved SSH key for gitlab.com'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('clone-open-settings')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('clone-open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(RepoSettingsPage), findsOneWidget);
   });
 }

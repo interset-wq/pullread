@@ -17,26 +17,27 @@ const _enValuesExtra = <String, String>{
       'Not enough device storage to sync; free up space and try again',
   'sync.error.unsupportedUrl':
       'Unsupported repository URL: use https://, http:// or SSH '
-      '(git@host:owner/repo.git) repository addresses; enter credentials for '
-      'private repositories',
+      '(git@host:owner/repo.git) repository addresses; save credentials in '
+      'Settings for private repositories',
   'sync.error.authWithCredential':
       'Could not access repository: authentication failed or permission '
-      'denied. Check that the Token is valid and not expired, or re-enter the '
-      'private repository credential',
+      'denied. Check that the saved Token is valid and not expired, or update '
+      'it in Settings → Repositories & Sync',
   'sync.error.auth':
       'Could not access repository: this repository may require sign-in or you '
-      'may not have permission. Turn on “Private repository” and enter a Token '
-      'when adding the repository, or check that the Token is valid',
+      'may not have permission. Save a Token in Settings → Repositories & Sync '
+      '→ Add credential, or check that it is valid',
   'sync.error.notFoundWithCredential':
       'Remote repository not found or access denied: check the repository URL, '
       'Token permissions and whether the Token’s account can access this '
       'repository',
   'sync.error.notFound':
       'Remote repository not found or is private: check the repository URL; '
-      'for private repositories, enter a Token when adding the repository',
+      'for private repositories, save a Token in Settings → Repositories & '
+      'Sync → Add credential',
   'sync.error.readRefs':
       'Could not read remote references: check the repository URL; private '
-      'repositories require a valid Token',
+      'repositories require a valid Token saved in Settings',
   'sync.error.network':
       'Network connection failed: check your network, DNS or proxy settings '
       'and try again',
@@ -289,34 +290,36 @@ const _enValuesExtra = <String, String>{
       'private key is valid, its passphrase is correct, and the matching '
       'public key is added to the Git host with read access.',
   'sync.error.sshAuth':
-      'Could not access repository: this SSH repository requires a key. Paste '
-      'or import the private key when adding the repository, or save it in '
-      'Settings → Repositories & Sync.',
+      'Could not access repository: this SSH repository needs a saved key. '
+      'Add an SSH key in Settings → Repositories & Sync → Add SSH key.',
   'sync.error.notFoundWithSshKey':
       'Remote repository not found or access denied: check the repository URL '
       'and whether this SSH key’s account can access the repository',
   'sync.error.notFoundSsh':
       'Remote repository not found or is private: check the repository URL; '
-      'for private SSH repositories, add an SSH key when adding the repository',
+      'for private SSH repositories, add an SSH key in Settings → '
+      'Repositories & Sync',
   'sync.error.readRefsSsh':
       'Could not read remote references: check the repository URL; private '
       'SSH repositories require a valid SSH key',
 
-  'clone.urlHint': 'notes · owner/notes · https://… · git@host:owner/repo.git',
-  'clone.sshKey': 'SSH private key',
-  'clone.sshKeyHelp':
-      'Paste an OpenSSH private key, or import the key file. Leave blank to '
-      'use a saved SSH key for this host. The server host key is trusted on '
-      'first connection and pinned.',
-  'clone.sshPassphrase': 'Key passphrase (optional)',
-  'clone.sshImportKey': 'Import key file',
+  'clone.urlHint':
+      'owner/repo (HTTPS) · https://… · ssh://… · git@host:owner/repo.git',
   'clone.sshKeyRequired':
-      'Enter or import an SSH private key for this repository, or save one '
-      'for this host in Settings first',
-  'clone.sshKeyInvalid': 'That does not look like a complete SSH private key',
+      'No saved SSH key for this address. Add one in Settings → Repositories & '
+      'Sync → Add SSH key.',
+  'clone.usingSshKey': 'Using saved SSH key: {user}@{host}',
+  'clone.usingToken': 'Using saved credential: {user}@{host}',
+  'clone.missingSshKey':
+      'No saved SSH key for {host}. Add one in Settings → Repositories & Sync.',
+  'clone.openSettings': 'Open settings',
 
   'settings.repo.credentials.addSsh': 'Add SSH key',
   'settings.repo.credentials.addSshTitle': 'Add or update SSH key',
+  'settings.repo.credentials.platform': 'Platform',
+  'settings.repo.credentials.sshBuiltIn': 'Will be saved as {user}@{host}',
+  'settings.repo.credentials.sshBuiltInHelp':
+      'Host, port and username are built in; just add your key.',
   'settings.repo.credentials.sshKey': 'SSH private key',
   'settings.repo.credentials.sshKeyHint':
       'OpenSSH format private key; the public key stays on the Git host',

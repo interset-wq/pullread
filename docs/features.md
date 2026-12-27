@@ -125,25 +125,29 @@ same WebView.
 
 - **Any Git host**: GitHub, Gitee, GitCode, GitLab and self-hosted Gitea
   repositories all work from their full repository URL. The platform enum is used
-  only for source display and short-URL expansion; no platform REST API is
-  called.
-- **Private repositories**: enable **Private repository** in the Add repository
-  dialog and enter a read-only personal access token (GitHub/GitLab can use
-  default usernames; self-hosted servers accept your username). Credentials live
-  in system secure storage (Keychain / Keystore) and never appear in URLs,
-  `.git/config`, `.meta` or backups. Clone, branch listing, pull and update
-  checks authenticate automatically. Saved credentials show only host and
-  username in **Settings → Repositories & Sync** and can be deleted there.
+  for source display, short-URL expansion and built-in SSH endpoints; no
+  platform REST API is called.
+- **Private repositories**: save read-only HTTPS tokens once in **Settings →
+  Repositories & Sync → Add credential** (GitHub/GitLab can use default
+  usernames; self-hosted servers accept your username). The Add repository
+  dialog only asks for the repository address and an optional branch; it shows
+  which saved credential will be used and links to Settings when a token or SSH
+  key is missing. Credentials live in system secure storage (Keychain / Keystore)
+  and never appear in URLs, `.git/config`, `.meta` or backups. Clone, branch
+  listing, pull and update checks authenticate automatically. Saved credentials
+  show only host and username in Settings and can be deleted there.
 - **SSH private repositories**: use any `git@host:owner/repo.git`,
-  `git+ssh://` or `ssh://git@host[:port]/owner/repo.git` address. Paste or
-  import an OpenSSH private key (with an optional passphrase) in the Add
-  repository dialog, or save the key once with **Settings → Repositories & Sync
-  → Add SSH key**. Both dialogs also have a **Generate key** action that creates
-  a new ed25519 key pair in the app, fills the private key field, and shows the
-  public key with one-tap copy for pasting into the Git host; pasting, importing
-  or generating any OpenSSH key in either dialog shows its derived public key,
-  and saved OpenSSH keys in Settings also expose a copy-public-key action.
-  Saved SSH keys are keyed by host/port/username and work for
+  `git+ssh://` or `ssh://git@host[:port]/owner/repo.git` address. Save the key
+  once under **Settings → Repositories & Sync → Add SSH key**: mainstream
+  platforms (GitHub, GitLab, Gitee, GitCode, AtomGit) have built-in SSH
+  addresses and usernames, so only the key (paste, import or **Generate key**)
+  and an optional passphrase are needed; GitHub uses the built-in
+  `ssh.github.com:443` endpoint and stored GitHub keys also work for
+  `github.com`. **Other** reveals custom host/port/username fields. The public
+  key is derived immediately for one-tap copying, and saved OpenSSH keys in
+  Settings also expose a copy-public-key action. Short `owner/repo` or repo
+  input only expands to an HTTPS URL for the default platform; SSH always needs
+  a full address. Saved SSH keys are keyed by host/port/username and work for
   clone, branch listing, pull, update checks and re-clone. Server host keys are
   accepted on first connection and pinned (trust on first use); a changed host
   key fails with the server fingerprint until the pin is forgotten in Settings.

@@ -18,6 +18,18 @@ body.
   key with one-tap copy, and saved SSH keys in Settings offer a copy-public-key
   action without exposing the private key.
 
+### Changed
+
+- Clone and SSH credential flow is simpler: the Add repository dialog now only
+  asks for the address and optional branch, automatically uses credentials saved
+  in Settings, shows which saved SSH key or token will be used, keeps inline
+  validation errors in the dialog, and links to Settings when an SSH key is
+  missing. Add SSH key has built-in SSH addresses and usernames for GitHub,
+  GitLab, Gitee, GitCode and AtomGit (only the key is needed; custom host/port/
+  username fields appear for Other), GitHub uses `ssh.github.com:443` and stored
+  GitHub keys work with both `github.com` and `ssh.github.com:443`, and
+  `owner/repo` shortcut input only expands to HTTPS, never SSH.
+
 ### Fixed
 
 - Note reader titles can wrap onto two lines so long English titles are

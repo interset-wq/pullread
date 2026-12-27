@@ -398,36 +398,24 @@ const _enValues = <String, String>{
   'clone.title': 'Add repository',
   'clone.urlLabel': 'Repository URL',
   'clone.urlHelper':
-      'Short names expand with {platform} / {owner}; change this in Settings.',
+      'Short owner/repo or repo names expand to HTTPS for {platform} / {owner}; '
+      'SSH requires a full address.',
   'clone.defaultOwnerPlaceholder': '<default username>',
   'clone.branchLabel': 'Branch (optional)',
   'clone.branchHint': 'Leave empty for the remote default branch',
   'clone.chooseBranchTooltip': 'Choose remote branch',
-  'clone.privateToggle': 'Private repository',
-  'clone.privateHint': 'Use a personal access token with read-only repo access',
-  'clone.username': 'Username (optional)',
-  'clone.usernameHint':
-      'Leave blank for GitHub (x-access-token) or GitLab (oauth2); self-hosted '
-      'servers usually need your username.',
-  'clone.token': 'Token / password',
-  'clone.tokenHelp':
-      'Only read access is needed. The token is kept in system secure storage '
-      'when “Remember credential” is on, never in the repository or backups.',
-  'clone.remember': 'Remember credential',
-  'clone.rememberHelp':
-      'Stored in secure storage for future pull and sync; uncheck to keep it '
-      'only for this session.',
   'clone.button': 'Clone',
   'clone.invalidUrl': 'Please enter a valid repository URL first',
   'clone.branchPickerTitle': 'Choose branch',
   'clone.noRemoteBranches': 'The remote has no branches',
   'clone.useDefaultBranch': 'Use default branch',
   'clone.unresolvedUrl':
-      'Could not resolve the address: enter a full URL or owner/repo, or set '
-      'a default username in Settings',
+      'Could not resolve the address: HTTPS accepts owner/repo or repo with a '
+      'default platform and owner; SSH requires a full ssh:// or '
+      'git@host:owner/repo address',
   'clone.urlCredentialsForbidden':
-      'Do not put passwords or tokens in the repository URL; use the '
-      'credential fields instead (an SSH username such as git@ is allowed)',
+      'Do not put passwords or tokens in the repository URL; save credentials '
+      'in Settings instead (an SSH username such as git@ is allowed)',
   'clone.invalidRepoUrl':
       'Could not recognise the repository URL: the repository name must be '
       'non-empty, not start with a dot, and contain no path separators or '
@@ -435,12 +423,6 @@ const _enValues = <String, String>{
   'clone.invalidBranch':
       'Invalid branch name: it cannot contain spaces, .. or path-special '
       'characters',
-  'clone.usernameRequired':
-      'Enter a username for this private repository (GitHub and GitLab can use '
-      'the default)',
-  'clone.tokenRequired':
-      'Enter a token or password for the private repository, or save one in '
-      'Settings first',
   'clone.busy':
       'Another repository is already cloning; wait for it to finish or cancel '
       'it first',
