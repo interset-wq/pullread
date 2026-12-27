@@ -704,8 +704,10 @@ to verify unsaved content delivery, clipboard bridge and fresh preview sessions.
       server host keys on first use, rejects changed host keys with the
       fingerprint, exposes saved keys plus trusted host keys for deletion in
       Settings, and can generate a new ed25519 key pair in the app (private key
-      filled into the form, public key shown with one-tap copy). Optional
-      “Remember credential” keeps session-only credentials.
+      filled into the form, public key shown with one-tap copy); the public key
+      is also derived and copyable when pasting/importing an OpenSSH key and
+      from saved SSH keys in Settings. Optional “Remember credential” keeps
+      session-only credentials.
 - [x] Update inbox refinements: search changed files, filter by change type,
       mark individual rows read without opening and show per-source review
       progress, with a localized no-match state.

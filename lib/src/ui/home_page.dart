@@ -14,6 +14,7 @@ import '../git/git_credentials.dart';
 import '../git/repo_auth.dart';
 import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
+import '../git/ssh_public_key.dart';
 import '../git/sync_policy.dart';
 import '../git/sync_service.dart';
 import '../local/local_folder_service.dart';

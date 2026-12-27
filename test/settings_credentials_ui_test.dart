@@ -206,7 +206,7 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
         )
         .data!;
     expect(publicKey, startsWith('ssh-ed25519 '));
-    expect(publicKey, endsWith(' pullread'));
+    expect(publicKey.split(' '), hasLength(2));
 
     await tester.ensureVisible(
       find.byKey(const ValueKey('ssh-copy-public-key')),
@@ -230,6 +230,20 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
     expect(saved.single.isSsh, isTrue);
     expect(saved.single.id, 'ssh:github.com/git');
     expect(saved.single.privateKey, generatedPrivateKey);
+
+    final copySaved = find.byKey(
+      const ValueKey('copy-ssh-public-key-ssh:github.com/git'),
+    );
+    expect(copySaved, findsOneWidget);
+    calls.clear();
+    await tester.ensureVisible(copySaved);
+    await tester.pumpAndSettle();
+    await tester.tap(copySaved);
+    await tester.pump();
+    final clipboardCall = calls.firstWhere(
+      (call) => call.method == 'Clipboard.setData',
+    );
+    expect((clipboardCall.arguments as Map)['text'], publicKey);
   });
 
   testWidgets('trusted SSH host keys show fingerprints and can be forgotten', (
