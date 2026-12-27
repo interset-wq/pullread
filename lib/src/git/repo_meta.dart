@@ -326,6 +326,29 @@ class RepoMeta {
     }
   }
 
+  /// Reads one optional string field, ignoring values with a corrupted type.
+  static String? _readString(Map<String, dynamic> raw, String key) {
+    final value = raw[key];
+    return value is String ? value : null;
+  }
+
+  /// Copies a JSON map field, tolerating missing or malformed containers.
+  static Map<String, dynamic> _readMap(Object? raw) {
+    if (raw is! Map) return <String, dynamic>{};
+    return <String, dynamic>{
+      for (final entry in raw.entries)
+        if (entry.key is String) entry.key as String: entry.value,
+    };
+  }
+
+  /// Copies a JSON string-list field, skipping entries with a corrupted type.
+  static List<String> _readStringList(Object? raw) =>
+      raw is List ? raw.whereType<String>().toList() : <String>[];
+
+  /// Returns a JSON list field, or an empty list for missing/malformed data.
+  static List<Object?> _readList(Object? raw) =>
+      raw is List ? raw : const <Object?>[];
+
   static void _write(String repoRoot, Map<String, dynamic> raw) {
     try {
       final f = _file(repoRoot);
@@ -339,19 +362,19 @@ class RepoMeta {
   static RepoMeta? read(String repoRoot) {
     final raw = _readRaw(repoRoot);
     if (raw.isEmpty) return null;
-    final message = raw['syncError'];
+    final message = _readString(raw, 'syncError');
     return RepoMeta(
-      url: raw['url'] as String?,
-      branch: raw['branch'] as String?,
-      lastOpened: raw['lastOpened'] as String?,
-      syncedAt: DateTime.tryParse((raw['syncedAt'] as String?) ?? ''),
-      credentialId: raw['credentialId'] as String?,
-      syncIssue: message is String && message.isNotEmpty
+      url: _readString(raw, 'url'),
+      branch: _readString(raw, 'branch'),
+      lastOpened: _readString(raw, 'lastOpened'),
+      syncedAt: DateTime.tryParse(_readString(raw, 'syncedAt') ?? ''),
+      credentialId: _readString(raw, 'credentialId'),
+      syncIssue: message != null && message.isNotEmpty
           ? SyncIssue(
               message: message,
               diverged: raw['syncDiverged'] == true,
               at:
-                  DateTime.tryParse((raw['syncErrorAt'] as String?) ?? '') ??
+                  DateTime.tryParse(_readString(raw, 'syncErrorAt') ?? '') ??
                   DateTime.fromMillisecondsSinceEpoch(0),
             )
           : null,
@@ -432,13 +455,13 @@ class RepoMeta {
 
   static SyncIssue? readSyncIssue(String repoRoot) {
     final raw = _readRaw(repoRoot);
-    final message = raw['syncError'];
-    if (message is! String || message.isEmpty) return null;
+    final message = _readString(raw, 'syncError');
+    if (message == null || message.isEmpty) return null;
     return SyncIssue(
       message: message,
       diverged: raw['syncDiverged'] == true,
       at:
-          DateTime.tryParse((raw['syncErrorAt'] as String?) ?? '') ??
+          DateTime.tryParse(_readString(raw, 'syncErrorAt') ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
@@ -571,8 +594,7 @@ class RepoMeta {
   static void addBookmark(String repoRoot, Bookmark bookmark) {
     final raw = _readRaw(repoRoot);
     final list = [
-      for (final item in (raw['bookmarks'] as List?) ?? const [])
-        ?Bookmark.fromJson(item),
+      for (final item in _readList(raw['bookmarks'])) ?Bookmark.fromJson(item),
     ];
     const epsilon = 0.01;
     list.removeWhere(
@@ -647,12 +669,14 @@ class RepoMeta {
   /// 读取文章的已保存进度，返回 (比例 0~1, 最近标题索引)。
   /// 兼容旧数据：只存了比例（num）时标题索引为 null。
   static (double, int?) readProgressInfo(String repoRoot, String relativePath) {
-    final map = _readRaw(repoRoot)['progress'];
-    if (map is! Map<String, dynamic>) return (0.0, null);
+    final map = _readMap(_readRaw(repoRoot)['progress']);
     final v = map[relativePath.replaceAll('\\', '/')];
     if (v is num) return (v.clamp(0.0, 1.0).toDouble(), null);
-    if (v is Map<String, dynamic>) {
-      final f = (v['f'] as num?)?.clamp(0.0, 1.0).toDouble() ?? 0.0;
+    if (v is Map) {
+      final rawFraction = v['f'];
+      final f = rawFraction is num
+          ? rawFraction.clamp(0.0, 1.0).toDouble()
+          : 0.0;
       final h = v['h'] is int ? v['h'] as int : null;
       return (f, h);
     }
@@ -669,7 +693,7 @@ class RepoMeta {
     int? headingIndex,
   ) {
     final raw = _readRaw(repoRoot);
-    final map = (raw['progress'] as Map<String, dynamic>?) ?? {};
+    final map = _readMap(raw['progress']);
     map[relativePath.replaceAll('\\', '/')] = {
       'f': fraction,
       if (headingIndex != null && headingIndex >= 0) 'h': headingIndex,
@@ -700,7 +724,7 @@ class RepoMeta {
     int index,
   ) {
     final raw = _readRaw(repoRoot);
-    final map = (raw['readAloud'] as Map<String, dynamic>?) ?? {};
+    final map = _readMap(raw['readAloud']);
     map[relativePath.replaceAll('\\', '/')] = {'i': index < 0 ? 0 : index};
     raw['readAloud'] = map;
     _write(repoRoot, raw);
@@ -759,7 +783,7 @@ class RepoMeta {
     double? fraction,
   }) {
     final raw = _readRaw(repoRoot);
-    final map = (raw['bookProgress'] as Map<String, dynamic>?) ?? {};
+    final map = _readMap(raw['bookProgress']);
     final key = _bookKey(bookRootPath);
     final normalized = chapterPath.replaceAll('\\', '/');
     map[key] = {
@@ -950,7 +974,7 @@ class RepoMeta {
   static bool toggleStar(String repoRoot, String relativePath) {
     final raw = _readRaw(repoRoot);
     final key = relativePath.replaceAll('\\', '/');
-    final list = ((raw['starred'] as List?) ?? []).cast<String>().toList();
+    final list = _readStringList(raw['starred']);
     if (!list.remove(key)) list.insert(0, key);
     raw['starred'] = list;
     _write(repoRoot, raw);
@@ -959,10 +983,7 @@ class RepoMeta {
 
   /// 全仓库收藏列表（按收藏先后，新的在前）。
   static List<String> starredFiles(String repoRoot) =>
-      ((read(repoRoot) == null ? null : _readRaw(repoRoot)['starred']) as List?)
-          ?.cast<String>()
-          .toList() ??
-      const [];
+      _readStringList(_readRaw(repoRoot)['starred']);
 
   static const _maxReadingQueue = 100;
 
@@ -1220,7 +1241,7 @@ class RepoMeta {
     final entry = '$key\t${DateTime.now().toIso8601String()}';
     final f = _recentsFile(recentsRoot ?? repoRoot);
     final raw = _readJson(f);
-    final list = (raw['recents'] as List?)?.cast<String>().toList() ?? [];
+    final list = _readStringList(raw['recents']);
     list.removeWhere((e) => _recentKey(e) == key);
     list.insert(0, entry);
     final cap = limit.clamp(1, _maxEntries);
@@ -1295,10 +1316,9 @@ class RepoMeta {
   static List<({String repoName, String relativePath, DateTime? at})>
   readRecentEntries(String reposRoot) {
     final out = <({String repoName, String relativePath, DateTime? at})>[];
-    for (final entry
-        in ((_readJson(_recentsFile(reposRoot))['recents'] as List?) ??
-                const [])
-            .cast<String>()) {
+    for (final entry in _readStringList(
+      _readJson(_recentsFile(reposRoot))['recents'],
+    )) {
       final first = entry.indexOf('\t');
       if (first < 0) continue;
       final second = entry.indexOf('\t', first + 1);
