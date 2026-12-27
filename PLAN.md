@@ -763,6 +763,9 @@ Release: **v3.2.1+** (patch releases as polish lands).
       types are ignored instead of crashing repository cards, reading progress,
       bookmarks, stars, recents or read-aloud resume, and the next save rewrites
       the affected state cleanly.
+- [x] Code viewer async safety: repeated code-block copy taps restart the
+      copied indicator timer, the timer is cancelled on dispose, and stale file
+      decode loads cannot overwrite a newer encoding choice.
 
 ## Release procedure (every milestone)
 

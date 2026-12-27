@@ -30,6 +30,10 @@ body.
 - Reading metadata no longer crashes when a `.meta` file has malformed field
   types: repository info, progress, read-aloud position, stars, bookmarks and
   recent-reading entries are decoded defensively and healed on the next save.
+- Tapping the code-block copy button again restarts its 2-second copied state
+  instead of letting an earlier timer clear it early, and switching code
+  viewer encodings quickly can no longer apply an older decode after the
+  latest choice.
 
 ## v3.2.0 (2026-12-27)
 
