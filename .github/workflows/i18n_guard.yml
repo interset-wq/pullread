@@ -19,7 +19,7 @@ jobs:
           sdk: stable
 
       - name: Install i18n_guard
-        run: dart pub global activate i18n_guard 0.2.0
+        run: dart pub global activate i18n_guard 0.3.0
 
       - name: Check localization tables and hardcoded strings
         run: dart pub global run i18n_guard check --config i18n_guard.json --format github
