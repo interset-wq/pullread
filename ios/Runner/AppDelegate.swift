@@ -67,7 +67,8 @@ final class NativeIntegrationBridge {
   }
 
   func setShortcuts(_ items: [[String: Any]]) {
-    let shortcuts: [UIApplicationShortcutItem] = items.compactMap { item in
+    let shortcuts: [UIApplicationShortcutItem] = items.compactMap {
+      item -> UIApplicationShortcutItem? in
       guard let id = item["id"] as? String, !id.isEmpty,
         let label = item["label"] as? String, !label.isEmpty
       else { return nil }
