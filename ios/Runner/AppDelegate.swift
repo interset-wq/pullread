@@ -83,7 +83,7 @@ final class NativeIntegrationBridge {
       case "updates":
         icon = UIApplicationShortcutIcon(type: .update)
       default:
-        icon = UIApplicationShortcutIcon(type: .mark)
+        icon = UIApplicationShortcutIcon(type: .compose)
       }
       return UIApplicationShortcutItem(
         type: Self.typePrefix + id,
