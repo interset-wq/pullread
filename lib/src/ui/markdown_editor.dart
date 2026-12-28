@@ -328,24 +328,18 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
     final text = _controller.text;
     final shaped = convertLineEndings(text, _lineEnding);
     final encoded = encodeTextBytes(shaped, encoding: _encoding);
-    var mirrorOk = false;
     var sourceOk = false;
     String? sourceError;
     try {
-      await File(widget.filePath).writeAsBytes(encoded, flush: true);
-      mirrorOk = true;
-      sourceOk = await _writeBackSource(encoded);
+      final result = await LocalFolderService.saveEditInMirror(
+        mirrorRoot: widget.mirrorRoot,
+        relativePath: widget.relativePath,
+        bytes: encoded,
+      );
+      sourceOk = result.sourceOk;
+      if (!result.mirrorOk) sourceError = result.error;
     } on Object catch (e) {
       sourceError = e.toString();
-    }
-    // 源侧没写成功时记录待写回：下次打开文件夹会增量同步，若无此记录
-    // 源侧的旧内容会把镜像里的修改覆盖掉（改不可见地丢失）
-    if (mirrorOk) {
-      if (sourceOk) {
-        LocalFolderService.clearPending(widget.mirrorRoot, widget.relativePath);
-      } else {
-        LocalFolderService.markPending(widget.mirrorRoot, widget.relativePath);
-      }
     }
     if (!mounted) return false;
     setState(() {
@@ -371,13 +365,6 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
       ),
     );
     return false;
-  }
-
-  /// 写回用户授权的原文件夹（SAF / 桌面真实路径共用服务层实现）。
-  Future<bool> _writeBackSource(List<int> bytes) async {
-    final folder = await LocalFolderService.matchMirror(widget.mirrorRoot);
-    if (folder == null) return false;
-    return LocalFolderService.writeBack(folder, widget.relativePath, bytes);
   }
 
   Future<String?> _askDiscard() {

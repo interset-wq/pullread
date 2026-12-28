@@ -76,8 +76,8 @@ social workflows are intentionally out of scope.
 | `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
 | `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
-| `lib/src/ui/markdown_editor.dart` | ~696 | Preview migrated; controller split |
-| `lib/src/local/local_folder_service.dart` | ~1034 | Keep under limit |
+| `lib/src/ui/markdown_editor.dart` | ~781 | Preview migrated; controller split |
+| `lib/src/local/local_folder_service.dart` | ~839 | Thin package adapter; keep under limit |
 
 ## Active cycle — v3.x → v4.0.0: own libraries and AI integration
 
@@ -97,7 +97,7 @@ Trusted Publishing workflow; PullRead never publishes them.
 | --- | --- | --- | --- |
 | `markdown_reader_kit` | npm `markdown-reader-kit` | 0.2.2 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
 | `webview_content_kit` | pub.dev | 0.3.0 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
-| `local_folder_mirror` | pub.dev | 0.2.0 repo (verify published release) | Mirror, manifest, pending write-back and conflict engine inside `local_folder_service.dart` |
+| `local_folder_mirror` | pub.dev | 0.3.0 | Mirror, manifest, pending write-back and conflict engine inside `local_folder_service.dart` |
 | `i18n_guard` | pub.dev | 0.2.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
 
 ### Library readiness rules (every integration)
@@ -158,14 +158,14 @@ Trusted Publishing workflow; PullRead never publishes them.
 
 #### v3.5.0 — `local_folder_mirror` adoption
 
-- [ ] Verify the tagged 0.2.0 release is actually live on pub.dev and the
-      Trusted Publishing workflow succeeds.
-- [ ] Evolve the package (0.3.0 → 1.0.0) for reusable coverage of persistent
-      folder grants, injectable folder stores, configurable manifest/pending
-      names, progress, conflict resolution, rename, corrupt-state recovery and
-      revoked/unreadable source behavior. Add Android SAF device smoke tests,
-      iOS build/channel verification and the published-package example.
-- [ ] Integrate through a thin adapter: replace the duplicated mirror engine
+- [x] Publish `local_folder_mirror` 0.3.0 through Trusted Publishing (live on
+      pub.dev, tag `v0.3.0`, 2026-12-28) with strict rename rollback, raw sync,
+      configurable mirror directory layout, a versioning policy, third-party
+      notices and a published-package example smoke test.
+- [ ] Evolve the package toward 1.0.0: add Android SAF device smoke tests, iOS
+      build/channel verification and finish external-consumer CI proof on the
+      published package before promoting to 1.0.0.
+- [x] Integrate through a thin adapter: replace the duplicated mirror engine
       internals in `local_folder_service.dart` while preserving existing folder
       records, URIs, bookmarks, mirror layout and `.meta`/backup behavior. Add
       migration, conflict and write-back regression tests; delete dead code and

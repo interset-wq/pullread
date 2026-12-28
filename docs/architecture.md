@@ -25,8 +25,11 @@ engineering rules for changing the code live in
   matching tokenised route with a whitelisted static-asset set, permission-aware
   CSP and strict navigation policy; and repository content is sanitised with
   DOMPurify first. The WebView pipeline is the only Markdown renderer.
-- **Local capabilities**: `saf` (Android SAF), `path_provider`,
-  `shared_preferences`, `flutter_secure_storage` (Keychain / Keystore for
+- **Local capabilities**: `local_folder_mirror` for incremental local-folder
+  mirroring, atomic state, pending write-back and conflict handling (through a
+  thin adapter preserving legacy records, layout and iOS bookmarks), `saf`
+  (Android SAF), `path_provider`, `shared_preferences`,
+  `flutter_secure_storage` (Keychain / Keystore for
   private repository tokens, SSH private keys/passphrases and pinned host keys),
   `gal` / `share_plus` (image saving and sharing)
   and `webview_flutter`. Binary/document artifacts use a small native
