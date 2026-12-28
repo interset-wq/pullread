@@ -1,6 +1,7 @@
 # PullRead Development Plan
 
-Status: active. This plan drives the next major development cycle. It is a living
+Status: active cycle **v3.x → v4.0.0** (own published libraries and AI
+integration). Phases 0–9 are completed history kept below. This is a living
 document: update the checkboxes and dates as work lands.
 
 ## Vision
@@ -77,6 +78,202 @@ social workflows are intentionally out of scope.
 | `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~696 | Preview migrated; controller split |
 | `lib/src/local/local_folder_service.dart` | ~1034 | Keep under limit |
+
+## Active cycle — v3.x → v4.0.0: own libraries and AI integration
+
+Goal: by v4.0.0 PullRead consumes maintained, **published** versions of our own
+libraries instead of duplicating their code or depending on Git refs, and adds a
+small, privacy-respecting AI reading assistant. Every library must be useful to
+unrelated projects through a generic public API, documentation, examples and an
+independent consumer test — not just work inside PullRead.
+
+### Libraries in scope
+
+Source repositories live beside PullRead under `../pullread-kits/<name>`. Each
+library keeps its own repository, changelog, semantic version, tests and
+Trusted Publishing workflow; PullRead never publishes them.
+
+| Library | Registry | Baseline | PullRead code to replace |
+| --- | --- | --- | --- |
+| `markdown_reader_kit` | npm `markdown-reader-kit` | 0.2.2 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
+| `webview_content_kit` | pub.dev | 0.3.0 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
+| `local_folder_mirror` | pub.dev | 0.2.0 repo (verify published release) | Mirror, manifest, pending write-back and conflict engine inside `local_folder_service.dart` |
+| `i18n_guard` | pub.dev | 0.2.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
+
+### Library readiness rules (every integration)
+
+- **Generic public API**: no PullRead names, paths, data formats or app models
+  required by the package. App-specific behavior lives in a thin PullRead
+  adapter. Behavior is configurable where hosts differ (file names, mounts,
+  routes, policies, stores, labels, feature toggles).
+- **Published consumption**: merged PullRead code depends only on pub.dev/npm
+  releases. Draft branches may temporarily use a Git ref to prototype, but the
+  dependency must be replaced with a published version before merge/release.
+  For the npm browser runtime, lock an exact version and vendor its published
+  `dist/` plus licenses through a deterministic script with a CI drift check;
+  runtime stays offline.
+- **External-consumer proof**: each library has a standalone example that
+  installs only the published registry version (no path/Git overrides) and is
+  built/tested in CI. Native plugins get an Android device smoke test and an
+  iOS CI build where possible; the JS package gets a strict-CSP browser/headless
+  smoke test.
+- **Package quality**: README quick start, documented public API (dartdoc or
+  TypeScript declarations), English CHANGELOG, LICENSE and complete
+  third-party notices, `dart pub publish --dry-run` / `npm pack --dry-run`,
+  release tag matching the package version, and a documented SemVer policy.
+- **Maturity gate**: `0.x` is experimental; `0.y` is feature-complete and API
+  freeze candidate; `1.0.0` requires released PullRead integration plus the
+  external-consumer proof. After 1.0 breaking changes require a major bump.
+- **Data safety**: preserve existing `.meta`, repository files, backup archives,
+  local-folder records and mirror manifests. Add migration/round-trip tests; no
+  user data loss; repository content stays read-only.
+- **Per-change gates**: topic branch from `main`, PR with targeted tests and
+  full CI, `flutter analyze --no-fatal-infos`, `flutter test`,
+  `dart run tool/check_file_sizes.dart`, `i18n_guard`, updated notices/licenses
+  and English docs. App changes get an arm64-only debug APK device smoke test.
+
+### Version milestones
+
+#### v3.3.0 — Native platform baseline
+
+- [ ] Finish PR #90 (home widget and launcher shortcuts): verify Android
+      shortcut cold/warm routing, widget add/update/height/cover, English and
+      Chinese strings, dark/empty states; merge and release v3.3.0 with the
+      three required assets.
+- [ ] Do not merge the experimental `dev` branch wholesale. Recreate each
+      library integration cleanly on a topic branch from `main`; keep `dev` only
+      as a prototype reference until its changes are carried over or dropped.
+
+#### v3.4.0 — `i18n_guard` adoption
+
+- [ ] Publish `i18n_guard` 0.3.0 with any generic gaps found while adopting it
+      (published `dart pub global activate`, GitHub annotations, Dart multi-file
+      tables and JS/TS patterns). Add an external consumer example and promote
+      to 1.0.0 when the CLI/config contract is final.
+- [ ] Add `i18n_guard.json` and the CI workflow to PullRead `main`, covering the
+      `app_strings_*` tables and Dart/JS sources; fix findings and keep the
+      existing parity/CJK unit tests as defense in depth.
+- [ ] Document generic configuration and an example outside PullRead; release
+      PullRead v3.4.0.
+
+#### v3.5.0 — `local_folder_mirror` adoption
+
+- [ ] Verify the tagged 0.2.0 release is actually live on pub.dev and the
+      Trusted Publishing workflow succeeds.
+- [ ] Evolve the package (0.3.0 → 1.0.0) for reusable coverage of persistent
+      folder grants, injectable folder stores, configurable manifest/pending
+      names, progress, conflict resolution, rename, corrupt-state recovery and
+      revoked/unreadable source behavior. Add Android SAF device smoke tests,
+      iOS build/channel verification and the published-package example.
+- [ ] Integrate through a thin adapter: replace the duplicated mirror engine
+      internals in `local_folder_service.dart` while preserving existing folder
+      records, URIs, bookmarks, mirror layout and `.meta`/backup behavior. Add
+      migration, conflict and write-back regression tests; delete dead code and
+      update notices/licenses.
+- [ ] Publish PullRead v3.5.0 with a hosted dependency.
+
+#### v3.6.0 — `markdown_reader_kit` adoption
+
+- [ ] Move reusable frontend pieces still duplicated in `assets/reader/reader.js`
+      into the npm package: rendering/GFM, TOC, math, lazy Mermaid, code
+      highlighting/copy, alerts, offline image placeholders, labels, theme and
+      generic find/selection hooks. Keep PullRead-specific bridge protocol,
+      annotations, read-aloud, book/notebook routing and printing in the app or
+      documented extension hooks. Avoid PullRead-specific names in public API.
+- [ ] Publish the next 0.x/1.0.0 release with an external strict-CSP consumer
+      using only `npm install markdown-reader-kit@<version>`; verify dist fonts,
+      Mermaid asset, TypeScript declarations, licenses and smoke tests.
+- [ ] Integrate in PullRead: lock the exact npm version, add a deterministic
+      vendor script plus CI check for the published `dist/` and licenses, and
+      remove duplicated vendored renderer libraries. Rewrite `reader.js` as a
+      thin host layer preserving annotations, highlights, selection menu, TTS,
+      print/PDF, book pages and notebook rendering. Update
+      `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`.
+- [ ] Device verify notes, books, notebooks, math, Mermaid, code highlighting,
+      alerts, task lists, images, selection, find and PDF export; release
+      PullRead v3.6.0.
+
+#### v3.7.0 — `webview_content_kit` adoption
+
+- [ ] Evolve the package (0.4.0 → 1.0.0) around integration while staying
+      generic: mounts/policies, config scripts/CSP, raw/streaming/range/ETag
+      routes, cancellation, bridge protocol/transport helpers and any generic
+      gaps surfaced by PullRead (for example dynamic route registration or a
+      Flutter/WebView integration example). Document protocol compatibility and
+      publish an external Dart/Flutter + Node consumer proof.
+- [ ] Replace `local_reader_server.dart` and the custom bridge protocol with the
+      package server and bridge/runtime. PullRead registers only app-specific
+      routes/handlers (notes, repo, books/search, notebook images, remote image
+      proxy, standalone preview, print) and thin bridge adapters. Preserve CSP
+      and path security, streaming/range responses, token handling, server
+      lifecycle cleanup and WebView performance.
+- [ ] Port server/security/bridge tests, add cold-start and device smoke checks
+      for reading and PDF export, remove dead server/bridge code, update notices
+      and licenses; release PullRead v3.7.0.
+
+#### v3.8.0 — AI reading assistant (opt-in, bring your own key)
+
+Goal: a small, useful AI assistance layer without changing PullRead's
+offline-first or privacy model. Repo-wide indexing/embeddings and cloud sync are
+out of scope.
+
+- [ ] Settings: AI is **disabled by default**. Add provider configuration
+      (OpenAI-compatible base URL, model, API key, optional custom headers only
+      if needed), a Test connection action, and a clear localized notice that
+      selected text/context is sent to the configured provider. Store the key
+      in `flutter_secure_storage`; exclude it from `.meta`, backups, exports,
+      logs and diagnostics. Require HTTPS by default; any HTTP endpoint (for
+      example localhost/LAN) needs an explicit warning/opt-in.
+- [ ] Core `lib/src/ai/`: provider interface plus OpenAI-compatible streaming
+      chat client using existing `http` (no extra SDK unless justified), with
+      cancellation, timeouts, retry and localized error mapping; prompt builder
+      with explicit context boundaries and a character/token budget; credential
+      redaction; per-request history only (no background upload or indexing).
+- [ ] Reader actions: selection → Explain; note/chapter menu → Summarize; result
+      sheet with streaming, Stop, Retry, Copy and Save as annotation/note
+      without silently modifying repository files. All strings via `AppStrings`
+      in English and Simplified Chinese.
+- [ ] Tests: local fake SSE server for streaming/cancel/timeout/errors,
+      redaction and backup-exclusion tests, prompt truncation, settings/sheet
+      widget tests and i18n guard. Manually verify with a real provider without
+      committing keys. Document privacy/limitations in README and docs; release
+      PullRead v3.8.0.
+
+#### v3.9.0 — Stabilization and migration
+
+- [ ] All four libraries published at 1.0.0; PullRead uses only hosted npm/pub
+      versions, and the npm asset sync check passes. No library API requires
+      PullRead concepts.
+- [ ] Remove legacy duplicated code and vendored renderer assets, delete stale
+      `dev` experiments, split remaining oversized files and keep the file-size
+      ratchet shrinking.
+- [ ] Compatibility suite: upgrade paths from v3.2/v3.3/v3.5/v3.7 data
+      (`.meta`, backups, local mirrors, preferences, annotations) without loss;
+      shortcuts/widget/deep links, performance/memory baseline, iOS CI build and
+      Android device smoke.
+- [ ] Sync README/README.zh-CN, features/architecture/backup/security docs,
+      library docs/examples, `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`;
+      review AI network/privacy boundaries. Release PullRead v3.9.0.
+
+#### v4.0.0 — Stable platform release
+
+- [ ] Internal cleanup complete with public behavior preserved; AI assistant
+      and native widget/shortcuts stable.
+- [ ] Own libraries pinned to published `^1.0.0` releases (exact npm lock for
+      the renderer); independent consumer checks green.
+- [ ] Add English `CHANGELOG.md` section `## v4.0.0 (YYYY-MM-DD)`, bump version,
+      merge through a PR, tag `v4.0.0`, and verify the Release contains notes
+      and all three assets (iOS, Android arm64-v8a, universal Android).
+
+### Non-goals for this cycle
+
+- No cloud account, hosted AI service, forced AI usage, background repository
+  upload or embeddings/semantic index.
+- No regression to offline reading, repository read-only guarantees or existing
+  backup/data compatibility.
+- No wholesale extraction of app-specific features into packages just to raise
+  a package count; only reusable capabilities with real external consumers.
+- No prerelease tags or direct pushes to `main`.
 
 ## Phase 0 — Baseline and guardrails
 
