@@ -73,11 +73,12 @@ social workflows are intentionally out of scope.
 
 | File | Current lines | Action |
 | --- | ---: | --- |
-| `lib/src/ui/reader/web_reader_page.dart` | ~790 | Split into bridge/chrome/links/annotations parts |
+| `lib/src/ui/reader/web_reader_page.dart` | ~1132 | Split into bridge/chrome/links/annotations parts |
 | `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
 | `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~781 | Preview migrated; controller split |
 | `lib/src/local/local_folder_service.dart` | ~839 | Thin package adapter; keep under limit |
+| `lib/src/ui/reader/local_reader_server.dart` | ~936 | Thin `webview_content_kit` adapter; keep under limit |
 
 ## Active cycle — v3.x → v4.0.0: own libraries and AI integration
 
@@ -96,7 +97,7 @@ Trusted Publishing workflow; PullRead never publishes them.
 | Library | Registry | Baseline | PullRead code to replace |
 | --- | --- | --- | --- |
 | `markdown_reader_kit` | npm `markdown-reader-kit` | 0.4.0 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
-| `webview_content_kit` | pub.dev | 0.3.0 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
+| `webview_content_kit` | pub.dev | 0.4.1 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
 | `local_folder_mirror` | pub.dev | 0.3.0 | Mirror, manifest, pending write-back and conflict engine inside `local_folder_service.dart` |
 | `i18n_guard` | pub.dev | 0.2.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
 
@@ -195,21 +196,24 @@ Trusted Publishing workflow; PullRead never publishes them.
 
 #### v3.7.0 — `webview_content_kit` adoption
 
-- [ ] Evolve the package (0.4.0 → 1.0.0) around integration while staying
-      generic: mounts/policies, config scripts/CSP, raw/streaming/range/ETag
-      routes, cancellation, bridge protocol/transport helpers and any generic
-      gaps surfaced by PullRead (for example dynamic route registration or a
-      Flutter/WebView integration example). Document protocol compatibility and
-      publish an external Dart/Flutter + Node consumer proof.
-- [ ] Replace `local_reader_server.dart` and the custom bridge protocol with the
-      package server and bridge/runtime. PullRead registers only app-specific
-      routes/handlers (notes, repo, books/search, notebook images, remote image
-      proxy, standalone preview, print) and thin bridge adapters. Preserve CSP
-      and path security, streaming/range responses, token handling, server
-      lifecycle cleanup and WebView performance.
-- [ ] Port server/security/bridge tests, add cold-start and device smoke checks
-      for reading and PDF export, remove dead server/bridge code, update notices
-      and licenses; release PullRead v3.7.0.
+- [x] Publish 0.4.0 / 0.4.1 with an exported `webViewContentKitRuntime` script,
+      optional strict invalid-range rejection, fixed `attach()` default target
+      and a standalone `example/` consuming only the published package (mounted
+      assets/runtime/config, JSON/raw routes, bridge handshake and a Node run of
+      the runtime in CI).
+- [x] Replace the custom HTTP plumbing in `local_reader_server.dart` with
+      `OfflineContentServer` mounts, policies, config scripts, JSON routes and
+      raw image-proxy route. PullRead keeps only app-specific handlers and thin
+      `ContentSource` adapters; CSP, path/symlink safety, ranges and lifecycle
+      behavior are preserved.
+- [x] Replace the custom JSON `postMessage` protocol with
+      `WebViewContentKit.attach()` + `BridgeEndpoint`/`ScriptBridgeTransport`
+      through a shared `ReaderBridge` adapter for the reader page and editor
+      preview.
+- [x] Port server/security/bridge tests to the package behavior and update
+      notices/license registry.
+- [ ] Add cold-start and device smoke checks for reading and PDF export on a
+      connected device; release PullRead v3.7.0.
 
 #### v3.8.0 — AI reading assistant (opt-in, bring your own key)
 

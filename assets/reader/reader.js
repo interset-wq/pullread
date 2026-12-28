@@ -124,14 +124,41 @@
   var renderSettled = false;
   var kitReader = null;
 
-  function post(payload) {
+  var bridgeKit = null;
+  var bridgeReady = null;
+
+  function initBridge() {
+    if (!window.WebViewContentKit || bridgeKit) return;
     try {
-      if (window.Reader && typeof window.Reader.postMessage === 'function') {
-        window.Reader.postMessage(JSON.stringify(payload));
-      }
+      bridgeKit = window.WebViewContentKit.attach({
+        channelName: 'Reader',
+        receiveName: '__webviewContentKitReceive',
+        capabilities: ['events'],
+      });
+      bridgeReady = bridgeKit.ready.catch(function () {
+        return null;
+      });
     } catch (e) {
-      /* 桥不可用时保持静默：不因统计信息打断阅读 */
+      bridgeKit = null;
+      bridgeReady = null;
     }
+  }
+
+  function post(payload) {
+    if (!bridgeKit || !payload || !payload.type) return;
+    var type = String(payload.type);
+    var data = {};
+    Object.keys(payload).forEach(function (key) {
+      if (key !== 'type') data[key] = payload[key];
+    });
+    bridgeReady
+      .then(function () {
+        if (!bridgeKit || !bridgeKit.isReady) return;
+        return bridgeKit.emit(type, data);
+      })
+      .catch(function () {
+        /* Bridge failures must not interrupt reading. */
+      });
   }
 
   function uiLabel(key, fallback) {
@@ -311,7 +338,7 @@
   function remoteImageUrl(raw) {
     try {
       var base = repoBaseUrl || noteBaseUrl || location.href;
-      var proxy = new URL('../img', base);
+      var proxy = new URL('../routes/img', base);
       proxy.searchParams.set('url', raw);
       return proxy.href;
     } catch (e) {
@@ -325,7 +352,7 @@
       var base = new URL(repoBaseUrl || noteBaseUrl || location.href);
       return (
         parsed.origin === base.origin &&
-        parsed.pathname.slice(-4) === '/img' &&
+        parsed.pathname.endsWith('/routes/img') &&
         parsed.searchParams.has('url')
       );
     } catch (e) {
@@ -2840,6 +2867,7 @@
   }
 
   applyStaticUi();
+  initBridge();
   initKitReader();
   if (siteMode) {
     bootBook();

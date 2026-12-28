@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'support/fake_webview_platform.dart';
+import 'support/bridge_messages.dart';
 
 /// MarkdownViewerPage 统一路由到 WebView 阅读页：服务端拿到正文，ready
 /// 清理加载态并打开初始查找条，不再回退到已删除的原生渲染器。
@@ -72,9 +73,13 @@ void main() {
     expect(served!['markdown'], contains('正文关键词'));
 
     final channel = fakeWebView.controllers.single.channels['Reader']!;
+    channel.onMessageReceived(JavaScriptMessage(message: bridgeHelloMessage()));
     channel.onMessageReceived(
-      const JavaScriptMessage(
-        message: '{"type":"ready","title":"演示标题","toc":[]}',
+      JavaScriptMessage(
+        message: bridgeEventMessage('ready', {
+          'title': '演示标题',
+          'toc': const <Object?>[],
+        }),
       ),
     );
     await tester.pump();

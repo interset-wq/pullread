@@ -39,6 +39,7 @@ straightforward.
 | [`share_plus`](https://pub.dev/packages/share_plus) | 13.3.1 | BSD-3-Clause | Image/file sharing |
 | [`gal`](https://pub.dev/packages/gal) | 2.3.3 | BSD-3-Clause | Save images to the gallery |
 | [`url_launcher`](https://pub.dev/packages/url_launcher) | 6.3.3 | BSD-3-Clause | Open external links |
+| [`webview_content_kit`](https://pub.dev/packages/webview_content_kit) | 0.4.1 | MIT | Token-guarded loopback server, mounted content policies, JSON/raw routes and JSON bridge runtime for the WebView reader |
 | [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | Experimental WebView reader (Android/iOS) |
 | [`path`](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | Repository link and local path normalisation |
 | [`wakelock_plus`](https://pub.dev/packages/wakelock_plus) | 1.8.2 | BSD-3-Clause | Keep the screen on while reading |
@@ -80,7 +81,7 @@ libgit2 must continue to comply with GPL-2.0.
 
 ## 3. Complete dependency inventory
 
-The table below covers all 129 hosted packages in `pubspec.lock` (excluding
+The table below covers all 130 hosted packages in `pubspec.lock` (excluding
 packages shipped with the Flutter/Dart SDK). "Transitive" means pulled in
 indirectly by a direct dependency and still bundled with the app; "Development"
 means used only for builds, icon generation and tests, and not included in the
@@ -209,6 +210,7 @@ app package.
 | [`wakelock_plus_platform_interface`](https://pub.dev/packages/wakelock_plus_platform_interface) | 1.7.0 | BSD-3-Clause | Transitive |
 | [`web`](https://pub.dev/packages/web) | 1.1.2 | BSD-3-Clause | Transitive |
 | [`webdriver`](https://pub.dev/packages/webdriver) | 3.2.0 | Apache-2.0 | Transitive |
+| [`webview_content_kit`](https://pub.dev/packages/webview_content_kit) | 0.4.1 | MIT | Runtime |
 | [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | Runtime |
 | [`webview_flutter_android`](https://pub.dev/packages/webview_flutter_android) | 4.14.1 | BSD-3-Clause | Transitive |
 | [`webview_flutter_platform_interface`](https://pub.dev/packages/webview_flutter_platform_interface) | 2.15.1 | BSD-3-Clause | Transitive |
@@ -221,7 +223,7 @@ app package.
 ### License distribution
 
 - BSD-3-Clause: 104 (mostly official Flutter plugins and the `package:test` ecosystem)
-- MIT: 19
+- MIT: 20
 - Apache-2.0: 5 (including `clock`, `fake_async`, `material_color_utilities`, `cryptography`)
 - MPL-2.0: 1 (`dbus`, a desktop plugin dependency)
 
@@ -242,6 +244,8 @@ not modify them).
   (`markdown-reader-kit` and its bundled markdown-it / DOMPurify / KaTeX /
   highlight.js / Mermaid and transitive dependencies), so full texts for native
   components, fonts and web-reader dependencies are available in the app.
+  `webview_content_kit` is a hosted pub dependency, so Flutter collects its MIT
+  license into `NOTICES` automatically.
 
 ## 5. Maintenance
 

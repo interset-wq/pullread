@@ -65,7 +65,12 @@ engineering rules for changing the code live in
 1. A repository (or mirrored local folder) is stored in app-private storage with
    its original directory tree.
 2. When a file is opened, PullRead starts or reuses the tokenised loopback HTTP
-   server and loads the bundled WebView frontend with the requested file.
+   server (a thin adapter over `webview_content_kit`'s `OfflineContentServer`:
+   mounts/policies for reader assets, repo media, notebook images and previews,
+   config script for UI labels, JSON routes for note/book data and a raw remote
+   image proxy route) and loads the bundled WebView frontend with the requested
+   file. Page-to-host events travel through the package's versioned JSON bridge
+   runtime and `BridgeEndpoint`; host-to-page commands call `window.reader`.
 3. The frontend fetches content and assets from the loopback server. Markdown is
    rendered through the vendored `markdown-reader-kit` browser runtime (synced
    from the published npm package by `tool/sync_reader_vendor.dart`, with a CI
@@ -146,7 +151,8 @@ assets/reader/              # offline web frontend (index.html / reader.js / pri
 
 ## Third-party components
 
-- **pub dependencies**: mostly BSD-3-Clause, MIT and Apache-2.0; see
+- **pub dependencies**: mostly BSD-3-Clause, MIT and Apache-2.0, including
+  hosted `local_folder_mirror` and `webview_content_kit`; see
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for the full inventory.
 - **Frontend runtime**: `markdown-reader-kit` 0.4.0 (MIT) and its bundled
   dependencies — markdown-it / markdown-it-footnote / KaTeX / highlight.js /

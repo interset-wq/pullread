@@ -54,6 +54,7 @@ dependencies:
   saf: ^2.1.2
   file_selector: ^1.1.0
   local_folder_mirror: ^0.3.0
+  webview_content_kit: ^0.4.1
   fast_gbk: ^1.0.0
   app_settings: ^9.0.1
   # 实验性 Web 阅读器：官方 WebView 实现（Android/iOS/macOS），移动端优先。

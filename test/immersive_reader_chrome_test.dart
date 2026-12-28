@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -17,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'support/fake_webview_platform.dart';
+import 'support/bridge_messages.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -285,6 +285,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.byType(AppBar), findsOneWidget);
@@ -330,6 +331,7 @@ void main() {
         );
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
+      await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -399,75 +401,84 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await tester.pump();
+      await tester.pump();
       final channel = fakeWebView.controllers.single.channels['Reader']!;
-      void send(Map<String, Object?> data) => channel.onMessageReceived(
-        JavaScriptMessage(message: jsonEncode(data)),
+      void send(String event, Map<String, Object?> data) =>
+          channel.onMessageReceived(
+            JavaScriptMessage(message: bridgeEventMessage(event, data)),
+          );
+      channel.onMessageReceived(
+        JavaScriptMessage(message: bridgeHelloMessage()),
       );
 
-      send({'type': 'ready', 'title': 'A', 'toc': []});
+      send('ready', {'title': 'A', 'toc': []});
+      await tester.pump();
       await tester.pump();
       expect(find.byType(AppBar), findsOneWidget);
       expect(find.byType(ReaderPrevNextNav), findsOneWidget);
 
-      send({
-        'type': 'scroll',
+      send('scroll', {
         'fraction': 0.4,
         'manual': true,
         'direction': 'down',
         'atBottom': false,
       });
       await tester.pump();
+      await tester.pump();
       expect(find.byType(AppBar), findsNothing);
       expect(find.byType(ReaderPrevNextNav), findsNothing);
 
-      send({
-        'type': 'scroll',
+      send('scroll', {
         'fraction': 1.0,
         'manual': true,
         'direction': 'down',
         'atBottom': true,
       });
       await tester.pump();
+      await tester.pump();
+      await tester.pump();
       expect(find.byType(AppBar), findsNothing);
       expect(find.byType(ReaderPrevNextNav), findsOneWidget);
 
-      send({
-        'type': 'scroll',
+      send('scroll', {
         'fraction': 0.9,
         'manual': true,
         'direction': 'up',
         'atBottom': false,
       });
       await tester.pump();
+      await tester.pump();
       expect(find.byType(AppBar), findsOneWidget);
       expect(find.byType(ReaderPrevNextNav), findsOneWidget);
 
-      send({
-        'type': 'scroll',
+      send('scroll', {
         'fraction': 0.5,
         'manual': true,
         'direction': 'down',
         'atBottom': false,
       });
       await tester.pump();
+      await tester.pump();
       expect(find.byType(AppBar), findsNothing);
       expect(find.byType(ReaderPrevNextNav), findsNothing);
 
-      send({
-        'type': 'scroll',
+      send('scroll', {
         'fraction': 1.0,
         'manual': true,
         'direction': 'down',
         'atBottom': true,
       });
       await tester.pump();
+      await tester.pump();
       expect(find.byType(ReaderPrevNextNav), findsOneWidget);
 
       // Tapping the surface enters full screen and hides the footer again.
-      send({'type': 'contentTap'});
+      send('contentTap', {});
+      await tester.pump();
       await tester.pump();
       expect(find.byType(AppBar), findsOneWidget);
-      send({'type': 'contentTap'});
+      send('contentTap', {});
+      await tester.pump();
       await tester.pump();
       expect(find.byType(AppBar), findsNothing);
       expect(find.byType(ReaderPrevNextNav), findsNothing);

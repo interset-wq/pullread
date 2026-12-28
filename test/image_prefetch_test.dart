@@ -361,7 +361,7 @@ void main() {
       final client = HttpClient();
       try {
         final uri = Uri.parse(
-          '${server.origin}/img?url=${Uri.encodeQueryComponent(remote)}',
+          '${server.origin}/routes/img?url=${Uri.encodeQueryComponent(remote)}',
         );
         final request = await client.getUrl(uri);
         final response = await request.close();
@@ -376,14 +376,16 @@ void main() {
         expect(response.headers.value('x-content-type-options'), 'nosniff');
 
         // 未提供 url 或协议非法时直接 400，不触发网络请求。
-        final badReq = await client.getUrl(Uri.parse('${server.origin}/img'));
+        final badReq = await client.getUrl(
+          Uri.parse('${server.origin}/routes/img'),
+        );
         final badRes = await badReq.close();
         await badRes.drain<void>();
         expect(badRes.statusCode, HttpStatus.badRequest);
 
         final localReq = await client.getUrl(
           Uri.parse(
-            '${server.origin}/img?url=${Uri.encodeQueryComponent('file:///tmp/a.png')}',
+            '${server.origin}/routes/img?url=${Uri.encodeQueryComponent('file:///tmp/a.png')}',
           ),
         );
         final localRes = await localReq.close();
@@ -396,7 +398,7 @@ void main() {
         );
         final scriptRes = await scriptReq.close();
         final script = await utf8.decodeStream(scriptRes);
-        expect(script, contains("new URL('../img', base)"));
+        expect(script, contains("new URL('../routes/img', base)"));
         expect(script, contains('resolveKitImage'));
         expect(script, contains('imageResolver: resolveKitImage'));
         expect(script, contains("url.searchParams.set('refresh', '1')"));

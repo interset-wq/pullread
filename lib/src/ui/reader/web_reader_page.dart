@@ -38,6 +38,7 @@ import 'annotation_widgets.dart';
 import 'book_reader_sheets.dart';
 import 'local_reader_server.dart';
 import 'reader_appearance_sheet.dart';
+import 'reader_bridge.dart';
 import 'reader_book_header.dart';
 import 'reader_bookmarks_sheet.dart';
 import 'reader_controller.dart';
@@ -198,6 +199,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool? _selectionMenuEnabled;
   String? _selectionMenuHighlight;
   String? _selectionMenuNote;
+  ReaderBridge? _readerBridge;
 
   /// 阅读页 WebView 常驻安全区大小；栏位显隐只改内部 CSS inset，不重排
   /// 平台视图，避免 Android WebView 在滚动中因尺寸变化反向跳动。
@@ -502,8 +504,13 @@ class _WebReaderPageState extends State<WebReaderPage> {
         await _releaseServer(server);
         return;
       }
-      await web.addJavaScriptChannel('Reader', onMessageReceived: _onJsMessage);
+      final bridge = _attachReaderBridge(web);
+      await web.addJavaScriptChannel(
+        bridge.channelName,
+        onMessageReceived: (message) => bridge.handleMessage(message.message),
+      );
       if (!_isCurrentBoot(generation)) {
+        _releaseReaderBridge();
         await _releaseServer(server);
         return;
       }
@@ -575,13 +582,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
     if (mounted) setState(() {});
   }
 
-  /// 旧服务由 [_boot] 重试时替换；单独抽成扩展点避免把 dispose 的异步
-  /// 清理塞进 setState 流程。
-  void _closeOldServer() {
-    final old = _server;
-    if (old != null) unawaited(old.close());
-  }
-
   Future<void> _retry() async {
     if (_retryInFlight) return;
     _retryInFlight = true;
@@ -613,6 +613,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   @override
   void dispose() {
     _bootGeneration++;
+    _closeOldServer();
     _readyTimer?.cancel();
     _findDebounce?.cancel();
     _findController.dispose();
