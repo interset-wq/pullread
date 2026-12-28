@@ -90,7 +90,7 @@ final class NativeIntegrationBridge {
         localizedTitle: label,
         localizedSubtitle: nil,
         icon: icon,
-        userInfo: ["id": id]
+        userInfo: ["id": id as NSString]
       )
     }
     DispatchQueue.main.async {
