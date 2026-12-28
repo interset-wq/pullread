@@ -405,4 +405,10 @@ const _enValuesExtra = <String, String>{
   'update.errorCheck': 'Could not check for updates. Try again later.',
   'update.errorVersion': 'Could not read the current app version.',
   'update.upToDate': 'PullRead is up to date (v{version}).',
+  'native.shortcutSearch': 'Search',
+  'native.shortcutUpdates': 'Updates',
+  'native.noContinue': 'Nothing in progress yet',
+  'native.widgetEmptyTitle': 'Open PullRead',
+  'native.widgetEmptySubtitle': 'Pick up where you left off',
+  'native.widgetOpen': 'Open app',
 };

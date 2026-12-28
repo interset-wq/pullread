@@ -298,4 +298,10 @@ const _zhValuesExtra = <String, String>{
   'update.errorCheck': '检查更新失败，请稍后重试。',
   'update.errorVersion': '无法读取当前应用版本号。',
   'update.upToDate': 'PullRead 已是最新版本（v{version}）。',
+  'native.shortcutSearch': '搜索',
+  'native.shortcutUpdates': '更新',
+  'native.noContinue': '暂无可继续阅读的内容',
+  'native.widgetEmptyTitle': '打开 PullRead',
+  'native.widgetEmptySubtitle': '继续上次的阅读',
+  'native.widgetOpen': '打开应用',
 };

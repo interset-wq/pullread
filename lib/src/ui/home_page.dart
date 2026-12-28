@@ -15,11 +15,14 @@ import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';
 import '../git/sync_policy.dart';
 import '../git/sync_service.dart';
+import '../books/book_cover_style.dart';
+import '../books/book_shelf.dart';
 import '../local/local_folder_service.dart';
 import '../local/loose_file_service.dart';
 import '../notes/note_index.dart';
 import '../notes/note_scanner.dart';
 import '../platforms/git_platform.dart';
+import '../platforms/native_integration.dart';
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
 import '../theme/app_prefs.dart';
@@ -38,6 +41,7 @@ import 'loose_file_page.dart';
 import 'open_note.dart';
 import 'reading_queue_page.dart';
 import 'pull_progress.dart';
+import 'reader/book_reader_page.dart';
 import 'reader/reader_tab_controller.dart';
 import 'reader/reader_tabs_page.dart';
 import 'repo_page.dart';
@@ -72,6 +76,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _launchUpdateChecked = false;
   // 克隆通知：监听 CloneTaskController 后按其版本号刷新仓库列表。
   int _seenReposRevision = 0;
+
+  /// Native launcher shortcuts / home screen widget actions.
+  StreamSubscription<NativeShortcutAction>? _nativeActionSub;
+  NativeShortcutAction? _pendingNativeAction;
 
   /// 供克隆对话框 extension（part 文件）刷新状态：setState 是 State 的
   /// 受保护成员，extension 不能直接调用。
@@ -128,6 +136,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ReaderTabController.instance.addListener(_onTabControllerChanged);
     _looseInbox.listen(_onLooseFileAvailable);
     _looseCleanup = cleanupStaleLooseFileSessions();
+    NativeIntegration.instance.attach();
+    _nativeActionSub = NativeIntegration.instance.actions.listen(
+      _onNativeShortcut,
+    );
+    unawaited(_consumePendingNativeShortcut());
   }
 
   Future<void> _activateLooseFiles() async {
@@ -250,6 +263,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_silentPullAll(startup: false));
+      _refreshNativeSummary();
     }
   }
 
@@ -258,6 +272,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     CloneTaskController.instance.removeListener(_onCloneTaskChanged);
     ReaderTabController.instance.removeListener(_onTabControllerChanged);
+    _nativeActionSub?.cancel();
     _looseInbox.cancel();
     super.dispose();
   }
@@ -294,6 +309,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     });
     unawaited(_refreshUpdateCount());
     unawaited(_refreshBookIndexesFromCache([...?_repos, ...mirrors]));
+    _flushPendingNativeShortcut();
   }
 
   /// 重新统计更新收件箱的未读数（仓库 + 本地镜像的 recentChanges）。
@@ -693,6 +709,215 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     unawaited(_refreshUpdateCount());
     unawaited(_refreshBookIndexesFromCache(dirs));
+    _flushPendingNativeShortcut();
+  }
+
+  Future<void> _consumePendingNativeShortcut() async {
+    final action = await NativeIntegration.instance.takePendingAction();
+    if (!mounted || action == null) return;
+    _onNativeShortcut(action);
+  }
+
+  void _onNativeShortcut(NativeShortcutAction action) {
+    if (!mounted) return;
+    if (_repos == null || _localFolders == null) {
+      _pendingNativeAction = action;
+      return;
+    }
+    _performNativeShortcut(action);
+  }
+
+  void _flushPendingNativeShortcut() {
+    final action = _pendingNativeAction;
+    if (!mounted || action == null || _repos == null || _localFolders == null) {
+      return;
+    }
+    _pendingNativeAction = null;
+    _performNativeShortcut(action);
+  }
+
+  void _performNativeShortcut(NativeShortcutAction action) {
+    if (!mounted) return;
+    final repos = _repos ?? const <Directory>[];
+    final locals = _localFolders ?? const <LocalFolder>[];
+    switch (action) {
+      case NativeShortcutAction.bookshelf:
+        setState(() => _footerTab = 1);
+      case NativeShortcutAction.search:
+        _openGlobalSearch(repos, locals);
+      case NativeShortcutAction.updates:
+        unawaited(_openUpdates());
+      case NativeShortcutAction.continueReading:
+        final recents = collectHomeRecentEntries(
+          repos,
+          _localMirrors,
+          limit: 50,
+        );
+        final resume = _continueEntry(recents);
+        if (resume != null) {
+          _openRecentEntry(resume.entry);
+          return;
+        }
+        final shelfBook = _shelfContinueBook(repos, _localMirrors);
+        if (shelfBook != null) {
+          unawaited(_openBookFromNative(shelfBook));
+          return;
+        }
+        setState(() => _footerTab = 0);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(context.s('native.noContinue'))),
+        );
+    }
+  }
+
+  Future<void> _openBookFromNative(ShelfBook book) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            BookReaderPage(repoRoot: book.repoRoot, rootPath: book.rootPath),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _refreshNativeSummary() {
+    if (!mounted || _repos == null) return;
+    final repos = _repos!;
+    final recentsAll = collectHomeRecentEntries(
+      repos,
+      _localMirrors,
+      limit: 50,
+    );
+    final resume = _continueEntry(recentsAll);
+    final shelfContinue = resume == null
+        ? _shelfContinueBook(repos, _localMirrors)
+        : null;
+    _emitNativeIntegration(resume?.entry, resume?.fraction, shelfContinue);
+  }
+
+  ShelfBook? _shelfContinueBook(
+    List<Directory> repos,
+    List<Directory> localMirrors,
+  ) {
+    final candidates = <ShelfBook>[];
+    for (final source in [...repos, ...localMirrors]) {
+      try {
+        for (final book in BookShelf.shelfBooks(source.path)) {
+          if (!book.isUser) continue;
+          if (book.status != BookReadingStatus.reading) continue;
+          if (book.progress <= 0 || book.progress >= 1) continue;
+          candidates.add(book);
+        }
+      } on Object {
+        // Individual repositories should never block the native summary.
+      }
+    }
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) {
+      final ao = a.lastOpenedAt;
+      final bo = b.lastOpenedAt;
+      if (ao == null && bo == null) return 0;
+      if (ao == null) return 1;
+      if (bo == null) return -1;
+      return bo.compareTo(ao);
+    });
+    return candidates.first;
+  }
+
+  void _syncNativeIntegration(
+    HomeRecentEntry? resumeEntry,
+    double? fraction,
+    ShelfBook? shelfBook,
+  ) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _emitNativeIntegration(resumeEntry, fraction, shelfBook);
+    });
+  }
+
+  void _emitNativeIntegration(
+    HomeRecentEntry? resumeEntry,
+    double? fraction,
+    ShelfBook? shelfBook,
+  ) {
+    final strings = context.strings;
+    final header =
+        '${strings('about.appName')} · ${strings('books.continueReading')}';
+    final hasContinue = resumeEntry != null || shelfBook != null;
+    final shortcuts = <NativeShortcutItem>[
+      if (hasContinue)
+        NativeShortcutItem(
+          action: NativeShortcutAction.continueReading,
+          label: strings('books.continueReading'),
+        ),
+      NativeShortcutItem(
+        action: NativeShortcutAction.bookshelf,
+        label: strings('nav.books'),
+      ),
+      NativeShortcutItem(
+        action: NativeShortcutAction.search,
+        label: strings('native.shortcutSearch'),
+      ),
+      NativeShortcutItem(
+        action: NativeShortcutAction.updates,
+        label: strings('native.shortcutUpdates'),
+      ),
+    ];
+    final progress =
+        (resumeEntry != null ? fraction ?? 0 : shelfBook?.progress ?? 0)
+            .clamp(0.0, 1.0)
+            .toDouble();
+    final percentLabel = strings(
+      'books.progressPercent',
+      args: {'percent': (progress * 100).round()},
+    );
+    final continueTitle = resumeEntry?.fileName ?? shelfBook?.title;
+    final coverStyle = generatedBookCoverStyle(
+      continueTitle ?? strings('native.widgetEmptyTitle'),
+    );
+    final coverJson = coverStyle.toJson();
+    NativeWidgetPayload buildPayload({
+      required String title,
+      required String subtitle,
+      required double widgetProgress,
+      required String cta,
+    }) {
+      return NativeWidgetPayload(
+        header: header,
+        title: title,
+        subtitle: subtitle,
+        progress: widgetProgress,
+        cta: cta,
+        coverBase: coverJson['base']! as String,
+        coverSecond: coverJson['second']! as String,
+        coverAccent: coverJson['accent']! as String,
+        coverInitial: coverJson['initial']! as String,
+      );
+    }
+
+    final payload = resumeEntry != null
+        ? buildPayload(
+            title: resumeEntry.fileName,
+            subtitle: '${_sourceLabel(resumeEntry)} · $percentLabel',
+            widgetProgress: progress,
+            cta: strings('books.continueReading'),
+          )
+        : shelfBook != null
+        ? buildPayload(
+            title: shelfBook.title,
+            subtitle: '${shelfBook.repoName} · $percentLabel',
+            widgetProgress: progress,
+            cta: strings('books.continueReading'),
+          )
+        : buildPayload(
+            title: strings('native.widgetEmptyTitle'),
+            subtitle: strings('native.widgetEmptySubtitle'),
+            widgetProgress: -1,
+            cta: strings('native.widgetOpen'),
+          );
+    unawaited(
+      NativeIntegration.instance.sync(shortcuts: shortcuts, widget: payload),
+    );
   }
 
   void _showThemeSheet(AppPrefs prefs) {
@@ -721,6 +946,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       limit: 50,
     );
     final resume = _continueEntry(recentsAll);
+    final shelfContinue = resume == null
+        ? _shelfContinueBook(repos, _localMirrors)
+        : null;
+    _syncNativeIntegration(resume?.entry, resume?.fraction, shelfContinue);
     final isLandscape = MediaQuery.sizeOf(context).width >= 1000;
     return DesktopShortcuts(
       bindings: {

@@ -162,6 +162,18 @@
         <receiver
             android:name=".PdfTaskCancelReceiver"
             android:exported="false" />
+        <!-- 桌面小部件：显示继续阅读条目，点击回到应用继续阅读 -->
+        <receiver
+            android:name=".PullReadWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pullread_widget_info"/>
+        </receiver>
         <!-- 二进制资产的系统查看器：只读暴露 cache/artifact_preview 下的副本 -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -68,6 +68,9 @@ Chinese can be selected in **Settings → Language**.
   progress, favourites, typography controls, read-aloud with background
   playback and saved position, raw source view, copy/export actions and
   EPUB/PDF export for books and notes.
+- **System integration**: an Android home screen widget resumes the latest
+  note or ebook with progress, and Android/iOS app-icon long-press shortcuts
+  open Continue reading, Bookshelf, Search and the Update inbox.
 - **Loose single-file reading**: share or open one Markdown, Jupyter notebook
   or standalone HTML file from the system share sheet or Files app without
   cloning a repository; PullRead reads a temporary offline copy and deletes it

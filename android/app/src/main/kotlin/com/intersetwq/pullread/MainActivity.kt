@@ -174,6 +174,8 @@ class MainActivity : FlutterActivity() {
         readAloudBridge = readAloud
         readAloud.attach(flutterEngine.dartExecutor.binaryMessenger)
         selectionMenu.attach(flutterEngine.dartExecutor.binaryMessenger)
+        NativeIntegrationBridge(applicationContext)
+            .attach(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -214,6 +216,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             looseFileInbox.handleIntent(intent)
+            NativeIntegrationBridge.storePending(intent)
         }
     }
 
@@ -221,6 +224,7 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         looseFileInbox.handleIntent(intent)
+        NativeIntegrationBridge.dispatchWarm(intent)
     }
 
     override fun onActionModeStarted(mode: ActionMode) {

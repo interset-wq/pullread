@@ -967,6 +967,11 @@ Release: **v3.2.1+** (patch releases as polish lands).
       touches, and retained local reader servers stay alive until the export
       finishes even if the reader page is closed. Long 100-chapter books
       complete and open the share sheet when done.
+- [x] System integration: Android home screen widget and Android/iOS app-icon
+      long-press shortcuts (Continue reading when a note or shelf book is in
+      progress, Bookshelf, Search, Update inbox) with localized labels, warm and
+      cold-start action routing through the running shell, and a widget state
+      payload deduplicated from the home shell.
 - [x] Bookshelf cover polish and PDF covers: the shelf keeps its responsive
       cover grid with three covers per row on phones while cards adopt the
       compact 3:4 "Detected in repositories" cover style (8 px corners, no
