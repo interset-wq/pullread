@@ -7,15 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 /// `li { display: flex }` rule also turned inline content into table-like
 /// columns.
 void main() {
-  test('task lists keep parsed inline content without labelAfter', () {
+  test('reader delegates task lists to synced markdown-reader-kit bundle', () {
     final script = File('assets/reader/reader.js').readAsStringSync();
-    final match = RegExp(r'md\.use\(window\.markdownitTaskLists[^;]*\);')
-        .firstMatch(script);
-    expect(match, isNotNull);
-    final call = match!.group(0)!;
-    expect(call, contains('enabled: false'));
-    expect(call, isNot(contains('labelAfter')));
-    expect(call, isNot(contains('label: true')));
+    expect(script, contains('window.MarkdownReader.createReader'));
+    expect(script, isNot(contains('markdownitTaskLists')));
+    expect(script, isNot(contains('labelAfter')));
+
+    final bundle = File('assets/reader/vendor/markdown-reader.js')
+        .readAsStringSync();
+    expect(bundle, contains('task-list-item-checkbox'));
+    expect(bundle, isNot(contains('labelAfter')));
   });
 
   test('task list CSS keeps inline flow and hangs the checkbox', () {

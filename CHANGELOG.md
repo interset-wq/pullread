@@ -32,6 +32,15 @@ body.
 
 ### Changed
 
+- The WebView reader and PDF print pipeline now run on the published
+  `markdown-reader-kit` 0.4.0 package: a deterministic script syncs the
+  published browser bundle, CSS, KaTeX fonts, Mermaid runtime and license texts
+  into `assets/reader/vendor/` with a CI drift check, and the duplicated
+  vendored markdown-it/DOMPurify/highlight.js/KaTeX/Mermaid libraries are gone.
+  Rendering, sanitization, GFM alerts, task lists, math, lazy Mermaid, code
+  copy, offline image placeholders, labels, theme and in-document find now
+  come from the package while PullRead keeps its bridge protocol, annotations,
+  read-aloud, book pages, TTS, selection menu and print layout.
 - Local-folder mirroring now runs on the published `local_folder_mirror`
   package: existing folder grants, bookmarks, mirror directories and pending
   edits are preserved, mirror state writes are atomic, corrupt state is

@@ -28,8 +28,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Verify vendored markdown-reader-kit assets
+        run: dart run tool/sync_reader_vendor.dart --check
 
       - name: Dart file size guard
         run: dart run tool/check_file_sizes.dart

@@ -67,9 +67,13 @@ engineering rules for changing the code live in
 2. When a file is opened, PullRead starts or reuses the tokenised loopback HTTP
    server and loads the bundled WebView frontend with the requested file.
 3. The frontend fetches content and assets from the loopback server. Markdown is
-   rendered with the bundled markdown-it setup, sanitised with DOMPurify and
-   highlighted with bundled highlight.js, KaTeX and Mermaid libraries (no CDN
-   requests).
+   rendered through the vendored `markdown-reader-kit` browser runtime (synced
+   from the published npm package by `tool/sync_reader_vendor.dart`, with a CI
+   drift check), which handles parsing, DOMPurify sanitization, GFM alerts,
+   syntax highlighting, KaTeX math, lazy Mermaid, code copy, offline image
+   placeholders and in-document find without CDN requests. `reader.js` and
+   `print.js` remain thin PullRead host layers for the bridge protocol,
+   annotations, read-aloud, book pages and print layout.
 4. Reader settings and translations are served to the page as same-origin
    configuration, and `webview_flutter` channels connect page actions back to
    the Flutter host (selection, annotations, clipboard, navigation, content
@@ -144,9 +148,11 @@ assets/reader/              # offline web frontend (index.html / reader.js / pri
 
 - **pub dependencies**: mostly BSD-3-Clause, MIT and Apache-2.0; see
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for the full inventory.
-- **Frontend libraries**: markdown-it (MIT), DOMPurify (Apache-2.0), highlight.js
-  (BSD-3-Clause) and KaTeX (MIT), bundled under `assets/reader/vendor/`; Mermaid
-  and other bundled assets are also registered in the license registry.
+- **Frontend runtime**: `markdown-reader-kit` 0.4.0 (MIT) and its bundled
+  dependencies — markdown-it / markdown-it-footnote / KaTeX / highlight.js /
+  Mermaid and transitive packages — plus DOMPurify (Apache-2.0 option) under
+  `assets/reader/vendor/`; license texts live in `LICENSES/` and are registered
+  in the app license registry.
 - **libgit2**: packaged through `git2dart_binaries`, GPL-2.0 with a linking
   exception; full text in
   [`LICENSES/libgit2-COPYING.txt`](../LICENSES/libgit2-COPYING.txt).

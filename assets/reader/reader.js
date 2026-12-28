@@ -74,8 +74,6 @@
   var errorBox = document.getElementById('error');
   var toc = [];
   var headingTops = [];
-  var findHits = [];
-  var findIndex = -1;
   var lastPostAt = 0;
   var lastFraction = -1;
   var lastScrollY = 0;
@@ -121,15 +119,10 @@
   var pageCache = Object.create(null);
   var pendingFindQuery = '';
 
-  /* Mermaid：按需加载 vendor/mermaid.min.js，渲染失败或未加载时保留源码。 */
+  /* Rendering is provided by markdown-reader-kit; keep host state here. */
   var docRenderSeq = 0;
   var renderSettled = false;
-  var mermaidSeq = 0;
-  var mermaidLoad = null;
-  var mermaidReadyTheme = null;
-  /* 大图保护：超大源码跳过解析/渲染并保留源码，避免主线程卡顿与内存峰值。 */
-  var MERMAID_MAX_SOURCE_CHARS = 20000;
-  var MERMAID_MAX_SOURCE_LINES = 500;
+  var kitReader = null;
 
   function post(payload) {
     try {
@@ -205,14 +198,6 @@
     post({ type: 'error', message: String(message) });
   }
 
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   function slugify(text) {
     var s = String(text)
       .trim()
@@ -230,11 +215,8 @@
       document.documentElement.getAttribute('data-theme') !== next;
     document.documentElement.setAttribute('data-theme', next);
     document.documentElement.style.colorScheme = next;
-    var light = document.getElementById('hljs-light');
-    var darkCss = document.getElementById('hljs-dark');
-    if (light) light.disabled = dark;
-    if (darkCss) darkCss.disabled = !dark;
-    if (changed) rerenderMermaid();
+    if (kitReader) kitReader.setTheme(next);
+    if (changed) setTimeout(updateHeadingTops, 320);
   }
 
   function applyFontSize(px) {
@@ -319,54 +301,6 @@
   if (initialLineHeight > 0) applyLineHeight(initialLineHeight);
   if (initialMargin > 0) applyPageMargin(initialMargin);
 
-  var md = window.markdownit({
-    html: true,
-    linkify: true,
-    typographer: false,
-    breaks: false,
-    highlight: function (str, lang) {
-      var language = (lang || '').trim().split(/\s+/)[0];
-      if (language === 'mermaid') {
-        // 保留原始围栏源码；渲染成功前/失败后都显示源码，成功后由后处理替换。
-        return '<pre class="hljs"><code class="hljs language-mermaid">' +
-          escapeHtml(str) + '</code></pre>';
-      }
-      if (language && window.hljs && hljs.getLanguage(language)) {
-        try {
-          var value = hljs.highlight(str, {
-            language: language,
-            ignoreIllegals: true,
-          }).value;
-          return '<pre class="hljs"><code class="hljs language-' +
-            escapeHtml(language) + '">' + value + '</code></pre>';
-        } catch (e) {
-          /* 落到纯文本 */
-        }
-      }
-      // 未收录语言同样保留围栏声明的语言 class，供左上角语言标签展示。
-      return '<pre class="hljs"><code class="hljs' +
-        (language ? ' language-' + escapeHtml(language) : '') + '">' +
-        escapeHtml(str) + '</code></pre>';
-    },
-  });
-
-  if (window.markdownitTaskLists) {
-    // Do not enable `labelAfter`: markdown-it-task-lists 2.1.0 duplicates the
-    // raw Markdown into an unparsed label for multi-line list items. Keeping
-    // the default rendering leaves the inline tokens intact; CSS hangs the
-    // checkbox in the margin.
-    md.use(window.markdownitTaskLists, { enabled: false });
-  }
-  if (window.markdownitFootnote) md.use(window.markdownitFootnote);
-  if (window.markdownItAnchor) {
-    md.use(window.markdownItAnchor, {
-      slugify: slugify,
-      level: [1, 2, 3, 4, 5, 6],
-      permalink: false,
-      uniqueSlugStartIndex: 1,
-    });
-  }
-
   /* ---------- 相对资源地址：仓库根 / 当前笔记目录 ---------- */
 
   var noteBaseUrl = '';
@@ -422,71 +356,6 @@
     return resolveResource(raw, true);
   }
 
-  function resolveSrcset(raw) {
-    if (!raw) return raw;
-    return raw
-      .split(',')
-      .map(function (part) {
-        var item = part.trim();
-        if (!item) return item;
-        var bits = item.split(/\s+/);
-        bits[0] = resolveImageResource(bits[0]);
-        return bits.join(' ');
-      })
-      .join(', ');
-  }
-
-  function rewriteMediaUrls(root) {
-    root.querySelectorAll('img[src]').forEach(function (el) {
-      el.setAttribute('src', resolveImageResource(el.getAttribute('src')));
-      el.setAttribute('loading', 'lazy');
-    });
-    root.querySelectorAll('picture source[src]').forEach(function (el) {
-      el.setAttribute('src', resolveImageResource(el.getAttribute('src')));
-    });
-    root.querySelectorAll('source[src]:not(picture source)').forEach(function (el) {
-      el.setAttribute('src', resolveResource(el.getAttribute('src')));
-    });
-    root.querySelectorAll('source[srcset], img[srcset]').forEach(function (el) {
-      el.setAttribute('srcset', resolveSrcset(el.getAttribute('srcset')));
-    });
-    root.querySelectorAll('video[src], audio[src], track[src]').forEach(function (el) {
-      el.setAttribute('src', resolveResource(el.getAttribute('src')));
-    });
-    root.querySelectorAll('video[poster]').forEach(function (el) {
-      el.setAttribute('poster', resolveImageResource(el.getAttribute('poster')));
-    });
-    root.querySelectorAll('image').forEach(function (el) {
-      // SVG 的 xlink:href 是命名空间属性，CSS 的 [xlink\\:href] 选择器
-      // 在 Chrome/WebView 里匹配不到，只能先取全部 <image> 再判断。
-      if (el.hasAttribute('href')) {
-        el.setAttribute('href', resolveImageResource(el.getAttribute('href')));
-      }
-      if (el.hasAttribute('xlink:href')) {
-        el.setAttribute(
-          'xlink:href',
-          resolveImageResource(el.getAttribute('xlink:href'))
-        );
-      }
-    });
-  }
-
-  /* <picture> 只有 <source> 没有 <img> 时浏览器不会显示，补一个 img。 */
-  function fixPictureElements(root) {
-    root.querySelectorAll('picture').forEach(function (picture) {
-      if (picture.querySelector('img')) return;
-      var source = picture.querySelector('source[srcset], source[src]');
-      if (!source) return;
-      var raw = source.getAttribute('srcset') || source.getAttribute('src') || '';
-      var first = raw.split(',')[0].trim().split(/\s+/)[0];
-      if (!first) return;
-      var img = document.createElement('img');
-      img.setAttribute('src', first);
-      img.setAttribute('alt', '');
-      picture.appendChild(img);
-    });
-  }
-
   /* 离线阅读不执行第三方嵌入；iframe 退化为可点击的链接卡片。 */
   function replaceIframes(root) {
     root.querySelectorAll('iframe').forEach(function (frame) {
@@ -515,474 +384,6 @@
       }
       frame.replaceWith(placeholder);
     });
-  }
-
-  function wrapTables(root) {
-    root.querySelectorAll('table').forEach(function (table) {
-      if (table.parentElement && table.parentElement.classList.contains('table-scroll')) {
-        return;
-      }
-      var wrapper = document.createElement('div');
-      wrapper.className = 'table-scroll';
-      table.parentNode.insertBefore(wrapper, table);
-      wrapper.appendChild(table);
-    });
-  }
-
-  function mermaidSourceTooLarge(source) {
-    if (source.length > MERMAID_MAX_SOURCE_CHARS) return true;
-    var lines = 1;
-    for (var i = 0; i < source.length; i++) {
-      if (source.charCodeAt(i) === 10) {
-        lines++;
-        if (lines > MERMAID_MAX_SOURCE_LINES) return true;
-      }
-    }
-    return false;
-  }
-
-  function markMermaidBlocks(root) {
-    root.querySelectorAll('pre > code.language-mermaid').forEach(function (code) {
-      var pre = code.parentElement;
-      pre.classList.add('mermaid-source');
-      if (mermaidSourceTooLarge(code.textContent || '')) {
-        pre.classList.add('mermaid-too-large');
-        pre.setAttribute(
-          'data-tip',
-          uiLabel(
-            'mermaidTooLarge',
-            'Mermaid diagram is too large to render; showing source'
-          )
-        );
-      } else {
-        pre.classList.remove('mermaid-too-large');
-        pre.setAttribute(
-          'data-tip',
-          uiLabel('mermaidRendering', 'Rendering Mermaid diagram…')
-        );
-      }
-    });
-  }
-
-  /* 代码块与 Mermaid 源码右上角的复制按钮：用包裹层定位，按钮不随
-   * 代码横滚移动；点击经 Flutter 桥写系统剪贴板（WebView 内直接调用
-   * navigator.clipboard 在部分系统 WebView 上不可用）。 */
-  function decorateCodeCopy(root) {
-    root.querySelectorAll('pre.hljs').forEach(function (pre) {
-      var parent = pre.parentElement;
-      if (parent && parent.classList.contains('code-copy-wrap')) return;
-      var code = pre.querySelector('code');
-      if (!code) return;
-      var source = code.textContent || '';
-      if (!source.trim()) return;
-      var isMermaid = code.classList.contains('language-mermaid');
-      var language = 'text';
-      for (var i = 0; i < code.classList.length; i++) {
-        var cls = code.classList[i];
-        if (cls.indexOf('language-') === 0 && cls.length > 9) {
-          language = cls.slice(9);
-          break;
-        }
-      }
-      var wrap = document.createElement('div');
-      wrap.className = 'code-copy-wrap';
-      pre.parentNode.insertBefore(wrap, pre);
-      wrap.appendChild(pre);
-
-      var lang = document.createElement('span');
-      lang.className = 'code-lang';
-      lang.textContent = language;
-      wrap.appendChild(lang);
-
-      var label = isMermaid
-        ? uiLabel('copySource', 'Copy source')
-        : uiLabel('copy', 'Copy');
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'code-copy';
-      button.textContent = label;
-      button.setAttribute(
-        'aria-label',
-        isMermaid
-          ? uiLabel('copyMermaidSource', 'Copy Mermaid source')
-          : uiLabel('copyCode', 'Copy code')
-      );
-      var resetTimer = null;
-      button.addEventListener('click', function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-        post({ type: 'copy', text: source });
-        button.textContent = uiLabel('copied', 'Copied');
-        button.classList.add('copied');
-        if (resetTimer) clearTimeout(resetTimer);
-        resetTimer = setTimeout(function () {
-          button.textContent = label;
-          button.classList.remove('copied');
-        }, 1600);
-      });
-      wrap.appendChild(button);
-    });
-  }
-
-  /* 旧系统 WebView（如华为 WebView 12）没有 structuredClone / Object.hasOwn，
-   * Mermaid 10 运行时会直接调用；在加载脚本前补齐，避免整包加载后报错。 */
-  var mermaidPolyfillsReady = false;
-  function ensureMermaidPolyfills() {
-    if (mermaidPolyfillsReady) return;
-    mermaidPolyfillsReady = true;
-    if (!Object.hasOwn) {
-      Object.hasOwn = function (obj, key) {
-        return Object.prototype.hasOwnProperty.call(obj, key);
-      };
-    }
-    var root = typeof globalThis !== 'undefined' ? globalThis : window;
-    if (typeof root.structuredClone !== 'function') {
-      root.structuredClone = function (value) {
-        var seen = [];
-        var copies = [];
-        function clone(item) {
-          if (item === null || typeof item !== 'object') return item;
-          var index = seen.indexOf(item);
-          if (index !== -1) return copies[index];
-          var out;
-          if (item instanceof Date) return new Date(item.getTime());
-          if (item instanceof RegExp) {
-            return new RegExp(item.source, item.flags);
-          }
-          if (Array.isArray(item)) {
-            out = [];
-          } else if (typeof Map !== 'undefined' && item instanceof Map) {
-            out = new Map();
-            seen.push(item);
-            copies.push(out);
-            item.forEach(function (v, k) {
-              out.set(clone(k), clone(v));
-            });
-            return out;
-          } else if (typeof Set !== 'undefined' && item instanceof Set) {
-            out = new Set();
-            seen.push(item);
-            copies.push(out);
-            item.forEach(function (v) {
-              out.add(clone(v));
-            });
-            return out;
-          } else {
-            out = {};
-          }
-          seen.push(item);
-          copies.push(out);
-          if (Array.isArray(item)) {
-            item.forEach(function (v, i) {
-              out[i] = clone(v);
-            });
-          } else {
-            Object.keys(item).forEach(function (key) {
-              out[key] = clone(item[key]);
-            });
-          }
-          return out;
-        }
-        return clone(value);
-      };
-    }
-    if (!String.prototype.replaceAll) {
-      String.prototype.replaceAll = function (search, replacement) {
-        if (search instanceof RegExp) {
-          if (!search.global) {
-            throw new TypeError(
-              'replaceAll must be called with a global RegExp'
-            );
-          }
-          return this.replace(search, replacement);
-        }
-        return this.split(String(search)).join(String(replacement));
-      };
-    }
-  }
-
-  function ensureMermaid() {
-    if (window.mermaid && typeof window.mermaid.render === 'function') {
-      return Promise.resolve(window.mermaid);
-    }
-    if (mermaidLoad) return mermaidLoad;
-    ensureMermaidPolyfills();
-    mermaidLoad = new Promise(function (resolve, reject) {
-      var script = document.createElement('script');
-      script.src = new URL('vendor/mermaid.min.js', location.href).href;
-      script.async = true;
-      script.onload = function () {
-        if (window.mermaid && typeof window.mermaid.render === 'function') {
-          resolve(window.mermaid);
-        } else {
-          mermaidLoad = null;
-          reject(
-            new Error(
-              uiLabel('mermaidNoRender', 'mermaid.js did not export render')
-            )
-          );
-        }
-      };
-      script.onerror = function () {
-        mermaidLoad = null;
-        reject(
-          new Error(
-            uiLabel('mermaidLoadError', 'Could not load mermaid.js')
-          )
-        );
-      };
-      document.head.appendChild(script);
-    });
-    return mermaidLoad;
-  }
-
-  function configureMermaid(mermaid) {
-    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    if (mermaidReadyTheme === dark) return;
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      suppressErrorRendering: true,
-      theme: dark ? 'dark' : 'default',
-    });
-    mermaidReadyTheme = dark;
-  }
-
-  /* Mermaid 输出是 SVG + foreignObject（htmlLabels），需要 style 才能保留配色；
-   * 这里仍经过 DOMPurify，并禁止脚本、表单与嵌入内容。
-   * DOMPurify 3.5 的默认 HTML_INTEGRATION_POINTS 只有 annotation-xml，不把
-   * SVG foreignObject 当作 HTML 集成点，会清空其中的标签文本；显式声明后
-   * 内部 HTML 仍按 HTML 规则清洗，标签文字可正常保留。 */
-  function mermaidSvgConfig() {
-    return {
-      USE_PROFILES: { html: true, svg: true, svgFilters: true },
-      HTML_INTEGRATION_POINTS: { foreignobject: true },
-      ADD_TAGS: ['style', 'foreignObject'],
-      ADD_ATTR: [
-        'dominant-baseline',
-        'text-anchor',
-        'xmlns',
-        'xmlns:xlink',
-        'xlink:href',
-      ],
-      FORBID_TAGS: [
-        'script',
-        'link',
-        'meta',
-        'base',
-        'form',
-        'object',
-        'embed',
-        'iframe',
-        'input',
-        'textarea',
-        'button',
-      ],
-      FORBID_ATTR: ['srcdoc', 'formaction'],
-      ALLOW_DATA_ATTR: false,
-    };
-  }
-
-  function cleanupMermaidTemp(id) {
-    ['d' + id, id].forEach(function (nodeId) {
-      var node = document.getElementById(nodeId);
-      if (node && !content.contains(node)) node.remove();
-    });
-  }
-
-  function renderMermaidBlocks() {
-    var allBlocks = content.querySelectorAll('pre.mermaid-source');
-    if (!allBlocks.length) return Promise.resolve();
-    content.querySelectorAll('.mermaid-diagram').forEach(function (node) {
-      node.remove();
-    });
-    var preBlocks = [];
-    allBlocks.forEach(function (pre) {
-      pre.classList.remove('mermaid-rendered');
-      if (pre.classList.contains('mermaid-too-large')) {
-        pre.setAttribute(
-          'data-tip',
-          uiLabel(
-            'mermaidTooLarge',
-            'Mermaid diagram is too large to render; showing source'
-          )
-        );
-        return;
-      }
-      preBlocks.push(pre);
-      pre.setAttribute(
-        'data-tip',
-        uiLabel('mermaidRendering', 'Rendering Mermaid diagram…')
-      );
-    });
-    if (!preBlocks.length) return Promise.resolve();
-    var seq = ++mermaidSeq;
-    return ensureMermaid()
-      .then(function (mermaid) {
-        if (seq !== mermaidSeq) return;
-        configureMermaid(mermaid);
-        var chain = Promise.resolve();
-        preBlocks.forEach(function (pre, index) {
-          chain = chain.then(function () {
-            if (seq !== mermaidSeq || !pre.isConnected) return;
-            var code = pre.querySelector('code.language-mermaid');
-            if (!code) return;
-            var source = code.textContent || '';
-            var id = 'pullread-mermaid-' + seq + '-' + index;
-            return Promise.resolve()
-              .then(function () {
-                // 先 parse 再 render：Mermaid 10 的 render 在语法错误时可能
-                // 仍返回一张错误图；parse 抛错后走源码回退分支。
-                if (typeof mermaid.parse === 'function') {
-                  return mermaid.parse(source);
-                }
-              })
-              .then(function () {
-                return mermaid.render(id, source);
-              })
-              .then(function (result) {
-                cleanupMermaidTemp(id);
-                if (seq !== mermaidSeq || !pre.isConnected) return;
-                var svg = result && result.svg ? String(result.svg) : '';
-                if (!svg) throw new Error('empty mermaid svg');
-                var clean = window.DOMPurify.sanitize(
-                  svg,
-                  mermaidSvgConfig()
-                );
-                var box = document.createElement('div');
-                box.className = 'mermaid-diagram';
-                box.setAttribute('role', 'img');
-                box.setAttribute(
-                  'aria-label',
-                  uiLabel('mermaidDiagram', 'Mermaid diagram')
-                );
-                box.innerHTML = clean;
-                pre.parentNode.insertBefore(box, pre);
-                pre.classList.add('mermaid-rendered');
-                pre.setAttribute('data-tip', '');
-                if (result && typeof result.bindFunctions === 'function') {
-                  try {
-                    result.bindFunctions(box);
-                  } catch (e) {
-                    /* 交互绑定失败不影响静态图表 */
-                  }
-                }
-                updateHeadingTops();
-              })
-              .catch(function () {
-                cleanupMermaidTemp(id);
-                if (seq !== mermaidSeq || !pre.isConnected) return;
-                pre.classList.remove('mermaid-rendered');
-                pre.setAttribute(
-                  'data-tip',
-                  uiLabel(
-                    'mermaidRenderFailed',
-                    'Mermaid diagram failed to render; showing source'
-                  )
-                );
-              });
-          });
-        });
-        return chain;
-      })
-      .catch(function () {
-        if (seq !== mermaidSeq) return;
-        content.querySelectorAll('pre.mermaid-source').forEach(function (pre) {
-          pre.classList.remove('mermaid-rendered');
-          pre.setAttribute(
-            'data-tip',
-            uiLabel(
-              'mermaidLoadFailed',
-              'Mermaid diagram failed to load; showing source'
-            )
-          );
-        });
-      });
-  }
-
-  function rerenderMermaid() {
-    if (!window.mermaid || !content.querySelector('pre.mermaid-source')) {
-      return;
-    }
-    renderMermaidBlocks().then(function () {
-      updateHeadingTops();
-    });
-  }
-
-  /* ---------- GFM 告警块 ---------- */
-
-  /* 只从首个文本节点摘掉 [!NOTE] 标记，保留段内的代码/公式等行内结构。 */
-  function stripAlertMarker(paragraph) {
-    var node = paragraph.firstChild;
-    var pattern = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
-    while (node) {
-      if (node.nodeType === Node.TEXT_NODE) {
-        var m = (node.nodeValue || '').match(pattern);
-        if (!m) return null;
-        node.nodeValue = node.nodeValue.slice(m[0].length);
-        return m[1].toUpperCase();
-      }
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        // 少数写法会把标记包进行内元素（如 <strong>[!NOTE]</strong>）。
-        var text = node.textContent || '';
-        var wrapped = text.match(pattern);
-        if (!wrapped) return null;
-        node.textContent = text.slice(wrapped[0].length);
-        return wrapped[1].toUpperCase();
-      }
-      node = node.nextSibling;
-    }
-    return null;
-  }
-
-  function decorateAlerts(root) {
-    var labels = {
-      NOTE: uiLabel('alertNote', 'Note'),
-      TIP: uiLabel('alertTip', 'Tip'),
-      IMPORTANT: uiLabel('alertImportant', 'Important'),
-      WARNING: uiLabel('alertWarning', 'Warning'),
-      CAUTION: uiLabel('alertCaution', 'Caution'),
-    };
-    root.querySelectorAll('blockquote').forEach(function (quote) {
-      var first = quote.querySelector('p');
-      if (!first) return;
-      var type = stripAlertMarker(first);
-      if (!type) return;
-      quote.classList.add('alert', 'alert-' + type.toLowerCase());
-      var title = document.createElement('p');
-      title.className = 'alert-title';
-      title.textContent = labels[type] || type;
-      quote.insertBefore(title, first);
-      if (!first.textContent.trim()) first.remove();
-    });
-  }
-
-  /* ---------- 标题 id / 目录 ---------- */
-
-  function collectHeadings(root) {
-    var used = Object.create(null);
-    var headings = root.querySelectorAll('h1, h2, h3, h4, h5, h6');
-    headings.forEach(function (h, index) {
-      var id = h.id || slugify(h.textContent || '');
-      if (!id) id = 'section-' + (index + 1);
-      var base = id;
-      var n = 1;
-      while (used[id]) {
-        n += 1;
-        id = base + '-' + n;
-      }
-      used[id] = true;
-      h.id = id;
-    });
-    toc = [];
-    headings.forEach(function (h) {
-      toc.push({
-        level: parseInt(h.tagName.substring(1), 10),
-        text: (h.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 200),
-        id: h.id,
-      });
-    });
-    return headings;
   }
 
   function updateHeadingTops() {
@@ -1107,133 +508,25 @@
     });
   }
 
-  /* ---------- 文内查找 ---------- */
-
-  function clearFind() {
-    findHits.forEach(function (mark) {
-      var parent = mark.parentNode;
-      if (!parent) return;
-      parent.replaceChild(document.createTextNode(mark.textContent || ''), mark);
-      parent.normalize();
-    });
-    findHits = [];
-    findIndex = -1;
-    post({ type: 'findResult', total: 0, index: 0 });
-  }
-
-  function textNodesForFind() {
-    var walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
-      acceptNode: function (node) {
-        var parent = node.parentElement;
-        if (!parent) return NodeFilter.FILTER_REJECT;
-        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-        var tag = parent.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' ||
-            tag === 'TEXTAREA' || tag === 'OPTION' || tag === 'CODE' ||
-            tag === 'BUTTON') {
-          return NodeFilter.FILTER_REJECT;
-        }
-        // front-matter 元信息与批注工具条不属于正文，文内查找不命中。
-        if (parent.closest && parent.closest('.doc-meta, .annotation-toolbar')) {
-          return NodeFilter.FILTER_REJECT;
-        }
-        return NodeFilter.FILTER_ACCEPT;
-      },
-    });
-    var nodes = [];
-    var current;
-    while ((current = walker.nextNode())) nodes.push(current);
-    return nodes;
-  }
-
-  function isFindWordChar(ch) {
-    return !!ch && /[A-Za-z0-9_]/.test(ch);
-  }
-
-  function findOccurrences(text, query, wholeWord) {
-    var lower = text.toLowerCase();
-    var needle = query.toLowerCase();
-    if (!needle) return [];
-    var out = [];
-    var from = 0;
-    var checkStart = isFindWordChar(needle.charAt(0));
-    var checkEnd = isFindWordChar(needle.charAt(needle.length - 1));
-    while (from <= lower.length - needle.length) {
-      var at = lower.indexOf(needle, from);
-      if (at === -1) break;
-      var ok = true;
-      if (wholeWord) {
-        if (checkStart && at > 0 && isFindWordChar(text.charAt(at - 1))) {
-          ok = false;
-        }
-        var next = at + needle.length;
-        if (ok && checkEnd && next < text.length &&
-            isFindWordChar(text.charAt(next))) {
-          ok = false;
-        }
-      }
-      if (ok) {
-        out.push(at);
-        from = at + needle.length;
-      } else {
-        from = at + 1;
-      }
-    }
-    return out;
-  }
-
-  function highlightNode(node, query, wholeWord) {
-    var text = node.nodeValue || '';
-    var hits = findOccurrences(text, query, wholeWord);
-    if (!hits.length) return false;
-    var needleLength = query.length;
-    var last = 0;
-    var pieces = [];
-    hits.forEach(function (at) {
-      if (at > last) pieces.push(document.createTextNode(text.slice(last, at)));
-      var mark = document.createElement('mark');
-      mark.className = 'find-hit';
-      mark.textContent = text.slice(at, at + needleLength);
-      pieces.push(mark);
-      last = at + needleLength;
-    });
-    if (last < text.length) pieces.push(document.createTextNode(text.slice(last)));
-    var fragment = document.createDocumentFragment();
-    pieces.forEach(function (piece) { fragment.appendChild(piece); });
-    node.parentNode.replaceChild(fragment, node);
-    return true;
-  }
-
-  function focusHit(index, scroll, wrap) {
-    if (!findHits.length) return;
-    if (index < 0 || index >= findHits.length) {
-      if (wrap === false) return;
-      index = ((index % findHits.length) + findHits.length) % findHits.length;
-    }
-    findHits.forEach(function (mark) { mark.classList.remove('current'); });
-    findIndex = index;
-    var mark = findHits[findIndex];
-    mark.classList.add('current');
-    if (scroll) mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    post({ type: 'findResult', total: findHits.length, index: findIndex + 1 });
-  }
+  /* ---------- In-document find (provided by markdown-reader-kit) ---------- */
 
   function find(query, options) {
-    clearFind();
-    var q = (query || '').trim();
-    if (!q) return;
-    var opts = options || {};
-    textNodesForFind().forEach(function (node) {
-      highlightNode(node, q, opts.wholeWord === true);
-    });
-    findHits = Array.prototype.slice.call(content.querySelectorAll('mark.find-hit'));
-    if (findHits.length) focusHit(0, true);
-    else post({ type: 'findResult', total: 0, index: 0 });
+    if (!kitReader) return;
+    kitReader.find(query, options || {});
   }
 
   function findNext(direction, wrap) {
-    if (!findHits.length) return;
-    focusHit(findIndex + (direction >= 0 ? 1 : -1), true, wrap);
+    if (!kitReader) return;
+    if (typeof wrap === 'boolean') {
+      kitReader.findNext(direction, { wrap: wrap });
+    } else {
+      kitReader.findNext(direction, wrap || {});
+    }
+  }
+
+  function clearFind() {
+    if (!kitReader) return;
+    kitReader.clearFind();
   }
 
   /* ---------- 批注：选区捕获、工具条、高亮与重锚定 ---------- */
@@ -2310,7 +1603,8 @@
     if (!content) return out;
     var skipSelector =
       'pre, .code-copy-wrap, .mermaid-diagram, .mermaid-source, ' +
-      '.doc-meta, button, script, style, svg, .footnotes, .image-offline';
+      '.mermaid-notice, .doc-meta, button, script, style, svg, ' +
+      '.footnotes, .image-offline';
     var blockSelector = 'h1,h2,h3,h4,h5,h6,p,li,td,th,figcaption,dt';
     function emit(el, text) {
       var clean = String(text || '').replace(/\s+/g, ' ').trim();
@@ -2394,38 +1688,6 @@
       top: n * window.innerHeight * 0.9,
       behavior: 'smooth',
     });
-  }
-
-  /* ---------- 表格中的数学管道（对齐原生 issue #2） ---------- */
-
-  // GFM 在解析行内公式前就按 | 切分表格单元格，$|x|$ 会把公式截断。
-  // 这里仅在“含 | 的普通行”里把公式内部的 | 换成私有区占位符，渲染后
-  // 再换回 |，围栏代码块与普通正文不受影响。
-  var MATH_PIPE_PLACEHOLDER = '\uE000';
-
-  function protectTableMathPipes(source) {
-    var lines = String(source || '').split('\n');
-    var fence = '';
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i];
-      var fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
-      if (fenceMatch) {
-        if (!fence) fence = fenceMatch[1].charAt(0);
-        else if (fenceMatch[1].charAt(0) === fence) fence = '';
-        continue;
-      }
-      if (fence) continue;
-      if (line.indexOf('|') === -1) continue;
-      if (line.indexOf('$') === -1 && line.indexOf('\\(') === -1) continue;
-      lines[i] = line
-        .replace(/\$([^$\n]+)\$/g, function (all, inner) {
-          return '$' + inner.replace(/\|/g, MATH_PIPE_PLACEHOLDER) + '$';
-        })
-        .replace(/\\\(([^)\n]+)\\\)/g, function (all, inner) {
-          return '\\(' + inner.replace(/\|/g, MATH_PIPE_PLACEHOLDER) + '\\)';
-        });
-    }
-    return lines.join('\n');
   }
 
   /* ---------- Pages 模式：书站路由、侧栏、搜索、上下章 ---------- */
@@ -2975,8 +2237,11 @@
       userInteracted = false;
       lastFraction = -1;
       if (loading) loading.hidden = true;
-      renderDoc(makeMissingRouteDoc(route));
-      reflowAfterMath();
+      renderDoc(makeMissingRouteDoc(route))
+        .then(reflowAfterMath)
+        .catch(function (e) {
+          fail(e && e.message ? e.message : e);
+        });
       return;
     }
     var targetRoute = page.route || '';
@@ -3005,8 +2270,7 @@
       .then(function (doc) {
         if (seq !== siteLoadSeq) return;
         siteLoading = false;
-        renderDoc(doc);
-        reflowAfterMath();
+        return renderDoc(doc).then(reflowAfterMath);
       })
       .catch(function (e) {
         if (seq !== siteLoadSeq) return;
@@ -3220,106 +2484,6 @@
     return box;
   }
 
-  function imageRetryUrl(img) {
-    var original =
-      img.getAttribute('data-retry-src') || img.getAttribute('src') || '';
-    if (!original) return '';
-    try {
-      var url = new URL(original, location.href);
-      if (isProxyImageUrl(url.href)) {
-        url.searchParams.set('refresh', '1');
-        url.searchParams.set('_t', String(Date.now()));
-      } else {
-        url.searchParams.set('_t', String(Date.now()));
-      }
-      return url.href;
-    } catch (e) {
-      return original;
-    }
-  }
-
-  function showImagePlaceholder(img) {
-    if (!img || img.dataset.placeholder === '1') return;
-    img.dataset.placeholder = '1';
-    img.classList.add('image-error');
-    if (!img.getAttribute('data-retry-src')) {
-      var retrySrc = img.getAttribute('src') || img.currentSrc || '';
-      if (retrySrc) img.setAttribute('data-retry-src', retrySrc);
-    }
-    img.title = uiLabel(
-      'imageLoadFailedTitle',
-      'Image failed to load (may be offline or link expired)'
-    );
-    var alt = img.getAttribute('alt') || '';
-    var holder = document.createElement('span');
-    holder.className = 'image-offline';
-    holder.setAttribute('role', 'group');
-    holder.setAttribute(
-      'aria-label',
-      alt
-        ? uiFormat('imageUnavailableNamed', 'Image unavailable: {alt}', {
-            alt: alt,
-          })
-        : uiLabel('imageUnavailable', 'Image unavailable')
-    );
-    var label = document.createElement('span');
-    label.className = 'image-offline-label';
-    label.textContent = alt
-      ? uiFormat('imageUnavailableNamed', 'Image unavailable: {alt}', {
-          alt: alt,
-        })
-      : uiLabel(
-          'imageUnavailableHint',
-          'Image unavailable (offline or link expired)'
-        );
-    var retry = document.createElement('button');
-    retry.type = 'button';
-    retry.className = 'image-retry';
-    retry.textContent = uiLabel('retry', 'Retry');
-    retry.addEventListener('click', function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      if (retry.disabled) return;
-      var next = imageRetryUrl(img);
-      if (!next) return;
-      retry.disabled = true;
-      retry.textContent = uiLabel('retrying', 'Retrying…');
-      label.textContent = uiLabel('reloading', 'Reloading…');
-      holder.classList.add('image-offline-loading');
-      var done = false;
-      function finish(ok) {
-        if (done) return;
-        done = true;
-        holder.classList.remove('image-offline-loading');
-        if (ok) {
-          img.hidden = false;
-          img.removeAttribute('aria-hidden');
-          img.classList.remove('image-error');
-          img.title = '';
-          img.dataset.placeholder = '0';
-          if (holder.parentNode) holder.parentNode.removeChild(holder);
-          updateHeadingTops();
-        } else {
-          retry.disabled = false;
-          retry.textContent = uiLabel('retry', 'Retry');
-          label.textContent = uiLabel(
-            'imageStillFailed',
-            'Still could not load; check your network and retry'
-          );
-        }
-      }
-      img.addEventListener('load', function () { finish(true); }, { once: true });
-      img.addEventListener('error', function () { finish(false); }, { once: true });
-      img.setAttribute('src', next);
-    });
-    holder.appendChild(label);
-    holder.appendChild(retry);
-    img.insertAdjacentElement('afterend', holder);
-    img.hidden = true;
-    img.setAttribute('aria-hidden', 'true');
-    updateHeadingTops();
-  }
-
   function renderMissingChapter(doc) {
     var box = el('section', 'book-missing');
     box.setAttribute('role', 'alert');
@@ -3379,15 +2543,13 @@
     content.appendChild(box);
   }
 
-  function renderDoc(doc) {
+  async function renderDoc(doc) {
     var renderSeq = ++docRenderSeq;
     renderSettled = false;
     currentDoc = doc;
     noteBaseUrl = doc.noteBaseUrl || doc.baseUrl || '';
     repoBaseUrl = doc.repoBaseUrl || doc.baseUrl || '';
-    var hadFindHits = findHits.length > 0;
-    findHits = [];
-    findIndex = -1;
+    var hadFindHits = !!(kitReader && kitReader.getFindResult().total > 0);
     var searchQuery = pendingFindQuery;
     pendingFindQuery = '';
     if (errorBox) errorBox.hidden = true;
@@ -3395,6 +2557,7 @@
     hideFootnoteReturn();
 
     if (doc.missing) {
+      if (kitReader) kitReader.clearFind();
       content.innerHTML = '';
       content.classList.remove('book-page-loading');
       content.setAttribute('aria-busy', 'false');
@@ -3408,7 +2571,8 @@
 
     var rendered;
     try {
-      rendered = md.render(protectTableMathPipes(doc.markdown || ''));
+      kitReader.setBaseUrl(noteBaseUrl);
+      rendered = await kitReader.render(doc.markdown || '');
     } catch (e) {
       throw new Error(
         uiFormat('markdownParseFailed', 'Markdown parse failed: {message}', {
@@ -3416,89 +2580,27 @@
         })
       );
     }
+    if (renderSeq !== docRenderSeq) return;
 
-    var template = document.createElement('template');
-    template.innerHTML = rendered;
-    replaceIframes(template.content);
-    fixPictureElements(template.content);
-
-    var clean = window.DOMPurify.sanitize(template.innerHTML, {
-      USE_PROFILES: { html: true, svg: true, svgFilters: true },
-      ADD_ATTR: ['align', 'srcset', 'sizes', 'controls', 'poster', 'playsinline', 'open', 'target'],
-      // 默认 URI 白名单外加 Obsidian 兼容用的 pullread-tag: 站内链接。
-      ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|pullread-tag):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
-      FORBID_TAGS: ['style', 'script', 'link', 'meta', 'base', 'form', 'object', 'embed', 'iframe'],
-      FORBID_ATTR: ['srcdoc', 'formaction'],
-      ALLOW_DATA_ATTR: false,
-    });
-
-    content.innerHTML = clean.split(MATH_PIPE_PLACEHOLDER).join('|');
     content.classList.remove('book-page-loading');
     content.setAttribute('aria-busy', 'false');
+    toc = rendered && Array.isArray(rendered.toc) ? rendered.toc : [];
 
     var metaBox = buildDocMeta(doc.meta);
     if (metaBox) content.insertBefore(metaBox, content.firstChild);
-    rewriteMediaUrls(content);
-    wrapTables(content);
-    markMermaidBlocks(content);
-    decorateCodeCopy(content);
-    decorateAlerts(content);
-    content.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
-      box.disabled = true;
-    });
-    content.querySelectorAll('a[href]').forEach(function (a) {
-      var href = a.getAttribute('href') || '';
-      if (/^https?:\/\//i.test(href)) {
-        a.setAttribute('rel', 'noopener noreferrer');
-      }
-    });
 
-    collectHeadings(content);
-    updateHeadingTops();
-
-    if (window.renderMathInElement) {
-      try {
-        window.renderMathInElement(content, {
-          delimiters: [
-            { left: '$$', right: '$$', display: true },
-            { left: '\\[', right: '\\]', display: true },
-            { left: '$', right: '$', display: false },
-            { left: '\\(', right: '\\)', display: false },
-          ],
-          throwOnError: false,
-          strict: 'ignore',
-          trust: false,
-          ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'option'],
-        });
-      } catch (e) {
-        /* 公式失败不影响正文 */
-      }
-    }
-
-    // 图片加载会改变文档高度，重新校准标题位置与进度锚点；
-    // 失败的远程图片显示可重试的离线占位，不把破图直接留给读者。
+    // 图片加载会改变文档高度，重新校准标题位置与进度锚点。
     content.querySelectorAll('img').forEach(function (img) {
       if (!img.complete) {
         img.addEventListener('load', function () {
           updateHeadingTops();
         });
       }
-      img.addEventListener('error', function () {
-        showImagePlaceholder(img);
-      });
-      if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
-        showImagePlaceholder(img);
-      }
     });
+    updateHeadingTops();
 
-    // Mermaid 会异步改变文档高度；等图表/失败回退落定后再发 ready 与恢复进度，
-    // 避免恢复位置被后来的布局变化冲偏。没有 mermaid 时只是一个微任务。
-    renderMermaidBlocks().then(function () {
-      if (renderSeq !== docRenderSeq) return;
-      reflowAfterMath();
-      renderSettled = true;
-      finishRender(doc, hadFindHits, searchQuery);
-    });
+    renderSettled = true;
+    finishRender(doc, hadFindHits, searchQuery);
   }
 
   function finishRender(doc, hadFindHits, searchQuery) {
@@ -3674,7 +2776,71 @@
     },
   };
 
+  function resolveKitImage(raw, ctx) {
+    var resolved = resolveImageResource(raw);
+    if (!resolved) return null;
+    if (ctx && ctx.retry) {
+      try {
+        var url = new URL(resolved, location.href);
+        if (isProxyImageUrl(url.href)) url.searchParams.set('refresh', '1');
+        url.searchParams.set('_t', String(Date.now()));
+        return url.href;
+      } catch (e) {
+        return resolved;
+      }
+    }
+    return resolved;
+  }
+
+  function transformKitHtml(html) {
+    var template = document.createElement('template');
+    template.innerHTML = html;
+    replaceIframes(template.content);
+    return template.innerHTML;
+  }
+
+  function initKitReader() {
+    kitReader = window.MarkdownReader.createReader({
+      content: content,
+      theme: initialTheme ? 'dark' : 'light',
+      locale:
+        window.__PULLREAD_LANG__ || document.documentElement.lang || 'en',
+      labels: appUi,
+      baseUrl: location.href,
+      assetBaseUrl: new URL('vendor/', location.href).href,
+      mermaid: {
+        lazy: true,
+        maxSourceChars: 20000,
+        maxSourceLines: 500,
+        scriptUrl: 'mermaid.min.js',
+      },
+      features: { anchors: false },
+      slugify: slugify,
+      transformHtml: transformKitHtml,
+      sanitizeOptions: {
+        ADD_ATTR: ['target'],
+        ALLOWED_URI_REGEXP:
+          /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|pullread-tag):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+      },
+      imageResolver: resolveKitImage,
+      linkResolver: function (raw) {
+        return raw;
+      },
+      onCopy: function (text) {
+        post({ type: 'copy', text: text });
+      },
+      onFind: function (result) {
+        post({
+          type: 'findResult',
+          total: result.total,
+          index: result.index,
+        });
+      },
+    });
+  }
+
   applyStaticUi();
+  initKitReader();
   if (siteMode) {
     bootBook();
   } else {
@@ -3693,8 +2859,7 @@
         return response.json();
       })
       .then(function (doc) {
-        renderDoc(doc);
-        reflowAfterMath();
+        return renderDoc(doc).then(reflowAfterMath);
       })
       .catch(function (e) {
         fail(e && e.message ? e.message : e);

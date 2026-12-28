@@ -79,17 +79,17 @@ void _registerBundledLicenses() {
       'JetBrains Mono',
     ], await rootBundle.loadString('LICENSES/JetBrainsMono-OFL.txt'));
   });
-  // Web 阅读器（assets/reader/）离线打包的前端库。
+  // Offline web-reader runtime bundled under assets/reader/vendor/:
+  // markdown-reader-kit and its embedded third-party libraries.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'markdown-reader-kit',
+    ], await rootBundle.loadString('LICENSES/markdown-reader-kit-MIT.txt'));
+  });
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
       'markdown-it',
     ], await rootBundle.loadString('LICENSES/markdown-it-MIT.txt'));
-  });
-  LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-      const ['markdown-it-anchor'],
-      await rootBundle.loadString('LICENSES/markdown-it-anchor-Unlicense.txt'),
-    );
   });
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
@@ -97,19 +97,11 @@ void _registerBundledLicenses() {
     ], await rootBundle.loadString('LICENSES/markdown-it-footnote-MIT.txt'));
   });
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(const [
-      'markdown-it-task-lists',
-    ], await rootBundle.loadString('LICENSES/markdown-it-task-lists-ISC.txt'));
-  });
-  LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(const [
-      'DOMPurify',
-    ], await rootBundle.loadString('LICENSES/dompurify-Apache-2.0.txt'));
-  });
-  LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(const [
-      'KaTeX',
-    ], await rootBundle.loadString('LICENSES/katex-MIT.txt'));
+    final apache = await rootBundle.loadString(
+      'LICENSES/dompurify-Apache-2.0.txt',
+    );
+    final mpl = await rootBundle.loadString('LICENSES/dompurify-MPL-2.0.txt');
+    yield LicenseEntryWithLineBreaks(const ['DOMPurify'], '$apache\n\n$mpl');
   });
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
@@ -118,8 +110,36 @@ void _registerBundledLicenses() {
   });
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
-      'mermaid',
-    ], await rootBundle.loadString('LICENSES/mermaid-MIT.txt'));
+      'KaTeX',
+    ], await rootBundle.loadString('LICENSES/katex-MIT.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    final mit = await rootBundle.loadString('LICENSES/mermaid-MIT.txt');
+    final notices = await rootBundle.loadString(
+      'LICENSES/mermaid-THIRD_PARTY_NOTICES.txt',
+    );
+    yield LicenseEntryWithLineBreaks(const ['Mermaid'], '$mit\n\n$notices');
+  });
+  LicenseRegistry.addLicense(() async* {
+    final entries = <String>[
+      'argparse: LICENSES/argparse-PSF-2.0.txt',
+      'entities: LICENSES/entities-BSD-2-Clause.txt',
+      'linkify-it: LICENSES/linkify-it-MIT.txt',
+      'mdurl: LICENSES/mdurl-MIT.txt',
+      'punycode.js: LICENSES/punycode.js-MIT.txt',
+      'uc.micro: LICENSES/uc.micro-MIT.txt',
+    ];
+    final buffer = StringBuffer();
+    for (final entry in entries) {
+      final split = entry.indexOf(': ');
+      final name = entry.substring(0, split);
+      final path = entry.substring(split + 2);
+      buffer.writeln('== $name ==');
+      buffer.writeln(await rootBundle.loadString(path));
+    }
+    yield LicenseEntryWithLineBreaks(const [
+      'markdown-reader-kit transitive dependencies',
+    ], buffer.toString());
   });
 }
 

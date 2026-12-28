@@ -56,14 +56,19 @@ straightforward.
 | AndroidX Core (`androidx.core:core` 1.17.0) | Maven, already bundled via Flutter plugins | Apache-2.0 | FileProvider for read-only artifact cache copies handed to Android system viewers |
 | App icons and logo | This project | MIT | `assets/icons/`, `assets/icon/`, `design/icons/` |
 | Animated splash | Compiled from `design/icons/splash_animated.svg` with svg2lottie 0.3.1 | MIT | `assets/lottie/splash.json`; the compiler is build-time only and not bundled |
-| markdown-it | 15.0.3 | MIT | Markdown parsing in the web reader (`assets/reader/vendor/`) |
-| markdown-it-anchor | 10.1.0 | Unlicense | Heading anchors |
-| markdown-it-footnote | 4.0.0 | MIT | Footnotes |
-| markdown-it-task-lists | 2.1.1 | ISC | Task lists |
-| DOMPurify | 3.5.1 | Apache-2.0 | Repository HTML sanitisation |
-| KaTeX | 0.19.1 | MIT | Math and local fonts in the web reader |
-| highlight.js | 11.12.0 | BSD-3-Clause | Code highlighting and GitHub themes in the web reader |
-| mermaid | 10.9.8 | MIT | Mermaid diagrams in the web reader (lazily loaded from `assets/reader/vendor/mermaid.min.js`; full text: [`LICENSES/mermaid-MIT.txt`](LICENSES/mermaid-MIT.txt)) |
+| markdown-reader-kit | 0.4.0 | MIT | Published npm browser runtime vendored into `assets/reader/vendor/markdown-reader.{js,css}`; full text: [`LICENSES/markdown-reader-kit-MIT.txt`](LICENSES/markdown-reader-kit-MIT.txt) |
+| markdown-it | 15.2.1 | MIT | Markdown parsing bundled inside markdown-reader-kit |
+| markdown-it-footnote | 4.1.0 | MIT | Footnotes bundled inside markdown-reader-kit |
+| DOMPurify | 3.5.2 | MPL-2.0 OR Apache-2.0 | HTML/SVG sanitization bundled inside markdown-reader-kit, distributed under the Apache-2.0 option; both texts in [`LICENSES/dompurify-Apache-2.0.txt`](LICENSES/dompurify-Apache-2.0.txt) and [`LICENSES/dompurify-MPL-2.0.txt`](LICENSES/dompurify-MPL-2.0.txt) |
+| KaTeX | 0.19.1 | MIT | Math, CSS and 20 local woff2 fonts in `assets/reader/vendor/` (`LICENSES/katex-MIT.txt`) |
+| highlight.js | 11.13.0 | BSD-3-Clause | Code highlighting bundled inside markdown-reader-kit (`LICENSES/highlight.js-BSD-3-Clause.txt`) |
+| mermaid | 13.0.0 | MIT | Lazy Mermaid runtime (`assets/reader/vendor/mermaid.min.js`); texts: [`LICENSES/mermaid-MIT.txt`](LICENSES/mermaid-MIT.txt), [`LICENSES/mermaid-THIRD_PARTY_NOTICES.txt`](LICENSES/mermaid-THIRD_PARTY_NOTICES.txt) |
+| argparse | 3.0.5 | PSF-2.0 | Transitive dependency bundled via markdown-it (`LICENSES/argparse-PSF-2.0.txt`) |
+| entities | 8.1.0 | BSD-2-Clause | Transitive dependency bundled via markdown-it (`LICENSES/entities-BSD-2-Clause.txt`) |
+| linkify-it | 6.1.2 | MIT | Transitive dependency bundled via markdown-it (`LICENSES/linkify-it-MIT.txt`) |
+| mdurl | 2.1.0 | MIT | Transitive dependency bundled via markdown-it (`LICENSES/mdurl-MIT.txt`) |
+| punycode.js | 2.3.1 | MIT | Transitive dependency bundled via markdown-it/linkify-it (`LICENSES/punycode.js-MIT.txt`) |
+| uc.micro | 3.0.0 | MIT | Transitive dependency bundled via linkify-it (`LICENSES/uc.micro-MIT.txt`) |
 
 ### About the libgit2 GPL exception
 
@@ -233,9 +238,10 @@ not modify them).
 - During a Flutter build, each pub package's `LICENSE` is collected into the
   `NOTICES` asset automatically;
 - `lib/main.dart` additionally registers libgit2, libssh2, JetBrains Mono and
-  the licenses of the frontend libraries bundled offline under `assets/reader/`
-  (markdown-it / DOMPurify / KaTeX / highlight.js / mermaid), so full texts for
-  native components, fonts and web-reader dependencies are available in the app.
+  the licenses of the frontend runtime bundled offline under `assets/reader/`
+  (`markdown-reader-kit` and its bundled markdown-it / DOMPurify / KaTeX /
+  highlight.js / Mermaid and transitive dependencies), so full texts for native
+  components, fonts and web-reader dependencies are available in the app.
 
 ## 5. Maintenance
 
