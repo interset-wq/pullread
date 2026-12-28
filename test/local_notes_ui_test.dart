@@ -84,14 +84,16 @@ void main() {
   Future<void> waitFor(
     WidgetTester tester,
     bool Function() condition, {
-    int tries = 30,
+    int tries = 300,
   }) async {
     for (var i = 0; i < tries; i++) {
       if (condition()) return;
+      // 包内镜像操作有多次真实异步文件 IO，每次 runAsync 只推进若干
+      // 微任务；缩短间隔并放宽次数，避免测试提前超时。
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 20));
     }
   }
 
@@ -170,7 +172,9 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '重命名'));
     await waitFor(
       tester,
-      () => File('${mirror.path}${Platform.pathSeparator}新名字.md').existsSync(),
+      () =>
+          File('${mirror.path}${Platform.pathSeparator}新名字.md').existsSync() &&
+          File('${source.path}${Platform.pathSeparator}新名字.md').existsSync(),
     );
     await tester.pump();
 

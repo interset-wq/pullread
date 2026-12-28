@@ -1,19 +1,19 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:local_folder_mirror/local_folder_mirror.dart'
+    hide IosFolderAccess;
 import 'package:path_provider/path_provider.dart';
 import 'package:saf/saf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../books/book_index.dart';
+import '../i18n/app_strings.dart';
+import '../git/repo_meta.dart';
 import '../notes/note_index.dart';
 import '../notes/note_scanner.dart';
-import '../git/repo_meta.dart';
-import '../i18n/app_strings.dart';
 import 'ios_folder_access.dart';
-import 'mirror_state.dart';
 
 /// 一条本地文件夹记录。
 /// [uri] 在 Android 上是 SAF tree URI（content://…，授权一次持久化），
@@ -44,6 +44,12 @@ class LocalFolder {
 
   String encode() =>
       bookmark == null ? '$uri||$name' : '$uri||$name||$bookmark';
+
+  LocalFolderGrant toGrant() =>
+      LocalFolderGrant(uri: uri, name: name, bookmark: bookmark);
+
+  static LocalFolder fromGrant(LocalFolderGrant grant) =>
+      LocalFolder(uri: grant.uri, name: grant.name, bookmark: grant.bookmark);
 }
 
 /// 新建/重命名本地笔记的结果。
@@ -75,12 +81,11 @@ class LocalNoteResult {
 /// Android 走 SAF（授权目录无真实路径，dart:io 读不到）；桌面走
 /// file_selector。镜像标记 `.pullread_local` 用于 RepoPage 识别本地来源。
 ///
-/// 镜像同步是增量的（[MirrorManifest] 记录每个文件的源侧快照），并且
-/// 保护「编辑器已保存、但写回原文件夹失败」的文件（[PendingEdits]）：
-/// 这些文件的镜像版本在源侧修好之前绝不覆盖——早期实现每次打开都整目录
-/// 重建镜像，会把没写回的修改静默冲掉。
+/// 增量镜像、待写回队列和冲突保护由已发布的 `local_folder_mirror` 包
+/// 提供；本服务只负责任务层适配：旧的 SharedPreferences 文件夹记录、
+/// `<docs>/local/<name>` 镜像布局、`.pullread_*` 状态文件名、iOS 旧通道
+/// 书签以及 PullRead 书架/索引清理。
 class LocalFolderService {
-  static const _foldersKey = 'localFolders';
   static const markerName = '.pullread_local';
   static const manifestName = '.pullread_manifest.json';
   static const pendingName = '.pullread_pending.json';
@@ -88,28 +93,28 @@ class LocalFolderService {
   /// 超大文件（>32MB）视为非笔记资产，不镜像。
   static const maxMirrorBytes = 32 * 1024 * 1024;
 
-  static Future<List<LocalFolder>> listFolders() async {
-    try {
-      final sp = await SharedPreferences.getInstance();
-      return (sp.getStringList(_foldersKey) ?? const <String>[])
-          .map(LocalFolder.decode)
-          .toList();
-    } on Object {
-      return const [];
-    }
-  }
+  static final _PrefsFolderStore _store = _PrefsFolderStore();
+  static final _PullReadFolderAccess _access = _PullReadFolderAccess();
+  static final _PullReadFolderAccess _creatingAccess = _PullReadFolderAccess(
+    preserveExistingParents: false,
+  );
+  static final Map<String, LocalFolderMirror> _mirrors =
+      <String, LocalFolderMirror>{};
+  static final Map<String, MirrorEngine> _engines = <String, MirrorEngine>{};
 
-  static Future<void> _saveFolders(List<LocalFolder> folders) async {
-    try {
-      final sp = await SharedPreferences.getInstance();
-      await sp.setStringList(
-        _foldersKey,
-        folders.map((f) => f.encode()).toList(),
-      );
-    } on Object {
-      // 保存失败不影响本次会话
-    }
-  }
+  static final MirrorConfig _config = MirrorConfig(
+    maxFileSizeBytes: maxMirrorBytes,
+    includeHidden: true,
+    pathFilter: _isMirrorablePath,
+    manifestFileName: manifestName,
+    pendingFileName: pendingName,
+  );
+
+  static Future<List<LocalFolder>> listFolders() =>
+      _PrefsFolderStore.loadFolders();
+
+  static Future<void> _saveFolders(List<LocalFolder> folders) =>
+      _PrefsFolderStore.saveFolders(folders);
 
   /// 镜像根目录 `<docs>/local`：与 repos 根并列，互不混入。
   static Future<Directory> mirrorDir(String name) async {
@@ -139,282 +144,87 @@ class LocalFolderService {
   /// 必须申请**写**权限：编辑器保存要写回原文件夹，只给读权限的话
   /// 每次保存都只能落在镜像里（见 [PendingEdits]）。
   static Future<LocalFolder?> addFolder() async {
-    final pickedName = await _pick();
-    if (pickedName == null) return null;
+    final picked = await _access.pickFolder();
+    if (picked == null) return null;
     final taken = (await listFolders()).map((f) => f.name).toSet();
-    var name = pickedName.name;
+    var name = picked.name;
     var i = 2;
     while (taken.contains(name)) {
-      name = '${pickedName.name}-$i';
+      name = '${picked.name}-$i';
       i++;
     }
-    final folder = LocalFolder(uri: pickedName.uri, name: name);
+    final folder = LocalFolder(
+      uri: picked.uri,
+      name: name,
+      bookmark: picked.bookmark,
+    );
     await syncFolder(folder);
     await _saveFolders([...await listFolders(), folder]);
     return folder;
   }
 
-  static Future<LocalFolder?> _pick() async {
-    if (Platform.isAndroid) {
-      final picked = await Saf().pickDirectory(writePermission: true);
-      if (picked == null) return null;
-      return LocalFolder(uri: picked.uri, name: picked.name);
-    }
-    if (Platform.isIOS) {
-      // 系统文件夹选择器 + security-scoped bookmark；file_selector 的 iOS
-      // 实现没有目录选择，也没有持久授权，不能用来做本地文件夹。
-      final picked = await IosFolderAccess.pickFolder();
-      if (picked == null) return null;
-      final name = picked.path.split('/').last;
-      return LocalFolder(
-        uri: picked.path,
-        name: name.isEmpty ? 'folder' : name,
-        bookmark: picked.bookmark,
-      );
-    }
-    // 桌面（Windows 预览）：选真实目录，镜像走 dart:io
-    final path = await getDirectoryPath();
-    if (path == null) return null;
-    return LocalFolder(
-      uri: path,
-      name: path.split(Platform.pathSeparator).last,
-    );
-  }
-
   /// 移除授权与镜像（原文件夹不受影响）。
   static Future<void> removeFolder(LocalFolder folder) async {
+    String? mirrorPath;
     try {
-      if (Platform.isAndroid) {
-        await Saf().releasePersistedPermission(folder.uri);
-      } else if (Platform.isIOS) {
-        await IosFolderAccess.release(folder.name);
+      mirrorPath = (await mirrorDir(folder.name)).path;
+      final mirror = await _mirrorInstance();
+      await mirror.removeFolder(folder.toGrant());
+    } on Object {
+      // 授权或镜像清理失败不应阻止移除本地记录。
+    }
+    try {
+      await _saveFolders(
+        (await listFolders()).where((x) => x.uri != folder.uri).toList(),
+      );
+    } on Object {
+      // 记录保存失败不影响本次移除提示。
+    }
+    if (mirrorPath != null) {
+      try {
+        RepoMeta.remove(mirrorPath);
+        NoteIndexCache.remove(mirrorPath);
+        BookIndex.remove(mirrorPath);
+        _engines.remove(_normalizeRoot(mirrorPath));
+      } on Object {
+        // 镜像清理失败无碍
       }
-    } on Object {
-      // 权限已失效也无碍
     }
-    try {
-      final mirror = await mirrorDir(folder.name);
-      if (mirror.existsSync()) mirror.deleteSync(recursive: true);
-      RepoMeta.remove(mirror.path);
-      NoteIndexCache.remove(mirror.path);
-      BookIndex.remove(mirror.path);
-    } on Object {
-      // 镜像清理失败无碍
-    }
-    await _saveFolders(
-      (await listFolders()).where((x) => x.uri != folder.uri).toList(),
-    );
   }
 
   /// 增量重建镜像（只重读源侧变化的文件），返回本次实际写入的文件数。
   ///
-  /// 先尽力重试上次没写回的修改：写回成功后源侧即最新，增量同步不会
-  /// 覆盖镜像里用户的编辑。
+  /// 包内的 `sync` 会先尽力写回待写回编辑，再增量扫描源侧，避免源侧旧
+  /// 内容覆盖镜像里尚未写回的修改。
   static Future<int> syncFolder(LocalFolder folder) async {
-    await retryPending(folder);
     final target = await mirrorDir(folder.name);
-    return syncInto(folder, target);
+    final mirror = await _mirrorInstance();
+    final report = await mirror.sync(folder.toGrant());
+    _writeMarker(target);
+    await _refreshBookIndex(target.path);
+    return report.copied;
   }
 
   /// 把 [folder] 的源文件增量同步到 [target]，返回本次实际写入的文件数。
   /// 单独暴露镜像目录是为了让测试能直接指定临时目录（不经过 path_provider）。
   @visibleForTesting
   static Future<int> syncInto(LocalFolder folder, Directory target) async {
-    final copied = Platform.isIOS
-        ? await _syncIos(folder, target)
-        : Platform.isAndroid
-        ? await _syncSaf(folder, target)
-        : await _syncFromPath(folder, target);
+    final engine = _engineForRoot(target.path);
+    FolderSession? session;
     try {
-      await BookIndex.refresh(target.path);
+      session = await _openSource(folder.toGrant());
     } on Object {
-      // Book index refresh is best-effort.
+      session = null;
     }
-    return copied;
-  }
-
-  /// iOS：先拿安全作用域授权，再按真实路径镜像。
-  ///
-  /// 授权失败时**不清空镜像**：用户至少还能读上次同步的内容，重新授权后
-  /// 再增量同步（与源目录不可读时的处理一致）。
-  static Future<int> _syncIos(LocalFolder folder, Directory target) async {
-    final scoped = await IosFolderAccess.startAccess(
-      name: folder.name,
-      bookmark: folder.bookmark,
-    );
-    if (scoped == null) {
+    try {
+      final report = await engine.sync(session?.source, retryPending: false);
       _writeMarker(target);
-      return 0;
-    }
-    try {
-      return await _syncFromPath(
-        LocalFolder(uri: scoped.path, name: folder.name),
-        target,
-      );
+      await _refreshBookIndex(target.path);
+      return report.copied;
     } finally {
-      await IosFolderAccess.stopAccess(scoped.path);
+      await _closeSession(session);
     }
   }
-
-  static Future<int> _syncSaf(LocalFolder folder, Directory target) async {
-    final manifest = _readManifest(target);
-    final pending = _readPending(target);
-    final saf = Saf();
-    final seen = <String>{};
-    var copied = 0;
-    var sourceReadable = false;
-    try {
-      await for (final entry in saf.walk(folder.uri)) {
-        final file = entry.file;
-        if (file.isDir) continue;
-        final rel = _key(entry.relativePath);
-        if (!_isMirrorable(_ext(rel))) continue;
-        if (file.length > maxMirrorBytes) continue;
-        seen.add(rel);
-        // 未写回的编辑：保留镜像版本，绝不用源侧旧内容覆盖
-        if (pending.contains(rel)) continue;
-        final mirrored = File(_abs(target, rel));
-        if (mirrored.existsSync() &&
-            !manifest.needsCopy(rel, file.length, file.lastModified)) {
-          continue;
-        }
-        try {
-          final bytes = await saf.readFileBytes(file.uri);
-          await _writeMirror(target, rel, bytes);
-        } on Object {
-          // 单个文件读取失败（占用/瞬态）时跳过，保留旧镜像，
-          // 不推进清单，下次同步再重试。
-          continue;
-        }
-        manifest.record(rel, file.length, file.lastModified);
-        copied++;
-      }
-      sourceReadable = true;
-    } on Object {
-      // 授权失效/源目录整体不可读：保留现有镜像，只落盘已成功部分。
-      sourceReadable = false;
-    }
-    final pruned = sourceReadable
-        ? _prune(target, manifest, pending, seen)
-        : false;
-    _writeManifest(target, manifest);
-    _writePending(target, pending);
-    if (pruned) _pruneEmptyDirs(target);
-    _writeMarker(target);
-    return copied;
-  }
-
-  static Future<int> _syncFromPath(LocalFolder folder, Directory target) async {
-    final manifest = _readManifest(target);
-    final pending = _readPending(target);
-    final src = Directory(folder.uri);
-    final seen = <String>{};
-    var copied = 0;
-    var sourceReadable = false;
-    try {
-      if (src.existsSync()) {
-        await for (final e in src.list(recursive: true, followLinks: false)) {
-          if (e is! File) continue;
-          final rel = _key(e.path.substring(src.path.length + 1));
-          if (!_isMirrorable(_ext(rel))) continue;
-          FileStat stat;
-          try {
-            stat = e.statSync();
-          } on Object {
-            // 文件刚被移走或无法 stat：保留镜像旧条目，交给下次同步处理
-            seen.add(rel);
-            continue;
-          }
-          if (stat.size > maxMirrorBytes) continue;
-          seen.add(rel);
-          if (pending.contains(rel)) continue;
-          final mirrored = File(_abs(target, rel));
-          if (mirrored.existsSync() &&
-              !manifest.needsCopy(
-                rel,
-                stat.size,
-                stat.modified.millisecondsSinceEpoch,
-              )) {
-            continue;
-          }
-          try {
-            await _writeMirror(target, rel, await e.readAsBytes());
-          } on Object {
-            // 单个文件不可读：保留旧镜像，不推进清单
-            continue;
-          }
-          manifest.record(rel, stat.size, stat.modified.millisecondsSinceEpoch);
-          copied++;
-        }
-        sourceReadable = true;
-      }
-    } on Object {
-      // 源目录整体或子目录不可读（授权失效/被移动/权限拒绝）时不要清空
-      // 镜像：保留旧内容，用户至少还能读，恢复后增量同步。
-      sourceReadable = false;
-    }
-    final pruned = sourceReadable
-        ? _prune(target, manifest, pending, seen)
-        : false;
-    _writeManifest(target, manifest);
-    _writePending(target, pending);
-    if (pruned) _pruneEmptyDirs(target);
-    _writeMarker(target);
-    return copied;
-  }
-
-  /// 删除源侧已不存在的镜像文件（待写回的保留），并清理指向已消失
-  /// 镜像文件的待写回记录。返回是否发生了删除。
-  static bool _prune(
-    Directory target,
-    MirrorManifest manifest,
-    PendingEdits pending,
-    Set<String> seen,
-  ) {
-    var removed = false;
-    for (final rel in manifest.stalePaths(seen)) {
-      if (pending.contains(rel)) continue;
-      try {
-        final f = File(_abs(target, rel));
-        if (f.existsSync()) {
-          f.deleteSync();
-          removed = true;
-        }
-      } on Object {
-        // 删除失败（占用/权限）无碍，下次再试
-      }
-      manifest.remove(rel);
-    }
-    for (final edit in pending.items.toList()) {
-      if (!File(_abs(target, edit.relativePath)).existsSync()) {
-        pending.remove(edit.relativePath);
-      }
-    }
-    return removed;
-  }
-
-  /// 源文件被删后可能留下空目录，顺手清掉（不影响仍有内容的目录）。
-  static void _pruneEmptyDirs(Directory root) {
-    try {
-      final dirs =
-          root
-              .listSync(recursive: true, followLinks: false)
-              .whereType<Directory>()
-              .toList()
-            ..sort((a, b) => _depth(b.path).compareTo(_depth(a.path)));
-      for (final d in dirs) {
-        try {
-          if (d.listSync(followLinks: false).isEmpty) d.deleteSync();
-        } on Object {
-          // 忽略
-        }
-      }
-    } on Object {
-      // 忽略
-    }
-  }
-
-  static int _depth(String path) => path.split(Platform.pathSeparator).length;
 
   // ---- 待写回（编辑器保存失败） ---------------------------------------
 
@@ -427,7 +237,15 @@ class LocalFolderService {
     final rel = _key(relativePath);
     final manifest = _readManifest(target);
     final pending = _readPending(target);
-    pending.put(PendingEdit(relativePath: rel, base: manifest.stampOf(rel)));
+    final existing = pending[rel];
+    pending.put(
+      PendingEdit(
+        relativePath: rel,
+        base: existing?.base ?? manifest.stampOf(rel),
+        conflict: existing?.conflict ?? false,
+        moveFrom: existing?.moveFrom,
+      ),
+    );
     _writePending(target, pending);
   }
 
@@ -451,44 +269,15 @@ class LocalFolderService {
     LocalFolder folder, {
     bool force = false,
   }) async {
-    final target = await mirrorDir(folder.name);
-    final pending = _readPending(target);
-    if (pending.isEmpty) return (0, 0);
-    final manifest = _readManifest(target);
-    var ok = 0;
-    var failed = 0;
-    for (final edit in pending.items.toList()) {
-      final mirrorFile = File(_abs(target, edit.relativePath));
-      if (!mirrorFile.existsSync()) {
-        pending.remove(edit.relativePath);
-        continue;
-      }
-      final source = await _sourceStamp(folder, edit.relativePath);
-      final base = edit.base ?? manifest.stampOf(edit.relativePath);
-      // 源文件消失了（在电脑上删除）视作「未改动」：把修改写回去，
-      // 宁可多恢复一个文件，也不静默丢掉用户刚写的内容
-      final untouched = source == null || base == null || source == base;
-      if (!untouched && !force) {
-        pending.markConflict(edit.relativePath);
-        failed++;
-        continue;
-      }
-      final written = await writeBack(
-        folder,
-        edit.relativePath,
-        mirrorFile.readAsBytesSync(),
-      );
-      if (written) {
-        pending.remove(edit.relativePath);
-        manifest.remove(edit.relativePath);
-        ok++;
-      } else {
-        failed++;
-      }
+    final mirror = await _mirrorInstance();
+    final report = await mirror.retryPending(folder.toGrant(), force: force);
+    var failed = report.failed;
+    if (!report.sourceAvailable && failed == 0) {
+      // 源侧打不开时包里返回 (0, 0)；旧界面把待写回项都算作失败，
+      // 避免设置页误报「没有需要写回的修改」。
+      failed = (await mirror.pendingEdits(folder.toGrant())).length;
     }
-    _writePending(target, pending);
-    _writeManifest(target, manifest);
-    return (ok, failed);
+    return (report.succeeded, failed);
   }
 
   /// 当前镜像的待写回文件数（首页/设置页展示用）。
@@ -501,118 +290,46 @@ class LocalFolderService {
 
   /// 所有本地文件夹的待写回明细（设置页汇总）。
   static Future<List<(LocalFolder, PendingEdit)>> allPending() async {
-    final out = <(LocalFolder, PendingEdit)>[];
-    for (final folder in await listFolders()) {
-      final dir = await mirrorDir(folder.name);
-      for (final edit in _readPending(dir).items) {
-        out.add((folder, edit));
-      }
-    }
-    return out;
+    final mirror = await _mirrorInstance();
+    final items = await mirror.allPending();
+    return <(LocalFolder, PendingEdit)>[
+      for (final (grant, edit) in items) (LocalFolder.fromGrant(grant), edit),
+    ];
   }
 
-  static Future<MirrorStamp?> _sourceStamp(
-    LocalFolder folder,
-    String relativePath,
-  ) async {
-    final segments = relativePath.split('/');
-    if (Platform.isAndroid) {
-      try {
-        final doc = await Saf().child(folder.uri, segments);
-        if (doc == null || doc.isDir) return null;
-        return MirrorStamp(doc.length, doc.lastModified);
-      } on Object {
-        return null;
-      }
-    }
-    if (Platform.isIOS) {
-      final scoped = await IosFolderAccess.startAccess(
-        name: folder.name,
-        bookmark: folder.bookmark,
-      );
-      if (scoped == null) return null;
-      try {
-        return _pathStamp(scoped.path, segments);
-      } finally {
-        await IosFolderAccess.stopAccess(scoped.path);
-      }
-    }
-    return _pathStamp(folder.uri, segments);
-  }
-
-  static MirrorStamp? _pathStamp(String root, List<String> segments) {
-    final file = File(
-      '$root${Platform.pathSeparator}'
-      '${segments.join(Platform.pathSeparator)}',
-    );
-    if (!file.existsSync()) return null;
-    final stat = file.statSync();
-    return MirrorStamp(stat.size, stat.modified.millisecondsSinceEpoch);
-  }
-
-  /// 把镜像内容写回用户授权的原文件夹（编辑器保存与待写回重试共用）。
+  /// 把镜像内容写回用户授权的原文件夹（保留给旧调用方）。
   static Future<bool> writeBack(
     LocalFolder folder,
     String relativePath,
     List<int> bytes,
   ) async {
-    final segments = relativePath.split('/');
-    final name = segments.removeLast();
-    if (Platform.isAndroid) {
-      try {
-        var dirUri = folder.uri;
-        for (final seg in segments) {
-          final d = await Saf().child(dirUri, [seg]);
-          if (d == null || !d.isDir) return false;
-          dirUri = d.uri;
-        }
-        await Saf().writeFileBytes(
-          dirUri,
-          name,
-          _mimeOf(name),
-          Uint8List.fromList(bytes),
-          overwrite: true,
-        );
-        return true;
-      } on Object {
-        return false;
-      }
-    }
-    if (Platform.isIOS) {
-      final scoped = await IosFolderAccess.startAccess(
-        name: folder.name,
-        bookmark: folder.bookmark,
-      );
-      if (scoped == null) return false;
-      try {
-        return await _writeBackToPath(scoped.path, segments, name, bytes);
-      } finally {
-        await IosFolderAccess.stopAccess(scoped.path);
-      }
-    }
-    return _writeBackToPath(folder.uri, segments, name, bytes);
-  }
-
-  static Future<bool> _writeBackToPath(
-    String root,
-    List<String> segments,
-    String name,
-    List<int> bytes,
-  ) async {
+    final rel = _key(relativePath);
+    FolderSession? session;
     try {
-      final parentPath = segments.isEmpty
-          ? root
-          : '$root${Platform.pathSeparator}'
-                '${segments.join(Platform.pathSeparator)}';
-      // 不替用户在源侧重建目录结构：父目录没了就报失败，留给人工处理
-      final parent = Directory(parentPath);
-      if (!parent.existsSync()) return false;
-      final target = File('$parentPath${Platform.pathSeparator}$name');
-      await target.writeAsBytes(bytes, flush: true);
-      return true;
+      session = await _openSource(folder.toGrant());
+      if (session == null) return false;
+      return await session.source.writeBytes(rel, bytes, overwrite: true);
     } on Object {
       return false;
+    } finally {
+      await _closeSession(session);
     }
+  }
+
+  /// 编辑器保存：镜像原子落盘并尽量写回源文件夹；源侧失败时由包内
+  /// 待写回队列记账（不再由编辑器手工 mark/clear pending）。
+  static Future<SaveResult> saveEditInMirror({
+    required String mirrorRoot,
+    required String relativePath,
+    required List<int> bytes,
+  }) async {
+    final rel = _key(relativePath);
+    final folder = await matchMirror(mirrorRoot);
+    if (folder != null) {
+      final mirror = await _mirrorInstance();
+      return mirror.saveEdit(folder.toGrant(), rel, bytes);
+    }
+    return _engineForRoot(mirrorRoot).saveEdit(null, rel, bytes);
   }
 
   // ---- 新建/重命名笔记（镜像 + 原文件夹同步） -------------------------
@@ -667,38 +384,56 @@ class LocalFolderService {
         FileSystemEntityType.notFound) {
       return LocalNoteResult(error: strings('localNote.error.alreadyExists'));
     }
-    if (folder != null && await _sourceExists(folder, rel)) {
-      return LocalNoteResult(
-        error: strings('localNote.error.sourceAlreadyExists'),
-      );
-    }
+    FolderSession? session;
     try {
-      await target.create(recursive: true);
-      await target.writeAsBytes(bytes, flush: true);
-    } on Object catch (e) {
-      return LocalNoteResult(
-        error: strings('localNote.error.createFailed', args: {'error': e}),
-      );
+      if (folder != null) {
+        try {
+          session = await _openSource(
+            folder.toGrant(),
+            preserveExistingParents: false,
+          );
+        } on Object {
+          session = null;
+        }
+        if (session != null) {
+          final existing = await _safeSourceStamp(session.source, rel);
+          if (existing != null) {
+            return LocalNoteResult(
+              error: strings('localNote.error.sourceAlreadyExists'),
+            );
+          }
+        }
+      }
+      final engine = _engineForRoot(mirrorRoot);
+      final saved = await engine.saveEdit(session?.source, rel, bytes);
+      if (!saved.mirrorOk) {
+        return LocalNoteResult(
+          error: strings(
+            'localNote.error.createFailed',
+            args: {'error': saved.error ?? ''},
+          ),
+        );
+      }
+      if (folder == null) {
+        return LocalNoteResult(
+          mirrorOk: true,
+          sourceOk: false,
+          pending: true,
+          error: strings('localNote.error.noFolderSavedToMirror'),
+        );
+      }
+      if (!saved.sourceOk) {
+        return LocalNoteResult(
+          mirrorOk: true,
+          sourceOk: false,
+          pending: true,
+          error: strings('localNote.error.writeSourceFailed'),
+        );
+      }
+      return const LocalNoteResult(mirrorOk: true, sourceOk: true);
+    } finally {
+      await _closeSession(session);
     }
-    var sourceOk = false;
-    String? error;
-    if (folder == null) {
-      error = strings('localNote.error.noFolderSavedToMirror');
-    } else {
-      sourceOk = await _createInSource(folder, rel, bytes);
-      if (!sourceOk) error = strings('localNote.error.writeSourceFailed');
-    }
-    if (sourceOk) {
-      clearPending(mirrorRoot, rel);
-    } else {
-      markPending(mirrorRoot, rel);
-    }
-    return LocalNoteResult(
-      mirrorOk: true,
-      sourceOk: sourceOk,
-      pending: !sourceOk,
-      error: error,
-    );
   }
 
   /// 重命名本地笔记（同目录内）：镜像与原文件夹一起改名。
@@ -737,87 +472,53 @@ class LocalFolderService {
         FileSystemEntityType.notFound) {
       return LocalNoteResult(error: strings('localNote.error.alreadyExists'));
     }
-    if (await _sourceExists(folder, to)) {
-      return LocalNoteResult(
-        error: strings('localNote.error.sourceAlreadyExists'),
-      );
-    }
-    final manifest = _readManifest(mirror);
-    final pending = _readPending(mirror);
-    final stamp = manifest.stampOf(from);
-    final oldPending = pending[from];
+    FolderSession? session;
     try {
-      oldFile.renameSync(newFile.path);
-    } on Object catch (e) {
-      return LocalNoteResult(
-        error: strings(
-          'localNote.error.mirrorRenameFailed',
-          args: {'error': e},
-        ),
-      );
-    }
-    final sourceFromExists = await _sourceExists(folder, from);
-    var pendingResolved = false;
-    var sourceRenamed = false;
-    bool sourceOk;
-    if (sourceFromExists) {
-      sourceOk = await _renameSource(folder, from, to);
-      sourceRenamed = sourceOk;
-      // 重命名前有未写回的编辑：源侧改名后立即把镜像内容写到新名字，
-      // 否则旧内容会一直留在源侧，直到下次重试写回。
-      if (sourceOk && oldPending != null) {
-        sourceOk = await writeBack(folder, to, newFile.readAsBytesSync());
-        if (sourceOk) pendingResolved = true;
-      }
-    } else if (oldPending != null) {
-      // 之前新建时源侧写入失败：直接把镜像内容写到新路径。
-      sourceOk = await _createInSource(folder, to, newFile.readAsBytesSync());
-      pendingResolved = sourceOk;
-    } else {
-      sourceOk = false;
-    }
-    if (!sourceOk) {
-      if (sourceRenamed) {
-        try {
-          await _renameSource(folder, to, from);
-        } on Object {
-          // 源侧回滚失败只能留给用户处理，镜像仍回滚保持原名
-        }
-      }
       try {
-        if (newFile.existsSync() && !oldFile.existsSync()) {
-          newFile.renameSync(oldFile.path);
-        }
+        session = await _openSource(
+          folder.toGrant(),
+          preserveExistingParents: false,
+        );
       } on Object {
-        // 回滚失败也尽量返回错误；下次同步会按清单处理
+        session = null;
+      }
+      if (session != null) {
+        final existing = await _safeSourceStamp(session.source, to);
+        if (existing != null) {
+          return LocalNoteResult(
+            error: strings('localNote.error.sourceAlreadyExists'),
+          );
+        }
+      }
+      final engine = _engineForRoot(mirrorRoot);
+      final moved = await engine.rename(
+        session?.source,
+        from,
+        to,
+        rollbackOnSourceFailure: true,
+      );
+      if (moved.ok) {
+        return const LocalNoteResult(mirrorOk: true, sourceOk: true);
+      }
+      if (moved.error == 'source_target_exists') {
+        return LocalNoteResult(
+          error: strings('localNote.error.sourceAlreadyExists'),
+        );
+      }
+      if (moved.error?.startsWith('mirror_rename_failed') ?? false) {
+        return LocalNoteResult(
+          error: strings(
+            'localNote.error.mirrorRenameFailed',
+            args: {'error': moved.error},
+          ),
+        );
       }
       return LocalNoteResult(
         error: strings('localNote.error.sourceRenameFailed'),
       );
+    } finally {
+      await _closeSession(session);
     }
-    if (stamp != null) {
-      manifest.remove(from);
-      manifest.record(to, stamp.size, stamp.mtimeMs);
-    } else {
-      manifest.remove(from);
-      manifest.remove(to);
-    }
-    _writeManifest(mirror, manifest);
-    if (oldPending != null && !pendingResolved) {
-      pending.remove(from);
-      pending.put(
-        PendingEdit(
-          relativePath: to,
-          base: oldPending.base,
-          conflict: oldPending.conflict,
-        ),
-      );
-    } else {
-      pending.remove(from);
-      pending.remove(to);
-    }
-    _writePending(mirror, pending);
-    return const LocalNoteResult(mirrorOk: true, sourceOk: true);
   }
 
   static String _parentOf(String relativePath) {
@@ -825,216 +526,71 @@ class LocalFolderService {
     return slash < 0 ? '' : relativePath.substring(0, slash);
   }
 
-  static Future<bool> _sourceExists(
-    LocalFolder folder,
+  // ---- 包适配与状态文件 ------------------------------------------------
+
+  static Future<LocalFolderMirror> _mirrorInstance() async {
+    final docs = await getApplicationDocumentsDirectory();
+    final root = '${docs.path}${Platform.pathSeparator}local';
+    return _mirrors.putIfAbsent(
+      root,
+      () => LocalFolderMirror(
+        mirrorRoot: root,
+        folderStore: _store,
+        access: _access,
+        config: _config,
+        mirrorDirectoryName: (name) => name,
+      ),
+    );
+  }
+
+  static String _normalizeRoot(String path) =>
+      path.replaceFirst(RegExp(r'[\\/]+$'), '');
+
+  static MirrorEngine _engineForRoot(String mirrorRoot) {
+    final normalized = _normalizeRoot(mirrorRoot);
+    return _engines.putIfAbsent(
+      normalized,
+      () =>
+          MirrorEngine(mirrorDirectory: Directory(normalized), config: _config),
+    );
+  }
+
+  static Future<FolderSession?> _openSource(
+    LocalFolderGrant grant, {
+    bool preserveExistingParents = true,
+  }) => (preserveExistingParents ? _access : _creatingAccess).open(grant);
+
+  static Future<void> _closeSession(FolderSession? session) async {
+    if (session == null) return;
+    try {
+      await session.close();
+    } on Object {
+      // Closing a scope must not mask the operation result.
+    }
+  }
+
+  static Future<MirrorStamp?> _safeSourceStamp(
+    FolderSource source,
     String relativePath,
   ) async {
-    final segments = relativePath.split('/');
-    if (Platform.isAndroid) {
-      try {
-        return await Saf().child(folder.uri, segments) != null;
-      } on Object {
-        return false;
-      }
-    }
-    if (Platform.isIOS) {
-      final scoped = await IosFolderAccess.startAccess(
-        name: folder.name,
-        bookmark: folder.bookmark,
-      );
-      if (scoped == null) return false;
-      try {
-        return _pathExists(scoped.path, segments);
-      } finally {
-        await IosFolderAccess.stopAccess(scoped.path);
-      }
-    }
-    return _pathExists(folder.uri, segments);
-  }
-
-  static bool _pathExists(String root, List<String> segments) {
-    final path =
-        '$root${Platform.pathSeparator}'
-        '${segments.join(Platform.pathSeparator)}';
-    return FileSystemEntity.typeSync(path, followLinks: false) !=
-        FileSystemEntityType.notFound;
-  }
-
-  static Future<bool> _createInSource(
-    LocalFolder folder,
-    String relativePath,
-    List<int> bytes,
-  ) async {
-    final segments = relativePath.split('/');
-    final name = segments.removeLast();
-    if (Platform.isAndroid) {
-      try {
-        final saf = Saf();
-        String dirUri;
-        if (segments.isEmpty) {
-          dirUri = folder.uri;
-        } else {
-          final existing = await saf.child(folder.uri, segments);
-          if (existing != null) {
-            if (!existing.isDir) return false;
-            dirUri = existing.uri;
-          } else {
-            dirUri = (await saf.mkdirp(folder.uri, segments)).uri;
-          }
-        }
-        if (await saf.child(dirUri, [name]) != null) return false;
-        final written = await saf.writeFileBytes(
-          dirUri,
-          name,
-          _mimeOf(name),
-          Uint8List.fromList(bytes),
-          overwrite: false,
-        );
-        if (written.name != name) {
-          // Provider auto-renamed on a race: don't leave a stray copy.
-          try {
-            await saf.delete(written.uri);
-          } on Object {
-            // 忽略清理失败
-          }
-          return false;
-        }
-        return true;
-      } on Object {
-        return false;
-      }
-    }
-    if (Platform.isIOS) {
-      final scoped = await IosFolderAccess.startAccess(
-        name: folder.name,
-        bookmark: folder.bookmark,
-      );
-      if (scoped == null) return false;
-      try {
-        return _createAtPath(scoped.path, segments, name, bytes);
-      } finally {
-        await IosFolderAccess.stopAccess(scoped.path);
-      }
-    }
-    return _createAtPath(folder.uri, segments, name, bytes);
-  }
-
-  static bool _createAtPath(
-    String root,
-    List<String> segments,
-    String name,
-    List<int> bytes,
-  ) {
     try {
-      final parentPath = segments.isEmpty
-          ? root
-          : '$root${Platform.pathSeparator}'
-                '${segments.join(Platform.pathSeparator)}';
-      final parent = Directory(parentPath);
-      if (FileSystemEntity.typeSync(parentPath) !=
-          FileSystemEntityType.notFound) {
-        if (!parent.existsSync()) return false;
-      } else {
-        parent.createSync(recursive: true);
-      }
-      final target = File('$parentPath${Platform.pathSeparator}$name');
-      if (target.existsSync()) return false;
-      target.writeAsBytesSync(bytes, flush: true);
-      return true;
+      return await source.stamp(relativePath);
     } on Object {
-      return false;
+      return null;
     }
   }
 
-  static Future<bool> _renameSource(
-    LocalFolder folder,
-    String fromRelativePath,
-    String toRelativePath,
-  ) async {
-    final segments = fromRelativePath.split('/');
-    final toName = toRelativePath.split('/').last;
-    if (Platform.isAndroid) {
-      try {
-        final saf = Saf();
-        final parentSegments = segments.sublist(0, segments.length - 1);
-        String dirUri;
-        if (parentSegments.isEmpty) {
-          dirUri = folder.uri;
-        } else {
-          final dir = await saf.child(folder.uri, parentSegments);
-          if (dir == null || !dir.isDir) return false;
-          dirUri = dir.uri;
-        }
-        final doc = await saf.child(dirUri, [segments.last]);
-        if (doc == null || doc.isDir) return false;
-        if (await saf.child(dirUri, [toName]) != null) return false;
-        final renamed = await saf.rename(doc.uri, toName);
-        return renamed.name == toName;
-      } on Object {
-        return false;
-      }
-    }
-    if (Platform.isIOS) {
-      final scoped = await IosFolderAccess.startAccess(
-        name: folder.name,
-        bookmark: folder.bookmark,
-      );
-      if (scoped == null) return false;
-      try {
-        return _renameAtPath(scoped.path, segments, toName);
-      } finally {
-        await IosFolderAccess.stopAccess(scoped.path);
-      }
-    }
-    return _renameAtPath(folder.uri, segments, toName);
-  }
-
-  static bool _renameAtPath(
-    String root,
-    List<String> segments,
-    String newName,
-  ) {
+  static Future<void> _refreshBookIndex(String path) async {
     try {
-      final parentPath = segments.length == 1
-          ? root
-          : '$root${Platform.pathSeparator}'
-                '${segments.sublist(0, segments.length - 1).join(Platform.pathSeparator)}';
-      final oldFile = File(
-        '$parentPath${Platform.pathSeparator}${segments.last}',
-      );
-      final newFile = File('$parentPath${Platform.pathSeparator}$newName');
-      if (!oldFile.existsSync() || newFile.existsSync()) return false;
-      oldFile.renameSync(newFile.path);
-      return true;
+      await BookIndex.refresh(path);
     } on Object {
-      return false;
+      // Book index refresh is best-effort.
     }
-  }
-
-  static String _mimeOf(String name) {
-    final ext = _ext(name);
-    return switch (ext) {
-      '.md' || '.markdown' || '.mdx' => 'text/markdown',
-      '.txt' || '.log' => 'text/plain',
-      '.json' => 'application/json',
-      _ => 'application/octet-stream',
-    };
-  }
-
-  // ---- 镜像文件写入与状态文件 ----------------------------------------
-
-  static Future<void> _writeMirror(
-    Directory target,
-    String relative,
-    List<int> bytes,
-  ) async {
-    final out = File(_abs(target, relative));
-    await out.create(recursive: true);
-    await out.writeAsBytes(bytes, flush: true);
   }
 
   static void _writeMarker(Directory target) {
     try {
+      if (!target.existsSync()) target.createSync(recursive: true);
       File('${target.path}${Platform.pathSeparator}$markerName')
           .writeAsStringSync('1');
     } on Object {
@@ -1092,4 +648,192 @@ class LocalFolderService {
       NoteScanner.codeExtensions.contains(ext) ||
       NoteScanner.imageExtensions.contains(ext) ||
       NoteScanner.binaryExtensions.contains(ext);
+
+  static bool _isMirrorablePath(String relativePath) =>
+      _isMirrorable(_ext(relativePath));
+}
+
+/// SharedPreferences 里的旧版本地文件夹记录（`uri||name[||bookmark]`）。
+class _PrefsFolderStore implements FolderStore {
+  static const _foldersKey = 'localFolders';
+
+  static Future<List<LocalFolder>> loadFolders() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      return (sp.getStringList(_foldersKey) ?? const <String>[])
+          .map(LocalFolder.decode)
+          .toList();
+    } on Object {
+      return const [];
+    }
+  }
+
+  static Future<void> saveFolders(List<LocalFolder> folders) async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setStringList(
+        _foldersKey,
+        folders.map((f) => f.encode()).toList(),
+      );
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  @override
+  Future<List<LocalFolderGrant>> load() async => <LocalFolderGrant>[
+    for (final folder in await loadFolders()) folder.toGrant(),
+  ];
+
+  @override
+  Future<void> save(List<LocalFolderGrant> folders) => saveFolders(
+    <LocalFolder>[for (final grant in folders) LocalFolder.fromGrant(grant)],
+  );
+}
+
+/// 旧版 iOS 通道（`pullread/folder` + `pullread.folder.bookmark.*`）与包内
+/// Android SAF / 桌面实现的桥梁，避免迁移既有文件夹记录时丢失书签授权。
+class _PullReadFolderAccess implements FolderAccess {
+  _PullReadFolderAccess({this.preserveExistingParents = true});
+
+  final bool preserveExistingParents;
+  final FolderAccess _android = AndroidSafFolderAccess();
+  static const FolderAccess _desktop = DesktopFolderAccess();
+
+  FolderAccess get _delegate {
+    if (Platform.isAndroid) return _android;
+    if (Platform.isLinux || Platform.isMacOS || Platform.isWindows) {
+      return _desktop;
+    }
+    throw UnsupportedError(
+      'local_folder_mirror does not support this platform.',
+    );
+  }
+
+  FolderSession _wrap(FolderSession session) {
+    if (!preserveExistingParents) return session;
+    return FolderSession(
+      grant: session.grant,
+      source: _ParentPreservingSource(session.source),
+      onClose: session.close,
+    );
+  }
+
+  @override
+  Future<LocalFolderGrant?> pickFolder() async {
+    if (Platform.isIOS) {
+      final picked = await IosFolderAccess.pickFolder();
+      if (picked == null || picked.path.isEmpty) return null;
+      final name = picked.path.split('/').last;
+      return LocalFolderGrant(
+        uri: picked.path,
+        name: name.isEmpty ? 'folder' : name,
+        bookmark: picked.bookmark,
+      );
+    }
+    return _delegate.pickFolder();
+  }
+
+  @override
+  Future<FolderSession?> open(LocalFolderGrant folder) async {
+    if (Platform.isIOS) {
+      final scoped = await IosFolderAccess.startAccess(
+        name: folder.name,
+        bookmark: folder.bookmark,
+      );
+      if (scoped == null || scoped.path.isEmpty) return null;
+      final updated = folder.copyWith(
+        uri: scoped.path,
+        bookmark: scoped.bookmark ?? folder.bookmark,
+      );
+      return _wrap(
+        FolderSession(
+          grant: updated,
+          source: PathFolderSource(scoped.path),
+          onClose: () => IosFolderAccess.stopAccess(scoped.path),
+        ),
+      );
+    }
+    final session = await _delegate.open(folder);
+    return session == null ? null : _wrap(session);
+  }
+
+  @override
+  Future<void> release(LocalFolderGrant folder) async {
+    if (Platform.isIOS) {
+      await IosFolderAccess.release(folder.name);
+      return;
+    }
+    await _delegate.release(folder);
+  }
+}
+
+/// 写回编辑器修改时不替用户在源侧重建已删除的父目录：父目录必须已经
+/// 存在，否则返回失败并留在待写回队列，交给用户处理。新建笔记和重命名
+/// 仍使用不套此限制的访问实例，以便按原行为创建缺失目录。
+class _ParentPreservingSource implements FolderSource {
+  _ParentPreservingSource(this._inner);
+
+  final FolderSource _inner;
+
+  @override
+  Future<List<SourceFile>> list() => _inner.list();
+
+  @override
+  Future<MirrorStamp?> stamp(String relativePath) => _inner.stamp(relativePath);
+
+  @override
+  Future<Uint8List> readBytes(String relativePath) =>
+      _inner.readBytes(relativePath);
+
+  @override
+  Future<bool> writeBytes(
+    String relativePath,
+    List<int> bytes, {
+    bool overwrite = true,
+  }) async {
+    if (!await _parentExists(relativePath)) return false;
+    return _inner.writeBytes(relativePath, bytes, overwrite: overwrite);
+  }
+
+  @override
+  Future<bool> rename(String fromRelativePath, String toRelativePath) =>
+      _inner.rename(fromRelativePath, toRelativePath);
+
+  @override
+  Future<bool> delete(String relativePath) => _inner.delete(relativePath);
+
+  Future<bool> _parentExists(String relativePath) async {
+    final segments = relativePath.replaceAll('\\', '/').split('/');
+    if (segments.any((part) => part.isEmpty || part == '.' || part == '..')) {
+      return false;
+    }
+    final parents = segments.sublist(0, segments.length - 1);
+    final inner = _inner;
+    if (inner is PathFolderSource) {
+      final root = inner.rootPath;
+      final parentPath = parents.isEmpty
+          ? root
+          : '$root${Platform.pathSeparator}'
+                '${parents.join(Platform.pathSeparator)}';
+      // Follow links for the final parent check; PathFolderSource itself
+      // rejects symlinked components below the caller-selected root.
+      return FileSystemEntity.isDirectorySync(parentPath);
+    }
+    if (inner is SafFolderSource) {
+      var dirUri = inner.rootUri;
+      final saf = Saf();
+      for (final segment in parents) {
+        try {
+          final doc = await saf.child(dirUri, [segment]);
+          if (doc == null || !doc.isDir) return false;
+          dirUri = doc.uri;
+        } on Object {
+          return false;
+        }
+      }
+      return true;
+    }
+    return true;
+  }
 }

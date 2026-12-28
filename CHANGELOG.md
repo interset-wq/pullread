@@ -32,6 +32,11 @@ body.
 
 ### Changed
 
+- Local-folder mirroring now runs on the published `local_folder_mirror`
+  package: existing folder grants, bookmarks, mirror directories and pending
+  edits are preserved, mirror state writes are atomic, corrupt state is
+  quarantined instead of silently overwritten, and a failed source rename
+  rolls back both sides.
 - The bookshelf keeps its responsive cover grid instead of switching to a plain
   list, shows three covers per row on phones, and its cards adopt the compact
   "Detected in repositories" cover style: 3:4 covers with 8 px corners and no
