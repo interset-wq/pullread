@@ -4,6 +4,11 @@ Status: active cycle **v3.x → v4.0.0** (own published libraries and AI
 integration). Phases 0–9 are completed history kept below. This is a living
 document: update the checkboxes and dates as work lands.
 
+> Release note: PullRead v3.7.0 (2026-12-28) rolls up the completed v3.3–v3.7
+> native/library work (`i18n_guard`, `local_folder_mirror`,
+> `markdown_reader_kit` and `webview_content_kit`); intermediate patch-version
+> tags were skipped. On-device smoke checks remain follow-up items below.
+
 ## Vision
 
 PullRead should be the best mobile reader for Git-backed knowledge repositories,
@@ -212,8 +217,10 @@ Trusted Publishing workflow; PullRead never publishes them.
       preview.
 - [x] Port server/security/bridge tests to the package behavior and update
       notices/license registry.
+- [x] Release PullRead v3.7.0 (2026-12-28) with the published hosted
+      dependencies, release notes and the three required release assets.
 - [ ] Add cold-start and device smoke checks for reading and PDF export on a
-      connected device; release PullRead v3.7.0.
+      connected device.
 
 #### v3.8.0 — AI reading assistant (opt-in, bring your own key)
 
