@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
+import 'package:webview_content_kit/webview_content_kit.dart';
 
 import '../../books/book_cover_style.dart';
 import '../../books/book_site.dart';
@@ -17,31 +19,26 @@ import '../../notes/obsidian_syntax.dart';
 import '../../notes/tag_overrides.dart';
 import '../../utils/text_encoding.dart';
 import '../image_prefetch.dart';
-import 'standalone_preview_policy.dart';
 
-/// Web 阅读器的本地只读 HTTP 服务。
+/// Token-guarded loopback HTTP server for the WebView reader.
 ///
-/// Android/iOS 的 WebView 不能可靠地直接通过 `file://` 读取仓库目录，
-/// 相对路径图片也需要一个稳定的 origin。这里在回环地址上起一个随机端口
-/// 的只读服务：
+/// The generic HTTP mechanics (mounts, path/symlink safety, MIME types,
+/// ranges, CSP, JSON/raw routes, config scripts) come from the published
+/// `webview_content_kit` package. This class is the thin PullRead adapter that
+/// maps app-specific routes under `/t/<token>/`:
 ///
-/// - `/t/<token>/reader/*`：离线打包的 `assets/reader/` 前端资源；
-/// - `/t/<token>/api/note`：单篇笔记正文（由 Dart 侧解析 front-matter/
-///   notebook 后传入，前端只负责 Markdown/HTML 渲染）；
-/// - `/t/<token>/api/site`、`/api/page`、`/api/search`：Pages 模式的书站
-///   元数据、按需读取的章节正文与全书检索；
-/// - `/t/<token>/repo/*`：当前仓库内的图片/音视频，带路径边界与扩展名
-///   白名单，防止通过链接读到仓库外的文件。
-/// - `/t/<token>/ipynb/*`：当前打开 notebook 的内存侧存储图片（按内容哈希
-///   寻址，只提供已知的位图/SVG 键）。
-/// - `/t/<token>/img?url=...`：远程图片代理（读/写离线图片缓存，离线时
-///   直接回放已缓存图片；缺失或失败返回 502 让前端展示可重试占位）。
-///
-/// URL 中的随机 token 阻止同机其他应用/浏览器猜测并读取笔记仓库。
+/// - `/t/<token>/reader/*`: bundled `assets/reader/` frontend files plus the
+///   package-provided bridge runtime;
+/// - `/t/<token>/config/ui.js`: localized startup globals;
+/// - `/t/<token>/api/note`, `site`, `page`, `search`: note/book data;
+/// - `/t/<token>/repo/*`: repository media, extension- and symlink-guarded;
+/// - `/t/<token>/ipynb/*`: in-memory notebook image store;
+/// - `/t/<token>/preview/*`: standalone HTML/SVG preview with a script toggle;
+/// - `/t/<token>/routes/img?url=...`: remote image proxy backed by the disk
+///   cache (offline replay or 502 so the frontend shows its retry placeholder).
 class LocalReaderServer {
   LocalReaderServer._(
     this._server,
-    this._token,
     this._repoRoot,
     this._document,
     this._site,
@@ -55,8 +52,7 @@ class LocalReaderServer {
            ? ''
            : p.url.dirname(noteRelativePath);
 
-  final HttpServer _server;
-  final String _token;
+  final OfflineContentServer _server;
   final String _repoRoot;
   final _WebDocument? _document;
   final BookSite? _site;
@@ -67,87 +63,85 @@ class LocalReaderServer {
   final String? _standaloneRelativePath;
   final String _noteDir;
 
-  final Map<String, Uint8List> _assetCache = {};
   final Map<String, _CachedBookText> _bookTextCache = {};
 
-  /// 活跃使用者计数：页面和后台 PDF 导出可同时持有同一个回环服务。
-  /// 只有所有持有者都释放后才真正关闭 HTTP 服务（页面关闭后导出仍能读完）。
+  /// Active holder count: the page and a background PDF export may retain the
+  /// same loopback server; only the last holder closes the HTTP server.
   int _holders = 1;
   bool _closeStarted = false;
   Future<void>? _closeFuture;
 
-  /// 允许通过 `/repo/` 读取的扩展名：只提供正文会用到的媒体，
-  /// 不把仓库里的 HTML/JS 暴露成可执行页面。
+  /// Extensions served from `/repo/`: only reading media, never executable
+  /// HTML/JS from the repository.
   static const _mediaTypes = {
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.gif': 'image/gif',
-    '.webp': 'image/webp',
-    '.avif': 'image/avif',
-    '.bmp': 'image/bmp',
-    '.ico': 'image/x-icon',
-    '.svg': 'image/svg+xml',
-    '.mp4': 'video/mp4',
-    '.webm': 'video/webm',
-    '.ogv': 'video/ogg',
-    '.mp3': 'audio/mpeg',
-    '.m4a': 'audio/mp4',
-    '.wav': 'audio/wav',
-    '.ogg': 'audio/ogg',
-    '.oga': 'audio/ogg',
-    '.flac': 'audio/flac',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+    '.avif',
+    '.bmp',
+    '.ico',
+    '.svg',
+    '.mp4',
+    '.webm',
+    '.ogv',
+    '.mp3',
+    '.m4a',
+    '.wav',
+    '.ogg',
+    '.oga',
+    '.flac',
   };
 
-  static const _assetTypes = {
-    '.html': 'text/html; charset=utf-8',
-    '.js': 'text/javascript; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.json': 'application/json; charset=utf-8',
-    '.woff2': 'font/woff2',
-    '.woff': 'font/woff',
-    '.ttf': 'font/ttf',
-    '.svg': 'image/svg+xml',
+  static const _assetExtensions = {
+    '.html',
+    '.js',
+    '.css',
+    '.json',
+    '.woff2',
+    '.woff',
+    '.ttf',
+    '.svg',
   };
 
-  /// 独立 HTML/SVG 预览允许读取的静态资源类型；文本/密钥/Markdown
-  /// 等不在白名单内的文件一律拒绝，避免被预览页脚本当作数据源读取。
-  static const _standaloneAssetTypes = {
-    '.html': 'text/html; charset=utf-8',
-    '.htm': 'text/html; charset=utf-8',
-    '.svg': 'image/svg+xml; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.js': 'text/javascript; charset=utf-8',
-    '.mjs': 'text/javascript; charset=utf-8',
-    '.json': 'application/json; charset=utf-8',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.gif': 'image/gif',
-    '.webp': 'image/webp',
-    '.avif': 'image/avif',
-    '.bmp': 'image/bmp',
-    '.ico': 'image/x-icon',
-    '.woff': 'font/woff',
-    '.woff2': 'font/woff2',
-    '.ttf': 'font/ttf',
-    '.otf': 'font/otf',
-    '.eot': 'application/vnd.ms-fontobject',
-    '.mp4': 'video/mp4',
-    '.webm': 'video/webm',
-    '.ogv': 'video/ogg',
-    '.mp3': 'audio/mpeg',
-    '.m4a': 'audio/mp4',
-    '.wav': 'audio/wav',
-    '.ogg': 'audio/ogg',
-    '.oga': 'audio/ogg',
-    '.flac': 'audio/flac',
+  /// Extensions allowed in standalone HTML/SVG previews. Text/secret/Markdown
+  /// files are excluded so preview scripts cannot read arbitrary repo data.
+  static const _standaloneAssetExtensions = {
+    '.html',
+    '.htm',
+    '.svg',
+    '.css',
+    '.js',
+    '.mjs',
+    '.json',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+    '.avif',
+    '.bmp',
+    '.ico',
+    '.woff',
+    '.woff2',
+    '.ttf',
+    '.otf',
+    '.eot',
+    '.mp4',
+    '.webm',
+    '.ogv',
+    '.mp3',
+    '.m4a',
+    '.wav',
+    '.ogg',
+    '.oga',
+    '.flac',
   };
 
-  String get origin => 'http://127.0.0.1:${_server.port}/t/$_token';
+  String get origin => _server.origin;
 
-  /// 打开阅读页的 URL：把主题、字号、行距、页边距与上次进度一并带进前端，
-  /// 避免页面先按默认样式闪一下再被 Flutter 纠正。
+  /// URL of the reader page with typography, theme and progress parameters.
   Uri documentUri({
     required bool dark,
     required int fontSize,
@@ -161,7 +155,9 @@ class LocalReaderServer {
     double? paragraphSpacing,
     double? paragraphIndent,
   }) {
-    return Uri.parse('$origin/reader/index.html').replace(
+    return _server.mountUri(
+      'reader',
+      'index.html',
       queryParameters: {
         'path': _noteRelativePath,
         'theme': dark ? 'dark' : 'light',
@@ -179,24 +175,24 @@ class LocalReaderServer {
     );
   }
 
-  /// 独立 HTML/SVG 预览的同源根地址（供导航策略判断是否仍留在预览内）。
-  Uri get standalonePreviewRootUri => Uri.parse('$origin/preview/');
+  /// Same-origin root for standalone preview navigation policy checks.
+  Uri get standalonePreviewRootUri =>
+      Uri.parse(_server.mountBaseUrl('preview'));
 
-  /// 独立 HTML/SVG 预览文档地址；`scripts` 决定该文档的 CSP 是否放开脚本。
+  /// Standalone HTML/SVG preview document URL.
   Uri standalonePreviewUri({required bool allowScripts}) {
     final relative = _standaloneRelativePath;
     if (relative == null) {
       throw StateError('Not a standalone preview server');
     }
-    return Uri.parse('$origin/preview/${_encodePath(relative)}')
-        .replace(queryParameters: {'scripts': allowScripts ? '1' : '0'});
+    return _server.mountUri(
+      'preview',
+      relative,
+      queryParameters: {'scripts': allowScripts ? '1' : '0'},
+    );
   }
 
-  /// 打开 Pages 模式的 URL：路由、主题与排版参数一并带进前端。
-  ///
-  /// [route] 为书根相对的页面路由（首页为空字符串）；[fraction] /
-  /// [heading] 只用于首屏恢复，后续页面由 Flutter 在 `ready` 后按章节进度
-  /// 下发。
+  /// URL of the Pages-mode reader with route, theme and typography params.
   Uri bookUri({
     required bool dark,
     required int fontSize,
@@ -211,7 +207,9 @@ class LocalReaderServer {
     double? paragraphSpacing,
     double? paragraphIndent,
   }) {
-    return Uri.parse('$origin/reader/index.html').replace(
+    return _server.mountUri(
+      'reader',
+      'index.html',
       queryParameters: {
         'site': '1',
         'page': route,
@@ -230,12 +228,11 @@ class LocalReaderServer {
     );
   }
 
-  /// 打开用于原生打印 / PDF 导出的静态文档页。
-  ///
-  /// `book=true` 时导出整本书（逐章读取 `/api/page`，自动跳过缺失章节），
-  /// 否则导出当前单篇笔记；页面复用与阅读器相同的离线渲染资源。
+  /// Static print/PDF page URL; `book=true` exports all chapters.
   Uri printUri({bool book = false}) {
-    return Uri.parse('$origin/reader/print.html').replace(
+    return _server.mountUri(
+      'reader',
+      'print.html',
       queryParameters: {
         if (book) 'mode': 'book',
         if (Platform.isIOS) 'platform': 'ios',
@@ -243,7 +240,7 @@ class LocalReaderServer {
     );
   }
 
-  /// 启动单篇笔记服务。回环地址 + 端口 0 让系统分配空闲端口。
+  /// Starts the loopback server for a single note.
   static Future<LocalReaderServer> start({
     required String repoRoot,
     required String noteRelativePath,
@@ -253,17 +250,16 @@ class LocalReaderServer {
     Map<String, String> ui = const {},
     String lang = 'en',
   }) async {
-    final instance = await _bind(
+    return _bind(
       repoRoot: repoRoot,
       document: _WebDocument(markdown: markdown, title: title, meta: meta),
       noteRelativePath: noteRelativePath,
       siteUi: ui,
       lang: lang,
     );
-    return instance;
   }
 
-  /// 启动 Pages 模式的书站服务：正文按章节懒加载，不把整本书塞进内存。
+  /// Starts the loopback server for a Pages-mode book site.
   static Future<LocalReaderServer> startBook({
     required String repoRoot,
     required BookSite site,
@@ -281,7 +277,7 @@ class LocalReaderServer {
     );
   }
 
-  /// 启动独立 HTML/SVG 只读预览服务：仅按白名单提供仓库内静态资源。
+  /// Starts a read-only server for a standalone HTML/SVG preview.
   static Future<LocalReaderServer> startStandalonePreview({
     required String repoRoot,
     required String relativePath,
@@ -304,36 +300,92 @@ class LocalReaderServer {
     Map<String, String> siteUi = const {},
     String lang = 'en',
   }) async {
-    final token = _randomToken();
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     var root = Directory(repoRoot).absolute.path;
     try {
       root = await Directory(root).resolveSymbolicLinks();
     } on Object {
-      // 目录不存在时保留原路径，后续请求会得到 404。
+      // Missing repo keeps the path; requests return 404.
     }
-    final instance = LocalReaderServer._(
+    final normalizedNotePath = noteRelativePath.replaceAll('\\', '/');
+    final normalizedStandalone = standaloneRelativePath?.replaceAll('\\', '/');
+
+    final mounts = <ContentMount>[
+      ContentMount(
+        prefix: 'reader',
+        source: _ReaderAssetSource(),
+        policy: const ContentPolicy(allowedExtensions: _assetExtensions),
+      ),
+      ContentMount(
+        prefix: 'repo',
+        source: DirectoryContentSource(root),
+        policy: const ContentPolicy(allowedExtensions: _mediaTypes),
+      ),
+      ContentMount(
+        prefix: 'ipynb',
+        source: _IpynbImageSource(),
+        policy: const ContentPolicy(
+          allowedExtensions: {'.png', '.jpg', '.gif', '.svg'},
+          applyCspToSvg: true,
+          contentSecurityPolicy: ContentSecurityPolicy({
+            'default-src': ["'none'"],
+            'style-src': ["'unsafe-inline'"],
+          }),
+        ),
+      ),
+      if (normalizedStandalone != null)
+        ContentMount(
+          prefix: 'preview',
+          source: _PreviewContentSource(root),
+          policy: ContentPolicy(
+            allowedExtensions: _standaloneAssetExtensions,
+            rejectHiddenPaths: true,
+            applyCspToSvg: true,
+            resolveContentSecurityPolicy: (request, path, contentType) =>
+                ContentSecurityPolicy.standalonePreview(
+                  allowScripts: request.query('scripts') == '1',
+                ),
+          ),
+        ),
+    ];
+
+    late final LocalReaderServer instance;
+    final server = await OfflineContentServer.start(
+      contentSecurityPolicy: ContentSecurityPolicy.offlineDefault(),
+      rejectInvalidRanges: true,
+      configs: [
+        ConfigScript(
+          path: 'ui.js',
+          globals: {
+            '__PULLREAD_LANG__': lang,
+            '__PULLREAD_UI__': Map<String, String>.unmodifiable(siteUi),
+          },
+        ),
+      ],
+      mounts: mounts,
+      jsonRoutes: {
+        'note': (request) => instance._noteResponse(),
+        'site': (request) => instance._siteResponse(),
+        'page': (request) => instance._bookPageResponse(request),
+        'search': (request) => instance._bookSearchResponse(request),
+      },
+      routes: {'img': (request) => instance._remoteImageResponse(request)},
+    );
+    instance = LocalReaderServer._(
       server,
-      token,
       root,
       document,
       site,
       obsidianCompat,
       Map<String, String>.unmodifiable(siteUi),
       lang,
-      noteRelativePath: noteRelativePath.replaceAll('\\', '/'),
-      standaloneRelativePath: standaloneRelativePath,
-    );
-    server.listen(
-      instance._handle,
-      onError: (Object error) {
-        // 单个请求的异常不应关掉整个阅读页；由 _handle 内部兜底。
-      },
+      noteRelativePath: normalizedNotePath,
+      standaloneRelativePath: normalizedStandalone,
     );
     return instance;
   }
 
-  /// 额外持有一个服务租约，供后台 PDF 导出在当前阅读页关闭后继续读取。
+  /// Retains an extra lease so background PDF export can finish after the
+  /// reader page closes.
   LocalReaderServerLease retain() {
     if (_holders <= 0 || _closeStarted) {
       throw StateError('LocalReaderServer is already closed');
@@ -342,7 +394,7 @@ class LocalReaderServer {
     return LocalReaderServerLease._(this);
   }
 
-  /// 释放当前持有者（页面/导出）；最后一个持有者退出时关闭服务。
+  /// Releases one holder, closing the loopback server after the last one.
   Future<void> close() {
     if (_holders > 0) _holders--;
     return _maybeClose();
@@ -357,94 +409,20 @@ class LocalReaderServer {
     if (_holders > 0) return _closeFuture ?? Future<void>.value();
     if (_closeStarted) return _closeFuture ?? Future<void>.value();
     _closeStarted = true;
-    final closing = _server.close(force: true);
+    final closing = _server.close();
     _closeFuture = closing;
     return closing;
   }
 
-  static String _randomToken() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(24, (_) => random.nextInt(256));
-    return base64Url.encode(bytes).replaceAll('=', '');
-  }
-
-  Future<void> _handle(HttpRequest request) async {
-    try {
-      if (request.method != 'GET') {
-        await _plain(
-          request,
-          HttpStatus.methodNotAllowed,
-          'Method Not Allowed',
-        );
-        return;
-      }
-      final segments = request.uri.pathSegments;
-      if (segments.length < 3 || segments[0] != 't' || segments[1] != _token) {
-        await _plain(request, HttpStatus.notFound, 'Not Found');
-        return;
-      }
-      switch (segments[2]) {
-        case 'reader':
-          await _serveAsset(request, segments.sublist(3));
-          break;
-        case 'api':
-          if (segments.length != 4) {
-            await _plain(request, HttpStatus.notFound, 'Not Found');
-            break;
-          }
-          switch (segments[3]) {
-            case 'note':
-              await _serveNote(request);
-            case 'site':
-              await _serveSite(request);
-            case 'page':
-              await _serveBookPage(request);
-            case 'search':
-              await _serveBookSearch(request);
-            default:
-              await _plain(request, HttpStatus.notFound, 'Not Found');
-          }
-          break;
-        case 'repo':
-          await _serveRepo(request, segments.sublist(3));
-          break;
-        case 'ipynb':
-          await _serveIpynbImage(request, segments.sublist(3));
-          break;
-        case 'preview':
-          await _serveStandalonePreview(request, segments.sublist(3));
-          break;
-        case 'img':
-          if (segments.length != 3) {
-            await _plain(request, HttpStatus.notFound, 'Not Found');
-            break;
-          }
-          await _serveRemoteImage(request);
-          break;
-        default:
-          await _plain(request, HttpStatus.notFound, 'Not Found');
-      }
-    } on Object {
-      // 客户端在加载图片时取消请求很常见（滚动离开），忽略即可。
-      try {
-        await request.response.close();
-      } on Object {
-        // ignore
-      }
-    }
-  }
-
-  Future<void> _serveNote(HttpRequest request) async {
+  Map<String, Object?> _noteResponse() {
     final document = _document;
     if (document == null) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
+      throw const OfflineHttpException(404, 'Not Found');
     }
-    final noteDir = _noteDir;
-    final encodedDir = _encodePath(noteDir);
-    final repoBase = '$origin/repo/';
+    final repoBase = _server.mountBaseUrl('repo');
+    final encodedDir = _encodePath(_noteDir);
     final noteBase = encodedDir.isEmpty ? repoBase : '$repoBase$encodedDir/';
-    await _json(request, {
+    return {
       'markdown': _rewriteNotebookImages(document.markdown, _noteRelativePath),
       'title': document.title,
       'meta': document.meta,
@@ -452,12 +430,10 @@ class LocalReaderServer {
       'noteBaseUrl': noteBase,
       'repoBaseUrl': repoBase,
       'generatedCover': generatedBookCoverStyle(document.title).toJson(),
-    });
+    };
   }
 
-  /// Notebook 内嵌图由 [IpynbImageStore] 按内容哈希暂存；正文只保留短引用，
-  /// 这里改写为相对当前笔记基准地址的同源 HTTP 路径，WebView 才能加载并
-  /// 经图片点按送回 Flutter 图库。
+  /// Rewrites notebook image scheme references to same-origin relative URLs.
   String _rewriteNotebookImages(String markdown, String relativePath) {
     if (!markdown.contains(IpynbImageStore.scheme)) return markdown;
     final normalized = relativePath.replaceAll('\\', '/');
@@ -469,58 +445,18 @@ class LocalReaderServer {
     return markdown.replaceAll(IpynbImageStore.scheme, '${up}ipynb/');
   }
 
-  /// 只按固定 key 格式读取 notebook 内存图片；未知/被淘汰的图片返回 404，
-  /// 不暴露任意内存查表或文件路径。
-  Future<void> _serveIpynbImage(HttpRequest request, List<String> parts) async {
-    if (parts.length != 1 ||
-        !RegExp(r'^[0-9a-f]{16}\.(?:png|jpg|gif|svg)$')
-            .hasMatch(parts.single)) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    final key = parts.single;
-    final bytes = IpynbImageStore.bytesFor('${IpynbImageStore.scheme}$key');
-    if (bytes == null) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    final ext = p.url.extension(key).toLowerCase();
-    final contentType = switch (ext) {
-      '.png' => 'image/png',
-      '.jpg' => 'image/jpeg',
-      '.gif' => 'image/gif',
-      '.svg' => 'image/svg+xml',
-      _ => 'application/octet-stream',
-    };
-    final response = request.response
-      ..statusCode = HttpStatus.ok
-      ..headers.contentType = ContentType.parse(contentType)
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-      ..headers.set('X-Content-Type-Options', 'nosniff')
-      ..contentLength = bytes.length;
-    if (ext == '.svg') {
-      response.headers.set(
-        'Content-Security-Policy',
-        "default-src 'none'; style-src 'unsafe-inline'",
-      );
-    }
-    response.add(bytes);
-    await response.close();
-  }
-
-  Future<void> _serveSite(HttpRequest request) async {
+  Map<String, Object?> _siteResponse() {
     final site = _site;
     if (site == null) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
+      throw const OfflineHttpException(404, 'Not Found');
     }
-    final repoBase = '$origin/repo/';
+    final repoBase = _server.mountBaseUrl('repo');
     final encodedRoot = _encodePath(site.contentBasePath);
     final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
     final coverUrl = site.coverPath == null || site.coverPath!.trim().isEmpty
         ? null
         : '$repoBase${_encodePath(site.coverPath!.replaceAll('\\', '/'))}';
-    await _json(request, {
+    return {
       'mode': 'book',
       'title': site.title,
       'author': site.author,
@@ -539,26 +475,23 @@ class LocalReaderServer {
       'bookBaseUrl': bookBase,
       'pages': [for (final page in site.pages) page.toJson()],
       if (_ui.isNotEmpty) 'ui': _ui,
-    });
+    };
   }
 
-  Future<void> _serveBookPage(HttpRequest request) async {
+  Future<Map<String, Object?>> _bookPageResponse(OfflineRequest request) async {
     final site = _site;
     if (site == null) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
+      throw const OfflineHttpException(404, 'Not Found');
     }
     final requested =
         request.uri.queryParameters['path'] ??
         request.uri.queryParameters['route'];
     if (requested == null || requested.trim().isEmpty) {
-      await _plain(request, HttpStatus.badRequest, 'Missing page path');
-      return;
+      throw const OfflineHttpException(400, 'Missing page path');
     }
     final page = site.pageForPath(requested) ?? site.pageForRoute(requested);
     if (page == null) {
-      await _plain(request, HttpStatus.notFound, 'Page not found');
-      return;
+      throw const OfflineHttpException(404, 'Page not found');
     }
     final text = await _readBookText(page);
     final index = site.pages.indexOf(page);
@@ -566,7 +499,7 @@ class LocalReaderServer {
     final next = index >= 0 && index < site.pages.length - 1
         ? site.pages[index + 1]
         : null;
-    final repoBase = '$origin/repo/';
+    final repoBase = _server.mountBaseUrl('repo');
     final encodedDir = _encodePath(
       p.url.dirname(page.path) == '.' ? '' : p.url.dirname(page.path),
     );
@@ -574,10 +507,7 @@ class LocalReaderServer {
     final encodedRoot = _encodePath(site.contentBasePath);
     final bookBase = encodedRoot.isEmpty ? repoBase : '$repoBase$encodedRoot/';
     if (text == null) {
-      // The chapter is still part of the book list (for example a file was
-      // deleted by a pull). Return a structured placeholder instead of a
-      // bare 404 so Pages mode can show recovery actions and keep progress.
-      await _json(request, {
+      return {
         'mode': 'book',
         'missing': true,
         'markdown': '',
@@ -593,10 +523,9 @@ class LocalReaderServer {
         'repoBaseUrl': repoBase,
         'bookBaseUrl': bookBase,
         'homePath': site.homePath,
-      });
-      return;
+      };
     }
-    await _json(request, {
+    return {
       'mode': 'book',
       'markdown': _rewriteNotebookImages(text.markdown, page.path),
       'title': text.title ?? page.title,
@@ -611,23 +540,19 @@ class LocalReaderServer {
       'repoBaseUrl': repoBase,
       'bookBaseUrl': bookBase,
       'homePath': site.homePath,
-    });
+    };
   }
 
-  Future<void> _serveBookSearch(HttpRequest request) async {
+  Future<Map<String, Object?>> _bookSearchResponse(
+    OfflineRequest request,
+  ) async {
     final site = _site;
     if (site == null) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
+      throw const OfflineHttpException(404, 'Not Found');
     }
     final query = (request.uri.queryParameters['q'] ?? '').trim();
     if (query.isEmpty) {
-      await _json(request, {
-        'query': '',
-        'results': const <Object>[],
-        'truncated': false,
-      });
-      return;
+      return {'query': '', 'results': const <Object>[], 'truncated': false};
     }
     final needle = query.toLowerCase();
     final results = <Map<String, Object?>>[];
@@ -666,11 +591,11 @@ class LocalReaderServer {
       final bi = site.pages.indexWhere((page) => page.path == bPath);
       return ai.compareTo(bi);
     });
-    await _json(request, {
+    return {
       'query': query,
       'results': results.take(50).toList(growable: false),
       'truncated': results.length > 50,
-    });
+    };
   }
 
   Future<_CachedBookText?> _readBookText(
@@ -686,8 +611,6 @@ class LocalReaderServer {
       return null;
     }
     if (stat.type != FileSystemEntityType.file) return null;
-    // 检索与渲染使用不同缓存：检索跳过 notebook base64 图片解码，渲染章节
-    // 需要图片引用；两者互不污染（同一路径同一 stat 才命中）。
     final cacheKey = '${includeImages ? 'img' : 'txt'}:${page.path}';
     final cached = _bookTextCache[cacheKey];
     if (cached != null &&
@@ -696,7 +619,7 @@ class LocalReaderServer {
       return cached;
     }
     try {
-      String raw = decodeTextBytes(await file.readAsBytes());
+      final raw = decodeTextBytes(await file.readAsBytes());
       final isNotebook = page.path.toLowerCase().endsWith('.ipynb');
       final frontMatter = isNotebook
           ? const FrontMatter(body: '')
@@ -735,7 +658,8 @@ class LocalReaderServer {
     }
   }
 
-  /// 仓库相对路径 → 仓库边界内的真实文件（防穿越与软链接逃逸）。
+  /// Repository-relative path to a real file inside the repository root
+  /// (blocks traversal and symlink escapes).
   Future<File?> _safeRepoFile(String relative) async {
     final candidate = p.normalize(p.join(_repoRoot, relative));
     final rootPrefix = _repoRoot.endsWith(p.separator)
@@ -772,104 +696,27 @@ class LocalReaderServer {
     return snippet;
   }
 
-  Future<void> _json(HttpRequest request, Map<String, Object?> payload) async {
-    final bytes = utf8.encode(jsonEncode(payload));
-    final response = request.response
-      ..statusCode = HttpStatus.ok
-      ..headers.contentType = ContentType(
-        'application',
-        'json',
-        charset: 'utf-8',
-      )
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-      ..headers.set('X-Content-Type-Options', 'nosniff')
-      ..contentLength = bytes.length;
-    response.add(bytes);
-    await response.close();
-  }
-
-  Future<void> _serveAsset(HttpRequest request, List<String> parts) async {
-    if (parts.isEmpty || parts.any((s) => s.isEmpty || s == '..' || s == '.')) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    final name = parts.join('/');
-    if (name == 'ui.js') {
-      final script =
-          'window.__PULLREAD_LANG__ = ${jsonEncode(_lang)};\n'
-          'window.__PULLREAD_UI__ = ${jsonEncode(_ui)};\n';
-      final bytes = utf8.encode(script);
-      final response = request.response
-        ..statusCode = HttpStatus.ok
-        ..headers.contentType = ContentType.parse(_assetTypes['.js']!)
-        ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-        ..headers.set('X-Content-Type-Options', 'nosniff')
-        ..contentLength = bytes.length
-        ..add(bytes);
-      await response.close();
-      return;
-    }
-    var bytes = _assetCache[name];
-    if (bytes == null) {
-      try {
-        final data = await rootBundle.load('assets/reader/$name');
-        bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-        _assetCache[name] = bytes;
-      } on Object {
-        await _plain(request, HttpStatus.notFound, 'Not Found');
-        return;
-      }
-    }
-    final extension = p.url.extension(name).toLowerCase();
-    final response = request.response
-      ..statusCode = HttpStatus.ok
-      ..headers.contentType = ContentType.parse(
-        _assetTypes[extension] ?? 'application/octet-stream',
-      )
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-      ..headers.set('X-Content-Type-Options', 'nosniff');
-    if (extension == '.html') {
-      // 只允许同源脚本；图片/媒体允许常见外链，方便 README 徽章与动图。
-      response.headers.set(
-        'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; media-src 'self' http: https:; "
-            "font-src 'self' data:; connect-src 'self'; frame-src 'none'; "
-            "object-src 'none'; base-uri 'none'; form-action 'none'",
-      );
-    }
-    response.contentLength = bytes.length;
-    response.add(bytes);
-    await response.close();
-  }
-
-  /// 远程图片代理：只接受 http/https URL，优先复用 [ImageDiskCache]。
-  /// 下载失败返回 502（WebView 触发 img error -> 占位与重试）。
-  Future<void> _serveRemoteImage(HttpRequest request) async {
+  /// Remote image proxy: accepts only http/https URLs and replays the disk
+  /// cache first. Failures return 502 so the reader shows a retry placeholder.
+  Future<OfflineResponse> _remoteImageResponse(OfflineRequest request) async {
     final url = (request.uri.queryParameters['url'] ?? '').trim();
     if (!isRemoteImageUrl(url)) {
-      await _plain(request, HttpStatus.badRequest, 'Bad Request');
-      return;
+      throw const OfflineHttpException(400, 'Bad Request');
     }
     final force = request.uri.queryParameters['refresh'] == '1';
     final bytes = await fetchRemoteImageBytes(url, force: force);
     if (bytes == null || bytes.isEmpty) {
-      await _plain(request, HttpStatus.badGateway, 'Image Unavailable');
-      return;
+      throw const OfflineHttpException(502, 'Image Unavailable');
     }
-    final response = request.response
-      ..statusCode = HttpStatus.ok
-      ..headers.contentType = ContentType.parse(
-        _sniffImageContentType(bytes, Uri.parse(url).path),
-      )
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-      ..headers.set('X-Content-Type-Options', 'nosniff')
-      ..contentLength = bytes.length;
-    response.add(bytes);
-    await response.close();
+    return OfflineResponse.bytes(
+      bytes,
+      contentType: _sniffImageContentType(bytes, Uri.parse(url).path),
+      cacheControl: 'no-store',
+      supportsRanges: false,
+    );
   }
 
-  /// 按文件头嗅探图片类型；未知格式回退 URL 扩展名（如 svg/avif）。
+  /// Sniffs image type from magic bytes, falling back to the URL extension.
   static String _sniffImageContentType(Uint8List bytes, String urlPath) {
     bool startsWith(List<int> sig) {
       if (bytes.length < sig.length) return false;
@@ -897,213 +744,22 @@ class LocalReaderServer {
       return 'image/svg+xml';
     }
     final ext = p.url.extension(urlPath).toLowerCase();
-    return _mediaTypes[ext] ?? 'application/octet-stream';
+    return _extendedMediaTypes[ext] ?? 'application/octet-stream';
   }
 
-  /// 独立 HTML/SVG 预览：仅提供白名单静态资源，按请求决定文档 CSP；
-  /// HTML/SVG 文本统一解码为 UTF-8，使 GBK/UTF-16 等源文件也能正确预览。
-  Future<void> _serveStandalonePreview(
-    HttpRequest request,
-    List<String> parts,
-  ) async {
-    if (_standaloneRelativePath == null) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    if (parts.isEmpty ||
-        parts.any(
-          (segment) =>
-              segment.isEmpty ||
-              segment == '.' ||
-              segment == '..' ||
-              segment.startsWith('.') ||
-              segment.contains('/') ||
-              segment.contains('\\'),
-        )) {
-      await _plain(request, HttpStatus.forbidden, 'Forbidden');
-      return;
-    }
-    final relative = parts.join('/');
-    final extension = p.posix.extension(relative).toLowerCase();
-    final contentType = _standaloneAssetTypes[extension];
-    if (contentType == null) {
-      await _plain(request, HttpStatus.forbidden, 'Forbidden');
-      return;
-    }
-    final file = await _safeRepoFile(relative);
-    if (file == null) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    FileStat stat;
-    try {
-      stat = await file.stat();
-    } on Object {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    if (stat.type != FileSystemEntityType.file) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    final isMarkup =
-        extension == '.html' || extension == '.htm' || extension == '.svg';
-    Uint8List? decodedBytes;
-    if (isMarkup) {
-      try {
-        final raw = await file.readAsBytes();
-        String text;
-        try {
-          text = decodeTextBytes(raw);
-        } on Object {
-          text = utf8.decode(raw, allowMalformed: true);
-        }
-        decodedBytes = Uint8List.fromList(utf8.encode(text));
-      } on Object {
-        await _plain(request, HttpStatus.notFound, 'Not Found');
-        return;
-      }
-    }
-    final response = request.response
-      ..statusCode = HttpStatus.ok
-      ..headers.contentType = ContentType.parse(contentType)
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-      ..headers.set('X-Content-Type-Options', 'nosniff');
-    if (isMarkup) {
-      final allowScripts = request.uri.queryParameters['scripts'] == '1';
-      response.headers.set(
-        'Content-Security-Policy',
-        standalonePreviewCsp(allowScripts: allowScripts),
-      );
-    }
-    if (decodedBytes != null) {
-      response.contentLength = decodedBytes.length;
-      response.add(decodedBytes);
-    } else {
-      response.contentLength = stat.size;
-      await response.addStream(file.openRead());
-    }
-    await response.close();
-  }
+  static const _extendedMediaTypes = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.avif': 'image/avif',
+    '.bmp': 'image/bmp',
+    '.ico': 'image/x-icon',
+    '.svg': 'image/svg+xml',
+  };
 
-  Future<void> _serveRepo(HttpRequest request, List<String> parts) async {
-    if (parts.isEmpty) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    final extension = p.url.extension(parts.last).toLowerCase();
-    final mediaType = _mediaTypes[extension];
-    if (mediaType == null) {
-      await _plain(request, HttpStatus.forbidden, 'Forbidden');
-      return;
-    }
-    final relative = parts.join('/');
-    final candidate = p.normalize(p.join(_repoRoot, relative));
-    final rootPrefix = _repoRoot.endsWith(p.separator)
-        ? _repoRoot
-        : '$_repoRoot${p.separator}';
-    if (candidate != _repoRoot && !candidate.startsWith(rootPrefix)) {
-      await _plain(request, HttpStatus.forbidden, 'Forbidden');
-      return;
-    }
-    final file = File(candidate);
-    if (!await file.exists()) {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    // 软链接可能指向仓库外：以真实路径再校验一次边界。
-    String canonical;
-    try {
-      canonical = await file.resolveSymbolicLinks();
-    } on Object {
-      await _plain(request, HttpStatus.notFound, 'Not Found');
-      return;
-    }
-    if (canonical != _repoRoot && !canonical.startsWith(rootPrefix)) {
-      await _plain(request, HttpStatus.forbidden, 'Forbidden');
-      return;
-    }
-    final total = await file.length();
-    final rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
-    var start = 0;
-    var end = total - 1;
-    var partial = false;
-    if (rangeHeader != null) {
-      final range = _parseByteRange(rangeHeader, total);
-      if (range == null) {
-        final response = request.response
-          ..statusCode = HttpStatus.requestedRangeNotSatisfiable
-          ..headers.contentType = ContentType('text', 'plain', charset: 'utf-8')
-          ..headers.set(HttpHeaders.acceptRangesHeader, 'bytes')
-          ..headers.set(HttpHeaders.contentRangeHeader, 'bytes */$total')
-          ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-          ..headers.set('X-Content-Type-Options', 'nosniff');
-        response.write('Range Not Satisfiable');
-        await response.close();
-        return;
-      }
-      start = range.start;
-      end = range.end;
-      partial = true;
-    }
-    final length = total == 0 ? 0 : end - start + 1;
-    final response = request.response
-      ..statusCode = partial ? HttpStatus.partialContent : HttpStatus.ok
-      ..headers.contentType = ContentType.parse(mediaType)
-      ..headers.set(HttpHeaders.acceptRangesHeader, 'bytes')
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
-      ..headers.set('X-Content-Type-Options', 'nosniff');
-    if (partial) {
-      response.headers.set(
-        HttpHeaders.contentRangeHeader,
-        'bytes $start-$end/$total',
-      );
-    }
-    response.contentLength = length;
-    if (length == 0) {
-      await response.close();
-      return;
-    }
-    await response.addStream(file.openRead(start, end + 1));
-    await response.close();
-  }
-
-  /// 解析单段 `Range: bytes=…` 请求头（`start-end` / `start-` / `-suffix`）。
-  ///
-  /// 返回闭区间 `[start, end]`；格式非法、多段范围或落在文件之外时返回
-  /// `null`，由调用方以 416 响应。
-  static ({int start, int end})? _parseByteRange(String header, int total) {
-    final match = RegExp(
-      r'^\s*bytes\s*=\s*(\d*)-(\d*)\s*$',
-      caseSensitive: false,
-    ).firstMatch(header);
-    if (match == null || total <= 0) return null;
-    final startText = match.group(1)!;
-    final endText = match.group(2)!;
-    if (startText.isEmpty && endText.isEmpty) return null;
-    if (startText.isEmpty) {
-      final suffix = int.tryParse(endText);
-      if (suffix == null || suffix <= 0) return null;
-      return (start: max(0, total - suffix), end: total - 1);
-    }
-    final start = int.tryParse(startText);
-    if (start == null || start < 0 || start >= total) return null;
-    if (endText.isEmpty) return (start: start, end: total - 1);
-    final end = int.tryParse(endText);
-    if (end == null || end < start) return null;
-    return (start: start, end: min(end, total - 1));
-  }
-
-  Future<void> _plain(HttpRequest request, int status, String message) async {
-    final response = request.response
-      ..statusCode = status
-      ..headers.contentType = ContentType('text', 'plain', charset: 'utf-8')
-      ..headers.set(HttpHeaders.cacheControlHeader, 'no-store');
-    response.write(message);
-    await response.close();
-  }
-
-  /// 逐段编码仓库相对路径（保留 `/`），用于拼进 URL。
+  /// URL-encodes each segment of a repository-relative path while keeping `/`.
   static String _encodePath(String relative) {
     if (relative.isEmpty) return '';
     return relative
@@ -1111,6 +767,129 @@ class LocalReaderServer {
         .where((segment) => segment.isNotEmpty)
         .map(Uri.encodeComponent)
         .join('/');
+  }
+}
+
+/// Serves bundled `assets/reader/` files plus the package-provided bridge
+/// runtime at `vendor/webview-content-kit.js`.
+class _ReaderAssetSource implements ContentSource {
+  final Map<String, Uint8List> _cache = {};
+
+  @override
+  Future<ContentAsset?> load(String path) async {
+    if (path == 'vendor/webview-content-kit.js') {
+      return ContentAsset.text(
+        webViewContentKitRuntime,
+        contentType: 'text/javascript; charset=utf-8',
+      );
+    }
+    final bytes = _cache[path] ?? await _loadAsset(path);
+    if (bytes == null) return null;
+    _cache[path] = bytes;
+    final extension = p.url.extension(path).toLowerCase();
+    final contentType = switch (extension) {
+      '.html' => 'text/html; charset=utf-8',
+      '.js' => 'text/javascript; charset=utf-8',
+      '.css' => 'text/css; charset=utf-8',
+      '.json' => 'application/json; charset=utf-8',
+      '.woff2' => 'font/woff2',
+      '.woff' => 'font/woff',
+      '.ttf' => 'font/ttf',
+      '.svg' => 'image/svg+xml',
+      _ => 'application/octet-stream',
+    };
+    return ContentAsset(bytes, contentType: contentType);
+  }
+
+  Future<Uint8List?> _loadAsset(String path) async {
+    try {
+      final data = await rootBundle.load('assets/reader/$path');
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    } on Object {
+      return null;
+    }
+  }
+}
+
+/// Memory-backed content source for notebook images keyed by content hash.
+class _IpynbImageSource implements ContentSource {
+  static final _keyPattern = RegExp(r'^[0-9a-f]{16}\.(?:png|jpg|gif|svg)$');
+
+  @override
+  Future<ContentAsset?> load(String path) async {
+    if (!_keyPattern.hasMatch(path)) return null;
+    final bytes = IpynbImageStore.bytesFor('${IpynbImageStore.scheme}$path');
+    if (bytes == null) return null;
+    final extension = p.url.extension(path).toLowerCase();
+    final contentType = switch (extension) {
+      '.png' => 'image/png',
+      '.jpg' => 'image/jpeg',
+      '.gif' => 'image/gif',
+      '.svg' => 'image/svg+xml',
+      _ => 'application/octet-stream',
+    };
+    return ContentAsset(bytes, contentType: contentType);
+  }
+}
+
+/// Repository-backed preview source that decodes HTML/SVG markup (GBK,
+/// UTF-16, etc.) to UTF-8 while delegating boundaries to the package's
+/// [DirectoryContentSource].
+class _PreviewContentSource implements StreamingContentSource {
+  _PreviewContentSource(String root)
+    : _directory = DirectoryContentSource(root);
+
+  final DirectoryContentSource _directory;
+
+  static bool _isMarkup(String path) {
+    final extension = p.posix.extension(path).toLowerCase();
+    return extension == '.html' || extension == '.htm' || extension == '.svg';
+  }
+
+  @override
+  Future<ContentAsset?> load(String path) async {
+    final asset = await _directory.load(path);
+    if (asset == null) return null;
+    if (!_isMarkup(path)) return asset;
+    final raw = Uint8List.fromList(asset.bytes);
+    String text;
+    try {
+      text = decodeTextBytes(raw);
+    } on Object {
+      text = utf8.decode(raw, allowMalformed: true);
+    }
+    return ContentAsset(
+      Uint8List.fromList(utf8.encode(text)),
+      contentType: asset.contentType,
+    );
+  }
+
+  @override
+  Future<ContentFileInfo?> stat(String path) async {
+    if (!_isMarkup(path)) return _directory.stat(path);
+    final asset = await load(path);
+    if (asset == null) return null;
+    return ContentFileInfo(
+      length: asset.bytes.length,
+      contentType: asset.contentType,
+    );
+  }
+
+  @override
+  Future<Stream<List<int>>> openRead(
+    String path, {
+    int start = 0,
+    int? end,
+  }) async {
+    if (!_isMarkup(path)) {
+      return _directory.openRead(path, start: start, end: end);
+    }
+    final asset = await load(path);
+    if (asset == null) {
+      throw FileSystemException('Preview file not found', path);
+    }
+    final stop = end ?? asset.bytes.length;
+    return Stream<List<int>>.value(asset.bytes.sublist(start, stop));
   }
 }
 
@@ -1142,7 +921,7 @@ class _CachedBookText {
   final String markdown;
 }
 
-/// [LocalReaderServer.retain] 返回的租约；重复释放无副作用。
+/// Lease returned by [LocalReaderServer.retain]; releasing twice is harmless.
 class LocalReaderServerLease {
   LocalReaderServerLease._(this._server);
 

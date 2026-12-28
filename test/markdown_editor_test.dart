@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'support/fake_webview_platform.dart';
+import 'support/bridge_messages.dart';
 
 /// 本地 Markdown 编辑器：保存写镜像、写回失败进入 pending、未保存离开提醒。
 void main() {
@@ -253,14 +254,22 @@ void main() {
     addTearDown(
       () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
     );
+    channel.onMessageReceived(JavaScriptMessage(message: bridgeHelloMessage()));
     channel.onMessageReceived(
-      JavaScriptMessage(message: '{"type":"ready","title":"未保存标题","toc":[]}'),
+      JavaScriptMessage(
+        message: bridgeEventMessage('ready', {
+          'title': '未保存标题',
+          'toc': const <Object?>[],
+        }),
+      ),
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
     channel.onMessageReceived(
-      const JavaScriptMessage(message: '{"type":"copy","text":"print(1);"}'),
+      JavaScriptMessage(
+        message: bridgeEventMessage('copy', {'text': 'print(1);'}),
+      ),
     );
     await tester.pump();
     expect(

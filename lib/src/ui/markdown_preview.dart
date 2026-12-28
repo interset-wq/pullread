@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,6 +9,7 @@ import '../i18n/app_strings.dart';
 import '../reader/reader_typography.dart';
 import '../theme/app_prefs.dart';
 import 'reader/local_reader_server.dart';
+import 'reader/reader_bridge.dart';
 import 'reader/web_reader_labels.dart';
 
 /// Markdown 编辑器的预览视图：把编辑区当前（可能尚未保存）的 Markdown
@@ -36,6 +36,8 @@ class MarkdownPreview extends StatefulWidget {
 class _MarkdownPreviewState extends State<MarkdownPreview> {
   LocalReaderServer? _server;
   WebViewController? _web;
+  ReaderBridge? _bridge;
+  StreamSubscription<ReaderPageEvent>? _bridgeEvents;
   String _originPrefix = '';
   Timer? _loadTimer;
   bool _bootStarted = false;
@@ -54,9 +56,19 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
     }
   }
 
+  void _releaseBridge() {
+    final old = _bridge;
+    _bridge = null;
+    final events = _bridgeEvents;
+    _bridgeEvents = null;
+    if (events != null) unawaited(events.cancel());
+    if (old != null) unawaited(old.dispose());
+  }
+
   @override
   void dispose() {
     _loadTimer?.cancel();
+    _releaseBridge();
     final server = _server;
     if (server != null) unawaited(server.close());
     super.dispose();
@@ -111,7 +123,16 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
       final web = WebViewController();
       await web.setJavaScriptMode(JavaScriptMode.unrestricted);
       await web.setBackgroundColor(theme.colorScheme.surface);
-      await web.addJavaScriptChannel('Reader', onMessageReceived: _onMessage);
+      _releaseBridge();
+      final bridge = ReaderBridge(
+        evaluate: (script) => web.runJavaScript(script),
+      );
+      _bridge = bridge;
+      _bridgeEvents = bridge.events.listen(_onBridgeEvent);
+      await web.addJavaScriptChannel(
+        bridge.channelName,
+        onMessageReceived: (message) => bridge.handleMessage(message.message),
+      );
       await web.setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) {
@@ -164,16 +185,10 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
     }
   }
 
-  void _onMessage(JavaScriptMessage message) {
+  void _onBridgeEvent(ReaderPageEvent event) {
     if (!mounted) return;
-    Object? decoded;
-    try {
-      decoded = jsonDecode(message.message);
-    } on Object {
-      return;
-    }
-    if (decoded is! Map) return;
-    switch (decoded['type']) {
+    final data = event.data;
+    switch (event.type) {
       case 'ready':
         _loadTimer?.cancel();
         if (!mounted) return;
@@ -182,14 +197,14 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
           _error = null;
         });
       case 'error':
-        final text = decoded['message'];
+        final text = data['message'];
         _fail(
           text is String && text.trim().isNotEmpty
               ? text.trim()
               : context.s('reader.webRenderFailed'),
         );
       case 'copy':
-        final text = decoded['text'];
+        final text = data['text'];
         if (text is String && text.isNotEmpty) {
           unawaited(Clipboard.setData(ClipboardData(text: text)));
         }
@@ -207,6 +222,7 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
 
   void _retry() {
     _loadTimer?.cancel();
+    _releaseBridge();
     final old = _server;
     _server = null;
     _web = null;

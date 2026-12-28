@@ -1,6 +1,28 @@
 part of 'web_reader_page.dart';
 
 extension _WebReaderPageBridge on _WebReaderPageState {
+  ReaderBridge _attachReaderBridge(WebViewController web) {
+    _releaseReaderBridge();
+    final bridge = ReaderBridge(
+      evaluate: (script) => web.runJavaScript(script),
+    );
+    _readerBridge = bridge;
+    bridge.events.listen(_onBridgeEvent);
+    return bridge;
+  }
+
+  void _releaseReaderBridge() {
+    final old = _readerBridge;
+    _readerBridge = null;
+    if (old != null) unawaited(old.dispose());
+  }
+
+  void _closeOldServer() {
+    _releaseReaderBridge();
+    final old = _server;
+    if (old != null) unawaited(old.close());
+  }
+
   /// 从正文搜索进入时，等首屏渲染完成后再定位，避免恢复滚动把它冲掉。
   void _applyInitialFindQuery() {
     final query = widget.initialFindQuery?.trim();
@@ -14,17 +36,10 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     });
   }
 
-  void _onJsMessage(JavaScriptMessage message) {
+  void _onBridgeEvent(ReaderPageEvent event) {
     if (!mounted) return;
-    Object? decoded;
-    try {
-      decoded = jsonDecode(message.message);
-    } on Object {
-      return;
-    }
-    if (decoded is! Map) return;
-    final data = decoded;
-    switch (data['type']) {
+    final data = event.data;
+    switch (event.type) {
       case 'ready':
         _readyTimer?.cancel();
         unawaited(_sendSelectionMenuMode());

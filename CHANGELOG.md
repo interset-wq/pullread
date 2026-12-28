@@ -32,6 +32,13 @@ body.
 
 ### Changed
 
+- The WebView reader loopback server and page bridge now run on the published
+  `webview_content_kit` 0.4.1 package: token-guarded mounts and content
+  policies serve reader assets, config scripts, repo media, notebook images and
+  standalone previews with range/ETag/security handling, JSON routes provide
+  note/book data, a raw route proxies remote images, and the versioned JSON
+  bridge runtime carries page events for the reader page and editor preview.
+  PullRead keeps only its domain handlers, bridge adapter and lifecycle leases.
 - The WebView reader and PDF print pipeline now run on the published
   `markdown-reader-kit` 0.4.0 package: a deterministic script syncs the
   published browser bundle, CSS, KaTeX fonts, Mermaid runtime and license texts

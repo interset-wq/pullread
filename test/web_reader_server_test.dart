@@ -57,6 +57,8 @@ void main() {
     expect(response.body, contains('ui.js'));
     expect(response.body, contains('vendor/markdown-reader.js'));
     expect(response.body, contains('vendor/markdown-reader.css'));
+    expect(response.body, contains('vendor/webview-content-kit.js'));
+    expect(response.body, contains('../config/ui.js'));
     expect(response.headers['content-security-policy'], isNotNull);
     expect(response.headers['x-content-type-options'], 'nosniff');
 
@@ -86,11 +88,19 @@ void main() {
     expect(mermaid.status, HttpStatus.ok);
     expect(mermaid.headers['content-type'], contains('javascript'));
     expect(mermaid.body, contains('globalThis.mermaid'));
+    final bridge = await _get(
+      Uri.parse('${server.origin}/reader/vendor/webview-content-kit.js'),
+    );
+    expect(bridge.status, HttpStatus.ok);
+    expect(bridge.headers['content-type'], contains('javascript'));
+    expect(bridge.body, contains('WebViewContentKit'));
     final readerJs = await _get(Uri.parse('${server.origin}/reader/reader.js'));
     expect(readerJs.body, contains('window.MarkdownReader.createReader'));
     expect(readerJs.body, contains('initKitReader'));
     expect(readerJs.body, contains('transformKitHtml'));
     expect(readerJs.body, contains('sanitizeOptions'));
+    expect(readerJs.body, contains('window.WebViewContentKit.attach'));
+    expect(readerJs.body, contains("channelName: 'Reader'"));
   });
 
   test('文内查找支持全词匹配与循环开关', () async {
@@ -175,13 +185,13 @@ void main() {
         Uri.parse('${localized.origin}/reader/index.html'),
       );
       expect(html.status, HttpStatus.ok);
-      expect(html.body, contains('<script src="ui.js"></script>'));
+      expect(html.body, contains('<script src="../config/ui.js"></script>'));
 
-      final ui = await _get(Uri.parse('${localized.origin}/reader/ui.js'));
+      final ui = await _get(Uri.parse('${localized.origin}/config/ui.js'));
       expect(ui.status, HttpStatus.ok);
       expect(ui.headers['content-type'], contains('javascript'));
       expect(ui.headers['cache-control'], contains('no-store'));
-      expect(ui.body, contains('window.__PULLREAD_LANG__ = "zh-CN";'));
+      expect(ui.body, contains('window["__PULLREAD_LANG__"] = "zh-CN";'));
       expect(ui.body, contains('"loading":"正在渲染…"'));
       expect(ui.body, contains('"footnoteLabel":"脚注"'));
     } finally {
@@ -530,7 +540,7 @@ void main() {
     final response = await _get(
       Uri.parse('${server.origin}/repo/..%2F..%2F$escaped%2Fleak.png'),
     );
-    expect(response.status, HttpStatus.forbidden);
+    expect(response.status, anyOf(HttpStatus.forbidden, HttpStatus.notFound));
     expect(response.body, isNot(contains('999')));
   });
 
@@ -540,7 +550,7 @@ void main() {
     final response = await _get(
       Uri.parse('${server.origin}/repo/docs/escape.png'),
     );
-    expect(response.status, HttpStatus.forbidden);
+    expect(response.status, anyOf(HttpStatus.forbidden, HttpStatus.notFound));
     expect(response.bytes, isNot(contains(9)));
   });
 
@@ -548,7 +558,7 @@ void main() {
     final absolute = await _get(
       Uri.parse('${server.origin}/repo//etc/passwd.png'),
     );
-    expect(absolute.status, HttpStatus.forbidden);
+    expect(absolute.status, anyOf(HttpStatus.forbidden, HttpStatus.notFound));
     final directory = await _get(Uri.parse('${server.origin}/repo/docs'));
     expect(directory.status, HttpStatus.forbidden);
   });

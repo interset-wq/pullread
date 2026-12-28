@@ -68,6 +68,19 @@ class FakeWebViewController extends PlatformWebViewController {
   Future<void> loadRequest(LoadRequestParams params) async {
     platform.loadedUris.add(params.uri);
   }
+
+  final List<String> evaluatedScripts = [];
+
+  @override
+  Future<void> runJavaScript(String javaScript) async {
+    evaluatedScripts.add(javaScript);
+  }
+
+  @override
+  Future<Object> runJavaScriptReturningResult(String javaScript) async {
+    evaluatedScripts.add(javaScript);
+    return '';
+  }
 }
 
 class FakeWebViewWidget extends PlatformWebViewWidget {

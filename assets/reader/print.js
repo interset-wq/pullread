@@ -86,7 +86,7 @@
   function remoteImageUrl(raw) {
     try {
       var base = repoBaseUrl || noteBaseUrl || location.href;
-      var proxy = new URL('../img', base);
+      var proxy = new URL('../routes/img', base);
       proxy.searchParams.set('url', raw);
       return proxy.href;
     } catch (e) {
@@ -100,7 +100,7 @@
       var base = new URL(repoBaseUrl || noteBaseUrl || location.href);
       return (
         parsed.origin === base.origin &&
-        parsed.pathname.slice(-4) === '/img' &&
+        parsed.pathname.endsWith('/routes/img') &&
         parsed.searchParams.has('url')
       );
     } catch (e) {
