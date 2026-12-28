@@ -55,21 +55,22 @@ void main() {
     expect(response.status, HttpStatus.ok);
     expect(response.body, contains('reader.js'));
     expect(response.body, contains('ui.js'));
-    expect(response.body, contains('vendor/markdown-it.min.js'));
+    expect(response.body, contains('vendor/markdown-reader.js'));
+    expect(response.body, contains('vendor/markdown-reader.css'));
     expect(response.headers['content-security-policy'], isNotNull);
     expect(response.headers['x-content-type-options'], 'nosniff');
 
-    // 目录资源必须真正打进包（pubspec 里 vendor/fonts 需要单独列出）。
-    final script = await _get(
-      Uri.parse('${server.origin}/reader/vendor/markdown-it.min.js'),
+    // markdown-reader-kit 发布的浏览器运行时与本地字体必须真正打进包。
+    final bundle = await _get(
+      Uri.parse('${server.origin}/reader/vendor/markdown-reader.js'),
     );
-    expect(script.status, HttpStatus.ok);
-    expect(script.body, contains('markdown-it'));
-    final extraLanguages = await _get(
-      Uri.parse('${server.origin}/reader/vendor/hljs-languages.min.js'),
+    expect(bundle.status, HttpStatus.ok);
+    expect(bundle.body, contains('MarkdownReader'));
+    final css = await _get(
+      Uri.parse('${server.origin}/reader/vendor/markdown-reader.css'),
     );
-    expect(extraLanguages.status, HttpStatus.ok);
-    expect(extraLanguages.body, contains('registerLanguage("dart"'));
+    expect(css.status, HttpStatus.ok);
+    expect(css.body, contains('.markdown-alert'));
     final font = await _get(
       Uri.parse(
         '${server.origin}/reader/vendor/fonts/KaTeX_Main-Regular.woff2',
@@ -84,35 +85,34 @@ void main() {
     );
     expect(mermaid.status, HttpStatus.ok);
     expect(mermaid.headers['content-type'], contains('javascript'));
-    expect(mermaid.body, contains('"10.9.8"'));
-    // 旧系统 WebView 缺少的 API 由 reader.js 在加载前兜底。
+    expect(mermaid.body, contains('globalThis.mermaid'));
     final readerJs = await _get(Uri.parse('${server.origin}/reader/reader.js'));
-    expect(readerJs.body, contains('ensureMermaidPolyfills'));
-    expect(readerJs.body, contains('mermaid.parse(source)'));
-    expect(
-      readerJs.body,
-      contains('HTML_INTEGRATION_POINTS: { foreignobject: true }'),
-    );
+    expect(readerJs.body, contains('window.MarkdownReader.createReader'));
+    expect(readerJs.body, contains('initKitReader'));
+    expect(readerJs.body, contains('transformKitHtml'));
+    expect(readerJs.body, contains('sanitizeOptions'));
   });
 
   test('文内查找支持全词匹配与循环开关', () async {
     final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
     expect(script.status, HttpStatus.ok);
-    expect(script.body, contains('function findOccurrences'));
-    expect(script.body, contains('opts.wholeWord === true'));
+    expect(script.body, contains('function find(query, options)'));
+    expect(script.body, contains('kitReader.find(query, options || {})'));
     expect(script.body, contains('function findNext(direction, wrap)'));
-    expect(script.body, contains('if (wrap === false) return;'));
+    expect(script.body, contains("typeof wrap === 'boolean'"));
     expect(script.body, contains('find: find'));
   });
 
   test('Mermaid 超大图跳过渲染并保留源码提示', () async {
     final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
     expect(script.status, HttpStatus.ok);
-    expect(script.body, contains('var MERMAID_MAX_SOURCE_CHARS = 20000;'));
-    expect(script.body, contains('var MERMAID_MAX_SOURCE_LINES = 500;'));
-    expect(script.body, contains('function mermaidSourceTooLarge'));
-    expect(script.body, contains("pre.classList.add('mermaid-too-large')"));
-    expect(script.body, contains('mermaidTooLarge'));
+    expect(script.body, contains('maxSourceChars: 20000'));
+    expect(script.body, contains('maxSourceLines: 500'));
+    expect(script.body, contains("scriptUrl: 'mermaid.min.js'"));
+    final bundle = await _get(
+      Uri.parse('${server.origin}/reader/vendor/markdown-reader.js'),
+    );
+    expect(bundle.body, contains('mermaid-too-large'));
   });
 
   test('提供固定 A4 布局的 PDF 打印页面与资源', () async {
@@ -120,7 +120,8 @@ void main() {
     expect(html.status, HttpStatus.ok);
     expect(html.body, contains('print.js'));
     expect(html.body, contains('print.css'));
-    expect(html.body, contains('vendor/katex.min.js'));
+    expect(html.body, contains('vendor/markdown-reader.js'));
+    expect(html.body, contains('vendor/markdown-reader.css'));
     expect(
       html.headers['content-security-policy'],
       contains("script-src 'self'"),
@@ -131,11 +132,13 @@ void main() {
     expect(script.headers['content-type'], contains('javascript'));
     expect(script.body, contains('__pullreadPdfReady'));
     expect(script.body, contains('__pullreadPdfError'));
-    expect(script.body, contains('renderMathInElement'));
-    expect(script.body, contains('renderMermaidBlocks'));
+    expect(script.body, contains('window.MarkdownReader.createReader'));
+    expect(script.body, contains('await kit.render('));
+    expect(script.body, contains('transformPrintHtml'));
+    expect(script.body, contains('imagePlaceholder: false'));
     expect(script.body, contains("new URL('../api/page'"));
-    expect(script.body, contains('mermaid.parse(source)'));
-    expect(script.body, contains('vendor/mermaid.min.js'));
+    expect(script.body, contains("assetBaseUrl: new URL('vendor/'"));
+    expect(script.body, contains("scriptUrl: 'mermaid.min.js'"));
     expect(script.body, contains('buildCoverPage'));
     expect(script.body, contains('buildGeneratedCover'));
     expect(script.body, contains('buildPullreadFooter'));
@@ -189,11 +192,13 @@ void main() {
   test('代码块与 Mermaid 提供复制按钮并走剪贴板桥', () async {
     final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
     expect(script.status, HttpStatus.ok);
-    expect(script.body, contains('decorateCodeCopy'));
-    expect(script.body, contains("type: 'copy'"));
-    expect(script.body, contains("button.className = 'code-copy'"));
-    expect(script.body, contains("lang.className = 'code-lang'"));
-    expect(script.body, contains("language ? ' language-'"));
+    expect(script.body, contains('onCopy: function (text)'));
+    expect(script.body, contains("post({ type: 'copy', text: text })"));
+    final bundle = await _get(
+      Uri.parse('${server.origin}/reader/vendor/markdown-reader.js'),
+    );
+    expect(bundle.body, contains('code-copy-wrap'));
+    expect(bundle.body, contains('code-lang'));
 
     final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
     expect(css.status, HttpStatus.ok);
@@ -261,7 +266,6 @@ void main() {
     final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
     expect(css.status, HttpStatus.ok);
     expect(css.body, contains('--reader-font-family'));
-    expect(css.body, contains('var(--footnote-label'));
     expect(css.body, contains('--reader-text-align'));
     expect(css.body, contains('--reader-paragraph-spacing'));
     expect(css.body, contains('--reader-paragraph-indent'));
@@ -269,6 +273,10 @@ void main() {
     expect(css.body, contains('.footnote-target'));
     expect(css.body, contains('.book-edge::before'));
     expect(css.body, contains('cursor: zoom-in'));
+    final kitCss = await _get(
+      Uri.parse('${server.origin}/reader/vendor/markdown-reader.css'),
+    );
+    expect(kitCss.body, contains('.footnotes-title'));
   });
 
   test('返回当前笔记正文与相对路径基准地址', () async {

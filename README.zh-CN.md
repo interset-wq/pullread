@@ -30,8 +30,8 @@ PullRead 是一款面向 Git 知识仓库的移动端离线阅读器。把仓库
 或 IDE：仓库内容保持只读，构建、Git 写操作、Issue/PR 管理和账号工作流都不在
 范围内。
 
-正文由**随包内置的 WebView 前端**渲染（markdown-it、DOMPurify、KaTeX、
-highlight.js 与 Mermaid，无 CDN），任意 HTML、复杂表格、公式、图表和代码都按
+正文由**随包内置的 WebView 前端**渲染（已发布的 `markdown-reader-kit` 运行时，
+内嵌 markdown-it、DOMPurify、KaTeX、highlight.js 与 Mermaid，无 CDN），任意 HTML、复杂表格、公式、图表和代码都按
 浏览器效果呈现。Jupyter Notebook 转换为 Markdown 后在同一个 WebView 中渲染，
 内嵌图片由带令牌的侧存储路由提供。这条 WebView 渲染管线是唯一的 Markdown
 渲染器，不再保留 Flutter 原生渲染回退。

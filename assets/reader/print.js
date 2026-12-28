@@ -1,8 +1,9 @@
 /* PullRead fixed-layout print document.
  *
- * Served through the same tokenised loopback server as the reader. It reuses
- * the bundled markdown-it / DOMPurify / highlight.js / KaTeX / Mermaid assets,
- * renders a note or all chapters of a book into one continuous document, then
+ * Served through the same tokenised loopback server as the reader. It renders
+ * through the bundled markdown-reader-kit runtime (Markdown, sanitization,
+ * KaTeX, highlight.js and lazy Mermaid), lays out a note or all chapters of a
+ * book into one continuous document, then
  * exposes window.__pullreadPdfReady (or __pullreadPdfError) for the native
  * WebView print exporter to poll.
  */
@@ -23,12 +24,6 @@
   var root = document.getElementById('print-content');
   var noteBaseUrl = '';
   var repoBaseUrl = '';
-  var mermaidSeq = 0;
-  var mermaidLoad = null;
-  var mermaidConfigured = false;
-  var MERMAID_MAX_SOURCE_CHARS = 20000;
-  var MERMAID_MAX_SOURCE_LINES = 500;
-  var MATH_PIPE_PLACEHOLDER = '\uE000';
   var MAX_BOOK_PAGES = 500;
 
   function setPdfProgress(stage, done, total) {
@@ -75,14 +70,6 @@
     return text;
   }
 
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   function slugify(text) {
     var s = String(text)
       .trim()
@@ -92,72 +79,6 @@
       .replace(/-+/g, '-')
       .replace(/^[-_]+|[-_]+$/g, '');
     return s || 'section';
-  }
-
-  function protectTableMathPipes(source) {
-    var lines = String(source || '').split('\n');
-    var fence = '';
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i];
-      var fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
-      if (fenceMatch) {
-        if (!fence) fence = fenceMatch[1].charAt(0);
-        else if (fenceMatch[1].charAt(0) === fence) fence = '';
-        continue;
-      }
-      if (fence) continue;
-      if (line.indexOf('|') === -1) continue;
-      if (line.indexOf('$') === -1 && line.indexOf('\\(') === -1) continue;
-      lines[i] = line
-        .replace(/\$([^$\n]+)\$/g, function (all, inner) {
-          return '$' + inner.replace(/\|/g, MATH_PIPE_PLACEHOLDER) + '$';
-        })
-        .replace(/\\\(([^)\n]+)\\\)/g, function (all, inner) {
-          return '\\(' + inner.replace(/\|/g, MATH_PIPE_PLACEHOLDER) + '\\)';
-        });
-    }
-    return lines.join('\n');
-  }
-
-  var md = window.markdownit({
-    html: true,
-    linkify: true,
-    typographer: false,
-    breaks: false,
-    highlight: function (str, lang) {
-      var language = (lang || '').trim().split(/\s+/)[0];
-      if (language === 'mermaid') {
-        return '<pre class="hljs"><code class="hljs language-mermaid">' +
-          escapeHtml(str) + '</code></pre>';
-      }
-      if (language && window.hljs && hljs.getLanguage(language)) {
-        try {
-          var value = hljs.highlight(str, {
-            language: language,
-            ignoreIllegals: true,
-          }).value;
-          return '<pre class="hljs"><code class="hljs language-' +
-            escapeHtml(language) + '">' + value + '</code></pre>';
-        } catch (e) {
-          /* fall through to plain source */
-        }
-      }
-      return '<pre class="hljs"><code class="hljs' +
-        (language ? ' language-' + escapeHtml(language) : '') + '">' +
-        escapeHtml(str) + '</code></pre>';
-    },
-  });
-  if (window.markdownitTaskLists) {
-    md.use(window.markdownitTaskLists, { enabled: false });
-  }
-  if (window.markdownitFootnote) md.use(window.markdownitFootnote);
-  if (window.markdownItAnchor) {
-    md.use(window.markdownItAnchor, {
-      slugify: slugify,
-      level: [1, 2, 3, 4, 5, 6],
-      permalink: false,
-      uniqueSlugStartIndex: 1,
-    });
   }
 
   /* ---------- Relative resources and remote image proxy ---------- */
@@ -210,68 +131,6 @@
     return resolveResource(raw, true);
   }
 
-  function resolveSrcset(raw) {
-    if (!raw) return raw;
-    return raw
-      .split(',')
-      .map(function (part) {
-        var item = part.trim();
-        if (!item) return item;
-        var bits = item.split(/\s+/);
-        bits[0] = resolveImageResource(bits[0]);
-        return bits.join(' ');
-      })
-      .join(', ');
-  }
-
-  function rewriteMediaUrls(target) {
-    target.querySelectorAll('img[src]').forEach(function (el) {
-      el.setAttribute('src', resolveImageResource(el.getAttribute('src')));
-      el.setAttribute('loading', 'eager');
-    });
-    target.querySelectorAll('picture source[src]').forEach(function (el) {
-      el.setAttribute('src', resolveImageResource(el.getAttribute('src')));
-    });
-    target.querySelectorAll('source[src]:not(picture source)').forEach(function (el) {
-      el.setAttribute('src', resolveResource(el.getAttribute('src')));
-    });
-    target.querySelectorAll('source[srcset], img[srcset]').forEach(function (el) {
-      el.setAttribute('srcset', resolveSrcset(el.getAttribute('srcset')));
-    });
-    target.querySelectorAll('video[src], audio[src], track[src]').forEach(function (el) {
-      el.setAttribute('src', resolveResource(el.getAttribute('src')));
-    });
-    target.querySelectorAll('video[poster]').forEach(function (el) {
-      el.setAttribute('poster', resolveImageResource(el.getAttribute('poster')));
-    });
-    target.querySelectorAll('image').forEach(function (el) {
-      if (el.hasAttribute('href')) {
-        el.setAttribute('href', resolveImageResource(el.getAttribute('href')));
-      }
-      if (el.hasAttribute('xlink:href')) {
-        el.setAttribute(
-          'xlink:href',
-          resolveImageResource(el.getAttribute('xlink:href'))
-        );
-      }
-    });
-  }
-
-  function fixPictureElements(target) {
-    target.querySelectorAll('picture').forEach(function (picture) {
-      if (picture.querySelector('img')) return;
-      var source = picture.querySelector('source[srcset], source[src]');
-      if (!source) return;
-      var raw = source.getAttribute('srcset') || source.getAttribute('src') || '';
-      var first = raw.split(',')[0].trim().split(/\s+/)[0];
-      if (!first) return;
-      var img = document.createElement('img');
-      img.setAttribute('src', first);
-      img.setAttribute('alt', '');
-      picture.appendChild(img);
-    });
-  }
-
   function replaceIframes(target) {
     target.querySelectorAll('iframe').forEach(function (frame) {
       var src = frame.getAttribute('src') || '';
@@ -299,293 +158,6 @@
       }
       frame.replaceWith(placeholder);
     });
-  }
-
-  function wrapTables(target) {
-    target.querySelectorAll('table').forEach(function (table) {
-      if (table.parentElement && table.parentElement.classList.contains('table-scroll')) {
-        return;
-      }
-      var wrapper = document.createElement('div');
-      wrapper.className = 'table-scroll';
-      table.parentNode.insertBefore(wrapper, table);
-      wrapper.appendChild(table);
-    });
-  }
-
-  /* ---------- GFM alerts ---------- */
-
-  function stripAlertMarker(paragraph) {
-    var node = paragraph.firstChild;
-    var pattern = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
-    while (node) {
-      if (node.nodeType === Node.TEXT_NODE) {
-        var m = (node.nodeValue || '').match(pattern);
-        if (!m) return null;
-        node.nodeValue = node.nodeValue.slice(m[0].length);
-        return m[1].toUpperCase();
-      }
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        var text = node.textContent || '';
-        var wrapped = text.match(pattern);
-        if (!wrapped) return null;
-        node.textContent = text.slice(wrapped[0].length);
-        return wrapped[1].toUpperCase();
-      }
-      node = node.nextSibling;
-    }
-    return null;
-  }
-
-  function decorateAlerts(target) {
-    var labels = {
-      NOTE: uiLabel('alertNote', 'Note'),
-      TIP: uiLabel('alertTip', 'Tip'),
-      IMPORTANT: uiLabel('alertImportant', 'Important'),
-      WARNING: uiLabel('alertWarning', 'Warning'),
-      CAUTION: uiLabel('alertCaution', 'Caution'),
-    };
-    target.querySelectorAll('blockquote').forEach(function (quote) {
-      var first = quote.querySelector('p');
-      if (!first) return;
-      var type = stripAlertMarker(first);
-      if (!type) return;
-      quote.classList.add('alert', 'alert-' + type.toLowerCase());
-      var title = document.createElement('p');
-      title.className = 'alert-title';
-      title.textContent = labels[type] || type;
-      quote.insertBefore(title, first);
-      if (!first.textContent.trim()) first.remove();
-    });
-  }
-
-  /* ---------- Mermaid ---------- */
-
-  function mermaidSourceTooLarge(source) {
-    if (source.length > MERMAID_MAX_SOURCE_CHARS) return true;
-    var lines = 1;
-    for (var i = 0; i < source.length; i++) {
-      if (source.charCodeAt(i) === 10) {
-        lines++;
-        if (lines > MERMAID_MAX_SOURCE_LINES) return true;
-      }
-    }
-    return false;
-  }
-
-  function markMermaidBlocks(target) {
-    target.querySelectorAll('pre > code.language-mermaid').forEach(function (code) {
-      var pre = code.parentElement;
-      pre.classList.add('mermaid-source');
-      if (mermaidSourceTooLarge(code.textContent || '')) {
-        pre.classList.add('mermaid-too-large');
-      }
-    });
-  }
-
-  function ensureMermaidPolyfills() {
-    if (!Object.hasOwn) {
-      Object.hasOwn = function (obj, key) {
-        return Object.prototype.hasOwnProperty.call(obj, key);
-      };
-    }
-    var globalScope = typeof globalThis !== 'undefined' ? globalThis : window;
-    if (typeof globalScope.structuredClone !== 'function') {
-      globalScope.structuredClone = function (value) {
-        var seen = [];
-        var copies = [];
-        function clone(item) {
-          if (item === null || typeof item !== 'object') return item;
-          var index = seen.indexOf(item);
-          if (index !== -1) return copies[index];
-          var out;
-          if (item instanceof Date) return new Date(item.getTime());
-          if (item instanceof RegExp) return new RegExp(item.source, item.flags);
-          if (Array.isArray(item)) {
-            out = [];
-          } else if (typeof Map !== 'undefined' && item instanceof Map) {
-            out = new Map();
-            seen.push(item);
-            copies.push(out);
-            item.forEach(function (v, k) {
-              out.set(clone(k), clone(v));
-            });
-            return out;
-          } else if (typeof Set !== 'undefined' && item instanceof Set) {
-            out = new Set();
-            seen.push(item);
-            copies.push(out);
-            item.forEach(function (v) {
-              out.add(clone(v));
-            });
-            return out;
-          } else {
-            out = {};
-          }
-          seen.push(item);
-          copies.push(out);
-          if (Array.isArray(item)) {
-            item.forEach(function (v, i) {
-              out[i] = clone(v);
-            });
-          } else {
-            Object.keys(item).forEach(function (key) {
-              out[key] = clone(item[key]);
-            });
-          }
-          return out;
-        }
-        return clone(value);
-      };
-    }
-    if (!String.prototype.replaceAll) {
-      String.prototype.replaceAll = function (search, replacement) {
-        if (search instanceof RegExp) {
-          if (!search.global) {
-            throw new TypeError(
-              'replaceAll must be used with a global RegExp'
-            );
-          }
-          return this.replace(search, replacement);
-        }
-        return this.split(String(search)).join(String(replacement));
-      };
-    }
-  }
-
-  function ensureMermaid() {
-    if (window.mermaid && typeof window.mermaid.render === 'function') {
-      return Promise.resolve(window.mermaid);
-    }
-    if (mermaidLoad) return mermaidLoad;
-    ensureMermaidPolyfills();
-    mermaidLoad = new Promise(function (resolve, reject) {
-      var script = document.createElement('script');
-      script.src = new URL('vendor/mermaid.min.js', location.href).href;
-      script.async = true;
-      script.onload = function () {
-        if (window.mermaid && typeof window.mermaid.render === 'function') {
-          resolve(window.mermaid);
-        } else {
-          mermaidLoad = null;
-          reject(new Error(uiLabel('mermaidNoRender', 'mermaid.js did not export render')));
-        }
-      };
-      script.onerror = function () {
-        mermaidLoad = null;
-        reject(new Error(uiLabel('mermaidLoadError', 'Could not load mermaid.js')));
-      };
-      document.head.appendChild(script);
-    });
-    return mermaidLoad;
-  }
-
-  function configureMermaid(mermaid) {
-    if (mermaidConfigured) return;
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      suppressErrorRendering: true,
-      theme: 'default',
-    });
-    mermaidConfigured = true;
-  }
-
-  function mermaidSvgConfig() {
-    return {
-      USE_PROFILES: { html: true, svg: true, svgFilters: true },
-      HTML_INTEGRATION_POINTS: { foreignobject: true },
-      ADD_TAGS: ['style', 'foreignObject'],
-      ADD_ATTR: [
-        'dominant-baseline',
-        'text-anchor',
-        'xmlns',
-        'xmlns:xlink',
-        'xlink:href',
-      ],
-      FORBID_TAGS: [
-        'script',
-        'link',
-        'meta',
-        'base',
-        'form',
-        'object',
-        'embed',
-        'iframe',
-        'input',
-        'textarea',
-        'button',
-      ],
-      FORBID_ATTR: ['srcdoc', 'formaction'],
-      ALLOW_DATA_ATTR: false,
-    };
-  }
-
-  function cleanupMermaidTemp(id) {
-    ['d' + id, id].forEach(function (nodeId) {
-      var node = document.getElementById(nodeId);
-      if (node && !root.contains(node)) node.remove();
-    });
-  }
-
-  function renderMermaidBlocks(target) {
-    var blocks = Array.prototype.slice.call(
-      target.querySelectorAll('pre.mermaid-source')
-    );
-    var preBlocks = [];
-    blocks.forEach(function (pre) {
-      pre.classList.remove('mermaid-rendered');
-      if (!pre.classList.contains('mermaid-too-large')) preBlocks.push(pre);
-    });
-    if (!preBlocks.length) return Promise.resolve();
-    var seq = ++mermaidSeq;
-    return ensureMermaid()
-      .then(function (mermaid) {
-        if (seq !== mermaidSeq) return;
-        configureMermaid(mermaid);
-        var chain = Promise.resolve();
-        preBlocks.forEach(function (pre, index) {
-          chain = chain.then(function () {
-            if (seq !== mermaidSeq || !pre.isConnected) return;
-            var code = pre.querySelector('code.language-mermaid');
-            if (!code) return;
-            var source = code.textContent || '';
-            var id = 'pullread-print-mermaid-' + seq + '-' + index;
-            return Promise.resolve()
-              .then(function () {
-                if (typeof mermaid.parse === 'function') {
-                  return mermaid.parse(source);
-                }
-              })
-              .then(function () {
-                return mermaid.render(id, source);
-              })
-              .then(function (result) {
-                cleanupMermaidTemp(id);
-                if (seq !== mermaidSeq || !pre.isConnected) return;
-                var svg = result && result.svg ? String(result.svg) : '';
-                if (!svg) throw new Error('empty mermaid svg');
-                var clean = window.DOMPurify.sanitize(svg, mermaidSvgConfig());
-                var box = document.createElement('div');
-                box.className = 'mermaid-diagram';
-                box.setAttribute('role', 'img');
-                box.setAttribute('aria-label', uiLabel('mermaidDiagram', 'Mermaid diagram'));
-                box.innerHTML = clean;
-                pre.parentNode.insertBefore(box, pre);
-                pre.classList.add('mermaid-rendered');
-              })
-              .catch(function () {
-                cleanupMermaidTemp(id);
-                if (seq !== mermaidSeq || !pre.isConnected) return;
-                pre.classList.remove('mermaid-rendered');
-              });
-          });
-        });
-        return chain;
-      })
-      .catch(function () {
-        /* Keep the source block when mermaid cannot be loaded. */
-      });
   }
 
   /* ---------- Document metadata ---------- */
@@ -726,98 +298,63 @@
     ]);
   }
 
-  function renderMath(target) {
-    if (!window.renderMathInElement) return;
-    try {
-      window.renderMathInElement(target, {
-        delimiters: [
-          { left: '$$', right: '$$', display: true },
-          { left: '\\[', right: '\\]', display: true },
-          { left: '$', right: '$', display: false },
-          { left: '\\(', right: '\\)', display: false },
-        ],
-        throwOnError: false,
-        strict: 'ignore',
-        trust: false,
-        ignoredTags: [
-          'script',
-          'noscript',
-          'style',
-          'textarea',
-          'pre',
-          'code',
-          'option',
-        ],
-      });
-    } catch (e) {
-      /* Keep TeX source if KaTeX fails on one expression. */
-    }
+  function resolvePrintImage(raw) {
+    var resolved = resolveImageResource(raw);
+    return resolved || null;
+  }
+
+  function transformPrintHtml(html) {
+    var template = document.createElement('template');
+    template.innerHTML = html;
+    replaceIframes(template.content);
+    return template.innerHTML;
   }
 
   async function renderDocumentInto(container, doc, options) {
     noteBaseUrl = doc.noteBaseUrl || doc.baseUrl || '';
     repoBaseUrl = doc.repoBaseUrl || doc.baseUrl || '';
-    var rendered;
+    var kit = window.MarkdownReader.createReader({
+      content: container,
+      theme: 'light',
+      locale:
+        window.__PULLREAD_LANG__ || document.documentElement.lang || 'en',
+      labels: appUi,
+      baseUrl: noteBaseUrl || location.href,
+      assetBaseUrl: new URL('vendor/', location.href).href,
+      mermaid: {
+        lazy: true,
+        maxSourceChars: 20000,
+        maxSourceLines: 500,
+        scriptUrl: 'mermaid.min.js',
+      },
+      features: { anchors: false, codeCopy: false },
+      slugify: slugify,
+      transformHtml: transformPrintHtml,
+      imagePlaceholder: false,
+      sanitizeOptions: {
+        ADD_ATTR: ['target'],
+        ALLOWED_URI_REGEXP:
+          /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|pullread-tag):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+      },
+      imageResolver: resolvePrintImage,
+      linkResolver: function (raw) {
+        return raw;
+      },
+    });
     try {
-      rendered = md.render(protectTableMathPipes(doc.markdown || ''));
+      await kit.render(doc.markdown || '');
     } catch (e) {
       throw new Error(
         uiFormat('markdownParseFailed', 'Markdown parse failed: {message}', {
           message: e && e.message ? e.message : e,
         })
       );
+    } finally {
+      kit.destroy();
     }
-    var template = document.createElement('template');
-    template.innerHTML = rendered;
-    replaceIframes(template.content);
-    fixPictureElements(template.content);
-    var clean = window.DOMPurify.sanitize(template.innerHTML, {
-      USE_PROFILES: { html: true, svg: true, svgFilters: true },
-      ADD_ATTR: [
-        'align',
-        'srcset',
-        'sizes',
-        'controls',
-        'poster',
-        'playsinline',
-        'open',
-        'target',
-      ],
-      ALLOWED_URI_REGEXP:
-        /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|pullread-tag):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
-      FORBID_TAGS: [
-        'style',
-        'script',
-        'link',
-        'meta',
-        'base',
-        'form',
-        'object',
-        'embed',
-        'iframe',
-      ],
-      FORBID_ATTR: ['srcdoc', 'formaction'],
-      ALLOW_DATA_ATTR: false,
-    });
-    container.innerHTML = clean.split(MATH_PIPE_PLACEHOLDER).join('|');
-    rewriteMediaUrls(container);
-    wrapTables(container);
-    markMermaidBlocks(container);
-    decorateAlerts(container);
-    container.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
-      box.disabled = true;
-    });
-    container.querySelectorAll('a[href]').forEach(function (a) {
-      var href = a.getAttribute('href') || '';
-      if (/^https?:\/\//i.test(href)) {
-        a.setAttribute('rel', 'noopener noreferrer');
-      }
-    });
     if (options && options.showHeader) {
       insertDocumentHeader(container, options.title || doc.title || '', options.meta ? doc.meta : null);
     }
-    renderMath(container);
-    await renderMermaidBlocks(container);
   }
 
   async function fetchJson(url) {

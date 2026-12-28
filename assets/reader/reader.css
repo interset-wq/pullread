@@ -234,44 +234,6 @@ blockquote {
 blockquote > :first-child { margin-top: 0.6em; }
 blockquote > :last-child { margin-bottom: 0.6em; }
 
-/* GFM 告警块：> [!NOTE] / TIP / IMPORTANT / WARNING / CAUTION */
-blockquote.alert {
-  color: var(--text);
-  border-left-width: 4px;
-  border-radius: 6px;
-  padding: 0.7em 1em;
-  background: var(--surface);
-}
-
-blockquote.alert > .alert-title {
-  margin: 0 0 0.35em;
-  font-weight: 650;
-}
-
-blockquote.alert-note { border-left-color: #0969da; }
-blockquote.alert-tip { border-left-color: #1a7f37; }
-blockquote.alert-important { border-left-color: #8250df; }
-blockquote.alert-warning { border-left-color: #9a6700; }
-blockquote.alert-caution { border-left-color: #cf222e; }
-
-blockquote.alert-note > .alert-title { color: #0969da; }
-blockquote.alert-tip > .alert-title { color: #1a7f37; }
-blockquote.alert-important > .alert-title { color: #8250df; }
-blockquote.alert-warning > .alert-title { color: #9a6700; }
-blockquote.alert-caution > .alert-title { color: #cf222e; }
-
-:root[data-theme="dark"] blockquote.alert-note { border-left-color: #58a6ff; }
-:root[data-theme="dark"] blockquote.alert-tip { border-left-color: #3fb950; }
-:root[data-theme="dark"] blockquote.alert-important { border-left-color: #bc8cff; }
-:root[data-theme="dark"] blockquote.alert-warning { border-left-color: #d29922; }
-:root[data-theme="dark"] blockquote.alert-caution { border-left-color: #f85149; }
-
-:root[data-theme="dark"] blockquote.alert-note > .alert-title { color: #58a6ff; }
-:root[data-theme="dark"] blockquote.alert-tip > .alert-title { color: #3fb950; }
-:root[data-theme="dark"] blockquote.alert-important > .alert-title { color: #bc8cff; }
-:root[data-theme="dark"] blockquote.alert-warning > .alert-title { color: #d29922; }
-:root[data-theme="dark"] blockquote.alert-caution > .alert-title { color: #f85149; }
-
 code, kbd, samp, pre {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, SF Mono, Menlo,
     Consolas, "Liberation Mono", monospace;
@@ -312,20 +274,6 @@ pre code.hljs {
 pre.mermaid-source {
   /* 提示条放在文档流里：窄屏下提示文字会换行，绝对定位会压住代码。 */
   padding-top: 0;
-}
-
-pre.mermaid-source::before {
-  content: attr(data-tip);
-  display: block;
-  margin: 0 -14px 10px;
-  padding: 6px 64px 6px 12px;
-  border-bottom: 1px solid var(--border);
-  color: var(--muted);
-  background: var(--surface-2);
-  font-family: inherit;
-  font-size: 0.78em;
-  line-height: 1.4;
-  white-space: normal;
 }
 
 /* 代码块与 Mermaid 源码的复制按钮：包裹层负责定位与外边距，按钮固定在
@@ -610,14 +558,6 @@ li.task-list-item > input[type="checkbox"] {
   font-size: 0.9em;
 }
 
-.footnotes::before {
-  content: var(--footnote-label, "Footnotes");
-  display: block;
-  margin-bottom: 0.5em;
-  color: var(--text);
-  font-weight: 650;
-}
-
 .footnote-ref a {
   display: inline-flex;
   align-items: center;
@@ -701,19 +641,6 @@ svg {
   border-radius: 4px;
   box-shadow: inset 3px 0 0 var(--mark-current);
   transition: background 120ms ease;
-}
-
-/* 文内查找 */
-mark.find-hit {
-  padding: 0.05em 0;
-  border-radius: 2px;
-  background: var(--mark);
-  color: inherit;
-}
-
-mark.find-hit.current {
-  background: var(--mark-current);
-  box-shadow: 0 0 0 2px var(--mark-current);
 }
 
 /* 批注高亮与选区工具条 */

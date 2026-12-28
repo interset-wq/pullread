@@ -397,9 +397,15 @@ void main() {
         final scriptRes = await scriptReq.close();
         final script = await utf8.decodeStream(scriptRes);
         expect(script, contains("new URL('../img', base)"));
-        expect(script, contains('imageRetryUrl'));
-        expect(script, contains('image-offline'));
-        expect(script, contains('refresh'));
+        expect(script, contains('resolveKitImage'));
+        expect(script, contains('imageResolver: resolveKitImage'));
+        expect(script, contains("url.searchParams.set('refresh', '1')"));
+        final vendorReq = await client.getUrl(
+          Uri.parse('${server.origin}/reader/vendor/markdown-reader.js'),
+        );
+        final vendorRes = await vendorReq.close();
+        final vendor = await utf8.decodeStream(vendorRes);
+        expect(vendor, contains('image-offline'));
 
         final htmlReq = await client.getUrl(
           Uri.parse('${server.origin}/reader/index.html'),

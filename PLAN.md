@@ -95,7 +95,7 @@ Trusted Publishing workflow; PullRead never publishes them.
 
 | Library | Registry | Baseline | PullRead code to replace |
 | --- | --- | --- | --- |
-| `markdown_reader_kit` | npm `markdown-reader-kit` | 0.2.2 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
+| `markdown_reader_kit` | npm `markdown-reader-kit` | 0.4.0 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
 | `webview_content_kit` | pub.dev | 0.3.0 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
 | `local_folder_mirror` | pub.dev | 0.3.0 | Mirror, manifest, pending write-back and conflict engine inside `local_folder_service.dart` |
 | `i18n_guard` | pub.dev | 0.2.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
@@ -174,20 +174,20 @@ Trusted Publishing workflow; PullRead never publishes them.
 
 #### v3.6.0 — `markdown_reader_kit` adoption
 
-- [ ] Move reusable frontend pieces still duplicated in `assets/reader/reader.js`
-      into the npm package: rendering/GFM, TOC, math, lazy Mermaid, code
-      highlighting/copy, alerts, offline image placeholders, labels, theme and
-      generic find/selection hooks. Keep PullRead-specific bridge protocol,
-      annotations, read-aloud, book/notebook routing and printing in the app or
-      documented extension hooks. Avoid PullRead-specific names in public API.
-- [ ] Publish the next 0.x/1.0.0 release with an external strict-CSP consumer
-      using only `npm install markdown-reader-kit@<version>`; verify dist fonts,
-      Mermaid asset, TypeScript declarations, licenses and smoke tests.
-- [ ] Integrate in PullRead: lock the exact npm version, add a deterministic
-      vendor script plus CI check for the published `dist/` and licenses, and
-      remove duplicated vendored renderer libraries. Rewrite `reader.js` as a
-      thin host layer preserving annotations, highlights, selection menu, TTS,
-      print/PDF, book pages and notebook rendering. Update
+- [x] Move reusable frontend pieces into the npm package and publish 0.3.0 /
+      0.4.0: rendering/GFM, TOC, math, lazy Mermaid, code highlighting/copy,
+      alerts, offline image placeholders, labels, theme, generic find/selection
+      hooks, sanitize/transform/slugify/image hooks and print toggles. Public
+      API stays generic with no PullRead-specific names.
+- [x] Publish 0.4.0 with a standalone external strict-CSP consumer in
+      `example/` that installs only the published npm package and verifies dist
+      fonts, Mermaid asset, TypeScript declarations, licenses and smoke tests
+      in CI.
+- [x] Integrate in PullRead: pin exact npm version 0.4.0 in
+      `tool/sync_reader_vendor.dart`, add CI drift check, remove duplicated
+      vendored renderer libraries, and rewrite `reader.js` / `print.js` around
+      the package runtime while preserving annotations, highlights, selection
+      menu, TTS, print/PDF, book pages and notebook rendering. Update
       `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`.
 - [ ] Device verify notes, books, notebooks, math, Mermaid, code highlighting,
       alerts, task lists, images, selection, find and PDF export; release
