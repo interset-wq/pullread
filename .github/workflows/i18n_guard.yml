@@ -1,0 +1,25 @@
+name: i18n Guard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+
+      - name: Install i18n_guard
+        run: dart pub global activate i18n_guard 0.3.0
+
+      - name: Check localization tables and hardcoded strings
+        run: dart pub global run i18n_guard check --config i18n_guard.json --format github

@@ -27,7 +27,7 @@ Future<void> main() async {
   _installErrorLogging();
   AppLog.instance.info(
     'app',
-    'PullRead 启动 · ${Platform.operatingSystem} '
+    'PullRead started · ${Platform.operatingSystem} '
         '${Platform.operatingSystemVersion} · Dart '
         '${Platform.version.split(' ').first}',
   );
@@ -50,7 +50,7 @@ void _installErrorLogging() {
   PlatformDispatcher.instance.onError = (error, stackTrace) {
     AppLog.instance.error(
       'isolate',
-      '未捕获的异步异常',
+      'Uncaught asynchronous exception',
       error: error,
       stackTrace: stackTrace,
     );
@@ -140,10 +140,15 @@ Future<AppPrefs> _bootstrap() async {
     }
     final prefs = await AppPrefs.load();
     unawaited(_scheduleAutoBackup(prefs));
-    AppLog.instance.info('app', '启动初始化完成');
+    AppLog.instance.info('app', 'Startup initialization complete');
     return prefs;
   } on Object catch (e, st) {
-    AppLog.instance.error('startup', '启动初始化失败', error: e, stackTrace: st);
+    AppLog.instance.error(
+      'startup',
+      'Startup initialization failed',
+      error: e,
+      stackTrace: st,
+    );
     rethrow;
   }
 }
@@ -160,11 +165,16 @@ Future<void> _scheduleAutoBackup(AppPrefs prefs) async {
     if (result != null) {
       AppLog.instance.info(
         'backup',
-        '自动本地备份完成: ${result.fileName}（${result.metaFileCount} 个元数据文件）',
+        'Automatic local backup complete: ${result.fileName} '
+            '(${result.metaFileCount} metadata files)',
       );
     }
   } on Object catch (e, st) {
-    AppLog.instance.warn('backup', '自动本地备份失败', details: '$e\n$st');
+    AppLog.instance.warn(
+      'backup',
+      'Automatic local backup failed',
+      details: '$e\n$st',
+    );
   }
 }
 

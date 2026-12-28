@@ -1,0 +1,77 @@
+{
+  "root": ".",
+  "locales": {
+    "en": {
+      "default": true,
+      "dart": [
+        "lib/src/i18n/app_strings_en.dart",
+        "lib/src/i18n/app_strings_extra_en.dart"
+      ]
+    },
+    "zh": {
+      "dart": [
+        "lib/src/i18n/app_strings_zh.dart",
+        "lib/src/i18n/app_strings_extra_zh.dart"
+      ]
+    }
+  },
+  "sources": {
+    "roots": [
+      "lib",
+      "assets/reader"
+    ],
+    "include": [
+      "**/*.dart",
+      "**/*.js",
+      "**/*.ts"
+    ],
+    "exclude": [
+      "lib/src/i18n/**",
+      "assets/reader/vendor/**"
+    ]
+  },
+  "keyUsagePatterns": [
+    {
+      "pattern": "\\.s\\(\\s*'([^']+)'",
+      "languages": [
+        "dart"
+      ]
+    },
+    {
+      "pattern": "\\bstrings\\(\\s*'([^']+)'",
+      "languages": [
+        "dart"
+      ]
+    },
+    {
+      "pattern": "\\bstrings\\.get\\(\\s*'([^']+)'",
+      "languages": [
+        "dart"
+      ]
+    },
+    {
+      "pattern": "AppStrings\\.of\\([^)]*\\)\\.get\\(\\s*'([^']+)'",
+      "languages": [
+        "dart"
+      ]
+    }
+  ],
+  "hardcodedStrings": {
+    "scripts": [
+      "cjk"
+    ],
+    "exclude": [
+      "assets/reader/vendor/**"
+    ],
+    "allowlist": [
+      {
+        "path": "lib/src/ui/settings/settings_search.dart",
+        "reason": "Intentional bilingual settings search catalog"
+      },
+      {
+        "text": "已取消克隆",
+        "reason": "Internal clone-cancellation sentinel compared across tasks and UI handling"
+      }
+    ]
+  }
+}
