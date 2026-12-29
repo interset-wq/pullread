@@ -67,8 +67,9 @@ Chinese can be selected in **Settings → Language**.
   visible), bookmarks,
   named collections, searchable highlights and annotations, reading queue,
   progress, favourites, typography controls, read-aloud with background
-  playback and saved position, raw source view, copy/export actions and
-  EPUB/PDF export for books and notes.
+  playback and saved position, raw source view, copy/export actions, sharing
+  original note/code files through the system share sheet, and EPUB/PDF export
+  for books and notes.
 - **Optional AI reading assistant**: disabled by default and bring-your-own-key
   with any OpenAI-compatible endpoint. Explain a selection or summarize a
   note/chapter from the reader, stream the answer with Stop/Retry/Copy, and save

@@ -179,6 +179,22 @@ extension _WebReaderPageChrome on _WebReaderPageState {
     );
   }
 
+  Future<void> _shareCurrentFile() async {
+    final strings = context.strings;
+    try {
+      final path = _absolutePath;
+      await FileShare.shareFile(path: path, fileName: p.basename(path));
+    } on Object catch (e) {
+      AppLog.instance.warn(
+        'share',
+        'sharing reader file failed',
+        details: '$e',
+      );
+      if (!mounted) return;
+      _hint(fileShareErrorMessage(e, strings));
+    }
+  }
+
   void _onMenu(String value) {
     switch (value) {
       case 'bookSearch':
@@ -211,6 +227,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_showNoteAnnotationsSheet());
       case 'copy':
         unawaited(_copyWithChoice());
+      case 'share':
+        unawaited(_shareCurrentFile());
       case 'pdf':
         unawaited(_exportPdf());
       case 'edit':
@@ -333,6 +351,7 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         detail: '$annotationCount',
       ),
       header(strings('reader.sectionExport')),
+      tile('share', Icons.ios_share, strings('share.file')),
       tile(
         'pdf',
         Icons.picture_as_pdf_outlined,

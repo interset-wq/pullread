@@ -160,6 +160,9 @@ const _enValuesExtra = <String, String>{
   'ipynb.listSeparator': ', ',
   'ipynb.imageAlt': 'notebook output image',
 
+  'share.file': 'Share file',
+  'share.missing': 'File no longer exists.',
+  'share.failed': 'Could not share file: {error}',
   'loose.unsupported': 'Only Markdown, plain text, Jupyter notebook and HTML files can be opened',
   'loose.tooLarge':
       'File is too large to open as a temporary copy (limit {size})',

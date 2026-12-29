@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
+import 'package:pullread/src/share/file_share.dart';
 import 'package:pullread/src/ui/markdown_editor.dart';
 import 'package:pullread/src/ui/repo_page.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 把 path_provider 指向测试自己的临时目录，让镜像目录落在可清理的 temp 下。
@@ -58,6 +60,7 @@ void main() {
   });
 
   tearDown(() {
+    FileShare.setInvokerForTest(null);
     try {
       if (root.existsSync()) root.deleteSync(recursive: true);
     } on Object {
@@ -163,6 +166,11 @@ void main() {
     await tester.longPress(find.text('old.md').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('分享文件'), findsOneWidget);
+    expect(find.text('重命名笔记'), findsOneWidget);
+    await tester.tap(find.text('重命名笔记'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('重命名笔记'), findsOneWidget);
     final dialogField = find.descendant(
       of: find.byType(AlertDialog),
@@ -220,6 +228,33 @@ void main() {
     await tester.longPress(find.text('readme.md').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('分享文件'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+  });
+
+  testWidgets('long press shares a file from the repository page', (
+    tester,
+  ) async {
+    ShareParams? captured;
+    FileShare.setInvokerForTest((params) async {
+      captured = params;
+      return const ShareResult('ok', ShareResultStatus.success);
+    });
+    await pumpRepo(tester, mirror);
+
+    await tester.longPress(find.text('old.md').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('分享文件'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final shared = captured!.files!.single;
+    expect(shared.path, '${mirror.path}${Platform.pathSeparator}old.md');
+    expect(shared.name, 'old.md');
+    expect(shared.mimeType, 'text/markdown');
   });
 }

@@ -190,11 +190,65 @@ extension _RepoPageActions on _RepoPageState {
     );
   }
 
-  /// 长按本地镜像里的 Markdown 笔记：弹出重命名。
+  /// 长按文件：提供分享原文件，以及本地镜像 Markdown 的重命名。
   Future<void> _onNoteLongPress(NoteFile note) async {
-    if (!LocalFolderService.isLocalMirror(widget.repoDir.path)) return;
-    if (!note.isMarkdown) return;
-    await _renameLocalNote(note);
+    final canRename =
+        note.isMarkdown &&
+        LocalFolderService.isLocalMirror(widget.repoDir.path);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final strings = sheetContext.strings;
+        final displayName = '${note.fileName}${note.extension}';
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.ios_share),
+                title: Text(strings('share.file')),
+                subtitle: Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => Navigator.pop(sheetContext, 'share'),
+              ),
+              if (canRename)
+                ListTile(
+                  leading: const Icon(Icons.drive_file_rename_outline),
+                  title: Text(strings('repo.renameNote')),
+                  onTap: () => Navigator.pop(sheetContext, 'rename'),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    if (choice == 'share') {
+      await _shareNote(note);
+    } else if (choice == 'rename') {
+      await _renameLocalNote(note);
+    }
+  }
+
+  Future<void> _shareNote(NoteFile note) async {
+    final strings = context.strings;
+    try {
+      await FileShare.shareFile(
+        path: note.absolutePath,
+        fileName: '${note.fileName}${note.extension}',
+      );
+    } on Object catch (e) {
+      AppLog.instance.warn('share', 'sharing repo file failed', details: '$e');
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(fileShareErrorMessage(e, strings))),
+      );
+    }
   }
 
   /// 在本地文件夹镜像里新建笔记：镜像 + 原文件夹（SAF/路径）同步创建。
