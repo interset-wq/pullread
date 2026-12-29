@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/main.dart';
 import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/local/loose_file_service.dart';
+import 'package:pullread/src/ui/code_viewer.dart';
 import 'package:pullread/src/ui/loose_file_page.dart';
 import 'package:pullread/src/ui/markdown_viewer.dart';
 import 'package:pullread/src/ui/standalone_preview_page.dart';
@@ -60,6 +62,7 @@ void main() {
         'notebook.ipynb',
         'page.html',
         'page.HTM',
+        'notes.txt',
       ]) {
         expect(resolveLooseFileName(name, null), name, reason: name);
       }
@@ -79,10 +82,10 @@ void main() {
         resolveLooseFileName('shared', 'application/x-ipynb+json'),
         'shared.ipynb',
       );
+      expect(resolveLooseFileName('shared', 'text/plain'), 'shared.txt');
     });
 
     test('rejects unsupported files and limits long names', () {
-      expect(resolveLooseFileName('notes.txt', 'text/plain'), isNull);
       expect(resolveLooseFileName('app.exe', null), isNull);
       final long = resolveLooseFileName('${'a' * 300}.md', null);
       expect(long, isNotNull);
@@ -132,11 +135,11 @@ void main() {
     test(
       'rejects unsupported, missing and oversized files and cleans up',
       () async {
-        final unsupported = File(p.join(temp.path, 'notes.txt'))
-          ..writeAsStringSync('text');
+        final unsupported = File(p.join(temp.path, 'notes.exe'))
+          ..writeAsStringSync('binary');
         await expectLater(
           prepareLooseFileSession(
-            IncomingLooseFile(path: unsupported.path, name: 'notes.txt'),
+            IncomingLooseFile(path: unsupported.path, name: 'notes.exe'),
             tempBase: tempBase,
           ),
           throwsA(
@@ -308,6 +311,37 @@ void main() {
     expect(root.existsSync(), isFalse);
   });
 
+  testWidgets('LooseFilePage routes plain text to the code viewer', (
+    tester,
+  ) async {
+    final incoming = File(p.join(temp.path, 'incoming.txt'))
+      ..writeAsStringSync('Douyin chat text\n第二行\n');
+    final session = await prepareLooseFileSession(
+      IncomingLooseFile(
+        path: incoming.path,
+        name: '聊天记录.txt',
+        mimeType: 'text/plain',
+      ),
+      tempBase: tempBase,
+    );
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(home: LooseFilePage(session: session)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(CodeViewerPage), findsOneWidget);
+    final rich = tester.widget<RichText>(
+      find.descendant(
+        of: find.byType(HighlightView),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(rich.text.toPlainText(), contains('Douyin chat text'));
+  });
+
   testWidgets('LooseFilePage routes standalone HTML previews', (tester) async {
     final incoming = File(p.join(temp.path, 'incoming.bin'))
       ..writeAsStringSync('<html><body><p>Hello</p></body></html>');
@@ -399,10 +433,41 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('opens a shared plain-text file in the code viewer', (
+      tester,
+    ) async {
+      final incoming = File(p.join(temp.path, 'incoming-txt'))
+        ..writeAsStringSync('聊天记录 1\n聊天记录 2\n');
+      final replies = <Object?>[
+        {'path': incoming.path, 'name': 'chat.txt', 'mimeType': 'text/plain'},
+      ];
+      messenger.setMockMethodCallHandler(looseFileChannel, (call) async {
+        if (call.method != 'getPendingFile') return null;
+        return replies.isEmpty ? null : replies.removeAt(0);
+      });
+
+      await tester.pumpWidget(const ReaderApp());
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await pumpUntil(
+        tester,
+        () => find.byType(CodeViewerPage).evaluate().isNotEmpty,
+      );
+      expect(find.byType(LooseFilePage), findsOneWidget);
+      expect(find.byType(CodeViewerPage), findsOneWidget);
+      expect(incoming.existsSync(), isFalse);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    });
+
     testWidgets('live fileAvailable opens a new route and reports errors', (
       tester,
     ) async {
-      Map<String, Object?>? reply = {'path': '/missing', 'name': 'bad.txt'};
+      Map<String, Object?>? reply = {'path': '/missing', 'name': 'bad.exe'};
       messenger.setMockMethodCallHandler(looseFileChannel, (call) async {
         if (call.method != 'getPendingFile') return null;
         final out = reply;
@@ -418,14 +483,14 @@ void main() {
         tester,
         () => find
             .text(
-              'Only Markdown, Jupyter notebook and HTML files can be opened',
+              'Only Markdown, plain text, Jupyter notebook and HTML files can be opened',
             )
             .evaluate()
             .isNotEmpty,
       );
       expect(
         find.text(
-          'Only Markdown, Jupyter notebook and HTML files can be opened',
+          'Only Markdown, plain text, Jupyter notebook and HTML files can be opened',
         ),
         findsOneWidget,
       );

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../i18n/app_strings.dart';
 import '../local/loose_file_service.dart';
+import '../notes/note_scanner.dart';
+import 'code_viewer.dart';
 import 'markdown_viewer.dart';
 import 'standalone_preview_page.dart';
 
@@ -33,6 +35,12 @@ class _LooseFilePageState extends State<LooseFilePage> {
     }
     if (note.isStandalonePreview) {
       return StandalonePreviewPage(note: note, repoRoot: repoRoot);
+    }
+    if (NoteScanner.codeExtensions.contains(note.extension)) {
+      return CodeViewerPage(
+        path: note.absolutePath,
+        fileName: note.fileName + note.extension,
+      );
     }
     return Scaffold(
       appBar: AppBar(title: Text(note.relativePath)),

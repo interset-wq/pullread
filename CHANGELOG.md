@@ -4,6 +4,22 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Changed
+
+- In-app update checks and APK downloads now probe GitHub and public mirror
+  channels concurrently, use the fastest healthy channel with automatic fallback,
+  and verify the release asset's SHA-256 digest before installing. This greatly
+  improves update reliability on networks where GitHub is slow or intermittent.
+
+### Fixed
+
+- Plain `.txt` files shared from chat/download apps or opened through another
+  app now open in PullRead's read-only text/code viewer instead of failing as
+  unsupported. Shared `text/plain` files without an extension are inferred as
+  `.txt`.
+
 ## v3.8.0 (2026-12-29)
 
 ### Added

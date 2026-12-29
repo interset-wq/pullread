@@ -101,7 +101,7 @@ const _zhValuesExtra = <String, String>{
   'ipynb.listSeparator': '、',
   'ipynb.imageAlt': 'notebook 输出图',
 
-  'loose.unsupported': '只能打开 Markdown、Jupyter Notebook 或 HTML 文件',
+  'loose.unsupported': '只能打开 Markdown、纯文本、Jupyter Notebook 或 HTML 文件',
   'loose.tooLarge': '文件过大，无法作为临时副本打开（上限 {size}）',
   'loose.multipleFiles': '请每次只分享一个文件',
   'loose.readFailed': '无法读取分享的文件：{message}',
@@ -290,6 +290,7 @@ const _zhValuesExtra = <String, String>{
   'update.permissionHint': '请在系统设置中允许 PullRead 安装未知应用，然后返回这里继续。',
   'update.openRelease': '前往下载页',
   'update.releaseHint': '将打开 GitHub Releases 页面下载最新版本。',
+  'update.downloadHint': '下载时自动选择最快的可用通道并支持回退，安装前会校验更新文件。',
   'update.retry': '重试',
   'update.errorDownload': '下载更新失败，请检查网络后重试。',
   'update.errorInstall': '无法打开系统安装器，请重试。',

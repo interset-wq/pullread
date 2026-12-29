@@ -174,6 +174,7 @@ void main() {
     expect(find.text('Update available'), findsOneWidget);
     expect(find.textContaining('v3.3.0 is available'), findsOneWidget);
     expect(find.textContaining('In-app update checks'), findsOneWidget);
+    expect(find.textContaining('fastest working channel'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Download update'));
     await tester.pumpAndSettle();

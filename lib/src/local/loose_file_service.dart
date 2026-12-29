@@ -23,6 +23,7 @@ const Set<String> kLooseFileExtensions = {
   '.ipynb',
   '.html',
   '.htm',
+  '.txt',
 };
 
 /// File copied by native code from a share/download/content URI.
@@ -239,6 +240,8 @@ String? _extensionForMime(String? rawMime) {
     case 'application/json':
     case 'application/x-ipynb+json':
       return '.ipynb';
+    case 'text/plain':
+      return '.txt';
     default:
       return null;
   }
