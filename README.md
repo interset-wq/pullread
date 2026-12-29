@@ -59,7 +59,9 @@ Chinese can be selected in **Settings → Language**.
   in-repository and cross-repository search with phrase/AND/OR, field filters,
   regex syntax and saved searches, and a read-only code viewer with outlines,
   find/go-to-line, encoding and line-ending status.
-- **Documents and media**: PDF, Office, audio/video, archives and other
+- **Documents and media**: PDF, DOCX, XLSX/XLS/ODS and PPTX open in a bundled
+  offline viewer (PDF/Office rendering with local pdf.js, docx-preview and
+  SheetJS) with an external-app action; audio/video, archives and other
   binaries stay visible in the tree, open in the platform viewer when
   available, and fall back to a paged hex view without modifying the repository.
 - **Reading tools**: auto-hiding reader chrome (scroll to hide bars, scroll

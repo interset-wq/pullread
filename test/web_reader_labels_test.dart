@@ -6,13 +6,19 @@ import 'package:pullread/src/ui/reader/web_reader_labels.dart';
 
 void main() {
   test('every reader.js UI label is mapped to a bilingual AppStrings key', () {
-    final script = File('assets/reader/reader.js').readAsStringSync();
+    final script = [
+      File('assets/reader/reader.js').readAsStringSync(),
+      File('assets/reader/viewer/viewer.js').readAsStringSync(),
+    ].join('\n');
     final referenced = <String>{};
     final pattern = RegExp(r"""ui(?:Label|Format)\(\s*'([^']+)'""");
     for (final match in pattern.allMatches(script)) {
       referenced.add(match.group(1)!);
     }
-    expect(referenced, isNotEmpty);
+    expect(
+      referenced,
+      containsAll(['viewerLoading', 'viewerPage', 'viewerError']),
+    );
     final unmapped = referenced
         .where((key) => !webReaderUiLabelKeys.containsKey(key))
         .toList();

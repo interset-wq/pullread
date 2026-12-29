@@ -64,6 +64,12 @@ straightforward.
 | KaTeX | 0.19.1 | MIT | Math, CSS and 20 local woff2 fonts in `assets/reader/vendor/` (`LICENSES/katex-MIT.txt`) |
 | highlight.js | 11.13.0 | BSD-3-Clause | Code highlighting bundled inside markdown-reader-kit (`LICENSES/highlight.js-BSD-3-Clause.txt`) |
 | mermaid | 13.0.0 | MIT | Lazy Mermaid runtime (`assets/reader/vendor/mermaid.min.js`); texts: [`LICENSES/mermaid-MIT.txt`](LICENSES/mermaid-MIT.txt), [`LICENSES/mermaid-THIRD_PARTY_NOTICES.txt`](LICENSES/mermaid-THIRD_PARTY_NOTICES.txt) |
+| pdf.js | 3.11.174 | Apache-2.0 | Offline PDF preview runtime vendored into `assets/reader/viewer/vendor/pdf.{min.js,worker.min.js}`; full text: [`LICENSES/pdfjs-dist-Apache-2.0.txt`](LICENSES/pdfjs-dist-Apache-2.0.txt) |
+| PDF.js CMaps | 3.11.174 | BSD-3-Clause | PDF.js character maps in `assets/reader/viewer/vendor/cmaps/`; full text: [`LICENSES/pdfjs-cmaps-BSD-3-Clause.txt`](LICENSES/pdfjs-cmaps-BSD-3-Clause.txt) |
+| PDF.js standard fonts | 3.11.174 | BSD-3-Clause / SIL OFL-1.1 | Foxit and Liberation fonts in `assets/reader/viewer/vendor/standard_fonts/`; texts: [`LICENSES/pdfjs-standard-fonts-Foxit-BSD-3-Clause.txt`](LICENSES/pdfjs-standard-fonts-Foxit-BSD-3-Clause.txt), [`LICENSES/pdfjs-standard-fonts-Liberation-OFL.txt`](LICENSES/pdfjs-standard-fonts-Liberation-OFL.txt) |
+| JSZip | 3.10.2 | MIT | DOCX/PPTX archive parsing bundled in `assets/reader/viewer/vendor/jszip.min.js` (MIT option); full text: [`LICENSES/jszip-MIT.txt`](LICENSES/jszip-MIT.txt) |
+| docx-preview | 0.4.1 | Apache-2.0 | Offline DOCX rendering vendored in `assets/reader/viewer/vendor/docx-preview.min.js`; full text: [`LICENSES/docx-preview-Apache-2.0.txt`](LICENSES/docx-preview-Apache-2.0.txt) |
+| SheetJS xlsx | 0.18.5 | Apache-2.0 | Offline XLSX/XLS/ODS preview vendored in `assets/reader/viewer/vendor/xlsx.full.min.js`; full text: [`LICENSES/xlsx-Apache-2.0.txt`](LICENSES/xlsx-Apache-2.0.txt) |
 | argparse | 3.0.5 | PSF-2.0 | Transitive dependency bundled via markdown-it (`LICENSES/argparse-PSF-2.0.txt`) |
 | entities | 8.1.0 | BSD-2-Clause | Transitive dependency bundled via markdown-it (`LICENSES/entities-BSD-2-Clause.txt`) |
 | linkify-it | 6.1.2 | MIT | Transitive dependency bundled via markdown-it (`LICENSES/linkify-it-MIT.txt`) |
@@ -242,8 +248,10 @@ not modify them).
 - `lib/main.dart` additionally registers libgit2, libssh2, JetBrains Mono and
   the licenses of the frontend runtime bundled offline under `assets/reader/`
   (`markdown-reader-kit` and its bundled markdown-it / DOMPurify / KaTeX /
-  highlight.js / Mermaid and transitive dependencies), so full texts for native
-  components, fonts and web-reader dependencies are available in the app.
+  highlight.js / Mermaid and transitive dependencies) and the document viewer
+  runtime (pdf.js, JSZip, docx-preview, SheetJS xlsx and their fonts/CMaps), so
+  full texts for native components, fonts and web-reader dependencies are
+  available in the app.
   `webview_content_kit` is a hosted pub dependency, so Flutter collects its MIT
   license into `NOTICES` automatically.
 

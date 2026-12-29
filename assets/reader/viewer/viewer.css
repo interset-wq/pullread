@@ -1,0 +1,145 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f4f3ee;
+  --surface: #ffffff;
+  --text: #1f211d;
+  --muted: #65685f;
+  --border: #d8d6cc;
+  --accent: #246b51;
+  --error-bg: #fde8e5;
+  --error-text: #8f251b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121410;
+    --surface: #1d1f1b;
+    --text: #f0eee6;
+    --muted: #a5a297;
+    --border: #34362f;
+    --accent: #74c7a4;
+    --error-bg: #3d1d19;
+    --error-text: #ffb4aa;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+}
+.content {
+  padding: 16px 12px 40px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.status {
+  margin: 16px auto 0;
+  max-width: 720px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+.status[hidden] { display: none; }
+.status.error {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border-color: transparent;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.viewer-meta {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  margin: 0 0 12px;
+}
+.pdf-page {
+  display: block;
+  margin: 0 auto 16px;
+  max-width: 100%;
+  height: auto !important;
+  background: #fff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+  border-radius: 2px;
+}
+.docx-wrapper {
+  padding: 0 !important;
+  background: transparent !important;
+}
+.docx-wrapper > section.docx {
+  margin-bottom: 16px !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+  max-width: 100%;
+}
+.docx-wrapper > section.docx > article {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+.sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.sheet-tabs button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.sheet-tabs button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.sheet-host {
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.xlsx-table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 13px;
+}
+.xlsx-table td, .xlsx-table th {
+  border: 1px solid var(--border);
+  padding: 6px 9px;
+  white-space: pre-wrap;
+  vertical-align: top;
+}
+.xlsx-table tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.slide-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 18px 16px;
+  margin: 0 0 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.slide-label {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.slide-card p {
+  margin: 0 0 8px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.slide-card p:empty { display: none; }

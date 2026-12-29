@@ -216,12 +216,16 @@ same WebView.
   palette.
 - **PDF, Office and media artifacts**: PDF, Office/ebook documents,
   audio/video, archives, fonts, design files and other binaries stay visible in
-  the file tree (and in mirrored local folders). Opening an artifact tries the
+  the file tree (and in mirrored local folders). On Android/iOS, PDF, DOCX,
+  XLSX/XLS/ODS and PPTX (text preview) open in a bundled offline WebView viewer
+  with local pdf.js, docx-preview/JSZip and SheetJS runtimes; the original file
+  stays in the repository and is served only to the tokenised viewer route.
+  The app bar still offers **Open with system app** and other artifacts try the
   platform viewer on a temporary read-only copy — Android `ACTION_VIEW` through
-  a FileProvider cache copy, iOS Quick Look — and always keeps a paginated hex
-  preview with offsets, hexadecimal bytes and ASCII as fallback. Unsupported
-  platforms, missing viewers and open failures show a localized notice; the
-  repository file is never modified.
+  a FileProvider cache copy, iOS Quick Look — and always keep a paginated hex
+  preview with offsets, hexadecimal bytes and ASCII as fallback. Legacy binary
+  `.doc`/`.ppt`, unsupported platforms, missing viewers and open failures show a
+  localized notice; repository files are never modified.
 - **Standalone HTML and SVG preview**: `.html`, `.htm` and `.svg` files open
   with source/preview switching. Preview loads through a tokenised loopback
   route limited to a fixed asset whitelist, with a strict CSP that blocks

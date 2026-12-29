@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../i18n/app_strings.dart';
 import '../notes/file_artifact.dart';
@@ -9,16 +11,27 @@ import '../utils/dir_size.dart';
 import 'artifact_icon.dart';
 import 'artifact_platform.dart';
 import 'hex_view.dart';
+import 'reader/local_reader_server.dart';
+import 'reader/web_reader_labels.dart';
 
 /// PDF、Office、音视频和其他二进制资产的只读查看页。
 ///
-/// 打开时尝试交给系统查看器（Android Intent / iOS QuickLook）；系统没有
-/// 可用查看器或失败时，保留分页十六进制预览作为回退。文件始终只读，
-/// 原生侧只把缓存副本交给查看器。
+/// PDF、DOCX、XLSX/XLS/ODS and PPTX files use the bundled offline WebView
+/// document viewer on mobile. Other artifacts try the system viewer (Android
+/// Intent / iOS QuickLook) and always keep the paginated hex preview as a
+/// fallback. Files are never modified; native viewers receive a read-only cache
+/// copy.
 class ArtifactViewerPage extends StatefulWidget {
-  const ArtifactViewerPage({required this.note, super.key});
+  const ArtifactViewerPage({
+    required this.note,
+    this.supportsEmbeddedPreview,
+    super.key,
+  });
 
   final NoteFile note;
+
+  /// Test override; defaults to Android/iOS.
+  final bool? supportsEmbeddedPreview;
 
   @override
   State<ArtifactViewerPage> createState() => _ArtifactViewerPageState();
@@ -31,16 +44,147 @@ class _ArtifactViewerPageState extends State<ArtifactViewerPage> {
   _ArtifactNotice? _notice;
   String? _noticeError;
 
+  LocalReaderServer? _previewServer;
+  WebViewController? _previewWeb;
+  Timer? _previewTimer;
+  bool _previewLoading = false;
+  bool _previewStarted = false;
+  String? _previewError;
+
   String get _fileName => widget.note.relativePath.split('/').last;
 
   String get _mimeType => mimeTypeForExtension(widget.note.extension);
+
+  DocumentPreviewKind? get _previewKind =>
+      documentPreviewKindForExtension(widget.note.extension);
+
+  bool get _useEmbeddedPreview =>
+      _previewKind != null &&
+      (widget.supportsEmbeddedPreview ??
+          (Platform.isAndroid || Platform.isIOS));
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_openWithSystem());
+      if (!mounted) return;
+      if (_useEmbeddedPreview) {
+        unawaited(_bootPreview());
+      } else {
+        unawaited(_openWithSystem());
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    _previewTimer?.cancel();
+    final server = _previewServer;
+    _previewServer = null;
+    if (server != null) unawaited(server.close());
+    super.dispose();
+  }
+
+  Future<void> _bootPreview() async {
+    if (_previewStarted) return;
+    _previewStarted = true;
+    final strings = context.strings;
+    final background = Theme.of(context).colorScheme.surface;
+    setState(() {
+      _previewLoading = true;
+      _previewError = null;
+    });
+    LocalReaderServer? server;
+    try {
+      server = await LocalReaderServer.startDocumentPreview(
+        filePath: widget.note.absolutePath,
+        fileName: _fileName,
+        ui: webReaderUiLabels(strings),
+        lang: webReaderLangTag(strings),
+      );
+      if (!mounted) {
+        await server.close();
+        return;
+      }
+      _previewServer = server;
+      final web = WebViewController();
+      await web.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await web.setBackgroundColor(background);
+      await web.setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: (request) {
+            final uri = Uri.tryParse(request.url);
+            if (uri == null) return NavigationDecision.prevent;
+            final origin = Uri.parse(server!.origin);
+            if (uri.scheme == origin.scheme &&
+                uri.host == origin.host &&
+                uri.port == origin.port) {
+              return NavigationDecision.navigate;
+            }
+            return NavigationDecision.prevent;
+          },
+          onPageFinished: (_) {
+            if (!mounted) return;
+            _previewTimer?.cancel();
+            setState(() => _previewLoading = false);
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame != true || !mounted) return;
+            _previewTimer?.cancel();
+            setState(() {
+              _previewLoading = false;
+              _previewError = strings(
+                'artifact.previewFailed',
+                args: {'error': error.description},
+              );
+            });
+          },
+        ),
+      );
+      if (!mounted) {
+        await server.close();
+        return;
+      }
+      _previewWeb = web;
+      _previewTimer = Timer(const Duration(seconds: 25), () {
+        if (!mounted || !_previewLoading) return;
+        setState(() {
+          _previewLoading = false;
+          _previewError = strings(
+            'artifact.previewFailed',
+            args: {'error': strings('artifact.unknownError')},
+          );
+        });
+      });
+      await web.loadRequest(server.documentPreviewUri());
+    } on Object catch (error) {
+      if (server != null) await server.close();
+      if (!mounted) return;
+      _previewServer = null;
+      _previewWeb = null;
+      _previewStarted = false;
+      setState(() {
+        _previewLoading = false;
+        _previewError = strings(
+          'artifact.previewFailed',
+          args: {'error': error},
+        );
+      });
+    }
+  }
+
+  void _retryPreview() {
+    _previewTimer?.cancel();
+    final old = _previewServer;
+    _previewServer = null;
+    _previewWeb = null;
+    _previewStarted = false;
+    if (old != null) unawaited(old.close());
+    setState(() {
+      _previewLoading = true;
+      _previewError = null;
+    });
+    unawaited(_bootPreview());
   }
 
   Future<void> _openWithSystem() async {
@@ -210,10 +354,85 @@ class _ArtifactViewerPageState extends State<ArtifactViewerPage> {
     );
   }
 
+  Widget _buildEmbeddedPreview(ThemeData theme) {
+    final strings = context.strings;
+    final error = _previewError;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(
+            key: const ValueKey('artifact-open-external-appbar'),
+            tooltip: strings('artifact.openWithSystem'),
+            icon: const Icon(Icons.open_in_new),
+            onPressed: _opening ? null : _openWithSystem,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          _buildNotice(theme),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: _previewWeb != null
+                      ? WebViewWidget(controller: _previewWeb!)
+                      : const SizedBox.shrink(),
+                ),
+                if (_previewLoading)
+                  const Center(child: CircularProgressIndicator()),
+                if (error != null)
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 42,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            error,
+                            key: const ValueKey('artifact-preview-error'),
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            key: const ValueKey('artifact-preview-retry'),
+                            onPressed: _retryPreview,
+                            icon: const Icon(Icons.refresh),
+                            label: Text(strings('reader.retry')),
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _opening ? null : _openWithSystem,
+                            icon: const Icon(Icons.open_in_new),
+                            label: Text(strings('artifact.openWithSystem')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = context.strings;
+    if (_useEmbeddedPreview) {
+      return _buildEmbeddedPreview(theme);
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(_fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
