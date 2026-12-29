@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -11,6 +12,7 @@ void main() {
   Map<String, Object?> releaseJson({
     String tag = 'v3.3.0',
     String name = 'app-release.apk',
+    String? digest,
   }) => {
     'tag_name': tag,
     'html_url': 'https://github.com/interset-wq/pullread/releases/tag/$tag',
@@ -27,6 +29,7 @@ void main() {
         'name': name,
         'browser_download_url': 'https://example.test/$name',
         'size': 6,
+        'digest': ?digest,
       },
     ],
   };
@@ -74,6 +77,45 @@ void main() {
       expect(release.apkSize, 6);
       expect(release.releaseUri.toString(), contains('/releases/tag/v3.3.0'));
       expect(release.notes, contains('In-app updates'));
+    });
+
+    test('parses the asset SHA-256 digest from release metadata', () async {
+      const hex =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+      final service = AppUpdateService(
+        currentVersion: '3.2.0',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode(releaseJson(digest: 'sha256:$hex')),
+            200,
+          ),
+        ),
+      );
+      final result = await service.check();
+      expect(result.release!.apkSha256, hex);
+    });
+
+    test('falls back to a mirror when the GitHub API request fails', () async {
+      final requestedHosts = <String>[];
+      final service = AppUpdateService(
+        currentVersion: '3.2.0',
+        latestReleaseUri: Uri.parse(
+          'https://api.github.com/repos/interset-wq/pullread/releases/latest',
+        ),
+        mirrorPrefixes: const ['https://mirror.test/'],
+        client: MockClient((request) async {
+          requestedHosts.add(request.url.host);
+          if (request.url.host == 'api.github.com') {
+            return http.Response('unavailable', 503);
+          }
+          return http.Response(jsonEncode(releaseJson()), 200);
+        }),
+      );
+
+      final result = await service.check();
+      expect(result.updateAvailable, isTrue);
+      expect(requestedHosts, contains('mirror.test'));
+      expect(requestedHosts, contains('api.github.com'));
     });
 
     test(
@@ -291,6 +333,154 @@ void main() {
       await expectLater(
         service.downloadApk(noAsset, directory: temp),
         throwsA(isA<UpdateDownloadException>()),
+      );
+    });
+
+    test(
+      'chooses the fastest healthy mirror and verifies its SHA-256',
+      () async {
+        final temp = Directory.systemTemp.createTempSync('pullread-update-');
+        addTearDown(() => temp.deleteSync(recursive: true));
+        final payload = List<int>.generate(4096, (i) => i % 251);
+        final digest = sha256.convert(payload).toString();
+        final release = AppRelease(
+          tagName: 'v3.3.0',
+          version: const AppVersion(3, 3, 0),
+          releaseUri: Uri.parse('https://example.test/release'),
+          notes: '',
+          apkUri: Uri.parse(
+            'https://github.com/interset-wq/pullread/releases/download/v3.3.0/app-release.apk',
+          ),
+          apkSize: payload.length,
+          apkSha256: digest,
+        );
+        final downloads = <String>[];
+        final service = AppUpdateService(
+          currentVersion: '3.2.0',
+          mirrorPrefixes: const ['https://mirror.test/', 'https://slow.test/'],
+          probeTimeout: const Duration(milliseconds: 500),
+          client: MockClient.streaming((request, _) async {
+            final host = request.url.host;
+            final isProbe = request.headers['Range'] != null;
+            if (isProbe) {
+              if (host == 'github.com') {
+                return http.StreamedResponse(const Stream.empty(), 503);
+              }
+              if (host == 'slow.test') {
+                await Future<void>.delayed(const Duration(milliseconds: 80));
+              } else {
+                await Future<void>.delayed(const Duration(milliseconds: 5));
+              }
+              return http.StreamedResponse(
+                Stream.value(payload),
+                206,
+                contentLength: payload.length,
+              );
+            }
+            downloads.add(host);
+            return http.StreamedResponse(
+              Stream.value(payload),
+              200,
+              contentLength: payload.length,
+            );
+          }),
+        );
+
+        final file = await service.downloadApk(release, directory: temp);
+        expect(await file.readAsBytes(), payload);
+        expect(downloads, ['mirror.test']);
+      },
+    );
+
+    test(
+      'falls back to the official URL when the fastest mirror fails',
+      () async {
+        final temp = Directory.systemTemp.createTempSync('pullread-update-');
+        addTearDown(() => temp.deleteSync(recursive: true));
+        const payload = [1, 2, 3, 4, 5, 6];
+        final digest = sha256.convert(payload).toString();
+        final release = AppRelease(
+          tagName: 'v3.3.0',
+          version: const AppVersion(3, 3, 0),
+          releaseUri: Uri.parse('https://example.test/release'),
+          notes: '',
+          apkUri: Uri.parse(
+            'https://github.com/interset-wq/pullread/releases/download/v3.3.0/app-release.apk',
+          ),
+          apkSize: payload.length,
+          apkSha256: digest,
+        );
+        final downloads = <String>[];
+        final service = AppUpdateService(
+          currentVersion: '3.2.0',
+          mirrorPrefixes: const ['https://mirror.test/'],
+          client: MockClient.streaming((request, _) async {
+            final host = request.url.host;
+            final isProbe = request.headers['Range'] != null;
+            if (isProbe) {
+              if (host == 'github.com') {
+                return http.StreamedResponse(const Stream.empty(), 503);
+              }
+              return http.StreamedResponse(
+                Stream.value(payload),
+                206,
+                contentLength: payload.length,
+              );
+            }
+            downloads.add(host);
+            if (host == 'mirror.test') {
+              return http.StreamedResponse(const Stream.empty(), 503);
+            }
+            return http.StreamedResponse(
+              Stream.value(payload),
+              200,
+              contentLength: payload.length,
+            );
+          }),
+        );
+
+        final file = await service.downloadApk(release, directory: temp);
+        expect(await file.readAsBytes(), payload);
+        expect(downloads, ['mirror.test', 'github.com']);
+      },
+    );
+
+    test('rejects a checksum mismatch and leaves no APK', () async {
+      final temp = Directory.systemTemp.createTempSync('pullread-update-');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final mismatched = AppRelease(
+        tagName: 'v3.3.0',
+        version: const AppVersion(3, 3, 0),
+        releaseUri: Uri.parse('https://example.test/release'),
+        notes: '',
+        apkUri: Uri.parse('https://example.test/app-release.apk'),
+        apkSize: 6,
+        apkSha256:
+            '0000000000000000000000000000000000000000000000000000000000000000',
+      );
+      final service = AppUpdateService(
+        currentVersion: '3.2.0',
+        client: MockClient.streaming((_, _) async {
+          return http.StreamedResponse(
+            Stream.value([1, 2, 3, 4, 5, 6]),
+            200,
+            contentLength: 6,
+          );
+        }),
+      );
+
+      await expectLater(
+        service.downloadApk(mismatched, directory: temp),
+        throwsA(isA<UpdateDownloadException>()),
+      );
+      final updates = Directory('${temp.path}/updates');
+      expect(
+        updates.existsSync()
+            ? updates.listSync().whereType<File>().where(
+                (f) => f.path.endsWith('.apk') || f.path.endsWith('.part'),
+              )
+            : const <File>[],
+        isEmpty,
       );
     });
   });

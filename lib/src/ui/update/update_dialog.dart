@@ -319,7 +319,7 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog>
                   ] else if (!downloaded && !_downloading) ...[
                     const SizedBox(height: 12),
                     Text(
-                      strings('update.releaseHint'),
+                      strings('update.downloadHint'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

@@ -493,6 +493,7 @@ final class LooseFileInbox {
     case "md", "markdown", "mdx": return "text/markdown"
     case "ipynb": return "application/json"
     case "html", "htm": return "text/html"
+    case "txt": return "text/plain"
     default: return "application/octet-stream"
     }
   }

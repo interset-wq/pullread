@@ -78,10 +78,10 @@ Chinese can be selected in **Settings → Language**.
 - **System integration**: an Android home screen widget resumes the latest
   note or ebook with progress, and Android/iOS app-icon long-press shortcuts
   open Continue reading, Bookshelf, Search and the Update inbox.
-- **Loose single-file reading**: share or open one Markdown, Jupyter notebook
-  or standalone HTML file from the system share sheet or Files app without
-  cloning a repository; PullRead reads a temporary offline copy and deletes it
-  when you close the reader.
+- **Loose single-file reading**: share or open one Markdown, plain text,
+  Jupyter notebook or standalone HTML file from the system share sheet or Files
+  app without cloning a repository; PullRead reads a temporary offline copy and
+  deletes it when you close the reader.
 - **Flexible sources**: public repositories, HTTPS-token private repositories
   and SSH-key private repositories (save an OpenSSH key once in Settings—paste,
   import or generate an ed25519 key—with built-in addresses for mainstream Git

@@ -75,14 +75,15 @@ surface.
   header** switch for readers who prefer the header always visible. Links,
   images, annotations, task controls, selection toolbars and active selections
   do not trigger the tap toggle.
-- **Loose single-file reading**: share or open one Markdown, Jupyter notebook
-  (`.ipynb`) or standalone HTML file from the system share sheet or Files app
-  without cloning a repository. The file is copied into an app-private
-  temporary workspace (20 MB limit), opened with the normal offline reader or
-  HTML preview (JavaScript remains disabled by default), and deleted
-  together with its temporary progress/bookmark metadata when the reader is
-  closed. Unsupported files, multiple files and read failures show localized
-  English/Simplified Chinese notices.
+- **Loose single-file reading**: share or open one Markdown, plain text
+  (`.txt`), Jupyter notebook (`.ipynb`) or standalone HTML file from the system
+  share sheet or Files app without cloning a repository. The file is copied
+  into an app-private temporary workspace (20 MB limit), opened with the normal
+  offline reader, read-only text/code viewer or HTML preview (JavaScript remains
+  disabled by default), and deleted together with its temporary
+  progress/bookmark metadata when the reader is closed. Unsupported files,
+  multiple files and read failures show localized English/Simplified Chinese
+  notices.
 - **Obsidian compatibility (optional)**: enable **Settings → Reading & Display
   → Reading behaviour** to render `[[note]]`, `[[note|alias]]` and
   `[[note#heading]]` links, `![[image]]` embeds and inline `#tags` in the WebView
@@ -255,6 +256,11 @@ same WebView.
   and iOS offers localized shortcuts for Continue reading (when a note or
   shelf book is in progress), Bookshelf, Search and Updates; shortcuts and
   widget taps route into the running app and work from cold starts.
+- **In-app updates**: Android checks GitHub Releases and downloads the universal
+  or arm64 APK in-app. Release checks and APK downloads automatically probe
+  GitHub and public mirror channels concurrently, use the fastest healthy
+  channel with fallback to the others, and verify the release asset's SHA-256
+  digest before handing the APK to the system installer.
 - **Broken-link check**: list dead relative links and images, including
   reference-style links and in-page anchor validation (heading slugs, duplicate
   headings, explicit HTML `id`/`name`), with a copyable report.

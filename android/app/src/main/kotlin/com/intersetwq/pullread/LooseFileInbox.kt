@@ -13,7 +13,7 @@ import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.Executors
 
-/// Receives one shared/opened Markdown, notebook or HTML file and copies it
+/// Receives one shared/opened Markdown, plain text, notebook or HTML file and copies it
 /// into the app cache so Dart can validate and open it as a temporary reader.
 class LooseFileInbox(private val activity: MainActivity) {
     companion object {

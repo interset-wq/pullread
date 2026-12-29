@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -19,6 +20,20 @@ const String kReleasesPageUrl =
 /// Maximum accepted APK download size (guards against runaway downloads).
 const int kMaxUpdateApkBytes = 300 * 1024 * 1024;
 
+/// Public GitHub proxy prefixes used as fallback download/check channels when
+/// the release asset is hosted on GitHub. Probed concurrently so the fastest
+/// working channel is used first; the official GitHub URL remains the final
+/// fallback. Downloads from mirrors are only accepted after verifying the
+/// release asset's SHA-256 digest.
+const List<String> kDefaultUpdateMirrorPrefixes = <String>[
+  'https://gh-proxy.com/',
+  'https://ghfast.top/',
+  'https://ghproxy.net/',
+];
+
+/// Bytes sampled from each candidate during the download-channel probe.
+const int kUpdateProbeBytes = 64 * 1024;
+
 /// A published GitHub release that can be offered to the user.
 class AppRelease {
   const AppRelease({
@@ -28,6 +43,7 @@ class AppRelease {
     required this.notes,
     this.apkUri,
     this.apkSize,
+    this.apkSha256,
   });
 
   final String tagName;
@@ -38,6 +54,9 @@ class AppRelease {
   /// Universal release APK asset, when the release includes one.
   final Uri? apkUri;
   final int? apkSize;
+
+  /// Lower-case SHA-256 hex digest reported by the GitHub release metadata.
+  final String? apkSha256;
 }
 
 class UpdateCheckResult {
@@ -82,15 +101,19 @@ class AppUpdateService {
     String? currentVersion,
     Future<String?> Function()? versionLoader,
     Uri? latestReleaseUri,
+    List<String>? mirrorPrefixes,
     Duration timeout = const Duration(seconds: 12),
     Duration streamIdleTimeout = const Duration(seconds: 30),
+    Duration probeTimeout = const Duration(seconds: 3),
   }) : this._(
          client,
          currentVersion,
          versionLoader ?? _defaultVersionLoader,
          latestReleaseUri ?? Uri.parse(kLatestReleaseApiUrl),
+         mirrorPrefixes ?? kDefaultUpdateMirrorPrefixes,
          timeout,
          streamIdleTimeout,
+         probeTimeout,
        );
 
   AppUpdateService._(
@@ -98,16 +121,20 @@ class AppUpdateService {
     this._currentVersion,
     this._versionLoader,
     this._latestReleaseUri,
+    this._mirrorPrefixes,
     this._timeout,
     this._streamIdleTimeout,
+    this._probeTimeout,
   );
 
   final http.Client? _client;
   final String? _currentVersion;
   final Future<String?> Function() _versionLoader;
   final Uri _latestReleaseUri;
+  final List<String> _mirrorPrefixes;
   final Duration _timeout;
   final Duration _streamIdleTimeout;
+  final Duration _probeTimeout;
 
   static Future<String?> _defaultVersionLoader() async =>
       (await readAppVersionInfo())?.versionName;
@@ -121,12 +148,63 @@ class AppUpdateService {
         'The running app version could not be determined',
       );
     }
+    final candidates = _releaseCheckCandidates();
+    if (candidates.length == 1) {
+      return _checkFromUri(candidates.single, current);
+    }
+    return _raceCheck(candidates, current);
+  }
+
+  List<Uri> _releaseCheckCandidates() {
+    final candidates = <Uri>[_latestReleaseUri];
+    if (_latestReleaseUri.host.toLowerCase() != 'api.github.com') {
+      return candidates;
+    }
+    final original = _latestReleaseUri.toString();
+    for (final prefix in _mirrorPrefixes) {
+      final candidate = _mirrorUri(prefix, original);
+      if (candidate != null && !candidates.contains(candidate)) {
+        candidates.add(candidate);
+      }
+    }
+    return candidates;
+  }
+
+  Future<UpdateCheckResult> _raceCheck(
+    List<Uri> candidates,
+    AppVersion current,
+  ) {
+    final completer = Completer<UpdateCheckResult>();
+    var remaining = candidates.length;
+    Object? firstError;
+    StackTrace? firstStack;
+    for (final uri in candidates) {
+      unawaited(
+        _checkFromUri(uri, current).then(
+          (result) {
+            if (!completer.isCompleted) completer.complete(result);
+          },
+          onError: (Object error, StackTrace stack) {
+            remaining--;
+            firstError ??= error;
+            firstStack ??= stack;
+            if (remaining == 0 && !completer.isCompleted) {
+              completer.completeError(firstError!, firstStack);
+            }
+          },
+        ),
+      );
+    }
+    return completer.future;
+  }
+
+  Future<UpdateCheckResult> _checkFromUri(Uri uri, AppVersion current) async {
     final client = _client ?? http.Client();
     final ownsClient = _client == null;
     try {
       final response = await client
           .get(
-            _latestReleaseUri,
+            uri,
             headers: {
               'Accept': 'application/vnd.github+json',
               'X-GitHub-Api-Version': '2022-11-28',
@@ -211,6 +289,7 @@ class AppUpdateService {
 
     Uri? apkUri;
     int? apkSize;
+    String? apkSha256;
     final assets = json['assets'];
     if (assets is List) {
       // Prefer the universal APK; fall back to the arm64 split when needed.
@@ -226,6 +305,7 @@ class AppUpdateService {
           apkUri = uri;
           final size = asset['size'];
           apkSize = size is num ? size.toInt() : null;
+          apkSha256 = _sha256Digest(asset['digest']);
           break;
         }
         if (apkUri != null) break;
@@ -238,7 +318,17 @@ class AppUpdateService {
       notes: notes,
       apkUri: apkUri,
       apkSize: apkSize,
+      apkSha256: apkSha256,
     );
+  }
+
+  String? _sha256Digest(Object? raw) {
+    if (raw is! String) return null;
+    final value = raw.trim().toLowerCase();
+    if (!value.startsWith('sha256:')) return null;
+    final hex = value.substring(7);
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hex)) return null;
+    return hex;
   }
 
   Uri? _httpsUri(Object? raw) {
@@ -248,11 +338,96 @@ class AppUpdateService {
     return uri;
   }
 
-  /// Streams the release APK into the app cache `updates/` directory.
+  List<Uri> _downloadCandidates(AppRelease release) {
+    final uri = release.apkUri!;
+    final candidates = <Uri>[uri];
+    // Mirrors are only used when the release metadata provides a SHA-256
+    // digest so a proxy cannot substitute different APK bytes unnoticed.
+    if (release.apkSha256 == null || uri.host.toLowerCase() != 'github.com') {
+      return candidates;
+    }
+    final original = uri.toString();
+    for (final prefix in _mirrorPrefixes) {
+      final candidate = _mirrorUri(prefix, original);
+      if (candidate != null && !candidates.contains(candidate)) {
+        candidates.add(candidate);
+      }
+    }
+    return candidates;
+  }
+
+  Uri? _mirrorUri(String prefix, String original) {
+    final trimmed = prefix.trim();
+    if (trimmed.isEmpty) return null;
+    final normalized = trimmed.endsWith('/') ? trimmed : '$trimmed/';
+    final uri = Uri.tryParse('$normalized$original');
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri;
+  }
+
+  Future<List<Uri>> _orderDownloadCandidates(
+    List<Uri> candidates,
+    AppRelease release,
+  ) async {
+    if (candidates.length <= 1) return candidates;
+    final probes = await Future.wait([
+      for (var i = 0; i < candidates.length; i++)
+        _probe(
+          candidates[i],
+          release,
+        ).then((speed) => (index: i, uri: candidates[i], speed: speed)),
+    ]);
+    probes.sort((a, b) {
+      final sa = a.speed;
+      final sb = b.speed;
+      if (sa == null && sb == null) return a.index.compareTo(b.index);
+      if (sa == null) return 1;
+      if (sb == null) return -1;
+      final bySpeed = sb.compareTo(sa);
+      return bySpeed != 0 ? bySpeed : a.index.compareTo(b.index);
+    });
+    return [for (final probe in probes) probe.uri];
+  }
+
+  /// Samples a small range from a candidate channel to estimate throughput.
+  /// Returns bytes-per-second, or null when the channel is unusable.
+  Future<double?> _probe(Uri uri, AppRelease release) async {
+    final client = _client ?? http.Client();
+    final ownsClient = _client == null;
+    final stopwatch = Stopwatch()..start();
+    try {
+      final probe = () async {
+        final request = http.Request('GET', uri)
+          ..headers['User-Agent'] = 'PullRead/${release.version}'
+          ..headers['Range'] = 'bytes=0-${kUpdateProbeBytes - 1}';
+        final response = await client.send(request);
+        if (response.statusCode != 200 && response.statusCode != 206) {
+          return null;
+        }
+        var bytes = 0;
+        await for (final chunk in response.stream.timeout(_streamIdleTimeout)) {
+          bytes += chunk.length;
+          if (bytes >= kUpdateProbeBytes) break;
+        }
+        stopwatch.stop();
+        if (bytes <= 0) return null;
+        final elapsed = stopwatch.elapsedMilliseconds;
+        return elapsed <= 0 ? bytes * 1000.0 : bytes * 1000 / elapsed;
+      }();
+      return await probe.timeout(_probeTimeout);
+    } on Object {
+      return null;
+    } finally {
+      if (ownsClient) client.close();
+    }
+  }
+
+  /// Streams the release APK into the app cache `updates/` directory using
+  /// the fastest working channel, falling back to the remaining channels.
   ///
   /// The file is written to a `.part` file first and only renamed into place
-  /// after a complete download, so a failed transfer never leaves a partial
-  /// APK that the system installer could open.
+  /// after a complete, checksum-verified download, so a failed transfer never
+  /// leaves a partial APK that the system installer could open.
   Future<File> downloadApk(
     AppRelease release, {
     Directory? directory,
@@ -270,11 +445,67 @@ class AppUpdateService {
     );
     final target = File(p.join(root.path, 'PullRead-v$safeVersion.apk'));
     final part = File('${target.path}.part');
+    try {
+      await root.create(recursive: true);
+      final candidates = await _orderDownloadCandidates(
+        _downloadCandidates(release),
+        release,
+      );
+      UpdateDownloadException? lastError;
+      for (final candidate in candidates) {
+        try {
+          await _downloadFromUri(
+            candidate,
+            release,
+            part,
+            onProgress: onProgress,
+          );
+          if (await target.exists()) await target.delete();
+          await part.rename(target.path);
+          for (final entity in root.listSync()) {
+            if (entity is File && entity.path != target.path) {
+              try {
+                entity.deleteSync();
+              } on Object {
+                // Best-effort cleanup of older cached updates.
+              }
+            }
+          }
+          return target;
+        } on UpdateDownloadException catch (error) {
+          lastError = error;
+          try {
+            if (await part.exists()) await part.delete();
+          } on Object {
+            // Best-effort cleanup before trying the next channel.
+          }
+        }
+      }
+      throw lastError ??
+          const UpdateDownloadException('Could not download APK');
+    } on UpdateDownloadException {
+      rethrow;
+    } on IOException catch (e) {
+      throw UpdateDownloadException('Could not download APK: $e');
+    } finally {
+      try {
+        if (await part.exists()) await part.delete();
+      } on Object {
+        // Best-effort cleanup of the partial file.
+      }
+    }
+  }
+
+  Future<void> _downloadFromUri(
+    Uri uri,
+    AppRelease release,
+    File part, {
+    void Function(int received, int? total)? onProgress,
+  }) async {
     final client = _client ?? http.Client();
     final ownsClient = _client == null;
     IOSink? sink;
     try {
-      await root.create(recursive: true);
       final request = http.Request('GET', uri)
         ..headers['User-Agent'] = 'PullRead/${release.version}';
       final response = await client.send(request).timeout(_timeout);
@@ -294,6 +525,10 @@ class AppUpdateService {
       }
       if (await part.exists()) await part.delete();
       sink = part.openWrite();
+      final digestSink = release.apkSha256 == null ? null : _DigestSink();
+      final hashSink = digestSink == null
+          ? null
+          : sha256.startChunkedConversion(digestSink);
       var received = 0;
       await for (final chunk in response.stream.timeout(_streamIdleTimeout)) {
         received += chunk.length;
@@ -302,30 +537,26 @@ class AppUpdateService {
             'APK is larger than the $kMaxUpdateApkBytes byte limit',
           );
         }
+        hashSink?.add(chunk);
         sink.add(chunk);
         onProgress?.call(received, expected);
       }
       await sink.flush();
       await sink.close();
       sink = null;
+      hashSink?.close();
       if (expected != null && received != expected) {
         throw UpdateDownloadException(
           'APK download ended at $received of $expected bytes',
         );
       }
-      if (await target.exists()) await target.delete();
-      await part.rename(target.path);
-      for (final entity in root.listSync()) {
-        if (entity is File && entity.path != target.path) {
-          try {
-            entity.deleteSync();
-          } on Object {
-            // Best-effort cleanup of older cached updates.
-          }
-        }
+      if (release.apkSha256 != null &&
+          digestSink?.value?.toString() != release.apkSha256) {
+        throw const UpdateDownloadException(
+          'APK checksum did not match the release metadata',
+        );
       }
       onProgress?.call(received, expected ?? received);
-      return target;
     } on UpdateDownloadException {
       rethrow;
     } on TimeoutException catch (e) {
@@ -334,18 +565,27 @@ class AppUpdateService {
       throw UpdateDownloadException('Could not download APK: $e');
     } on http.ClientException catch (e) {
       throw UpdateDownloadException('Could not download APK: $e');
+    } on Object catch (e) {
+      throw UpdateDownloadException('Could not download APK: $e');
     } finally {
       try {
         await sink?.close();
       } on Object {
         // Ignore close errors after a failed transfer.
       }
-      try {
-        if (await part.exists()) await part.delete();
-      } on Object {
-        // Best-effort cleanup of the partial file.
-      }
       if (ownsClient) client.close();
     }
   }
+}
+
+class _DigestSink implements Sink<Digest> {
+  Digest? value;
+
+  @override
+  void add(Digest data) {
+    value = data;
+  }
+
+  @override
+  void close() {}
 }

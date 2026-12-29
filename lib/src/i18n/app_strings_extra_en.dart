@@ -160,8 +160,7 @@ const _enValuesExtra = <String, String>{
   'ipynb.listSeparator': ', ',
   'ipynb.imageAlt': 'notebook output image',
 
-  'loose.unsupported':
-      'Only Markdown, Jupyter notebook and HTML files can be opened',
+  'loose.unsupported': 'Only Markdown, plain text, Jupyter notebook and HTML files can be opened',
   'loose.tooLarge':
       'File is too large to open as a temporary copy (limit {size})',
   'loose.multipleFiles': 'Open one shared file at a time',
@@ -395,6 +394,9 @@ const _enValuesExtra = <String, String>{
   'update.openRelease': 'Open download page',
   'update.releaseHint':
       'The release page opens in your browser to download the latest build.',
+  'update.downloadHint':
+      'Downloads automatically pick the fastest working channel with fallback '
+      'and are verified before installing.',
   'update.retry': 'Try again',
   'update.errorDownload':
       'Could not download the update. Check your connection and try again.',
