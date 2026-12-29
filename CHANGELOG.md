@@ -4,6 +4,24 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Added
+
+- Optional AI reading assistant (disabled by default): connect any
+  OpenAI-compatible provider with a base URL, model and API key in **Settings →
+  AI Assistant**, verify it with **Test connection**, and read a localized notice
+  explaining that the text needed for each request is sent to that provider. The
+  API key lives in platform secure storage; AI settings and keys stay out of
+  `.meta/`, backups, exports, logs and diagnostics.
+- Selection → **Explain** and reader menu → **Summarize** with a streaming result
+  sheet that supports Stop, Retry, Copy and **Save as annotation** (stored only
+  in `.meta/`, never modifying repository files). Prompts include explicit source
+  boundaries and a character budget, and requests keep no cross-request history,
+  indexing or background uploads.
+- HTTPS is required by default; connecting to a plain-HTTP localhost/LAN provider
+  requires an explicit warning and opt-in switch.
+
 ## v3.7.0 (2026-12-28)
 
 ### Added

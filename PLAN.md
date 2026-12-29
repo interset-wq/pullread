@@ -228,19 +228,19 @@ Goal: a small, useful AI assistance layer without changing PullRead's
 offline-first or privacy model. Repo-wide indexing/embeddings and cloud sync are
 out of scope.
 
-- [ ] Settings: AI is **disabled by default**. Add provider configuration
+- [x] Settings: AI is **disabled by default**. Add provider configuration
       (OpenAI-compatible base URL, model, API key, optional custom headers only
       if needed), a Test connection action, and a clear localized notice that
       selected text/context is sent to the configured provider. Store the key
       in `flutter_secure_storage`; exclude it from `.meta`, backups, exports,
       logs and diagnostics. Require HTTPS by default; any HTTP endpoint (for
       example localhost/LAN) needs an explicit warning/opt-in.
-- [ ] Core `lib/src/ai/`: provider interface plus OpenAI-compatible streaming
+- [x] Core `lib/src/ai/`: provider interface plus OpenAI-compatible streaming
       chat client using existing `http` (no extra SDK unless justified), with
       cancellation, timeouts, retry and localized error mapping; prompt builder
       with explicit context boundaries and a character/token budget; credential
       redaction; per-request history only (no background upload or indexing).
-- [ ] Reader actions: selection → Explain; note/chapter menu → Summarize; result
+- [x] Reader actions: selection → Explain; note/chapter menu → Summarize; result
       sheet with streaming, Stop, Retry, Copy and Save as annotation/note
       without silently modifying repository files. All strings via `AppStrings`
       in English and Simplified Chinese.

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Web 阅读器只在回环地址上读取本地笔记资源；不要放开全局明文流量。 -->
+<!-- Platform cleartext is allowed so the user can explicitly opt in to a
+     plain-HTTP AI provider on localhost or a LAN address. The app still
+     requires HTTPS by default and rejects HTTP unless the insecure-HTTP
+     setting is enabled with a warning. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

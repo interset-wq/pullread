@@ -57,6 +57,8 @@ extension _WebReaderPageAnnotations on _WebReaderPageState {
     if (rawQuote is! String || rawQuote.trim().isEmpty) return;
     final quote = rawQuote;
     switch (action) {
+      case 'explain':
+        await _runAiExplain(raw, quote);
       case 'highlight':
         _saveNewAnnotation(
           raw,

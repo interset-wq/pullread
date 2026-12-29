@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
+import 'ai_settings_page.dart';
 import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
 import 'file_display_settings_page.dart';
@@ -18,6 +19,7 @@ enum SettingsTarget {
   repo,
   fileDisplay,
   language,
+  ai,
   data,
 }
 
@@ -51,6 +53,7 @@ class SettingsEntry {
     SettingsTarget.repo => 'settings.repo.title',
     SettingsTarget.fileDisplay => 'settings.fileDisplay.title',
     SettingsTarget.language => 'settings.language.title',
+    SettingsTarget.ai => 'settings.ai.title',
     SettingsTarget.data => 'settings.data.title',
   };
 
@@ -395,6 +398,76 @@ const List<SettingsEntry> kSettingsEntries = [
     ],
   ),
   SettingsEntry(
+    titleKey: 'settings.search.entry.aiEnabled',
+    sectionKey: 'settings.search.section.ai',
+    target: SettingsTarget.ai,
+    anchor: 'aiEnabled',
+    icon: Icons.auto_awesome_outlined,
+    aliases: [
+      'AI',
+      'AI 助手',
+      '助手',
+      '智能',
+      '解释',
+      '总结',
+      'assistant',
+      'explain',
+      'summarize',
+      'llm',
+    ],
+  ),
+  SettingsEntry(
+    titleKey: 'settings.search.entry.aiBaseUrl',
+    sectionKey: 'settings.search.section.ai',
+    target: SettingsTarget.ai,
+    anchor: 'aiBaseUrl',
+    icon: Icons.link_outlined,
+    aliases: [
+      'AI 接口',
+      '接口地址',
+      'API 地址',
+      '服务商',
+      'base url',
+      'endpoint',
+      'openai',
+      'deepseek',
+      'ollama',
+      'provider',
+    ],
+  ),
+  SettingsEntry(
+    titleKey: 'settings.search.entry.aiModel',
+    sectionKey: 'settings.search.section.ai',
+    target: SettingsTarget.ai,
+    anchor: 'aiModel',
+    icon: Icons.memory_outlined,
+    aliases: ['AI 模型', '模型名称', 'model', 'gpt', 'llm'],
+  ),
+  SettingsEntry(
+    titleKey: 'settings.search.entry.aiApiKey',
+    sectionKey: 'settings.search.section.ai',
+    target: SettingsTarget.ai,
+    anchor: 'aiApiKey',
+    icon: Icons.key_outlined,
+    aliases: ['AI 密钥', 'API 密钥', '密钥', '令牌', 'api key', 'token', 'secret'],
+  ),
+  SettingsEntry(
+    titleKey: 'settings.search.entry.aiInsecure',
+    sectionKey: 'settings.search.section.ai',
+    target: SettingsTarget.ai,
+    anchor: 'aiInsecure',
+    icon: Icons.lock_open_outlined,
+    aliases: ['HTTP', '明文', '不安全', '局域网', 'insecure', 'cleartext', 'lan'],
+  ),
+  SettingsEntry(
+    titleKey: 'settings.search.entry.aiTest',
+    sectionKey: 'settings.search.section.ai',
+    target: SettingsTarget.ai,
+    anchor: 'aiTest',
+    icon: Icons.wifi_tethering_outlined,
+    aliases: ['测试连接', '连接', '连通性', 'test', 'connection', 'connectivity'],
+  ),
+  SettingsEntry(
     titleKey: 'settings.search.entry.platform',
     sectionKey: 'settings.search.section.platform',
     target: SettingsTarget.repo,
@@ -720,6 +793,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
         prefs: widget.prefs,
         focus: entry.anchor,
       ),
+      SettingsTarget.ai => AiSettingsPage(focus: entry.anchor),
       SettingsTarget.data => DataSettingsPage(
         prefs: widget.prefs,
         focus: entry.anchor,

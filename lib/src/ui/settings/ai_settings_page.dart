@@ -1,0 +1,435 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../ai/ai_client.dart';
+import '../../ai/ai_error_messages.dart';
+import '../../ai/ai_secret_store.dart';
+import '../../ai/ai_settings.dart';
+import '../../i18n/app_strings.dart';
+import 'settings_components.dart';
+
+/// Settings → AI Assistant: opt-in provider configuration and connection test.
+class AiSettingsPage extends StatefulWidget {
+  const AiSettingsPage({this.focus, this.settings, this.client, super.key});
+
+  /// Anchor to scroll to when opened from settings search.
+  final String? focus;
+
+  /// Injectable settings instance for widget tests; defaults to the singleton.
+  final AiSettings? settings;
+
+  /// Injectable provider for connection-test widget tests.
+  final AiProvider? client;
+
+  @override
+  State<AiSettingsPage> createState() => _AiSettingsPageState();
+}
+
+class _AiSettingsPageState extends State<AiSettingsPage> {
+  AiSettings? _settings;
+  final TextEditingController _baseUrl = TextEditingController();
+  final TextEditingController _model = TextEditingController();
+  final TextEditingController _apiKey = TextEditingController();
+  final FocusNode _baseUrlFocus = FocusNode();
+  final FocusNode _modelFocus = FocusNode();
+  final FocusNode _apiKeyFocus = FocusNode();
+
+  bool _showKey = false;
+  bool _testing = false;
+  String? _testMessage;
+  bool _testOk = false;
+  bool _keyTouched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _baseUrlFocus.addListener(_onFocusChange);
+    _modelFocus.addListener(_onFocusChange);
+    _apiKeyFocus.addListener(_onFocusChange);
+    _baseUrl.addListener(_onFieldChanged);
+    _model.addListener(_onFieldChanged);
+    _apiKey.addListener(_onFieldChanged);
+    final injected = widget.settings;
+    if (injected != null) {
+      _bind(injected);
+    } else {
+      final existing = AiSettings.instance;
+      if (existing != null) {
+        _bind(existing);
+      } else {
+        unawaited(_loadSettings());
+      }
+    }
+  }
+
+  Future<void> _loadSettings() async {
+    final loaded = await AiSettings.load();
+    if (!mounted) return;
+    setState(() => _bind(loaded));
+  }
+
+  void _bind(AiSettings settings) {
+    _settings = settings;
+    _baseUrl.text = settings.baseUrl;
+    _model.text = settings.model;
+    unawaited(_loadKey());
+  }
+
+  Future<void> _loadKey() async {
+    final key = await AiSecretStore.read();
+    if (!mounted || _keyTouched || _apiKey.text.isNotEmpty) return;
+    _apiKey.text = key ?? '';
+  }
+
+  void _onFieldChanged() {
+    if (!mounted) return;
+    if (_testMessage != null) setState(() => _testMessage = null);
+    if (_apiKeyFocus.hasFocus) _keyTouched = true;
+  }
+
+  void _onFocusChange() {
+    if (!mounted) return;
+    if (!_baseUrlFocus.hasFocus) {
+      unawaited(_commitBaseUrl());
+    }
+    if (!_modelFocus.hasFocus) {
+      unawaited(_commitModel());
+    }
+    if (!_apiKeyFocus.hasFocus) {
+      unawaited(_commitKey());
+    }
+    setState(() {});
+  }
+
+  Future<void> _commitBaseUrl() async {
+    final settings = _settings;
+    if (settings == null) return;
+    await settings.setBaseUrl(_baseUrl.text);
+  }
+
+  Future<void> _commitModel() async {
+    final settings = _settings;
+    if (settings == null) return;
+    await settings.setModel(_model.text);
+  }
+
+  Future<void> _commitKey() async {
+    await AiSecretStore.write(_apiKey.text);
+    _keyTouched = false;
+  }
+
+  Future<void> _commitAll() async {
+    final settings = _settings;
+    if (settings == null) return;
+    await Future.wait([
+      settings.setBaseUrl(_baseUrl.text),
+      settings.setModel(_model.text),
+      AiSecretStore.write(_apiKey.text),
+    ]);
+    _keyTouched = false;
+  }
+
+  bool get _usesPlainHttp {
+    final uri = Uri.tryParse(_baseUrl.text.trim());
+    return uri != null && uri.scheme.toLowerCase() == 'http';
+  }
+
+  Future<void> _testConnection() async {
+    final settings = _settings;
+    if (settings == null || _testing) return;
+    _apiKeyFocus.unfocus();
+    _baseUrlFocus.unfocus();
+    _modelFocus.unfocus();
+    await _commitAll();
+    if (!mounted) return;
+    final strings = context.strings;
+    final apiKey = _apiKey.text.trim();
+    final validation = settings.validate(apiKey: apiKey);
+    if (validation != null) {
+      setState(() {
+        _testOk = false;
+        _testMessage = aiErrorMessage(strings, validation);
+      });
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _testMessage = null;
+    });
+    try {
+      final client = widget.client ?? OpenAiCompatibleClient();
+      await client.testConnection(config: settings.config, apiKey: apiKey);
+      if (!mounted) return;
+      setState(() {
+        _testOk = true;
+        _testMessage = strings('settings.ai.testSuccess');
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _testOk = false;
+        _testMessage = aiErrorMessage(strings, error);
+      });
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    final url = _baseUrl.text;
+    final model = _model.text;
+    final key = _apiKey.text;
+    final settings = _settings;
+    if (settings != null) {
+      unawaited(
+        Future.wait([
+          settings.setBaseUrl(url),
+          settings.setModel(model),
+          if (_keyTouched || key.isNotEmpty) AiSecretStore.write(key),
+        ]),
+      );
+    }
+    _baseUrlFocus.removeListener(_onFocusChange);
+    _modelFocus.removeListener(_onFocusChange);
+    _apiKeyFocus.removeListener(_onFocusChange);
+    _baseUrl.removeListener(_onFieldChanged);
+    _model.removeListener(_onFieldChanged);
+    _apiKey.removeListener(_onFieldChanged);
+    _baseUrl.dispose();
+    _model.dispose();
+    _apiKey.dispose();
+    _baseUrlFocus.dispose();
+    _modelFocus.dispose();
+    _apiKeyFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = _settings;
+    if (settings == null) {
+      return SettingsSubpage(
+        title: context.s('settings.ai.title'),
+        focus: widget.focus,
+        children: const [
+          Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
+    }
+    final theme = Theme.of(context);
+    final strings = context.strings;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => SettingsSubpage(
+        title: strings('settings.ai.title'),
+        focus: widget.focus,
+        children: [
+          SettingsSection(
+            children: [
+              SettingsAnchor(
+                id: 'aiEnabled',
+                child: SettingsSwitchTile(
+                  icon: Icons.auto_awesome_outlined,
+                  title: strings('settings.ai.enable.title'),
+                  subtitle: strings('settings.ai.enable.subtitle'),
+                  value: settings.enabled,
+                  onChanged: (value) async {
+                    await _commitAll();
+                    await settings.setEnabled(value);
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                child: Text(
+                  strings('settings.ai.privacy'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SettingsSection(
+            title: strings('settings.ai.provider.section'),
+            children: [
+              const SizedBox(height: 4),
+              SettingsAnchor(
+                id: 'aiBaseUrl',
+                child: TextField(
+                  key: const ValueKey('ai-base-url-field'),
+                  controller: _baseUrl,
+                  focusNode: _baseUrlFocus,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.next,
+                  decoration:
+                      settingsInputDecoration(
+                        context,
+                        hint: strings('settings.ai.baseUrl.hint'),
+                      ).copyWith(
+                        labelText: strings('settings.ai.baseUrl.title'),
+                        helperText: strings('settings.ai.baseUrl.help'),
+                        helperMaxLines: 2,
+                        border: const OutlineInputBorder(),
+                      ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SettingsAnchor(
+                id: 'aiModel',
+                child: TextField(
+                  key: const ValueKey('ai-model-field'),
+                  controller: _model,
+                  focusNode: _modelFocus,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.next,
+                  decoration:
+                      settingsInputDecoration(
+                        context,
+                        hint: strings('settings.ai.model.hint'),
+                      ).copyWith(
+                        labelText: strings('settings.ai.model.title'),
+                        border: const OutlineInputBorder(),
+                      ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SettingsAnchor(
+                id: 'aiApiKey',
+                child: TextField(
+                  key: const ValueKey('ai-api-key-field'),
+                  controller: _apiKey,
+                  focusNode: _apiKeyFocus,
+                  obscureText: !_showKey,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) {
+                    unawaited(_commitKey());
+                    _apiKeyFocus.unfocus();
+                  },
+                  decoration:
+                      settingsInputDecoration(
+                        context,
+                        hint: strings('settings.ai.apiKey.hint'),
+                      ).copyWith(
+                        labelText: strings('settings.ai.apiKey.title'),
+                        helperText: strings('settings.ai.apiKey.help'),
+                        helperMaxLines: 2,
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          tooltip: strings(
+                            _showKey
+                                ? 'settings.ai.apiKey.hide'
+                                : 'settings.ai.apiKey.show',
+                          ),
+                          icon: Icon(
+                            _showKey
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                          onPressed: () => setState(() => _showKey = !_showKey),
+                        ),
+                      ),
+                ),
+              ),
+              if (_usesPlainHttp) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer.withAlpha(140),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 20,
+                        color: theme.colorScheme.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          strings('settings.ai.insecure.warning'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onErrorContainer,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 4),
+              SettingsAnchor(
+                id: 'aiInsecure',
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings('settings.ai.insecure.title')),
+                  subtitle: Text(
+                    strings('settings.ai.insecure.subtitle'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  value: settings.allowInsecureHttp,
+                  onChanged: (value) async {
+                    await _commitAll();
+                    await settings.setAllowInsecureHttp(value);
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              SettingsAnchor(
+                id: 'aiTest',
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    key: const ValueKey('ai-test-button'),
+                    onPressed: _testing ? null : _testConnection,
+                    icon: _testing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.wifi_tethering_outlined, size: 18),
+                    label: Text(
+                      strings(
+                        _testing ? 'settings.ai.testing' : 'settings.ai.test',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (_testMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    _testMessage!,
+                    key: const ValueKey('ai-test-status'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: _testOk
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

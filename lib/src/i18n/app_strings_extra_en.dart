@@ -411,4 +411,86 @@ const _enValuesExtra = <String, String>{
   'native.widgetEmptyTitle': 'Open PullRead',
   'native.widgetEmptySubtitle': 'Pick up where you left off',
   'native.widgetOpen': 'Open app',
+
+  'settings.ai.title': 'AI Assistant',
+  'settings.ai.subtitle': 'Opt-in, bring your own key',
+  'settings.ai.off': 'Off',
+  'settings.ai.on': 'On',
+  'settings.ai.enable.title': 'Enable AI assistant',
+  'settings.ai.enable.subtitle':
+      'Adds Explain to text selection and Summarize to the reader menu',
+  'settings.ai.privacy':
+      'AI is off by default. When you run an action, only the selected text or '
+      'the current note/chapter context is sent directly to the provider you '
+      'configure. PullRead does not index repositories, upload content in the '
+      'background or keep request history. The API key is stored in the device '
+      'secure storage and excluded from backups, exports and diagnostics.',
+  'settings.ai.provider.section': 'Provider',
+  'settings.ai.baseUrl.title': 'Base URL',
+  'settings.ai.baseUrl.hint': 'https://api.openai.com/v1',
+  'settings.ai.baseUrl.help':
+      'OpenAI-compatible API base URL, for example OpenAI, DeepSeek or a '
+      'local server',
+  'settings.ai.model.title': 'Model',
+  'settings.ai.model.hint': 'gpt-4o-mini',
+  'settings.ai.apiKey.title': 'API key',
+  'settings.ai.apiKey.hint': 'Enter your API key',
+  'settings.ai.apiKey.help':
+      'Stored in the device secure storage (Keychain / Keystore).',
+  'settings.ai.apiKey.show': 'Show API key',
+  'settings.ai.apiKey.hide': 'Hide API key',
+  'settings.ai.insecure.title': 'Allow insecure HTTP',
+  'settings.ai.insecure.subtitle':
+      'Only for localhost or a trusted LAN endpoint; traffic is not encrypted',
+  'settings.ai.insecure.warning':
+      'This endpoint uses plain HTTP. Your API key and reading content will be '
+      'sent unencrypted. Enable this switch only for a trusted local or LAN '
+      'provider.',
+  'settings.ai.test': 'Test connection',
+  'settings.ai.testing': 'Testing…',
+  'settings.ai.testSuccess': 'Connection succeeded.',
+  'ai.explain': 'Explain',
+  'ai.summarize': 'Summarize',
+  'ai.result.explainTitle': 'Explanation',
+  'ai.result.summarizeTitle': 'Summary',
+  'ai.result.thinking': 'Generating…',
+  'ai.result.stopped': 'Stopped',
+  'ai.result.stop': 'Stop',
+  'ai.result.retry': 'Retry',
+  'ai.result.copy': 'Copy',
+  'ai.result.copied': 'Copied',
+  'ai.result.save': 'Save as annotation',
+  'ai.result.saved': 'Saved as annotation',
+  'ai.result.sentTo': 'Sent to {provider} · {model}',
+  'ai.summaryEmpty': 'There is nothing to summarize on this page.',
+  'ai.disabled': 'AI assistant is off. Enable it in Settings → AI Assistant.',
+  'ai.openSettings': 'Open settings',
+  'ai.error.notConfigured': 'AI assistant is not configured.',
+  'ai.error.invalidUrl':
+      'Enter a valid OpenAI-compatible base URL (https://…).',
+  'ai.error.insecureHttp':
+      'Plain HTTP is blocked. Use HTTPS or explicitly allow insecure HTTP in '
+      'AI settings.',
+  'ai.error.missingApiKey': 'Enter an API key in AI settings.',
+  'ai.error.missingModel': 'Enter a model name in AI settings.',
+  'ai.error.network':
+      'Network request failed. Check your connection and endpoint.',
+  'ai.error.timeout': 'The AI request timed out.',
+  'ai.error.cancelled': 'Request cancelled.',
+  'ai.error.unauthorized': 'Authentication failed. Check your API key.',
+  'ai.error.rateLimited':
+      'The provider is rate limiting requests. Try again shortly.',
+  'ai.error.server': 'The provider returned an error (HTTP {status}).',
+  'ai.error.badRequest':
+      'The request was rejected (HTTP {status}). Check the model and endpoint.',
+  'ai.error.invalidResponse': 'The provider returned an unreadable response.',
+  'ai.error.empty': 'The provider returned an empty response.',
+
+  'settings.search.section.ai': 'AI assistant',
+  'settings.search.entry.aiEnabled': 'AI assistant',
+  'settings.search.entry.aiBaseUrl': 'AI base URL',
+  'settings.search.entry.aiModel': 'AI model',
+  'settings.search.entry.aiApiKey': 'AI API key',
+  'settings.search.entry.aiInsecure': 'Allow insecure HTTP',
+  'settings.search.entry.aiTest': 'Test AI connection',
 };

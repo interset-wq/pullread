@@ -12,6 +12,7 @@ import 'package:git2dart/git2dart.dart';
 import 'package:git2dart_binaries/git2dart_binaries.dart' show AndroidSSLHelper;
 import 'package:path_provider/path_provider.dart';
 
+import 'src/ai/ai_settings.dart';
 import 'src/backup/meta_backup.dart';
 import 'src/diagnostics/app_log.dart';
 import 'src/i18n/app_locale.dart';
@@ -159,6 +160,7 @@ Future<AppPrefs> _bootstrap() async {
       Libgit2.setSSLCertLocations(file: certPath);
     }
     final prefs = await AppPrefs.load();
+    await AiSettings.load();
     unawaited(_scheduleAutoBackup(prefs));
     AppLog.instance.info('app', 'Startup initialization complete');
     return prefs;

@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../ai/ai_settings.dart';
 import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
 import '../../theme/app_prefs.dart';
 import '../../update/app_version.dart';
 import 'about_page.dart';
+import 'ai_settings_page.dart';
 import 'appearance_settings_page.dart';
 import 'data_settings_page.dart';
 import 'file_display_settings_page.dart';
@@ -34,11 +37,21 @@ class _SettingsPageState extends State<SettingsPage> {
   int _pendingCount = 0;
   String? _version;
   int _selectedCategory = 0;
+  AiSettings? _aiSettings;
 
   @override
   void initState() {
     super.initState();
-    _loadStatus();
+    _aiSettings = AiSettings.instance;
+    unawaited(_loadStatus());
+    unawaited(_loadAiSettings());
+  }
+
+  Future<void> _loadAiSettings() async {
+    if (_aiSettings != null) return;
+    final loaded = await AiSettings.load();
+    if (!mounted) return;
+    setState(() => _aiSettings = loaded);
   }
 
   Future<void> _loadStatus() async {
@@ -77,6 +90,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final theme = Theme.of(context);
     final isAndroid = Platform.isAndroid;
     final prefs = widget.prefs;
+    final aiSettings = _aiSettings;
+    final aiEnabled = aiSettings?.enabled ?? false;
     final categories = <_SettingsCategory>[
       _SettingsCategory(
         icon: Icons.menu_book_outlined,
@@ -133,6 +148,14 @@ class _SettingsPageState extends State<SettingsPage> {
         page: LanguageSettingsPage(prefs: prefs),
       ),
       _SettingsCategory(
+        icon: Icons.auto_awesome_outlined,
+        title: context.s('settings.ai.title'),
+        subtitle: context.s('settings.ai.subtitle'),
+        tone: SettingsTone.pine,
+        value: context.s(aiEnabled ? 'settings.ai.on' : 'settings.ai.off'),
+        page: const AiSettingsPage(),
+      ),
+      _SettingsCategory(
         icon: Icons.storage_outlined,
         title: context.s('settings.data.title'),
         subtitle: context.s('settings.data.subtitle'),
@@ -150,7 +173,9 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     ];
     return AnimatedBuilder(
-      animation: widget.prefs,
+      animation: aiSettings == null
+          ? widget.prefs
+          : Listenable.merge([widget.prefs, aiSettings]),
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {

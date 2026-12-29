@@ -185,6 +185,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_evaluate('window.reader && window.reader.openSearch()'));
       case 'pageToc':
         unawaited(_showToc());
+      case 'summarize':
+        unawaited(_runAiSummarize());
       case 'readAloud':
         unawaited(_toggleReadAloud());
       case 'appearance':
@@ -275,6 +277,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
           detail: '${_toc.length}',
         ),
       ],
+      if (_aiEnabled)
+        tile('summarize', Icons.auto_awesome_outlined, strings('ai.summarize')),
       tile(
         'readAloud',
         Icons.record_voice_over_outlined,

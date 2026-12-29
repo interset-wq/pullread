@@ -49,6 +49,7 @@ class SelectionMenuChannel {
   Future<void> configure({
     required String highlightLabel,
     required String noteLabel,
+    String? explainLabel,
     required bool enabled,
   }) async {
     if (!usesNativeMenu) return;
@@ -66,6 +67,7 @@ class SelectionMenuChannel {
         'enabled': enabled,
         'highlight': highlightLabel,
         'note': noteLabel,
+        'explain': ?explainLabel,
       });
     } on MissingPluginException {
       // Widget tests and non-Android hosts have no native selection menu.

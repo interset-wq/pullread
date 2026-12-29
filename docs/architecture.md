@@ -121,6 +121,14 @@ engineering rules for changing the code live in
   passphrases), along with pinned SSH host keys, are stored through
   `flutter_secure_storage` in the platform Keychain / Keystore and are excluded
   from repository files, `.meta/` and backups.
+- Optional AI assistant configuration (enabled flag, base URL, model and HTTP
+  opt-in) uses dedicated `pullread.ai.*` `shared_preferences` keys that are not
+  in the backup allowlist. The AI API key is stored separately through
+  `flutter_secure_storage` under `pullread.ai.apiKey.v1`; AI configuration and
+  keys are excluded from `.meta/`, backups, exports, logs and diagnostics. The
+  `lib/src/ai/` module owns the OpenAI-compatible streaming client, prompt
+  boundary builder, redaction and localized error mapping; each request carries
+  only the context needed for that action.
 - The remote image cache lives in app-private storage with a 200 MB
   least-recently-used limit; metadata backups are `.zip` archives validated on
   import.
@@ -136,6 +144,7 @@ lib/
     ├── notes/              # scanning and artifact classification, TOC, ipynb, tags, broken links
     ├── local/              # SAF / security-scoped bookmarks, incremental mirror, loose-file intake, write-back queue
     ├── search/             # in-repository and cross-repository body search
+    ├── ai/                 # opt-in OpenAI-compatible client, prompts and secret storage
     ├── books/              # book outline parsing and user book lists
     ├── i18n/               # AppStrings, locale resolution and localization delegate
     ├── ui/

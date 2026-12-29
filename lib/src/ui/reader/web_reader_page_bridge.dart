@@ -43,6 +43,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       case 'ready':
         _readyTimer?.cancel();
         unawaited(_sendSelectionMenuMode());
+        unawaited(_sendAiEnabled());
         unawaited(_sendChromeInsets());
         final toc = _parseToc(data['toc']);
         if (_bookMode && data['mode'] == 'book') {

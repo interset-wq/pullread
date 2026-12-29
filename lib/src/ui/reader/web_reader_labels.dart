@@ -55,6 +55,7 @@ const Map<String, String> webReaderUiLabelKeys = {
   'highlight': 'reader.highlight',
   'note': 'reader.note',
   'translate': 'reader.translate',
+  'explain': 'ai.explain',
   'returnToReference': 'reader.returnToReference',
   'returnToReferenceLabel': 'reader.returnToReferenceLabel',
   'footnoteLabel': 'reader.footnoteLabel',
