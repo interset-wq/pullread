@@ -142,6 +142,41 @@ void _registerBundledLicenses() {
       'markdown-reader-kit transitive dependencies',
     ], buffer.toString());
   });
+  // Offline document previewer runtime under assets/reader/viewer/.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'pdf.js',
+    ], await rootBundle.loadString('LICENSES/pdfjs-dist-Apache-2.0.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    final cMaps = await rootBundle.loadString(
+      'LICENSES/pdfjs-cmaps-BSD-3-Clause.txt',
+    );
+    final foxit = await rootBundle.loadString(
+      'LICENSES/pdfjs-standard-fonts-Foxit-BSD-3-Clause.txt',
+    );
+    final liberation = await rootBundle.loadString(
+      'LICENSES/pdfjs-standard-fonts-Liberation-OFL.txt',
+    );
+    yield LicenseEntryWithLineBreaks(const [
+      'PDF.js CMaps and standard fonts',
+    ], '$cMaps\n\n$foxit\n\n$liberation');
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'JSZip',
+    ], await rootBundle.loadString('LICENSES/jszip-MIT.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'docx-preview',
+    ], await rootBundle.loadString('LICENSES/docx-preview-Apache-2.0.txt'));
+  });
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'SheetJS xlsx',
+    ], await rootBundle.loadString('LICENSES/xlsx-Apache-2.0.txt'));
+  });
 }
 
 /// 启动初始化：Android 与 iOS 都必须先初始化 libgit2、再配置 CA 证书路径，

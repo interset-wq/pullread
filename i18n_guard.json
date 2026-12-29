@@ -27,7 +27,8 @@
     ],
     "exclude": [
       "lib/src/i18n/**",
-      "assets/reader/vendor/**"
+      "assets/reader/vendor/**",
+      "assets/reader/viewer/vendor/**"
     ]
   },
   "keyUsagePatterns": [
@@ -61,7 +62,8 @@
       "cjk"
     ],
     "exclude": [
-      "assets/reader/vendor/**"
+      "assets/reader/vendor/**",
+      "assets/reader/viewer/vendor/**"
     ],
     "allowlist": [
       {

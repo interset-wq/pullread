@@ -8,6 +8,10 @@ body.
 
 ### Added
 
+- Built-in offline preview for common documents on Android/iOS: PDF (pdf.js),
+  DOCX (docx-preview + JSZip), XLSX/XLS/ODS (SheetJS) and PPTX text preview
+  (JSZip), with an **Open with system app** action still available. All viewer
+  runtimes are vendored under `assets/reader/viewer/` with their licenses.
 - Share original files to other apps (for example WeChat or email) through the
   system share sheet: Markdown/notebook chapters from the reader menu, code and
   text files from the code viewer, and any file from the repository page by

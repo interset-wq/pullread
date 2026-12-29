@@ -141,6 +141,10 @@ flutter:
     - assets/reader/
     - assets/reader/vendor/
     - assets/reader/vendor/fonts/
+    - assets/reader/viewer/
+    - assets/reader/viewer/vendor/
+    - assets/reader/viewer/vendor/cmaps/
+    - assets/reader/viewer/vendor/standard_fonts/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

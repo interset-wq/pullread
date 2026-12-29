@@ -11,6 +11,7 @@ import 'package:webview_content_kit/webview_content_kit.dart';
 import '../../books/book_cover_style.dart';
 import '../../books/book_site.dart';
 import '../../i18n/app_strings.dart';
+import '../../notes/file_artifact.dart';
 import '../../notes/ipynb.dart';
 import '../../notes/ipynb_images.dart';
 import '../../notes/markdown_source.dart';
@@ -47,6 +48,7 @@ class LocalReaderServer {
     this._lang, {
     required String noteRelativePath,
     this._standaloneRelativePath,
+    this._documentFileName,
   }) : _noteRelativePath = noteRelativePath,
        _noteDir = p.url.dirname(noteRelativePath) == '.'
            ? ''
@@ -61,6 +63,7 @@ class LocalReaderServer {
   final String _lang;
   final String _noteRelativePath;
   final String? _standaloneRelativePath;
+  final String? _documentFileName;
   final String _noteDir;
 
   final Map<String, _CachedBookText> _bookTextCache = {};
@@ -103,6 +106,17 @@ class LocalReaderServer {
     '.woff',
     '.ttf',
     '.svg',
+    '.bcmap',
+    '.pfb',
+  };
+
+  static const _documentPreviewExtensions = {
+    '.pdf',
+    '.docx',
+    '.xlsx',
+    '.xls',
+    '.ods',
+    '.pptx',
   };
 
   /// Extensions allowed in standalone HTML/SVG previews. Text/secret/Markdown
@@ -189,6 +203,19 @@ class LocalReaderServer {
       'preview',
       relative,
       queryParameters: {'scripts': allowScripts ? '1' : '0'},
+    );
+  }
+
+  /// URL of the bundled offline document viewer for this preview session.
+  Uri documentPreviewUri() {
+    final name = _documentFileName;
+    if (name == null) {
+      throw StateError('Not a document preview server');
+    }
+    return _server.mountUri(
+      'reader',
+      'viewer/index.html',
+      queryParameters: {'file': name},
     );
   }
 
@@ -290,12 +317,34 @@ class LocalReaderServer {
     );
   }
 
+  /// Starts a read-only server for the bundled in-app PDF/Office viewer.
+  static Future<LocalReaderServer> startDocumentPreview({
+    required String filePath,
+    required String fileName,
+    Map<String, String> ui = const {},
+    String lang = 'en',
+  }) async {
+    final file = File(filePath).absolute;
+    return _bind(
+      repoRoot: file.parent.path,
+      noteRelativePath: fileName,
+      documentFilePath: file.path,
+      documentFileName: fileName,
+      documentPreview: true,
+      siteUi: ui,
+      lang: lang,
+    );
+  }
+
   static Future<LocalReaderServer> _bind({
     required String repoRoot,
     required String noteRelativePath,
     _WebDocument? document,
     BookSite? site,
     String? standaloneRelativePath,
+    String? documentFilePath,
+    String? documentFileName,
+    bool documentPreview = false,
     bool obsidianCompat = false,
     Map<String, String> siteUi = const {},
     String lang = 'en',
@@ -315,11 +364,12 @@ class LocalReaderServer {
         source: _ReaderAssetSource(),
         policy: const ContentPolicy(allowedExtensions: _assetExtensions),
       ),
-      ContentMount(
-        prefix: 'repo',
-        source: DirectoryContentSource(root),
-        policy: const ContentPolicy(allowedExtensions: _mediaTypes),
-      ),
+      if (!documentPreview)
+        ContentMount(
+          prefix: 'repo',
+          source: DirectoryContentSource(root),
+          policy: const ContentPolicy(allowedExtensions: _mediaTypes),
+        ),
       ContentMount(
         prefix: 'ipynb',
         source: _IpynbImageSource(),
@@ -346,11 +396,24 @@ class LocalReaderServer {
                 ),
           ),
         ),
+      if (documentFilePath != null && documentFileName != null)
+        ContentMount(
+          prefix: 'doc',
+          source: _SingleFileContentSource(
+            File(documentFilePath),
+            documentFileName,
+          ),
+          policy: const ContentPolicy(
+            allowedExtensions: _documentPreviewExtensions,
+          ),
+        ),
     ];
 
     late final LocalReaderServer instance;
     final server = await OfflineContentServer.start(
-      contentSecurityPolicy: ContentSecurityPolicy.offlineDefault(),
+      contentSecurityPolicy: documentPreview
+          ? _documentPreviewCsp()
+          : ContentSecurityPolicy.offlineDefault(),
       rejectInvalidRanges: true,
       configs: [
         ConfigScript(
@@ -380,6 +443,7 @@ class LocalReaderServer {
       lang,
       noteRelativePath: normalizedNotePath,
       standaloneRelativePath: normalizedStandalone,
+      documentFileName: documentFileName,
     );
     return instance;
   }
@@ -770,6 +834,79 @@ class LocalReaderServer {
   }
 }
 
+ContentSecurityPolicy _documentPreviewCsp() => const ContentSecurityPolicy({
+  'default-src': ["'self'"],
+  'script-src': ["'self'", "'unsafe-eval'"],
+  'style-src': ["'self'", "'unsafe-inline'"],
+  'img-src': ["'self'", 'data:', 'blob:'],
+  'media-src': ["'self'", 'data:', 'blob:'],
+  'font-src': ["'self'", 'data:', 'blob:'],
+  'connect-src': ["'self'"],
+  'worker-src': ["'self'", 'blob:'],
+  'frame-src': ["'none'"],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'none'"],
+});
+
+/// Serves exactly one local document file for the in-app viewer; every other
+/// path is rejected so the viewer cannot enumerate repository files.
+class _SingleFileContentSource implements StreamingContentSource {
+  _SingleFileContentSource(this._file, this._name);
+
+  final File _file;
+  final String _name;
+
+  String get _contentType => mimeTypeForExtension(p.extension(_name));
+
+  @override
+  Future<ContentAsset?> load(String path) async {
+    if (path != _name) return null;
+    final bytes = await _file.readAsBytes();
+    final stat = await _file.stat();
+    return ContentAsset(
+      bytes,
+      contentType: _contentType,
+      etag: _etag(stat),
+      lastModified: stat.modified.toUtc(),
+    );
+  }
+
+  String _etag(FileStat stat) {
+    final modified = stat.modified.toUtc();
+    return '"${stat.size.toRadixString(16)}-'
+        '${modified.millisecondsSinceEpoch.toRadixString(16)}"';
+  }
+
+  @override
+  Future<ContentFileInfo?> stat(String path) async {
+    if (path != _name) return null;
+    final stat = await _file.stat();
+    if (stat.type != FileSystemEntityType.file) return null;
+    return ContentFileInfo(
+      length: stat.size,
+      contentType: _contentType,
+      etag: _etag(stat),
+      lastModified: stat.modified.toUtc(),
+    );
+  }
+
+  @override
+  Future<Stream<List<int>>> openRead(
+    String path, {
+    int start = 0,
+    int? end,
+  }) async {
+    if (path != _name) {
+      throw FileSystemException('File not found', path);
+    }
+    final size = (await _file.stat()).size;
+    final stop = end ?? size;
+    RangeError.checkValidRange(start, stop, size);
+    return _file.openRead(start, stop);
+  }
+}
+
 /// Serves bundled `assets/reader/` files plus the package-provided bridge
 /// runtime at `vendor/webview-content-kit.js`.
 class _ReaderAssetSource implements ContentSource {
@@ -796,6 +933,8 @@ class _ReaderAssetSource implements ContentSource {
       '.woff' => 'font/woff',
       '.ttf' => 'font/ttf',
       '.svg' => 'image/svg+xml',
+      '.bcmap' => 'application/octet-stream',
+      '.pfb' => 'application/octet-stream',
       _ => 'application/octet-stream',
     };
     return ContentAsset(bytes, contentType: contentType);

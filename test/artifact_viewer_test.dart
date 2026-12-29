@@ -11,6 +11,8 @@ import 'package:pullread/src/ui/artifact_viewer_page.dart';
 import 'package:pullread/src/ui/hex_view.dart';
 import 'package:pullread/src/ui/open_note.dart';
 
+import 'support/fake_webview_platform.dart';
+
 const MethodChannel _artifactChannel = MethodChannel('pullread/artifact');
 
 void main() {
@@ -278,6 +280,52 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('48 65 6c 6c 6f'), findsOneWidget);
+    });
+
+    testWidgets('previews PDF in-app on mobile and keeps external action', (
+      tester,
+    ) async {
+      final platform = installFakeWebViewPlatform();
+      final externalCalls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(_artifactChannel, (call) async {
+        externalCalls.add(call);
+        return true;
+      });
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          wrap(
+            ArtifactViewerPage(
+              note: noteFor(file, 'paper.pdf'),
+              supportsEmbeddedPreview: true,
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 160));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.byKey(const ValueKey('fake-webview-widget')), findsOneWidget);
+      expect(platform.loadedUris, hasLength(1));
+      final viewerUri = platform.loadedUris.single;
+      expect(viewerUri.path, endsWith('/reader/viewer/index.html'));
+      expect(viewerUri.queryParameters['file'], 'paper.pdf');
+      expect(externalCalls, isEmpty);
+      expect(find.text('Hex preview'), findsNothing);
+
+      await tester.tap(
+        find.byKey(const ValueKey('artifact-open-external-appbar')),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      expect(externalCalls, hasLength(1));
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
     });
 
     testWidgets('shows platform-unavailable notice without native support', (

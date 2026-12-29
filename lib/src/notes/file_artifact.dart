@@ -1,5 +1,20 @@
 import 'dart:typed_data';
 
+/// Built-in, offline previewable document kinds.
+enum DocumentPreviewKind { pdf, docx, spreadsheet, presentation }
+
+/// Returns the built-in viewer kind for [extension], or null when the app
+/// should keep the system-viewer/hex fallback path.
+DocumentPreviewKind? documentPreviewKindForExtension(String extension) {
+  return switch (extension.toLowerCase()) {
+    '.pdf' => DocumentPreviewKind.pdf,
+    '.docx' => DocumentPreviewKind.docx,
+    '.xlsx' || '.xls' || '.ods' => DocumentPreviewKind.spreadsheet,
+    '.pptx' => DocumentPreviewKind.presentation,
+    _ => null,
+  };
+}
+
 /// 二进制资产的通用 MIME 类型（Android 平台预览 Intent 用）。
 String mimeTypeForExtension(String extension) {
   final ext = extension.toLowerCase();

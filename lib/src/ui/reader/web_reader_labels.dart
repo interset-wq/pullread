@@ -74,6 +74,12 @@ const Map<String, String> webReaderUiLabelKeys = {
   'pullreadTagline': 'about.tagline',
   'pullreadGeneratedBy': 'pdf.pullreadGeneratedBy',
   'pullreadProject': 'pdf.pullreadProject',
+  'viewerLoading': 'viewer.loading',
+  'viewerPage': 'viewer.page',
+  'viewerError': 'viewer.error',
+  'viewerUnsupported': 'viewer.unsupported',
+  'viewerTextOnly': 'viewer.textOnly',
+  'viewerSlide': 'viewer.slide',
 };
 
 /// Localized labels passed to the bundled WebView frontend (notes and Pages
