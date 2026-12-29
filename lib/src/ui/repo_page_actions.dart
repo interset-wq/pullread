@@ -1,0 +1,317 @@
+part of 'repo_page.dart';
+
+extension _RepoPageActions on _RepoPageState {
+  /// 正文搜索结果：文件分组 + 命中摘要 + 命中次数。
+  Widget _buildContentResults(ThemeData theme) {
+    final strings = context.strings;
+    if (_rawQuery.trim().length < 2) {
+      return Center(child: Text(strings('repo.contentSearchMinChars')));
+    }
+    if (_contentSearching && _contentResults == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_contentInvalidQuery) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            strings('search.invalidQuery'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
+      );
+    }
+    final results = _contentResults ?? const <FileSearchResult>[];
+    final total = _contentTotal > results.length
+        ? _contentTotal
+        : results.length;
+    if (results.isEmpty) {
+      return Center(
+        child: Text(
+          strings(
+            _contentSearching ? 'repo.searching' : 'repo.contentNoMatches',
+          ),
+        ),
+      );
+    }
+    final hasMore = results.length < total;
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 32),
+      itemCount: 1 + results.length + (hasMore ? 1 : 0),
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Text(
+              hasMore
+                  ? strings(
+                      'repo.contentHitFilesShown',
+                      args: {'total': total, 'shown': results.length},
+                    )
+                  : strings('repo.contentHitFiles', args: {'total': total}),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          );
+        }
+        if (i > results.length) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Center(
+              child: _contentLoadingMore
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: () => _runContentSearch(append: true),
+                      icon: const Icon(Icons.expand_more),
+                      label: Text(
+                        strings(
+                          'repo.loadMore',
+                          args: {'shown': results.length, 'total': total},
+                        ),
+                      ),
+                    ),
+            ),
+          );
+        }
+        final result = results[i - 1];
+        final name = result.relativePath.split('/').last;
+        return ListTile(
+          title: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              Text(
+                strings('repo.matchCount', args: {'count': result.matches}),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                result.relativePath,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              for (final snippet in result.snippets)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: SearchSnippetText(snippet: snippet),
+                ),
+            ],
+          ),
+          onTap: () => _openByRelativePath(result.relativePath),
+        );
+      },
+    );
+  }
+
+  /// 正文结果点击：优先复用已扫描的 NoteFile，冷启动时按路径现造一个。
+  /// 从正文搜索进入时带上检索词，阅读页会自动定位到第一处命中。
+  void _openByRelativePath(String relativePath) {
+    String? findQuery;
+    if (_contentMode && _rawQuery.trim().length >= 2) {
+      try {
+        findQuery = SearchQuery.parse(_rawQuery).findSuggestion;
+      } on FormatException {
+        findQuery = null;
+      }
+    }
+    for (final note in _allNotes ?? const <NoteFile>[]) {
+      if (note.relativePath == relativePath) {
+        _openFile(note, findQuery: findQuery);
+        return;
+      }
+    }
+    final file = File(
+      '${widget.repoDir.path}${Platform.pathSeparator}'
+      '${relativePath.replaceAll('/', Platform.pathSeparator)}',
+    );
+    if (!file.existsSync()) return;
+    final stat = file.statSync();
+    _openFile(
+      NoteFile(
+        relativePath: relativePath,
+        absolutePath: file.path,
+        modified: stat.modified,
+        sizeBytes: stat.size,
+      ),
+      findQuery: findQuery,
+    );
+  }
+
+  /// 全仓库扁平搜索（仅搜索模式使用）。
+  List<NoteFile> _searchAll() {
+    return (_allNotes ?? const <NoteFile>[])
+        .where(
+          (n) =>
+              n.fileName.toLowerCase().contains(_query) ||
+              n.relativePath.toLowerCase().contains(_query),
+        )
+        .toList();
+  }
+
+  void _openFile(NoteFile note, {String? findQuery}) {
+    _markOpened(note);
+    unawaited(
+      openNoteFile(
+        context,
+        repoRoot: widget.repoDir.path,
+        note: note,
+        findQuery: findQuery,
+      ).then((_) {
+        // 从阅读页回来：刷新阅读状态（读到 N% / 已读完）
+        if (!mounted) return;
+        _setStateInPart(() {
+          _progress = RepoMeta.readAllProgress(widget.repoDir.path);
+        });
+      }),
+    );
+  }
+
+  /// 长按本地镜像里的 Markdown 笔记：弹出重命名。
+  Future<void> _onNoteLongPress(NoteFile note) async {
+    if (!LocalFolderService.isLocalMirror(widget.repoDir.path)) return;
+    if (!note.isMarkdown) return;
+    await _renameLocalNote(note);
+  }
+
+  /// 在本地文件夹镜像里新建笔记：镜像 + 原文件夹（SAF/路径）同步创建。
+  Future<void> _createLocalNote() async {
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _NoteNameDialog(
+        title: dialogContext.s('repo.newNote'),
+        confirmLabel: dialogContext.s('repo.create'),
+      ),
+    );
+    if (!mounted || raw == null) return;
+    final strings = context.strings;
+    final name = LocalFolderService.normalizeNoteFileName(raw);
+    if (name == null) return;
+    final rel = widget.subPath.isEmpty ? name : '${widget.subPath}/$name';
+    final mirroredRel = LocalFolderService.normalizeRelativeNotePath(rel);
+    if (mirroredRel == null) return;
+    final folder = await LocalFolderService.matchMirror(widget.repoDir.path);
+    final title = name.replaceFirst(
+      RegExp(r'\.(md|markdown|mdx)$', caseSensitive: false),
+      '',
+    );
+    final bytes = utf8.encode('# $title\n\n');
+    final result = await LocalFolderService.createNote(
+      folder: folder,
+      mirrorRoot: widget.repoDir.path,
+      relativePath: mirroredRel,
+      bytes: bytes,
+      strings: strings,
+    );
+    if (!mounted) return;
+    if (!result.mirrorOk) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.error ?? context.s('repo.newNoteFailed')),
+        ),
+      );
+      return;
+    }
+    await _refresh();
+    if (!mounted) return;
+    if (result.error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error!)));
+    }
+    final file = File(
+      '${widget.repoDir.path}${Platform.pathSeparator}'
+      '${mirroredRel.replaceAll('/', Platform.pathSeparator)}',
+    );
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => MarkdownEditorPage(
+          filePath: file.path,
+          mirrorRoot: widget.repoDir.path,
+          displayTitle: title,
+          relativePath: mirroredRel,
+        ),
+      ),
+    );
+    if (mounted) await _refresh();
+  }
+
+  /// 重命名本地镜像笔记（镜像与原文件夹一起改名）。
+  Future<void> _renameLocalNote(NoteFile note) async {
+    final currentName = note.relativePath.split('/').last;
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _NoteNameDialog(
+        title: dialogContext.s('repo.renameNote'),
+        confirmLabel: dialogContext.s('repo.rename'),
+        initialName: currentName,
+      ),
+    );
+    if (!mounted || raw == null) return;
+    final strings = context.strings;
+    final name = LocalFolderService.normalizeNoteFileName(raw);
+    if (name == null || name == currentName) return;
+    final slash = note.relativePath.lastIndexOf('/');
+    final parent = slash < 0 ? '' : note.relativePath.substring(0, slash);
+    final to = parent.isEmpty ? name : '$parent/$name';
+    final folder = await LocalFolderService.matchMirror(widget.repoDir.path);
+    final result = await LocalFolderService.renameNote(
+      folder: folder,
+      mirrorRoot: widget.repoDir.path,
+      fromRelativePath: note.relativePath,
+      toRelativePath: to,
+      strings: strings,
+    );
+    if (!mounted) return;
+    if (!result.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.error ?? context.s('repo.renameFailed'))),
+      );
+      return;
+    }
+    await _refresh();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(context.s('repo.renamed', args: {'name': name})),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  /// 供 Git 操作 extension（part 文件）刷新状态：setState 是 State 的
+  /// 受保护成员。分支切换后清掉文件索引缓存与「最近更新」打标。
+  void _resetBranchView() {
+    _setStateInPart(() {
+      _allNotes = const [];
+      _recentChanges = const {};
+      _contentResults = null;
+      _contentTotal = 0;
+      _contentLoadingMore = false;
+      _expandedDirs.clear();
+    });
+  }
+}

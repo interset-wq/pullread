@@ -83,9 +83,9 @@ social workflows are intentionally out of scope.
 
 | File | Current lines | Action |
 | --- | ---: | --- |
-| `lib/src/ui/reader/web_reader_page.dart` | ~1132 | Split into bridge/chrome/links/annotations parts |
-| `lib/src/ui/home_feed.dart` | ~1341 | Keep under limit |
-| `lib/src/ui/repo_page.dart` | ~1350 | Keep under limit |
+| `lib/src/ui/reader/web_reader_page.dart` | ~1127 | Split into bridge/chrome/links/annotations parts |
+| `lib/src/ui/home_feed.dart` | ~286 | Split cards/controls into parts; keep under limit |
+| `lib/src/ui/repo_page.dart` | ~742 | Split actions/controls into parts; keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~781 | Preview migrated; controller split |
 | `lib/src/local/local_folder_service.dart` | ~839 | Thin package adapter; keep under limit |
 | `lib/src/ui/reader/local_reader_server.dart` | ~936 | Thin `webview_content_kit` adapter; keep under limit |
@@ -253,8 +253,9 @@ out of scope.
       redaction and backup-exclusion tests, prompt truncation, settings/sheet
       widget tests and i18n guard. Document privacy/limitations in README and
       docs.
-- [ ] Manually verify with a real provider without committing keys; release
-      PullRead v3.8.0 (release notes and version prepared).
+- [ ] Manually verify with a real provider without committing keys.
+- [x] Release PullRead v3.8.0 (2026-12-29) with release notes and the three
+      required release assets.
 
 #### v3.9.0 — Stabilization and migration
 
