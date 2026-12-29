@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pullread/src/notes/note_scanner.dart';
+import 'package:pullread/src/share/file_share.dart';
 import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:pullread/src/ui/reader/reading_chrome.dart';
 import 'package:pullread/src/ui/reader/web_reader_page.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -111,6 +113,63 @@ void main() {
       );
     },
   );
+
+  testWidgets('note reader menu shares the original note file', (tester) async {
+    ShareParams? captured;
+    FileShare.setInvokerForTest((params) async {
+      captured = params;
+      return const ShareResult('ok', ShareResultStatus.success);
+    });
+    addTearDown(() => FileShare.setInvokerForTest(null));
+    final repo = Directory.systemTemp.createTempSync('pullread-reader-share-');
+    addTearDown(() {
+      try {
+        repo.deleteSync(recursive: true);
+      } on Object {
+        // Ignore Windows handle-lock errors.
+      }
+    });
+    final notePath = p.join(repo.path, 'demo.md');
+    File(notePath).writeAsStringSync('# Hello\n\nbody\n');
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WebReaderPage(
+          note: NoteFile(
+            relativePath: 'demo.md',
+            absolutePath: notePath,
+            modified: DateTime(2026, 12, 27),
+            sizeBytes: 16,
+          ),
+          repoRoot: repo.path,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.ensureVisible(find.text('Share file'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Share file'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(captured, isNotNull);
+    final shared = captured!.files!.single;
+    expect(shared.path, notePath);
+    expect(shared.name, 'demo.md');
+    expect(shared.mimeType, 'text/markdown');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+  });
 
   testWidgets(
     'hidden reader chrome keeps status bar and page background matched',

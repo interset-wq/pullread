@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../diagnostics/app_log.dart';
 import '../i18n/app_strings.dart';
 import '../notes/code_outline.dart';
 import '../notes/lfs_pointer.dart';
+import '../share/file_share.dart';
 import '../theme/app_prefs.dart';
 import '../theme/reading_paper.dart';
 import '../utils/dir_size.dart' show formatBytes;
@@ -159,6 +161,19 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
     // 一起重建，这里主动刷新一次
     if (mounted) setState(() {});
     return text;
+  }
+
+  Future<void> _shareFile() async {
+    final strings = context.strings;
+    try {
+      await FileShare.shareFile(path: widget.path, fileName: widget.fileName);
+    } on Object catch (e) {
+      AppLog.instance.warn('share', 'sharing code file failed', details: '$e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(fileShareErrorMessage(e, strings))),
+      );
+    }
   }
 
   Future<void> _showFileInfo() async {
@@ -496,6 +511,11 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                             : null,
                       ),
                       onPressed: _controller.toggleWrap,
+                    ),
+                    IconButton(
+                      tooltip: context.s('share.file'),
+                      icon: const Icon(Icons.ios_share),
+                      onPressed: _shareFile,
                     ),
                   ],
                 ),

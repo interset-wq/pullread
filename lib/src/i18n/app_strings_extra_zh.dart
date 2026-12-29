@@ -101,6 +101,9 @@ const _zhValuesExtra = <String, String>{
   'ipynb.listSeparator': '、',
   'ipynb.imageAlt': 'notebook 输出图',
 
+  'share.file': '分享文件',
+  'share.missing': '文件已不存在。',
+  'share.failed': '无法分享文件：{error}',
   'loose.unsupported': '只能打开 Markdown、纯文本、Jupyter Notebook 或 HTML 文件',
   'loose.tooLarge': '文件过大，无法作为临时副本打开（上限 {size}）',
   'loose.multipleFiles': '请每次只分享一个文件',

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
+import 'package:pullread/src/share/file_share.dart';
 import 'package:pullread/src/ui/code_viewer.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// 代码查看器：大纲跳转 / 文内查找 / 自动换行。
 void main() {
@@ -56,6 +58,27 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
   }
+
+  testWidgets('shares the original code file', (tester) async {
+    ShareParams? captured;
+    FileShare.setInvokerForTest((params) async {
+      captured = params;
+      return const ShareResult('ok', ShareResultStatus.success);
+    });
+    addTearDown(() => FileShare.setInvokerForTest(null));
+
+    await pumpPage(tester);
+    await tester.tap(find.byTooltip('分享文件'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(captured, isNotNull);
+    final shared = captured!.files!.single;
+    expect(shared.path, file.path);
+    expect(shared.name, 'sample.dart');
+    expect(shared.mimeType, 'text/plain');
+    expect(captured!.fileNameOverrides, ['sample.dart']);
+  });
 
   testWidgets('outline jumps to a symbol near the end', (tester) async {
     await pumpPage(tester);

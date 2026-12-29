@@ -6,6 +6,14 @@ body.
 
 ## Unreleased
 
+### Added
+
+- Share original files to other apps (for example WeChat or email) through the
+  system share sheet: Markdown/notebook chapters from the reader menu, code and
+  text files from the code viewer, and any file from the repository page by
+  long-pressing it. PullRead shares the real repository or local-mirror file by
+  its original filename without modifying it.
+
 ### Changed
 
 - In-app update checks and APK downloads now probe GitHub and public mirror

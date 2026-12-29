@@ -39,6 +39,7 @@ import '../open_note.dart';
 import '../pdf_export_task.dart';
 import '../repo_page.dart';
 import '../settings/ai_settings_page.dart';
+import '../../share/file_share.dart';
 import '../tag_page.dart';
 import 'ai_result_sheet.dart';
 import 'annotation_widgets.dart';

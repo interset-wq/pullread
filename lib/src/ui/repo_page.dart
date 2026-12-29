@@ -39,6 +39,7 @@ import 'open_note.dart';
 import 'reader/book_reader_page.dart';
 import 'pull_progress.dart';
 import 'repo_capability_dialogs.dart';
+import '../share/file_share.dart';
 import 'search_snippet_text.dart';
 import 'search_syntax_dialog.dart';
 

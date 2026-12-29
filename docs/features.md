@@ -281,6 +281,11 @@ same WebView.
   text-selection menu next to Copy, Share, Select all, Translate and any
   OEM/translation/AI items; on other platforms the WebView selection bar docks
   to the opposite edge of the selection so the native edit menu cannot cover it.
+- **Share original files**: share the real Markdown, notebook, code or text file
+  from the reader menu, the code viewer, or by long-pressing a file in the
+  repository page. Sharing goes through the system share sheet (for example
+  WeChat, email or another file handler), keeps the original filename, and never
+  modifies repository files or leaves permanent copies.
 - **Paragraph bookmarks**: add bookmarks from the reader menu and reach them
   from the home page and the bookmarks page across repositories.
 - **Reading appearance**: configure font family, size, line height, page
