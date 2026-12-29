@@ -288,10 +288,11 @@ String redactSensitive(String input) {
   );
   text = text.replaceAllMapped(
     RegExp(
-      r'\b(token|password|passwd|secret|authorization)(\s*[:=]\s*)([^\s&]+)',
+      r'\b(token|password|passwd|secret|authorization|api[_-]?key)(\s*[:=]\s*)([^\s&]+)',
       caseSensitive: false,
     ),
     (match) => '${match[1]}${match[2]}***',
   );
+  text = text.replaceAllMapped(RegExp(r'\bsk-[A-Za-z0-9_-]{8,}'), (_) => '***');
   return text;
 }

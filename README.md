@@ -69,6 +69,12 @@ Chinese can be selected in **Settings → Language**.
   progress, favourites, typography controls, read-aloud with background
   playback and saved position, raw source view, copy/export actions and
   EPUB/PDF export for books and notes.
+- **Optional AI reading assistant**: disabled by default and bring-your-own-key
+  with any OpenAI-compatible endpoint. Explain a selection or summarize a
+  note/chapter from the reader, stream the answer with Stop/Retry/Copy, and save
+  it as an annotation; only the text required for that request is sent, with
+  HTTPS required unless you explicitly opt in to a plain-HTTP localhost/LAN
+  provider.
 - **System integration**: an Android home screen widget resumes the latest
   note or ebook with progress, and Android/iOS app-icon long-press shortcuts
   open Continue reading, Bookshelf, Search and the Update inbox.

@@ -44,6 +44,7 @@ backup section.
 - Local-folder authorizations and pending write-back queues: re-authorize each
   local folder on the new device.
 - Git credentials, tokens, SSH private keys and trusted SSH host key pins (stored in the platform secure store).
+- AI assistant configuration, endpoint/model preferences and the AI API key.
 - The remote image cache and local automatic backup history.
 
 ## Safety and limits

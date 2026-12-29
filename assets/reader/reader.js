@@ -11,7 +11,7 @@
  *   -> {type:"findResult", total, index}
  *   -> {type:"copy", text}  代码块/Mermaid 源码/选区复制（由 Flutter 写系统剪贴板）
  *   -> {type:"imageTap", src, alt, sources:[...]}  点击正文图片打开图库
- *   -> {type:"selectionAction", action:"highlight"|"annotate"|"translate", selection}
+ *   -> {type:"selectionAction", action:"explain"|"highlight"|"annotate"|"translate", selection}
  *      选区批注动作（含 blockPath/offsets/quote/prefix/suffix）；Android 由系统
  *      ActionMode 菜单触发，其他平台由停靠在选区远端的 WebView 工具条触发
  *   -> {type:"annotationTap", id, ids}  点击正文高亮
@@ -26,7 +26,8 @@
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
  *   window.reader.setAnnotations(list, path) / scrollToAnnotation(id)
  *   window.reader.setSelectionMenuMode('native'|'docked') /
- *     applySelectionAction('highlight'|'annotate'|'translate'|'copy')
+ *     setAiEnabled(bool) /
+ *     applySelectionAction('explain'|'highlight'|'annotate'|'translate'|'copy')
  *   window.reader.setChromeInsets(topPx, bottomPx)  栏位避让 inset（不改变
  *     WebView 尺寸，内部补偿滚动位置）
  *   window.reader.requestBookmarkExcerpt(requestId)
@@ -96,6 +97,7 @@
   var selectionTimer = null;
   var lastToolbarTouch = 0;
   var selectionMenuMode = 'docked';
+  var aiEnabled = false;
   var footnoteReturnId = '';
   var footnoteReturnButton = null;
   var footnoteTarget = null;
@@ -808,12 +810,16 @@
       'aria-label',
       uiLabel('selectionActions', 'Selection actions')
     );
-    var actions = [
+    var actions = [];
+    if (aiEnabled) {
+      actions.push(['explain', uiLabel('explain', 'Explain')]);
+    }
+    actions.push(
       ['highlight', uiLabel('highlight', 'Highlight')],
       ['copy', uiLabel('copy', 'Copy')],
       ['annotate', uiLabel('note', 'Note')],
-      ['translate', uiLabel('translate', 'Translate')],
-    ];
+      ['translate', uiLabel('translate', 'Translate')]
+    );
     actions.forEach(function (pair) {
       var button = document.createElement('button');
       button.type = 'button';
@@ -886,6 +892,24 @@
     }
   }
 
+  function setAiEnabled(enabled) {
+    var next = !!enabled;
+    if (next === aiEnabled) return;
+    aiEnabled = next;
+    if (selectionToolbar) {
+      if (selectionToolbar.parentNode) {
+        selectionToolbar.parentNode.removeChild(selectionToolbar);
+      }
+      selectionToolbar = null;
+    }
+    if (selectionMenuMode !== 'native' && selectionInfo) {
+      var selection = window.getSelection ? window.getSelection() : null;
+      if (selection && selection.rangeCount > 0 && !selection.isCollapsed) {
+        showSelectionToolbarFor(selection.getRangeAt(0));
+      }
+    }
+  }
+
   function showSelectionToolbarFor(range) {
     if (selectionMenuMode === 'native') {
       hideSelectionToolbar();
@@ -938,6 +962,7 @@
 
   function runCurrentSelectionAction(action) {
     if (
+      action !== 'explain' &&
       action !== 'highlight' &&
       action !== 'annotate' &&
       action !== 'translate' &&
@@ -2756,6 +2781,7 @@
     setAnnotations: setAnnotations,
     scrollToAnnotation: scrollToAnnotation,
     setSelectionMenuMode: setSelectionMenuMode,
+    setAiEnabled: setAiEnabled,
     applySelectionAction: runCurrentSelectionAction,
     setChromeInsets: setChromeInsets,
     requestBookmarkExcerpt: requestBookmarkExcerpt,

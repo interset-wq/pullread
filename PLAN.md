@@ -4,6 +4,11 @@ Status: active cycle **v3.x → v4.0.0** (own published libraries and AI
 integration). Phases 0–9 are completed history kept below. This is a living
 document: update the checkboxes and dates as work lands.
 
+> Release note: PullRead v3.8.0 (2026-12-29) adds the opt-in, bring-your-own-key
+> AI reading assistant with OpenAI-compatible streaming, explicit privacy and
+> HTTP opt-in controls, reader Explain/Summarize actions and secure key storage.
+> A manual real-provider smoke check remains a follow-up item below.
+
 > Release note: PullRead v3.7.0 (2026-12-28) rolls up the completed v3.3–v3.7
 > native/library work (`i18n_guard`, `local_folder_mirror`,
 > `markdown_reader_kit` and `webview_content_kit`); intermediate patch-version
@@ -228,27 +233,28 @@ Goal: a small, useful AI assistance layer without changing PullRead's
 offline-first or privacy model. Repo-wide indexing/embeddings and cloud sync are
 out of scope.
 
-- [ ] Settings: AI is **disabled by default**. Add provider configuration
+- [x] Settings: AI is **disabled by default**. Add provider configuration
       (OpenAI-compatible base URL, model, API key, optional custom headers only
       if needed), a Test connection action, and a clear localized notice that
       selected text/context is sent to the configured provider. Store the key
       in `flutter_secure_storage`; exclude it from `.meta`, backups, exports,
       logs and diagnostics. Require HTTPS by default; any HTTP endpoint (for
       example localhost/LAN) needs an explicit warning/opt-in.
-- [ ] Core `lib/src/ai/`: provider interface plus OpenAI-compatible streaming
+- [x] Core `lib/src/ai/`: provider interface plus OpenAI-compatible streaming
       chat client using existing `http` (no extra SDK unless justified), with
       cancellation, timeouts, retry and localized error mapping; prompt builder
       with explicit context boundaries and a character/token budget; credential
       redaction; per-request history only (no background upload or indexing).
-- [ ] Reader actions: selection → Explain; note/chapter menu → Summarize; result
+- [x] Reader actions: selection → Explain; note/chapter menu → Summarize; result
       sheet with streaming, Stop, Retry, Copy and Save as annotation/note
       without silently modifying repository files. All strings via `AppStrings`
       in English and Simplified Chinese.
-- [ ] Tests: local fake SSE server for streaming/cancel/timeout/errors,
+- [x] Tests: local fake SSE server for streaming/cancel/timeout/errors,
       redaction and backup-exclusion tests, prompt truncation, settings/sheet
-      widget tests and i18n guard. Manually verify with a real provider without
-      committing keys. Document privacy/limitations in README and docs; release
-      PullRead v3.8.0.
+      widget tests and i18n guard. Document privacy/limitations in README and
+      docs.
+- [ ] Manually verify with a real provider without committing keys; release
+      PullRead v3.8.0 (release notes and version prepared).
 
 #### v3.9.0 — Stabilization and migration
 

@@ -8,6 +8,11 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../ai/ai_error_messages.dart';
+import '../../ai/ai_prompt.dart';
+import '../../ai/ai_secret_store.dart';
+import '../../ai/ai_settings.dart';
+import '../../ai/ai_types.dart';
 import '../../annotations/annotation.dart';
 import '../../annotations/annotation_store.dart';
 import '../../books/book_index.dart';
@@ -33,7 +38,9 @@ import '../markdown_viewer.dart';
 import '../open_note.dart';
 import '../pdf_export_task.dart';
 import '../repo_page.dart';
+import '../settings/ai_settings_page.dart';
 import '../tag_page.dart';
+import 'ai_result_sheet.dart';
 import 'annotation_widgets.dart';
 import 'book_reader_sheets.dart';
 import 'local_reader_server.dart';
@@ -51,6 +58,7 @@ import 'reading_wakelock.dart';
 import 'selection_menu.dart';
 import 'web_reader_labels.dart';
 
+part 'web_reader_page_ai.dart';
 part 'web_reader_page_annotations.dart';
 part 'web_reader_page_book.dart';
 part 'web_reader_page_bridge.dart';
@@ -196,9 +204,12 @@ class _WebReaderPageState extends State<WebReaderPage> {
 
   final ReadAloudController _readAloud = ReadAloudController.instance;
   SelectionMenuChannel? _selectionMenu;
+  bool _dependenciesReady = false;
   bool? _selectionMenuEnabled;
   String? _selectionMenuHighlight;
   String? _selectionMenuNote;
+  String? _selectionMenuExplain;
+  AiSettings? _aiSettings;
   ReaderBridge? _readerBridge;
 
   /// 阅读页 WebView 常驻安全区大小；栏位显隐只改内部 CSS inset，不重排
@@ -248,6 +259,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _readAloud.addListener(_onReadAloudChanged);
     _readAloudErrorSeen = _readAloud.errorSerial;
     _readAloudCompletionSeen = _readAloud.completionSerial;
+    _attachAiSettings();
     final initial = widget.book?.initialPage;
     _activePath = initial?.path ?? widget.note.relativePath;
     _currentIndex = initial == null ? -1 : widget.book!.pages.indexOf(initial);
@@ -273,6 +285,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _dependenciesReady = true;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final scale = _systemTextScale(context);
     final changed =
@@ -289,27 +302,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
         if (mounted) _chrome.setAutoHide(autoHide);
       });
     }
-    final strings = context.strings;
-    final selectionMenu = _selectionMenu ??= SelectionMenuChannel(
-      _onNativeSelectionAction,
-    );
-    final selectionMenuEnabled =
-        SelectionMenuChannel.usesNativeMenu &&
-        (ModalRoute.of(context)?.isCurrent ?? true);
-    if (selectionMenuEnabled != _selectionMenuEnabled ||
-        strings('reader.highlight') != _selectionMenuHighlight ||
-        strings('reader.note') != _selectionMenuNote) {
-      _selectionMenuEnabled = selectionMenuEnabled;
-      _selectionMenuHighlight = strings('reader.highlight');
-      _selectionMenuNote = strings('reader.note');
-      unawaited(
-        selectionMenu.configure(
-          highlightLabel: _selectionMenuHighlight!,
-          noteLabel: _selectionMenuNote!,
-          enabled: selectionMenuEnabled,
-        ),
-      );
-    }
+    _syncSelectionMenu();
     if (!_bootStarted) {
       // 需要从 widget 树取 AppStrings / Theme（以及 Pages 模式书站）。
       _bootStarted = true;
@@ -620,6 +613,8 @@ class _WebReaderPageState extends State<WebReaderPage> {
     _findFocus.dispose();
     _chrome.removeListener(_onChromeChanged);
     _readAloud.removeListener(_onReadAloudChanged);
+    _aiSettings?.removeListener(_onAiSettingsChanged);
+    _aiSettings = null;
     _selectionMenu?.dispose();
     _selectionMenu = null;
     _selectionMenuEnabled = null;

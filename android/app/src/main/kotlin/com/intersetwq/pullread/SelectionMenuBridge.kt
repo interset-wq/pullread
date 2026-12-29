@@ -17,6 +17,7 @@ class SelectionMenuBridge {
     private var enabled = false
     private var highlightLabel = "Highlight"
     private var noteLabel = "Note"
+    private var explainLabel = ""
     private var activeMode: ActionMode? = null
 
     fun attach(messenger: BinaryMessenger) {
@@ -32,6 +33,7 @@ class SelectionMenuBridge {
                     call.argument<String>("note")?.takeIf { it.isNotBlank() }?.let {
                         noteLabel = it
                     }
+                    explainLabel = call.argument<String>("explain")?.trim() ?: ""
                     if (!enabled) finishActiveMode()
                     result.success(true)
                 }
@@ -64,6 +66,16 @@ class SelectionMenuBridge {
         if (!enabled) return false
         activeMode = mode
         var changed = false
+        if (explainLabel.isNotEmpty() && menu.findItem(MENU_ID_EXPLAIN) == null) {
+            val item = menu.add(Menu.NONE, MENU_ID_EXPLAIN, 0, explainLabel)
+            item.setShowAsAction(
+                MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_WITH_TEXT,
+            )
+            item.setOnMenuItemClickListener {
+                onAction("explain")
+            }
+            changed = true
+        }
         if (menu.findItem(MENU_ID_HIGHLIGHT) == null) {
             val item = menu.add(Menu.NONE, MENU_ID_HIGHLIGHT, 0, highlightLabel)
             item.setShowAsAction(
@@ -107,6 +119,7 @@ class SelectionMenuBridge {
 
     companion object {
         private const val CHANNEL = "pullread/selection"
+        private const val MENU_ID_EXPLAIN = 0x50520003
         private const val MENU_ID_HIGHLIGHT = 0x50520001
         private const val MENU_ID_NOTE = 0x50520002
     }
