@@ -850,7 +850,13 @@ extension _HomePageLayout on _HomePageState {
       ];
     }
 
-    final children = <Widget>[];
+    final children = <Widget>[
+      HomeOpenedFilesCard(
+        fileCount: _openedFilesCount,
+        onTap: _openOpenedFiles,
+      ),
+      const SizedBox(height: 10),
+    ];
     if (locals.isEmpty) {
       children.add(
         HomeEmptyCard(
@@ -944,7 +950,10 @@ extension _HomePageLayout on _HomePageState {
   }
 
   String _sourceLabel(HomeRecentEntry entry) => entry.isLocal
-      ? context.s('home.localSource', args: {'name': entry.repoName})
+      ? context.s(
+          'home.localSource',
+          args: {'name': _localFolderLabel(entry.repoName)},
+        )
       : entry.repoName;
 
   /// 「继续阅读」候选：最近阅读里第一篇文章，且进度在 (2%, 98%) 之间

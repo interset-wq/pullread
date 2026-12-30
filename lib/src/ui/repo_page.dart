@@ -19,6 +19,7 @@ import '../git/repo_meta.dart';
 import '../git/sync_service.dart';
 import '../i18n/app_strings.dart';
 import '../local/local_folder_service.dart';
+import '../local/loose_file_service.dart';
 import 'books/book_candidate_card.dart';
 import 'books/book_create_from_tree_page.dart';
 import '../notes/link_check.dart';
@@ -173,10 +174,7 @@ class _RepoPageState extends State<RepoPage> {
     final searching = _query.isNotEmpty;
     // 正文搜索：搜索框输入的内容去 md/ipynb/txt 正文里找（后台 isolate）
     final contentSearch = _contentMode && searching;
-    final repoName = widget.repoDir.path.split(Platform.pathSeparator).last;
-    final title = widget.subPath.isEmpty
-        ? repoName
-        : widget.subPath.split('/').last;
+    final title = _repoPageTitle(strings);
 
     // 树模式（设置开关，默认关）：目录就地展开/折叠；经典模式（默认）：
     // 点目录进入下一页（类似文件资源管理器），目录保留独立路由，
@@ -219,11 +217,12 @@ class _RepoPageState extends State<RepoPage> {
               icon: const Icon(Icons.menu_book_outlined),
               tooltip: strings('repo.ebookModeTooltip'),
             ),
-            IconButton(
-              onPressed: _pull,
-              icon: const Icon(Icons.sync),
-              tooltip: strings('repo.syncTooltip'),
-            ),
+            if (_showSyncAction)
+              IconButton(
+                onPressed: _pull,
+                icon: const Icon(Icons.sync),
+                tooltip: strings('repo.syncTooltip'),
+              ),
             IconButton(
               tooltip: strings(
                 _sortByModified ? 'repo.sortByName' : 'repo.sortByModified',
@@ -261,7 +260,7 @@ class _RepoPageState extends State<RepoPage> {
                 }
               },
               itemBuilder: (_) => [
-                if (LocalFolderService.isLocalMirror(widget.repoDir.path))
+                if (_canCreateLocalNote)
                   PopupMenuItem(
                     value: 'new-note',
                     child: Row(

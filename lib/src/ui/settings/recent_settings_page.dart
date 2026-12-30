@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../i18n/app_strings.dart';
 import '../../local/local_folder_service.dart';
+import '../../local/loose_file_service.dart';
 import '../../git/repo_meta.dart';
 import '../../notes/note_scanner.dart';
 import '../home_feed.dart';
@@ -57,6 +58,11 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
           // 单个镜像不可用不影响其他来源
         }
       }
+      try {
+        locals.add(await openedFilesDir());
+      } on Object {
+        // Opened-files folder unavailable; keep the other sources.
+      }
       entries = collectHomeRecentEntries(
         repos,
         locals,
@@ -93,7 +99,12 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
 
   String _sourceLabel(BuildContext context, HomeRecentEntry entry) =>
       entry.isLocal
-      ? context.s('settings.recent.localSource', args: {'name': entry.repoName})
+      ? context.s(
+          'settings.recent.localSource',
+          args: {
+            'name': openedFilesDisplayName(entry.repoName, context.strings),
+          },
+        )
       : entry.repoName;
 
   String _subtitle(BuildContext context, HomeRecentEntry entry) {

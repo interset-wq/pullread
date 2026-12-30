@@ -20,6 +20,11 @@ body.
 
 ### Changed
 
+- Files opened from other apps are now kept in a dedicated **Opened files**
+  folder on the home Local folders tab instead of being deleted when the reader
+  closes. The folder uses the normal local-source reader pipeline, so files can
+  be reopened later with reading progress, bookmarks and annotations preserved;
+  opening another file with the same name keeps both copies.
 - In-app update checks and APK downloads now probe GitHub and public mirror
   channels concurrently, use the fastest healthy channel with automatic fallback,
   and verify the release asset's SHA-256 digest before installing. This greatly

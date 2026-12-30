@@ -78,12 +78,13 @@ surface.
 - **Loose single-file reading**: share or open one Markdown, plain text
   (`.txt`), Jupyter notebook (`.ipynb`) or standalone HTML file from the system
   share sheet or Files app without cloning a repository. The file is copied
-  into an app-private temporary workspace (20 MB limit), opened with the normal
-  offline reader, read-only text/code viewer or HTML preview (JavaScript remains
-  disabled by default), and deleted together with its temporary
-  progress/bookmark metadata when the reader is closed. Unsupported files,
-  multiple files and read failures show localized English/Simplified Chinese
-  notices.
+  into a dedicated **Opened files** folder under **Local folders** (20 MB
+  limit), opened with the normal offline reader, read-only text/code viewer or
+  HTML preview (JavaScript remains disabled by default), and kept there for
+  later reading; progress, bookmarks and annotations use the same metadata
+  pipeline as other local sources. Opening a file with the same name keeps both
+  copies. Unsupported files, multiple files and read failures show localized
+  English/Simplified Chinese notices.
 - **Obsidian compatibility (optional)**: enable **Settings → Reading & Display
   → Reading behaviour** to render `[[note]]`, `[[note|alias]]` and
   `[[note#heading]]` links, `![[image]]` embeds and inline `#tags` in the WebView
