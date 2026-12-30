@@ -81,6 +81,10 @@ social workflows are intentionally out of scope.
 
 ### File-size ratchet (must not grow)
 
+These ceilings are enforced by `tool/check_file_sizes.dart`: growing a listed
+file fails CI, and shrinking one requires lowering its ceiling and table entry in
+the same change.
+
 | File | Current lines | Action |
 | --- | ---: | --- |
 | `lib/src/ui/reader/web_reader_page.dart` | ~850 | Actions split into `web_reader_page_actions.dart`; keep under limit |
