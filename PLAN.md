@@ -83,7 +83,7 @@ social workflows are intentionally out of scope.
 
 | File | Current lines | Action |
 | --- | ---: | --- |
-| `lib/src/ui/reader/web_reader_page.dart` | ~1127 | Split into bridge/chrome/links/annotations parts |
+| `lib/src/ui/reader/web_reader_page.dart` | ~850 | Actions split into `web_reader_page_actions.dart`; keep under limit |
 | `lib/src/ui/home_feed.dart` | ~286 | Split cards/controls into parts; keep under limit |
 | `lib/src/ui/repo_page.dart` | ~742 | Split actions/controls into parts; keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~781 | Preview migrated; controller split |
