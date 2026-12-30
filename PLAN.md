@@ -269,10 +269,11 @@ out of scope.
 - [ ] Remove legacy duplicated code and vendored renderer assets, delete stale
       `dev` experiments, split remaining oversized files and keep the file-size
       ratchet shrinking.
-- [ ] Compatibility suite: upgrade paths from v3.2/v3.3/v3.5/v3.7 data
-      (`.meta`, backups, local mirrors, preferences, annotations) without loss;
-      shortcuts/widget/deep links, performance/memory baseline, iOS CI build and
-      Android device smoke.
+- [x] Data compatibility suite: upgrade paths from v3.2/v3.3/v3.5/v3.7
+      `.meta`, backups, local mirrors, preferences and annotations restore
+      without loss (`test/compatibility_suite_test.dart` plus focused tests).
+- [ ] Platform compatibility checks: shortcuts/widget/deep links,
+      performance/memory baseline, iOS CI build and Android device smoke.
 - [ ] Sync README/README.zh-CN, features/architecture/backup/security docs,
       library docs/examples, `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`;
       review AI network/privacy boundaries. Release PullRead v3.9.0.
