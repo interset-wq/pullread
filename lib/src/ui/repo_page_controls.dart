@@ -348,4 +348,68 @@ extension _RepoPageControls on _RepoPageState {
     walk(widget.subPath, 0);
     return entries;
   }
+
+  Widget? _recentChangeBadge(String relativePath, ThemeData theme) {
+    final kind = _recentChanges[relativePath];
+    if (kind == null) return null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withAlpha(30),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        context.s(
+          kind == 'a'
+              ? 'repo.recentChangeAdded'
+              : kind == 'd'
+              ? 'repo.recentChangeDeleted'
+              : 'repo.recentChangeUpdated',
+        ),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+
+  /// 打开文件时清除它的更新标记（阅读过即不再提示）。
+  void _markOpened(NoteFile note) {
+    if (!_recentChanges.containsKey(note.relativePath)) return;
+    RepoMeta.clearRecentChange(widget.repoDir.path, note.relativePath);
+    _setStateInPart(() {
+      _recentChanges = Map.of(_recentChanges)..remove(note.relativePath);
+    });
+  }
+
+  /// 文件行尾部：更新角标 + 阅读状态。
+  /// 未读不单独标注（否则每行都是「未读」），用「仅看未读」筛选表达。
+  Widget? _fileTrailing(NoteFile note, ThemeData theme) {
+    final badge = _recentChangeBadge(note.relativePath, theme);
+    final progress = _progress[note.relativePath];
+    String? label;
+    if (progress != null && progress > 0.005) {
+      label = progress >= 0.98
+          ? context.s('repo.readFinished')
+          : context.s(
+              'repo.readProgress',
+              args: {'percent': (progress * 100).round()},
+            );
+    }
+    if (badge == null && label == null) return null;
+    final children = <Widget>[];
+    if (badge != null) children.add(badge);
+    if (label != null) {
+      if (badge != null) children.add(const SizedBox(width: 6));
+      children.add(
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: children);
+  }
 }
