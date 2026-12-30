@@ -11,6 +11,19 @@ const int kMaxDartLines = 1500;
 /// soon as the file is at or below the limit.
 const Map<String, int> kOversizedAllowlist = <String, int>{};
 
+/// Tracked files below the hard limit that must not grow until split further.
+///
+/// Keep these ceilings in sync with the `PLAN.md` file-size ratchet table:
+/// growth fails CI and a reduction must lower the ceiling in the same change.
+const Map<String, int> kRatchetCeilings = <String, int>{
+  'lib/src/ui/reader/web_reader_page.dart': 850,
+  'lib/src/ui/reader/local_reader_server.dart': 837,
+  'lib/src/ui/markdown_editor.dart': 781,
+  'lib/src/local/local_folder_service.dart': 839,
+  'lib/src/ui/repo_page.dart': 743,
+  'lib/src/ui/home_feed.dart': 286,
+};
+
 const List<String> kDartSourceRoots = [
   'lib',
   'test',
@@ -33,6 +46,7 @@ int countDartLines(String content) {
 List<String> checkDartFileSizes(
   Map<String, int> lineCounts, {
   Map<String, int> allowlist = kOversizedAllowlist,
+  Map<String, int> ratchet = kRatchetCeilings,
 }) {
   final issues = <String>[];
   final paths = lineCounts.keys.toList()..sort();
@@ -67,6 +81,24 @@ List<String> checkDartFileSizes(
       issues.add('$path is in the allowlist but was not found; remove it.');
     }
   }
+  final ratchetPaths = ratchet.keys.toList()..sort();
+  for (final path in ratchetPaths) {
+    final ceiling = ratchet[path]!;
+    final count = lineCounts[path];
+    if (count == null) {
+      issues.add('$path is in the ratchet but was not found; remove it.');
+    } else if (count > ceiling) {
+      issues.add(
+        '$path grew to $count lines (ratchet $ceiling); '
+        'split the file instead of growing it.',
+      );
+    } else if (count < ceiling) {
+      issues.add(
+        '$path shrank to $count lines (ratchet still $ceiling); '
+        'lower its ratchet ceiling.',
+      );
+    }
+  }
   return issues;
 }
 
@@ -89,7 +121,8 @@ void main() {
   if (issues.isEmpty) {
     stdout.writeln(
       'OK: ${lineCounts.length} Dart files checked; '
-      'limit is $kMaxDartLines lines.',
+      'limit is $kMaxDartLines lines; '
+      'ratchet tracks ${kRatchetCeilings.length} files.',
     );
     return;
   }
