@@ -6,6 +6,7 @@ import '../../ai/ai_client.dart';
 import '../../ai/ai_error_messages.dart';
 import '../../ai/ai_secret_store.dart';
 import '../../ai/ai_settings.dart';
+import '../../ai/ai_types.dart';
 import '../../i18n/app_strings.dart';
 import 'settings_components.dart';
 
@@ -40,6 +41,12 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   String? _testMessage;
   bool _testOk = false;
   bool _keyTouched = false;
+  List<AiModelInfo> _models = const [];
+  String? _modelsBaseUrl;
+  int _modelsRevision = 0;
+  bool _loadingModels = false;
+  String? _modelsMessage;
+  bool _modelsError = false;
 
   @override
   void initState() {
@@ -84,7 +91,19 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
 
   void _onFieldChanged() {
     if (!mounted) return;
-    if (_testMessage != null) setState(() => _testMessage = null);
+    final baseChanged = _baseUrl.text.trim() != _modelsBaseUrl;
+    if (_testMessage != null ||
+        (baseChanged && (_models.isNotEmpty || _modelsMessage != null))) {
+      setState(() {
+        _testMessage = null;
+        if (baseChanged) {
+          _models = const [];
+          _modelsMessage = null;
+          _modelsBaseUrl = null;
+          _modelsRevision++;
+        }
+      });
+    }
     if (_apiKeyFocus.hasFocus) _keyTouched = true;
   }
 
@@ -133,6 +152,76 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   bool get _usesPlainHttp {
     final uri = Uri.tryParse(_baseUrl.text.trim());
     return uri != null && uri.scheme.toLowerCase() == 'http';
+  }
+
+  Future<void> _loadModels() async {
+    final settings = _settings;
+    if (settings == null || _loadingModels) return;
+    _apiKeyFocus.unfocus();
+    _baseUrlFocus.unfocus();
+    _modelFocus.unfocus();
+    await _commitAll();
+    if (!mounted) return;
+    final strings = context.strings;
+    final apiKey = _apiKey.text.trim();
+    final validation = validateAiConfig(
+      settings.config,
+      apiKey: apiKey,
+      requireModel: false,
+    );
+    if (validation != null) {
+      setState(() {
+        _models = const [];
+        _modelsRevision++;
+        _modelsError = true;
+        _modelsMessage = aiErrorMessage(strings, validation);
+      });
+      return;
+    }
+    setState(() {
+      _loadingModels = true;
+      _modelsMessage = null;
+      _modelsError = false;
+    });
+    try {
+      final client = widget.client ?? OpenAiCompatibleClient();
+      final models = await client.listModels(
+        config: settings.config,
+        apiKey: apiKey,
+      );
+      if (!mounted || _baseUrl.text.trim() != settings.baseUrl) return;
+      setState(() {
+        _models = models;
+        _modelsBaseUrl = settings.baseUrl;
+        _modelsRevision++;
+        _modelsError = models.isEmpty;
+        _modelsMessage = models.isEmpty
+            ? strings('settings.ai.model.empty')
+            : strings(
+                'settings.ai.model.loaded',
+                args: {'count': models.length},
+              );
+      });
+    } on Object catch (error) {
+      if (!mounted || _baseUrl.text.trim() != settings.baseUrl) return;
+      setState(() {
+        _models = const [];
+        _modelsBaseUrl = settings.baseUrl;
+        _modelsRevision++;
+        _modelsError = true;
+        _modelsMessage = aiErrorMessage(strings, error);
+      });
+    } finally {
+      if (mounted) setState(() => _loadingModels = false);
+    }
+  }
+
+  Future<void> _selectModel(String id) async {
+    final settings = _settings;
+    _model.text = id;
+    if (settings != null) await settings.setModel(id);
+    if (!mounted) return;
+    setState(() => _testMessage = null);
   }
 
   Future<void> _testConnection() async {
@@ -302,6 +391,89 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                       ),
                 ),
               ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('ai-load-models-button'),
+                  onPressed: _loadingModels ? null : _loadModels,
+                  icon: _loadingModels
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.list_alt_outlined, size: 18),
+                  label: Text(
+                    strings(
+                      _loadingModels
+                          ? 'settings.ai.model.loading'
+                          : 'settings.ai.model.load',
+                    ),
+                  ),
+                ),
+              ),
+              if (_modelsMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _modelsMessage!,
+                    key: const ValueKey('ai-models-status'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: _modelsError
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              if (_models.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Builder(
+                    builder: (context) {
+                      final typed = _model.text.trim();
+                      final selected = _models.any((model) => model.id == typed)
+                          ? typed
+                          : null;
+                      return KeyedSubtree(
+                        key: ValueKey(
+                          'ai-model-picker-$_modelsRevision-$selected',
+                        ),
+                        child: DropdownButtonFormField<String>(
+                          key: const ValueKey('ai-model-picker'),
+                          initialValue: selected,
+                          isExpanded: true,
+                          decoration:
+                              settingsInputDecoration(
+                                context,
+                                hint: strings('settings.ai.model.listHint'),
+                              ).copyWith(
+                                labelText: strings(
+                                  'settings.ai.model.listLabel',
+                                ),
+                                border: const OutlineInputBorder(),
+                              ),
+                          items: [
+                            for (final model in _models)
+                              DropdownMenuItem<String>(
+                                value: model.id,
+                                child: Text(
+                                  model.idSubtitle == null
+                                      ? model.label
+                                      : '${model.label} · ${model.id}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) unawaited(_selectModel(value));
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
               const SizedBox(height: 12),
               SettingsAnchor(
                 id: 'aiApiKey',

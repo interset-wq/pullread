@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -13,6 +14,7 @@ enum AiErrorKind {
   timeout,
   cancelled,
   unauthorized,
+  forbidden,
   rateLimited,
   server,
   badRequest,
@@ -81,7 +83,11 @@ class AiProviderConfig {
 /// HTTPS is required unless the user explicitly opted into plain HTTP. URLs
 /// containing credentials, queries or fragments are rejected so secrets never
 /// end up in copied URLs or diagnostics.
-AiException? validateAiConfig(AiProviderConfig config, {String? apiKey}) {
+AiException? validateAiConfig(
+  AiProviderConfig config, {
+  String? apiKey,
+  bool requireModel = true,
+}) {
   final rawUrl = config.baseUrl.trim();
   if (rawUrl.isEmpty) return const AiException(AiErrorKind.invalidUrl);
   final uri = Uri.tryParse(rawUrl);
@@ -96,7 +102,7 @@ AiException? validateAiConfig(AiProviderConfig config, {String? apiKey}) {
   if (uri.scheme == 'http' && !config.allowInsecureHttp) {
     return const AiException(AiErrorKind.insecureHttp);
   }
-  if (config.model.trim().isEmpty) {
+  if (requireModel && config.model.trim().isEmpty) {
     return const AiException(AiErrorKind.missingModel);
   }
   if (apiKey != null && apiKey.trim().isEmpty) {
@@ -121,6 +127,65 @@ Uri resolveChatEndpoint(AiProviderConfig config) {
     throw const AiException(AiErrorKind.invalidUrl);
   }
   return uri;
+}
+
+/// Resolves the OpenAI-compatible models-list endpoint for [config].
+///
+/// Accepts a base URL, a full `/chat/completions` URL, or an existing
+/// `/models` URL so users can paste whichever form their provider documents.
+Uri resolveModelsEndpoint(AiProviderConfig config) {
+  final error = validateAiConfig(config, requireModel: false);
+  if (error != null) throw error;
+  var base = config.baseUrl.trim();
+  while (base.endsWith('/')) {
+    base = base.substring(0, base.length - 1);
+  }
+  final lower = base.toLowerCase();
+  if (lower.endsWith('/chat/completions')) {
+    base = base.substring(0, base.length - '/chat/completions'.length);
+  }
+  while (base.endsWith('/')) {
+    base = base.substring(0, base.length - 1);
+  }
+  final endpoint = base.toLowerCase().endsWith('/models')
+      ? base
+      : '$base/models';
+  final uri = Uri.tryParse(endpoint);
+  if (uri == null || uri.host.isEmpty) {
+    throw const AiException(AiErrorKind.invalidUrl);
+  }
+  return uri;
+}
+
+/// One selectable model returned by an OpenAI-compatible `/models` endpoint.
+@immutable
+class AiModelInfo {
+  const AiModelInfo({required this.id, this.name});
+
+  final String id;
+  final String? name;
+
+  /// Human-friendly label, falling back to the model id.
+  String get label {
+    final trimmed = name?.trim() ?? '';
+    return trimmed.isEmpty || trimmed == id ? id : trimmed;
+  }
+
+  /// Secondary line shown when the provider supplies a distinct name.
+  String? get idSubtitle => label == id ? null : id;
+}
+
+/// Generates a random, non-sensitive conversation id for request routing.
+///
+/// OpenCode's Go gateway expects a stable `x-opencode-session` value per
+/// conversation; other providers ignore it.
+String newAiSessionId() {
+  final random = Random.secure();
+  final hex = List.generate(
+    16,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+  return 'pullread-$hex';
 }
 
 /// Cooperative cancellation shared between the result sheet and HTTP client.

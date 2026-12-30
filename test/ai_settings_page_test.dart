@@ -12,22 +12,42 @@ import 'package:pullread/src/ui/settings/settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeProvider implements AiProvider {
-  _FakeProvider({this.error});
+  _FakeProvider({this.error, this.models = const [], this.modelsError});
   final Object? error;
+  final List<AiModelInfo> models;
+  final Object? modelsError;
   final List<Map<String, Object?>> calls = [];
+  final List<Map<String, Object?>> modelCalls = [];
 
   @override
   Future<void> testConnection({
     required AiProviderConfig config,
     required String apiKey,
+    String? sessionId,
   }) async {
     calls.add({
       'baseUrl': config.baseUrl,
       'model': config.model,
       'allowInsecureHttp': config.allowInsecureHttp,
       'apiKey': apiKey,
+      'sessionId': sessionId,
     });
     if (error != null) throw error!;
+  }
+
+  @override
+  Future<List<AiModelInfo>> listModels({
+    required AiProviderConfig config,
+    required String apiKey,
+  }) async {
+    modelCalls.add({
+      'baseUrl': config.baseUrl,
+      'model': config.model,
+      'allowInsecureHttp': config.allowInsecureHttp,
+      'apiKey': apiKey,
+    });
+    if (modelsError != null) throw modelsError!;
+    return models;
   }
 
   @override
@@ -36,6 +56,7 @@ class _FakeProvider implements AiProvider {
     required String apiKey,
     required List<AiChatMessage> messages,
     AiCancellation? cancellation,
+    String? sessionId,
   }) => const Stream<String>.empty();
 }
 
@@ -211,6 +232,100 @@ void main() {
         .widgetList<Text>(find.byType(Text))
         .map((text) => text.data ?? '');
     expect(visibleTexts.where((text) => text.contains('sk-wrong')), isEmpty);
+  });
+
+  testWidgets('loads provider models and applies the selected model', (
+    tester,
+  ) async {
+    final settings = await loadSettings();
+    final provider = _FakeProvider(
+      models: const [
+        AiModelInfo(id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash'),
+        AiModelInfo(id: 'minimax-m2'),
+      ],
+    );
+    await pumpPage(tester, settings, client: provider);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-base-url-field')),
+      'https://opencode.ai/inference/go/openai/v1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-api-key-field')),
+      'sk-user-key',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ai-load-models-button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('ai-load-models-button')));
+    await tester.pumpAndSettle();
+
+    expect(provider.modelCalls, hasLength(1));
+    expect(
+      provider.modelCalls.single['baseUrl'],
+      'https://opencode.ai/inference/go/openai/v1',
+    );
+    expect(provider.modelCalls.single['apiKey'], 'sk-user-key');
+    expect(find.text('Loaded 2 models.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-model-picker')), findsOneWidget);
+    expect(memory.values[AiSecretStore.storageKey], 'sk-user-key');
+
+    await tester.tap(find.byKey(const ValueKey('ai-model-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('DeepSeek V4.1 Flash').last);
+    await tester.pumpAndSettle();
+
+    expect(settings.model, 'deepseek-v4.1-flash');
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('ai-model-field')),
+    );
+    expect(field.controller?.text, 'deepseek-v4.1-flash');
+  });
+
+  testWidgets('model loading shows localized empty and error states', (
+    tester,
+  ) async {
+    final settings = await loadSettings();
+    final emptyProvider = _FakeProvider();
+    await pumpPage(tester, settings, client: emptyProvider);
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-base-url-field')),
+      'https://api.example.com/v1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-api-key-field')),
+      'sk-user-key',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ai-load-models-button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('ai-load-models-button')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'The provider returned no models. Enter a model name manually.',
+      ),
+      findsOneWidget,
+    );
+
+    final failing = _FakeProvider(
+      modelsError: const AiException(AiErrorKind.forbidden, statusCode: 403),
+    );
+    await pumpPage(tester, settings, client: failing);
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-base-url-field')),
+      'https://api.example.com/v1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-api-key-field')),
+      'sk-user-key',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('ai-load-models-button')),
+    );
+    await tester.tap(find.byKey(const ValueKey('ai-load-models-button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Access denied (HTTP 403)'), findsOneWidget);
   });
 
   testWidgets('settings page exposes AI category and follows Chinese locale', (

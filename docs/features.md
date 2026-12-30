@@ -316,11 +316,15 @@ same WebView.
 ## AI reading assistant (opt-in)
 
 - **Disabled by default.** Configure an OpenAI-compatible base URL, model and
-  API key under **Settings → AI Assistant**; **Test connection** sends a small
-  non-streaming request to verify the endpoint and key. The API key is stored in
-  `flutter_secure_storage`, while AI settings use dedicated preference keys.
-  AI configuration and keys are excluded from `.meta/`, backups, exports,
-  diagnostics and logs; credentials are redacted before logging.
+  API key under **Settings → AI Assistant**; **Load models** fetches the
+  provider's `/models` list with the saved API key so a supported model can be
+  selected instead of typed manually, and **Test connection** sends a small
+  non-streaming request to verify the endpoint and key. OpenCode Go gateway
+  requests include the per-conversation `x-opencode-session` header the
+  gateway requires. The API key is stored in `flutter_secure_storage`, while AI
+  settings use dedicated preference keys. AI configuration and keys are
+  excluded from `.meta/`, backups, exports, diagnostics and logs; credentials
+  are redacted before logging.
 - **HTTPS by default.** Plain HTTP is rejected unless the user enables the
   insecure-HTTP switch after seeing a warning, intended for localhost or LAN
   endpoints. URLs with embedded credentials, queries or fragments are rejected.

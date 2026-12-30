@@ -16,6 +16,10 @@ String aiErrorMessage(AppStrings strings, Object? error) {
     AiErrorKind.timeout => strings('ai.error.timeout'),
     AiErrorKind.cancelled => strings('ai.error.cancelled'),
     AiErrorKind.unauthorized => strings('ai.error.unauthorized'),
+    AiErrorKind.forbidden => strings(
+      'ai.error.forbidden',
+      args: {'status': error.statusCode ?? 403},
+    ),
     AiErrorKind.rateLimited => strings('ai.error.rateLimited'),
     AiErrorKind.server => strings(
       'ai.error.server',

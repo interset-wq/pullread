@@ -90,6 +90,36 @@ void main() {
     );
   });
 
+  test('resolves models endpoint from base or chat completions URL', () {
+    expect(
+      resolveModelsEndpoint(
+        const AiProviderConfig(
+          baseUrl: 'https://api.example.com/v1/',
+          model: '',
+        ),
+      ).toString(),
+      'https://api.example.com/v1/models',
+    );
+    expect(
+      resolveModelsEndpoint(
+        const AiProviderConfig(
+          baseUrl: 'https://api.example.com/v1/chat/completions',
+          model: '',
+        ),
+      ).toString(),
+      'https://api.example.com/v1/models',
+    );
+    expect(
+      resolveModelsEndpoint(
+        const AiProviderConfig(
+          baseUrl: 'https://api.example.com/v1/models',
+          model: '',
+        ),
+      ).toString(),
+      'https://api.example.com/v1/models',
+    );
+  });
+
   test('explain prompt wraps context in explicit boundaries', () {
     final prompt = buildAiPrompt(
       task: AiTask.explain,

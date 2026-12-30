@@ -37,6 +37,7 @@ void main() {
         'path': request.uri.path,
         'auth': request.headers.value('authorization'),
         'accept': request.headers.value('accept'),
+        'session': request.headers.value('x-opencode-session'),
         'body': body,
       });
       await _writeSse(request.response, [_chunk('Hel'), _chunk('lo')]);
@@ -68,6 +69,8 @@ void main() {
     expect(requests.single['path'], '/v1/chat/completions');
     expect(requests.single['auth'], 'Bearer sk-secret-key');
     expect(requests.single['accept'], 'text/event-stream');
+    expect(requests.single['session'], isA<String>());
+    expect((requests.single['session'] as String), isNotEmpty);
     final body = requests.single['body'] as Map;
     expect(body['model'], 'demo-model');
     expect(body['stream'], isTrue);
@@ -220,9 +223,11 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     var attempts = 0;
+    final sessions = <String?>[];
     server.listen((request) async {
       await utf8.decoder.bind(request).join();
       attempts++;
+      sessions.add(request.headers.value('x-opencode-session'));
       if (attempts == 1) {
         request.response.statusCode = 503;
         await request.response.close();
@@ -252,6 +257,9 @@ void main() {
 
     expect(attempts, 2);
     expect(chunks.join(), 'recovered');
+    expect(sessions.first, isNotNull);
+    expect(sessions.first, isNotEmpty);
+    expect(sessions.toSet(), hasLength(1));
   });
 
   test('does not retry after content has already streamed', () async {
@@ -312,7 +320,7 @@ void main() {
       final cases = <int, AiErrorKind>{
         400: AiErrorKind.badRequest,
         401: AiErrorKind.unauthorized,
-        403: AiErrorKind.unauthorized,
+        403: AiErrorKind.forbidden,
         429: AiErrorKind.rateLimited,
         500: AiErrorKind.server,
       };
@@ -412,11 +420,13 @@ void main() {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
       Map<String, Object?>? lastBody;
+      String? sessionHeader;
       var fail = false;
       server.listen((request) async {
         lastBody = Map<String, Object?>.from(
           jsonDecode(await utf8.decoder.bind(request).join()) as Map,
         );
+        sessionHeader = request.headers.value('x-opencode-session');
         request.response.headers.contentType = ContentType.json;
         if (fail) {
           request.response.statusCode = 401;
@@ -447,6 +457,8 @@ void main() {
       expect(lastBody?['stream'], isFalse);
       expect(lastBody?['model'], 'demo');
       expect(lastBody?['messages'], isA<List>());
+      expect(sessionHeader, isNotNull);
+      expect(sessionHeader, isNotEmpty);
 
       fail = true;
       final error = await client
@@ -455,6 +467,121 @@ void main() {
       expect((error as AiException).kind, AiErrorKind.unauthorized);
     },
   );
+
+  test('lists provider models from the /models endpoint with auth', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final requests = <Map<String, Object?>>[];
+    server.listen((request) async {
+      requests.add({
+        'method': request.method,
+        'path': request.uri.path,
+        'auth': request.headers.value('authorization'),
+        'accept': request.headers.value('accept'),
+      });
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          'object': 'list',
+          'data': [
+            {
+              'id': 'deepseek-v4.1-flash',
+              'object': 'model',
+              'name': 'DeepSeek V4.1 Flash',
+            },
+            {'id': 'minimax-m2', 'object': 'model'},
+            {'id': 'deepseek-v4.1-flash', 'name': 'duplicate'},
+            {'id': ''},
+          ],
+        }),
+      );
+      await request.response.close();
+    });
+    final client = OpenAiCompatibleClient(
+      connectTimeout: const Duration(seconds: 2),
+      idleTimeout: const Duration(seconds: 2),
+    );
+    final models = await client.listModels(
+      config: AiProviderConfig(
+        baseUrl: 'http://127.0.0.1:${server.port}/v1/chat/completions',
+        model: '',
+        allowInsecureHttp: true,
+      ),
+      apiKey: 'sk-test',
+    );
+
+    expect(requests, hasLength(1));
+    expect(requests.single['method'], 'GET');
+    expect(requests.single['path'], '/v1/models');
+    expect(requests.single['auth'], 'Bearer sk-test');
+    expect(requests.single['accept'], 'application/json');
+    expect(models.map((model) => model.id), [
+      'deepseek-v4.1-flash',
+      'minimax-m2',
+    ]);
+    expect(models.first.label, 'DeepSeek V4.1 Flash');
+    expect(models.first.idSubtitle, 'deepseek-v4.1-flash');
+    expect(models.last.label, 'minimax-m2');
+    expect(models.last.idSubtitle, isNull);
+  });
+
+  test('listModels validates config and maps errors', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var attempts = 0;
+    var mode = 'rate';
+    server.listen((request) async {
+      attempts++;
+      if (mode == 'rate') {
+        request.response.statusCode = 429;
+        request.response.write('{"error":"slow down"}');
+      } else if (mode == 'forbidden') {
+        request.response.statusCode = 403;
+        request.response.write('{"error":"plan required"}');
+      } else {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write('{not-json');
+      }
+      await request.response.close();
+    });
+    final client = OpenAiCompatibleClient(
+      connectTimeout: const Duration(seconds: 2),
+      idleTimeout: const Duration(seconds: 2),
+      maxRetries: 1,
+      retryDelay: Duration.zero,
+    );
+    final config = AiProviderConfig(
+      baseUrl: 'http://127.0.0.1:${server.port}/v1',
+      model: '',
+      allowInsecureHttp: true,
+    );
+
+    final missingKey = await client
+        .listModels(config: config, apiKey: ' ')
+        .then<Object?>((_) => null, onError: (Object error) => error);
+    expect((missingKey as AiException).kind, AiErrorKind.missingApiKey);
+    expect(attempts, 0);
+
+    final rateLimited = await client
+        .listModels(config: config, apiKey: 'sk-test')
+        .then<Object?>((_) => null, onError: (Object error) => error);
+    expect((rateLimited as AiException).kind, AiErrorKind.rateLimited);
+    expect(attempts, 2);
+
+    mode = 'forbidden';
+    attempts = 0;
+    final forbidden = await client
+        .listModels(config: config, apiKey: 'sk-test')
+        .then<Object?>((_) => null, onError: (Object error) => error);
+    expect((forbidden as AiException).kind, AiErrorKind.forbidden);
+    expect(attempts, 1);
+
+    mode = 'malformed';
+    final malformed = await client
+        .listModels(config: config, apiKey: 'sk-test')
+        .then<Object?>((_) => null, onError: (Object error) => error);
+    expect((malformed as AiException).kind, AiErrorKind.invalidResponse);
+  });
 
   test('rejects plain HTTP unless explicitly opted in', () async {
     final client = OpenAiCompatibleClient();
