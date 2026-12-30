@@ -88,7 +88,7 @@ social workflows are intentionally out of scope.
 | `lib/src/ui/repo_page.dart` | ~742 | Split actions/controls into parts; keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~781 | Preview migrated; controller split |
 | `lib/src/local/local_folder_service.dart` | ~839 | Thin package adapter; keep under limit |
-| `lib/src/ui/reader/local_reader_server.dart` | ~936 | Thin `webview_content_kit` adapter; keep under limit |
+| `lib/src/ui/reader/local_reader_server.dart` | ~837 | Thin `webview_content_kit` adapter; sources split into `local_reader_server_sources.dart` |
 
 ## Active cycle — v3.x → v4.0.0: own libraries and AI integration
 
