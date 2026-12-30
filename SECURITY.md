@@ -43,10 +43,27 @@ The following are generally out of scope:
 
 ## Security model notes
 
-- PullRead has no account system and does not upload repository content.
+- PullRead has no account system and does not upload repository content in the
+  background.
+- The optional AI reading assistant is disabled by default. It uses the user's
+  own OpenAI-compatible endpoint and API key; invoking Explain or Summarize
+  sends only the text needed for that explicit request to the configured
+  provider. There is no repository-wide indexing, embeddings, chat history or
+  cloud sync. The API key lives in platform secure storage, AI settings use
+  dedicated preference keys, and both are excluded from `.meta/`, backups and
+  diagnostics. HTTPS is required unless the user explicitly opts into plain
+  HTTP for a localhost/LAN endpoint.
 - Cloned repositories, local mirrors, settings and `.meta/` metadata stay on
   the device; backup archives include `.meta/` and allowlisted settings, not
-  repository content or local-folder authorisation.
-- Repository content is rendered in an offline WebView and sanitised with
-  DOMPurify. Repository files and cached images are served through a loopback
-  HTTP server bound to the device with a random access token.
+  repository content, credentials or local-folder authorisation.
+- Credentials (HTTPS tokens, SSH private keys/passphrases, trusted host-key
+  pins) and AI keys are stored in platform secure storage, kept out of
+  repository files, `.meta/`, backups and exported diagnostics, and redacted
+  before logging.
+- Bundled reader and document-viewer assets load locally with no CDN.
+  Repository content is rendered in an offline WebView and sanitised with
+  DOMPurify; repository files and cached images are served through a loopback
+  HTTP server bound to the device with a random access token. Document previews
+  use a tokenised single-file `/doc/` mount with a strict CSP, and standalone
+  HTML/SVG previews keep JavaScript disabled until the user explicitly enables
+  it for the current file.
