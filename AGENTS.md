@@ -67,8 +67,11 @@ the same commit.
   `## vX.Y.Z (YYYY-MM-DD)` with user-facing release notes **in English**. The
   release workflow extracts that section for the GitHub Release body and fails
   if it is missing; do not rely on GitHub's auto-generated "Full Changelog" link.
-- Every release **must** publish three assets: iOS, Android arm64-v8a
-  (`v8a`), and universal Android. Missing any of the three blocks the release.
+- Every release **must** publish the two Android assets: arm64-v8a (`v8a`)
+  and universal Android APK. The unsigned iOS IPA is optional because
+  GitHub-hosted macOS runners are not guaranteed for free accounts; when the
+  iOS job succeeds it is attached to the same release, and a cancelled or
+  failed iOS job must not block the Android release.
 - No Dart source file may exceed 1500 lines; split before growing. Existing
   oversized files must shrink when touched.
 - The WebView frontend is the only Markdown renderer; do not reintroduce a

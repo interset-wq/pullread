@@ -286,8 +286,8 @@ out of scope.
 - [ ] Sync README/README.zh-CN, features/architecture/backup/security docs,
       library docs/examples, `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`;
       review AI network/privacy boundaries.
-- [x] Release PullRead v3.9.0 (2026-12-30) with release notes and the three
-      required release assets.
+- [x] Release PullRead v3.9.0 (2026-12-30) with release notes and the two
+      required Android release assets (iOS IPA optional).
 
 #### v4.0.0 — Stable platform release
 
@@ -297,7 +297,8 @@ out of scope.
       the renderer); independent consumer checks green.
 - [ ] Add English `CHANGELOG.md` section `## v4.0.0 (YYYY-MM-DD)`, bump version,
       merge through a PR, tag `v4.0.0`, and verify the Release contains notes
-      and all three assets (iOS, Android arm64-v8a, universal Android).
+      and the required Android assets (arm64-v8a, universal); attach the
+      optional iOS IPA when the macOS runner succeeds.
 
 ### Non-goals for this cycle
 
@@ -1069,7 +1070,10 @@ Release: **v3.2.1+** (patch releases as polish lands).
 3. Commit as an English Conventional Commit (e.g.
    `chore(release): v2.3.0`) and merge it to `main` via a pull request.
 4. Create matching tag `vX.Y.Z` and push it; let the Release workflow build and
-   publish the three required assets: iOS, Android arm64-v8a (`v8a`), and
-   universal Android. Do not push prerelease tags.
-5. Check the published Release includes the `CHANGELOG.md` notes and all three
-   assets, then update this plan's checkboxes and note the released version/date.
+   publish the required Android assets: arm64-v8a (`v8a`) and universal
+   Android. The unsigned iOS IPA is optional and is attached to the same
+   release when the macOS job succeeds; it must not block the release. Do not
+   push prerelease tags.
+5. Check the published Release includes the `CHANGELOG.md` notes and the two
+   required Android assets (plus the optional iOS IPA when built), then update
+   this plan's checkboxes and note the released version/date.
