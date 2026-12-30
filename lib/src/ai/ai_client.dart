@@ -12,9 +12,17 @@ abstract class AiProvider {
     required String apiKey,
     required List<AiChatMessage> messages,
     AiCancellation? cancellation,
+    String? sessionId,
   });
 
   Future<void> testConnection({
+    required AiProviderConfig config,
+    required String apiKey,
+    String? sessionId,
+  });
+
+  /// Fetches the models advertised by the provider's `/models` endpoint.
+  Future<List<AiModelInfo>> listModels({
     required AiProviderConfig config,
     required String apiKey,
   });
@@ -64,8 +72,10 @@ class OpenAiCompatibleClient implements AiProvider {
     required String apiKey,
     required List<AiChatMessage> messages,
     AiCancellation? cancellation,
+    String? sessionId,
   }) {
     final internal = AiCancellation();
+    final conversationId = sessionId ?? newAiSessionId();
     void Function()? unlink;
     if (cancellation != null) {
       unlink = cancellation.addListener(internal.cancel);
@@ -81,6 +91,7 @@ class OpenAiCompatibleClient implements AiProvider {
               config: config,
               apiKey: apiKey,
               messages: messages,
+              sessionId: conversationId,
               emit: (chunk) {
                 if (!internal.isCancelled && !controller.isClosed) {
                   controller.add(chunk);
@@ -124,6 +135,7 @@ class OpenAiCompatibleClient implements AiProvider {
     required AiProviderConfig config,
     required String apiKey,
     required List<AiChatMessage> messages,
+    required String sessionId,
     required void Function(String chunk) emit,
     required AiCancellation cancellation,
   }) async {
@@ -136,6 +148,7 @@ class OpenAiCompatibleClient implements AiProvider {
           config: config,
           apiKey: apiKey,
           messages: messages,
+          sessionId: sessionId,
           cancellation: cancellation,
           onContent: (chunk) {
             emitted = true;
@@ -159,6 +172,7 @@ class OpenAiCompatibleClient implements AiProvider {
     required AiProviderConfig config,
     required String apiKey,
     required List<AiChatMessage> messages,
+    required String sessionId,
     required AiCancellation cancellation,
     required void Function(String chunk) onContent,
   }) async {
@@ -168,11 +182,13 @@ class OpenAiCompatibleClient implements AiProvider {
     try {
       if (cancellation.isCancelled) return;
       final request = http.Request('POST', endpoint);
-      request.headers.addAll({
-        'Authorization': 'Bearer ${apiKey.trim()}',
-        'Content-Type': 'application/json',
-        'Accept': 'text/event-stream',
-      });
+      request.headers.addAll(
+        _requestHeaders(
+          apiKey: apiKey,
+          accept: 'text/event-stream',
+          sessionId: sessionId,
+        ),
+      );
       request.body = jsonEncode({
         'model': config.model.trim(),
         'messages': [for (final message in messages) message.toJson()],
@@ -230,8 +246,11 @@ class OpenAiCompatibleClient implements AiProvider {
           if (decoded['error'] != null) {
             final error = decoded['error'];
             final code = error is Map ? error['code'] : null;
-            if (code is int && (code == 401 || code == 403)) {
+            if (code is int && code == 401) {
               throw const AiException(AiErrorKind.unauthorized);
+            }
+            if (code is int && code == 403) {
+              throw const AiException(AiErrorKind.forbidden, statusCode: 403);
             }
             if (code is int && code == 429) {
               throw const AiException(AiErrorKind.rateLimited, statusCode: 429);
@@ -283,6 +302,7 @@ class OpenAiCompatibleClient implements AiProvider {
   Future<void> testConnection({
     required AiProviderConfig config,
     required String apiKey,
+    String? sessionId,
   }) async {
     final validation = validateAiConfig(config, apiKey: apiKey);
     if (validation != null) throw validation;
@@ -290,11 +310,13 @@ class OpenAiCompatibleClient implements AiProvider {
     final client = _clientFactory();
     try {
       final request = http.Request('POST', endpoint);
-      request.headers.addAll({
-        'Authorization': 'Bearer ${apiKey.trim()}',
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      });
+      request.headers.addAll(
+        _requestHeaders(
+          apiKey: apiKey,
+          accept: 'application/json',
+          sessionId: sessionId ?? newAiSessionId(),
+        ),
+      );
       request.body = jsonEncode({
         'model': config.model.trim(),
         'messages': [
@@ -336,11 +358,149 @@ class OpenAiCompatibleClient implements AiProvider {
       client.close();
     }
   }
+
+  @override
+  Future<List<AiModelInfo>> listModels({
+    required AiProviderConfig config,
+    required String apiKey,
+  }) async {
+    final validation = validateAiConfig(
+      config,
+      apiKey: apiKey,
+      requireModel: false,
+    );
+    if (validation != null) throw validation;
+    final endpoint = resolveModelsEndpoint(config);
+    final sessionId = newAiSessionId();
+    var attempt = 0;
+    while (true) {
+      try {
+        return await _listModelsAttempt(
+          endpoint: endpoint,
+          apiKey: apiKey,
+          sessionId: sessionId,
+        );
+      } on AiException catch (error) {
+        if (!error.isRetryable || attempt >= maxRetries) rethrow;
+        attempt++;
+        await _delay(retryDelay, null);
+      }
+    }
+  }
+
+  Future<List<AiModelInfo>> _listModelsAttempt({
+    required Uri endpoint,
+    required String apiKey,
+    required String sessionId,
+  }) async {
+    final client = _clientFactory();
+    try {
+      final request = http.Request('GET', endpoint);
+      request.headers.addAll(
+        _requestHeaders(
+          apiKey: apiKey,
+          accept: 'application/json',
+          sessionId: sessionId,
+        ),
+      );
+      final response = await client.send(request).timeout(connectTimeout);
+      final body = await response.stream.bytesToString().timeout(idleTimeout);
+      if (response.statusCode != 200) {
+        throw _mapStatus(response.statusCode);
+      }
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(body);
+      } on Object {
+        throw const AiException(AiErrorKind.invalidResponse);
+      }
+      final Object? rawList;
+      if (decoded is List) {
+        rawList = decoded;
+      } else if (decoded is Map) {
+        rawList = decoded['data'] ?? decoded['models'];
+      } else {
+        throw const AiException(AiErrorKind.invalidResponse);
+      }
+      if (rawList is! List) {
+        throw const AiException(AiErrorKind.invalidResponse);
+      }
+      final models = <AiModelInfo>[];
+      final seen = <String>{};
+      for (final item in rawList) {
+        String? rawId;
+        String? name;
+        if (item is String) {
+          rawId = item;
+        } else if (item is Map) {
+          final methods = item['supportedGenerationMethods'];
+          if (methods is List && !methods.contains('generateContent')) {
+            continue;
+          }
+          final id = item['id'];
+          final itemName = item['name'];
+          rawId = id is String
+              ? id
+              : itemName is String
+              ? itemName
+              : null;
+          for (final key in const [
+            'displayName',
+            'display_name',
+            'title',
+            'name',
+          ]) {
+            final value = item[key];
+            if (value is String && value.trim().isNotEmpty) {
+              name = value.trim();
+              break;
+            }
+          }
+        }
+        if (rawId == null || rawId.trim().isEmpty) continue;
+        var id = rawId.trim();
+        if (id.startsWith('models/')) id = id.substring('models/'.length);
+        if (id.isEmpty || !seen.add(id)) continue;
+        models.add(AiModelInfo(id: id, name: name));
+      }
+      return models;
+    } on AiException {
+      rethrow;
+    } on TimeoutException {
+      throw const AiException(AiErrorKind.timeout);
+    } on FormatException {
+      throw const AiException(AiErrorKind.invalidResponse);
+    } on Object {
+      throw const AiException(AiErrorKind.network);
+    } finally {
+      client.close();
+    }
+  }
+
+  Map<String, String> _requestHeaders({
+    required String apiKey,
+    required String accept,
+    String? sessionId,
+  }) {
+    final headers = <String, String>{
+      'Authorization': 'Bearer ${normalizeAiApiKey(apiKey)}',
+      'Content-Type': 'application/json',
+      'Accept': accept,
+      'User-Agent': aiUserAgent,
+    };
+    if (sessionId != null) {
+      headers['x-opencode-session'] = sessionId;
+    }
+    return headers;
+  }
 }
 
 AiException _mapStatus(int statusCode) {
-  if (statusCode == 401 || statusCode == 403) {
-    return const AiException(AiErrorKind.unauthorized);
+  if (statusCode == 401) {
+    return const AiException(AiErrorKind.unauthorized, statusCode: 401);
+  }
+  if (statusCode == 403) {
+    return const AiException(AiErrorKind.forbidden, statusCode: 403);
   }
   if (statusCode == 429) {
     return AiException(AiErrorKind.rateLimited, statusCode: statusCode);

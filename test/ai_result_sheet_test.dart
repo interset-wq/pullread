@@ -13,6 +13,7 @@ class _ControllableProvider implements AiProvider {
   final List<AiCancellation?> cancellations = [];
   final List<AiProviderConfig> configs = [];
   final List<String> keys = [];
+  final List<String?> sessionIds = [];
 
   @override
   Stream<String> streamChat({
@@ -20,12 +21,14 @@ class _ControllableProvider implements AiProvider {
     required String apiKey,
     required List<AiChatMessage> messages,
     AiCancellation? cancellation,
+    String? sessionId,
   }) {
     final controller = StreamController<String>();
     streams.add(controller);
     cancellations.add(cancellation);
     configs.add(config);
     keys.add(apiKey);
+    sessionIds.add(sessionId);
     return controller.stream;
   }
 
@@ -33,7 +36,14 @@ class _ControllableProvider implements AiProvider {
   Future<void> testConnection({
     required AiProviderConfig config,
     required String apiKey,
+    String? sessionId,
   }) async {}
+
+  @override
+  Future<List<AiModelInfo>> listModels({
+    required AiProviderConfig config,
+    required String apiKey,
+  }) async => const [];
 }
 
 void main() {
@@ -138,6 +148,7 @@ void main() {
     );
     expect(provider.keys, ['sk-secret']);
     expect(provider.configs.single.model, 'demo-model');
+    expect(provider.sessionIds.single, isNotEmpty);
 
     provider.streams.last.add('Hel');
     await tester.pump();
@@ -186,6 +197,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ai-retry-button')));
     await tester.pump();
     expect(provider.streams, hasLength(2));
+    expect(provider.sessionIds.toSet(), hasLength(1));
     expect(resultText(tester), isNull);
     expect(find.byKey(const ValueKey('ai-stop-button')), findsOneWidget);
 

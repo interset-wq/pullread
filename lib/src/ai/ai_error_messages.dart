@@ -11,11 +11,16 @@ String aiErrorMessage(AppStrings strings, Object? error) {
     AiErrorKind.invalidUrl => strings('ai.error.invalidUrl'),
     AiErrorKind.insecureHttp => strings('ai.error.insecureHttp'),
     AiErrorKind.missingApiKey => strings('ai.error.missingApiKey'),
+    AiErrorKind.invalidApiKey => strings('ai.error.invalidApiKey'),
     AiErrorKind.missingModel => strings('ai.error.missingModel'),
     AiErrorKind.network => strings('ai.error.network'),
     AiErrorKind.timeout => strings('ai.error.timeout'),
     AiErrorKind.cancelled => strings('ai.error.cancelled'),
     AiErrorKind.unauthorized => strings('ai.error.unauthorized'),
+    AiErrorKind.forbidden => strings(
+      'ai.error.forbidden',
+      args: {'status': error.statusCode ?? 403},
+    ),
     AiErrorKind.rateLimited => strings('ai.error.rateLimited'),
     AiErrorKind.server => strings(
       'ai.error.server',
