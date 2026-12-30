@@ -377,6 +377,12 @@ extension _WebReaderPageBridge on _WebReaderPageState {
     );
     unawaited(
       _evaluate(
+        'window.reader && window.reader.setWideTable('
+        '${prefs?.wideTable ?? true})',
+      ),
+    );
+    unawaited(
+      _evaluate(
         'window.reader && window.reader.setTypography('
         '${jsonEncode(typography.toJson())})',
       ),

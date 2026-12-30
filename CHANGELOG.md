@@ -27,6 +27,9 @@ body.
 
 ### Fixed
 
+- The **Wide tables scroll** reading setting now reaches the WebView reader.
+  Turning it off constrains tables to the viewport width and wraps header and
+  cell text instead of leaving every table horizontally scrollable.
 - Plain `.txt` files shared from chat/download apps or opened through another
   app now open in PullRead's read-only text/code viewer instead of failing as
   unsupported. Shared `text/plain` files without an extension are inferred as
