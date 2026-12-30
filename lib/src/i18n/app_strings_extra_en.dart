@@ -164,10 +164,14 @@ const _enValuesExtra = <String, String>{
   'share.missing': 'File no longer exists.',
   'share.failed': 'Could not share file: {error}',
   'loose.unsupported': 'Only Markdown, plain text, Jupyter notebook and HTML files can be opened',
-  'loose.tooLarge':
-      'File is too large to open as a temporary copy (limit {size})',
+  'loose.tooLarge': 'The file is too large to keep locally (limit {size})',
   'loose.multipleFiles': 'Open one shared file at a time',
+  'loose.missing': 'The shared file no longer exists.',
   'loose.readFailed': 'Could not read the shared file: {message}',
+  'loose.folderTitle': 'Opened files',
+  'loose.folderCount': '{count} saved · tap to view',
+  'loose.folderEmpty':
+      'No files yet · files opened from other apps are saved here',
   'home.menuCollections': 'Collections',
   'reader.addToCollection': 'Add to collection',
   'collections.title': 'Collections',

@@ -194,7 +194,8 @@ extension _RepoPageActions on _RepoPageState {
   Future<void> _onNoteLongPress(NoteFile note) async {
     final canRename =
         note.isMarkdown &&
-        LocalFolderService.isLocalMirror(widget.repoDir.path);
+        LocalFolderService.isLocalMirror(widget.repoDir.path) &&
+        !isOpenedFilesFolder(widget.repoDir.path);
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,

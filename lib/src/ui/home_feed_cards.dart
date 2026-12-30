@@ -740,6 +740,89 @@ class HomeLocalCard extends StatelessWidget {
   }
 }
 
+/// Opened-files folder card: files opened from other apps are kept here.
+class HomeOpenedFilesCard extends StatelessWidget {
+  const HomeOpenedFilesCard({
+    super.key,
+    required this.fileCount,
+    required this.onTap,
+  });
+
+  final int fileCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = HomeTokens.of(context);
+    final strings = context.strings;
+    return Material(
+      color: tokens.card,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: tokens.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tokens.greenTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.file_open_outlined,
+                  size: 22,
+                  color: tokens.green,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      strings('loose.folderTitle'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.title,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      fileCount > 0
+                          ? strings(
+                              'loose.folderCount',
+                              args: {'count': fileCount},
+                            )
+                          : strings('loose.folderEmpty'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: tokens.meta),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right, size: 17, color: tokens.chevron),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 本地 Tab 的虚线「添加本地文件夹」卡（唯一添加入口）。
 class HomeAddLocalCard extends StatelessWidget {
   const HomeAddLocalCard({super.key, required this.onTap});

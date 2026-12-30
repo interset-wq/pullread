@@ -430,8 +430,27 @@ extension _RepoPageGitOps on _RepoPageState {
     );
   }
 
+  bool get _isOpenedFilesFolder => isOpenedFilesFolder(widget.repoDir.path);
+
+  bool get _showSyncAction => !_isOpenedFilesFolder;
+
+  bool get _canCreateLocalNote =>
+      LocalFolderService.isLocalMirror(widget.repoDir.path) &&
+      !_isOpenedFilesFolder;
+
+  String _repoPageTitle(AppStrings strings) {
+    if (widget.subPath.isNotEmpty) return widget.subPath.split('/').last;
+    if (_isOpenedFilesFolder) return strings('loose.folderTitle');
+    return widget.repoDir.path.split(Platform.pathSeparator).last;
+  }
+
   Future<void> _pull() async {
     final strings = context.strings;
+    // Opened files are local copies; refreshing rescans them without a source.
+    if (_isOpenedFilesFolder) {
+      await _refresh();
+      return;
+    }
     // 本地文件夹镜像：没有 git 远端，「同步」= 重新镜像授权文件夹的最新内容
     if (LocalFolderService.isLocalMirror(widget.repoDir.path)) {
       final folder = await LocalFolderService.matchMirror(widget.repoDir.path);
