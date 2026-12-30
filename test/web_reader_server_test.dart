@@ -265,6 +265,12 @@ void main() {
     final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
     expect(script.status, HttpStatus.ok);
     expect(script.body, contains('setTypography: applyTypography'));
+    expect(script.body, contains('function applyWideTable'));
+    expect(script.body, contains('setWideTable: applyWideTable'));
+    expect(
+      script.body,
+      contains("classList.toggle('reader-table-wrap', wrap)"),
+    );
     expect(script.body, contains('BODY_FONTS'));
     expect(script.body, contains("var initialFontFamily = params.get('ff')"));
     expect(script.body, contains("type: 'imageTap'"));
@@ -283,6 +289,8 @@ void main() {
     expect(css.body, contains('.footnote-target'));
     expect(css.body, contains('.book-edge::before'));
     expect(css.body, contains('cursor: zoom-in'));
+    expect(css.body, contains('.reader-table-wrap .table-scroll table'));
+    expect(css.body, contains('overflow-wrap: anywhere'));
     final kitCss = await _get(
       Uri.parse('${server.origin}/reader/vendor/markdown-reader.css'),
     );

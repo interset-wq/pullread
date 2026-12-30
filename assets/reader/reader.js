@@ -21,7 +21,8 @@
  *   -> book 模式按需返回 {type:"pageMarkdown", path, title, markdown}
  * Flutter -> JS：
  *   window.reader.setTheme(bool) / setFontSize(px) / setLineHeight(倍数)
- *   window.reader.setPageMargin(px) / setTypography({fontFamily, align,
+ *   window.reader.setPageMargin(px) / setWideTable(bool) /
+ *   setTypography({fontFamily, align,
  *     paragraphSpacing, paragraphIndent}) / scrollToId(id)
  *   window.reader.scrollToFraction(f) / find(q) / findNext(±1) / clearFind()
  *   window.reader.setAnnotations(list, path) / scrollToAnnotation(id)
@@ -315,6 +316,13 @@
   function applyPageMargin(px) {
     var margin = Math.max(8, Math.min(32, parseFloat(px) || 16));
     document.documentElement.style.setProperty('--reader-margin', margin + 'px');
+  }
+
+  /* 关闭「表格不换行」：让超宽表格收窄到视口宽度并允许单元格换行。 */
+  function applyWideTable(wide) {
+    var wrap =
+      wide === false || wide === 0 || wide === 'false' || wide === '0';
+    document.documentElement.classList.toggle('reader-table-wrap', wrap);
   }
 
   applyTheme(initialTheme);
@@ -2771,6 +2779,7 @@
     setFontSize: applyFontSize,
     setLineHeight: applyLineHeight,
     setPageMargin: applyPageMargin,
+    setWideTable: applyWideTable,
     setTypography: applyTypography,
     scrollToId: scrollToId,
     scrollToFraction: scrollToFraction,

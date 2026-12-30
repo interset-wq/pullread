@@ -451,6 +451,24 @@ th {
   white-space: nowrap;
 }
 
+/* 关闭「表格不换行」：表格收窄到视口宽度，表头与单元格自动换行。 */
+.reader-table-wrap .table-scroll table {
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+}
+
+.reader-table-wrap .table-scroll .table-scroll table {
+  width: auto;
+}
+
+.reader-table-wrap th,
+.reader-table-wrap td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 tbody tr:nth-child(2n) td {
   background: var(--table-stripe);
 }

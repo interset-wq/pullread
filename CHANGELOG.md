@@ -32,6 +32,9 @@ body.
 
 ### Fixed
 
+- The **Wide tables scroll** reading setting now reaches the WebView reader.
+  Turning it off constrains tables to the viewport width and wraps header and
+  cell text instead of leaving every table horizontally scrollable.
 - AI assistant providers that require the OpenCode Go session header now work
   for **Test connection**, streaming requests and retries; the sender includes
   a stable per-conversation `x-opencode-session` value and identifies itself
