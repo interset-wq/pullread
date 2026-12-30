@@ -31,11 +31,16 @@ engineering rules for changing the code live in
   (Android SAF), `path_provider`, `shared_preferences`,
   `flutter_secure_storage` (Keychain / Keystore for
   private repository tokens, SSH private keys/passphrases and pinned host keys),
-  `gal` / `share_plus` (image saving and sharing)
-  and `webview_flutter`. Binary/document artifacts use a small native
-  `pullread/artifact` channel: Android copies the file into
-  `cache/artifact_preview` and launches `ACTION_VIEW` through a read-only
-  FileProvider; iOS copies it into caches and presents `QLPreviewController`.
+  `gal` / `share_plus` (image saving and sharing original repository files by
+  path and filename) and `webview_flutter`. On Android/iOS, PDF, DOCX,
+  XLSX/XLS/ODS and PPTX (text preview) open in a bundled offline WebView viewer
+  served by a tokenised, single-file `/doc/` mount with a strict CSP; other
+  artifacts use a small native `pullread/artifact` channel: Android copies the
+  file into `cache/artifact_preview` and launches `ACTION_VIEW` through a
+  read-only FileProvider; iOS copies it into caches and presents
+  `QLPreviewController`. The embedded viewer keeps an **Open with system app**
+  action and legacy `.doc`/`.ppt`/other binaries fall back to the platform
+  viewer or hex preview.
   Loose single-file intake uses `pullread/loose_file` from Android
   `ACTION_VIEW`/`ACTION_SEND` intents and iOS `UIScene` file URLs; native code
   copies the incoming file (20 MB cap) and Dart opens a temporary workspace
@@ -108,6 +113,12 @@ engineering rules for changing the code live in
    the reader page closes mid-export. Single notes, book chapters, notebooks,
    editor preview and raw views all route through the WebView stack or the
    shared code viewer; no native Flutter Markdown renderer remains.
+6. Embedded document preview starts a lightweight `LocalReaderServer` session
+   with a tokenised single-file `/doc/` mount and no `/repo/` directory mount.
+   The bundled page under `assets/reader/viewer/` loads pdf.js (with CMaps and
+   standard fonts), JSZip + docx-preview or SheetJS offline to render the file;
+   its CSP allows only same-origin assets, workers and local data URLs, with
+   frames, objects and external connections blocked.
 
 ## Data storage
 
@@ -155,7 +166,7 @@ lib/
     ├── theme/              # theme and AppPrefs
     ├── backup/             # metadata backup and restore
     └── utils/              # sorting, text encoding, directory size, …
-assets/reader/              # offline web frontend (index.html / reader.js / print.* / vendor/)
+assets/reader/              # offline web frontend (index.html / reader.js / print.* / vendor/ / viewer/)
 ```
 
 ## Third-party components
@@ -168,6 +179,11 @@ assets/reader/              # offline web frontend (index.html / reader.js / pri
   Mermaid and transitive packages — plus DOMPurify (Apache-2.0 option) under
   `assets/reader/vendor/`; license texts live in `LICENSES/` and are registered
   in the app license registry.
+- **Document viewer runtime**: pdf.js 3.11.174 (Apache-2.0, with BSD-3-Clause
+  CMaps and Foxit BSD / Liberation OFL standard fonts), JSZip 3.10.2 (MIT),
+  docx-preview 0.4.1 (Apache-2.0) and SheetJS xlsx 0.18.5 (Apache-2.0) under
+  `assets/reader/viewer/vendor/`; license texts live in `LICENSES/` and are
+  registered in the app license registry.
 - **libgit2**: packaged through `git2dart_binaries`, GPL-2.0 with a linking
   exception; full text in
   [`LICENSES/libgit2-COPYING.txt`](../LICENSES/libgit2-COPYING.txt).
