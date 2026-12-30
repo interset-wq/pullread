@@ -16,6 +16,7 @@ import '../utils/text_encoding.dart';
 import 'code_font.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editing_controller.dart';
+import 'markdown_editor_find_bar.dart';
 import 'markdown_preview.dart';
 import 'tag_picker_sheet.dart';
 import 'text_format_dialog.dart';
@@ -576,7 +577,28 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                 )
               : Column(
                   children: [
-                    if (_findOpen) _buildFindBar(theme),
+                    if (_findOpen)
+                      MarkdownEditorFindBar(
+                        theme: theme,
+                        findController: _findController,
+                        replaceController: _replaceController,
+                        findFocus: _findFocus,
+                        replaceFocus: _replaceFocus,
+                        findQuery: _findQuery,
+                        matches: _matches,
+                        matchIndex: _matchIndex,
+                        caseSensitive: _caseSensitive,
+                        wholeWord: _findWholeWord,
+                        onFindChanged: _onFindChanged,
+                        onFindSubmitted: _findNext,
+                        onToggleCaseSensitive: _onCaseSensitiveChanged,
+                        onToggleWholeWord: _onWholeWordChanged,
+                        onPrevious: _findPrev,
+                        onNext: _findNext,
+                        onClose: _closeFind,
+                        onReplaceCurrent: _replaceCurrent,
+                        onReplaceAll: _replaceAll,
+                      ),
                     Expanded(
                       child: Align(
                         alignment: Alignment.topCenter,
@@ -609,141 +631,6 @@ class _MarkdownEditorPageState extends State<MarkdownEditorPage> {
                     ),
                   ],
                 ),
-        ),
-      ),
-    );
-  }
-
-  /// 查找替换条：查找词 + 命中计数 + 大小写/上一处/下一处/关闭，
-  /// 第二行为替换词与「替换 / 全部替换」。
-  Widget _buildFindBar(ThemeData theme) {
-    final hasQuery = _findQuery.isNotEmpty;
-    final hasMatches = _matches.isNotEmpty;
-    final strings = context.strings;
-    final countLabel = !hasQuery
-        ? ''
-        : hasMatches
-        ? '${_matchIndex + 1}/${_matches.length}'
-        : strings('code.noMatches');
-    final compact = IconButton.styleFrom(
-      minimumSize: const Size(36, 36),
-      fixedSize: const Size(36, 36),
-      padding: EdgeInsets.zero,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    );
-    return Material(
-      color: theme.colorScheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 4, 2),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('editor-find-field'),
-                    controller: _findController,
-                    focusNode: _findFocus,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: strings('code.find'),
-                    ),
-                    onChanged: _onFindChanged,
-                    onSubmitted: (_) => _findNext(),
-                  ),
-                ),
-                if (hasQuery)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      countLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: hasMatches
-                            ? theme.colorScheme.onSurfaceVariant
-                            : theme.colorScheme.error,
-                      ),
-                    ),
-                  ),
-                IconButton(
-                  tooltip: strings('code.caseSensitive'),
-                  style: compact,
-                  icon: Text(
-                    'Aa',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: _caseSensitive
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  onPressed: _onCaseSensitiveChanged,
-                ),
-                IconButton(
-                  tooltip: strings('code.wholeWord'),
-                  style: compact,
-                  icon: Text(
-                    'ab',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: _findWholeWord
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  onPressed: _onWholeWordChanged,
-                ),
-                IconButton(
-                  tooltip: strings('code.previousMatch'),
-                  style: compact,
-                  icon: const Icon(Icons.keyboard_arrow_up, size: 22),
-                  onPressed: hasMatches ? _findPrev : null,
-                ),
-                IconButton(
-                  tooltip: strings('code.nextMatch'),
-                  style: compact,
-                  icon: const Icon(Icons.keyboard_arrow_down, size: 22),
-                  onPressed: hasMatches ? _findNext : null,
-                ),
-                IconButton(
-                  tooltip: strings('code.closeFind'),
-                  style: compact,
-                  icon: const Icon(Icons.close, size: 20),
-                  onPressed: _closeFind,
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('editor-replace-field'),
-                    controller: _replaceController,
-                    focusNode: _replaceFocus,
-                    textInputAction: TextInputAction.done,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      border: InputBorder.none,
-                      hintText: strings('code.replaceHint'),
-                    ),
-                    onSubmitted: (_) => _replaceCurrent(),
-                  ),
-                ),
-                TextButton(
-                  onPressed: hasMatches ? _replaceCurrent : null,
-                  child: Text(strings('code.replace')),
-                ),
-                TextButton(
-                  onPressed: hasMatches ? _replaceAll : null,
-                  child: Text(strings('code.replaceAll')),
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );
