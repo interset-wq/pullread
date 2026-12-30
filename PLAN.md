@@ -113,7 +113,7 @@ Trusted Publishing workflow; PullRead never publishes them.
 | `markdown_reader_kit` | npm `markdown-reader-kit` | 0.4.0 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
 | `webview_content_kit` | pub.dev | 0.4.1 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
 | `local_folder_mirror` | pub.dev | 0.3.0 | Mirror, manifest, pending write-back and conflict engine inside `local_folder_service.dart` |
-| `i18n_guard` | pub.dev | 0.2.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
+| `i18n_guard` | pub.dev | 0.3.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
 
 ### Library readiness rules (every integration)
 
@@ -161,15 +161,16 @@ Trusted Publishing workflow; PullRead never publishes them.
 
 #### v3.4.0 — `i18n_guard` adoption
 
-- [ ] Publish `i18n_guard` 0.3.0 with any generic gaps found while adopting it
+- [x] Publish `i18n_guard` 0.3.0 with generic gaps found while adopting it
       (published `dart pub global activate`, GitHub annotations, Dart multi-file
-      tables and JS/TS patterns). Add an external consumer example and promote
-      to 1.0.0 when the CLI/config contract is final.
-- [ ] Add `i18n_guard.json` and the CI workflow to PullRead `main`, covering the
+      tables and JS/TS patterns), plus a standalone example that validates an
+      external project using the published CLI.
+- [x] Add `i18n_guard.json` and the CI workflow to PullRead `main`, covering the
       `app_strings_*` tables and Dart/JS sources; fix findings and keep the
       existing parity/CJK unit tests as defense in depth.
-- [ ] Document generic configuration and an example outside PullRead; release
-      PullRead v3.4.0.
+- [x] Document generic configuration and an example outside PullRead.
+- [ ] Promote `i18n_guard` to 1.0.0 when the CLI/config contract is final;
+      release PullRead v3.4.0.
 
 #### v3.5.0 — `local_folder_mirror` adoption
 
@@ -177,9 +178,10 @@ Trusted Publishing workflow; PullRead never publishes them.
       pub.dev, tag `v0.3.0`, 2026-12-28) with strict rename rollback, raw sync,
       configurable mirror directory layout, a versioning policy, third-party
       notices and a published-package example smoke test.
-- [ ] Evolve the package toward 1.0.0: add Android SAF device smoke tests, iOS
-      build/channel verification and finish external-consumer CI proof on the
-      published package before promoting to 1.0.0.
+- [x] Add an external consumer example in CI that consumes only the published
+      0.3.0 package (no path overrides).
+- [ ] Promote `local_folder_mirror` to 1.0.0 after Android SAF device smoke
+      checks and iOS build/channel verification.
 - [x] Integrate through a thin adapter: replace the duplicated mirror engine
       internals in `local_folder_service.dart` while preserving existing folder
       records, URIs, bookmarks, mirror layout and `.meta`/backup behavior. Add
