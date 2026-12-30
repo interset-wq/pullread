@@ -12,10 +12,10 @@ import '../utils/dir_size.dart';
 /// Native loose-file bridge channel (`pullread/loose_file`).
 const MethodChannel looseFileChannel = MethodChannel('pullread/loose_file');
 
-/// Maximum temporary copy accepted from the system share sheet / Files app.
+/// Maximum incoming copy accepted from the system share sheet / Files app.
 const int kLooseFileMaxBytes = 20 * 1024 * 1024;
 
-/// Extensions accepted for temporary, repository-free reading.
+/// Extensions accepted for repository-free reading.
 const Set<String> kLooseFileExtensions = {
   '.md',
   '.markdown',
@@ -25,6 +25,17 @@ const Set<String> kLooseFileExtensions = {
   '.htm',
   '.txt',
 };
+
+/// Dedicated folder under `<docs>/local` that keeps files opened from other
+/// apps so they can be read again later.
+const String openedFilesFolderName = 'opened';
+
+/// Marker distinguishing the opened-files folder from user-authorized mirrors.
+const String openedFilesMarkerName = '.pullread_opened';
+
+/// Display name of the opened-files source in lists and recents.
+String openedFilesDisplayName(String name, AppStrings strings) =>
+    name == openedFilesFolderName ? strings('loose.folderTitle') : name;
 
 /// File copied by native code from a share/download/content URI.
 class IncomingLooseFile {
@@ -39,7 +50,13 @@ class IncomingLooseFile {
   final String? mimeType;
 }
 
-enum LooseFileProblemKind { unsupported, tooLarge, multiple, readFailed }
+enum LooseFileProblemKind {
+  unsupported,
+  tooLarge,
+  multiple,
+  missing,
+  readFailed,
+}
 
 /// Localized open failure from validation or the native bridge.
 class LooseFileProblem implements Exception {
@@ -59,6 +76,8 @@ class LooseFileProblem implements Exception {
         );
       case LooseFileProblemKind.multiple:
         return strings('loose.multipleFiles');
+      case LooseFileProblemKind.missing:
+        return strings('loose.missing');
       case LooseFileProblemKind.readFailed:
         final detail = message?.trim() ?? '';
         return strings(
@@ -174,29 +193,67 @@ class LooseFileInbox {
   }
 }
 
-/// Temporary workspace for one loose file; deleting [sessionRoot] removes the
-/// copy and any `.meta` progress/bookmarks stored beside it.
-class LooseFileSession {
-  LooseFileSession._({
-    required this.sessionRoot,
-    required this.repoRoot,
-    required this.note,
-  });
+/// A file stored in the persistent opened-files folder.
+class StoredLooseFile {
+  const StoredLooseFile({required this.repoRoot, required this.note});
 
-  final Directory sessionRoot;
+  /// Root of the opened-files folder; used as the reading source root.
   final String repoRoot;
   final NoteFile note;
+}
 
-  bool _disposed = false;
+/// Resolves the dedicated `<docs>/local/opened` folder and ensures its markers.
+Future<Directory> openedFilesDir({
+  Directory? docsBase,
+  bool create = true,
+}) async {
+  final docs = docsBase ?? await getApplicationDocumentsDirectory();
+  final dir = Directory(p.joinAll([docs.path, 'local', openedFilesFolderName]));
+  if (create) ensureOpenedFilesDir(docs);
+  return dir;
+}
 
-  void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    try {
-      if (sessionRoot.existsSync()) sessionRoot.deleteSync(recursive: true);
-    } on Object {
-      // Best-effort cleanup on platforms that briefly retain open handles.
+/// Synchronous form used by tests and callers that already know `docsRoot`.
+Directory ensureOpenedFilesDir(Directory docsRoot) {
+  final dir = Directory(
+    p.joinAll([docsRoot.path, 'local', openedFilesFolderName]),
+  );
+  dir.createSync(recursive: true);
+  _writeMarker(dir, '.pullread_local', '1');
+  final openedMarker = File(p.join(dir.path, openedFilesMarkerName));
+  if (!openedMarker.existsSync()) openedMarker.writeAsStringSync('1');
+  return dir;
+}
+
+/// Whether [path] is the dedicated opened-files folder.
+bool isOpenedFilesFolder(String path) =>
+    File(p.join(path, openedFilesMarkerName)).existsSync();
+
+/// Counts readable files currently stored in the opened-files folder.
+int countOpenedFiles(Directory dir) {
+  if (!dir.existsSync()) return 0;
+  var count = 0;
+  try {
+    for (final entity in dir.listSync(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      if (name.startsWith('.')) continue;
+      if (kLooseFileExtensions.contains(p.extension(name).toLowerCase())) {
+        count++;
+      }
     }
+  } on Object {
+    return count;
+  }
+  return count;
+}
+
+void _writeMarker(Directory dir, String name, String content) {
+  try {
+    final marker = File(p.join(dir.path, name));
+    if (!marker.existsSync()) marker.writeAsStringSync(content);
+  } on Object {
+    // Marker write failure only affects source classification.
   }
 }
 
@@ -247,19 +304,27 @@ String? _extensionForMime(String? rawMime) {
   }
 }
 
-String _newSessionId() {
-  final now = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
-  final salt = math.Random().nextInt(1 << 32).toRadixString(36);
-  return '$now-$salt';
+String _uniqueOpenedName(Directory dir, String name) {
+  if (!File(p.join(dir.path, name)).existsSync()) return name;
+  final ext = p.extension(name);
+  final stem = name.substring(0, name.length - ext.length);
+  for (var index = 2; ; index++) {
+    final suffix = '-$index';
+    final keep = math.max(1, 120 - ext.length - suffix.length);
+    final trimmedStem = stem.length > keep ? stem.substring(0, keep) : stem;
+    final candidate = '$trimmedStem$suffix$ext';
+    if (!File(p.join(dir.path, candidate)).existsSync()) return candidate;
+  }
 }
 
-/// Copies/converts a native incoming file into a temporary session workspace.
-Future<LooseFileSession> prepareLooseFileSession(
+/// Copies a native incoming file into the persistent opened-files folder and
+/// cleans up the native cache copy.
+Future<StoredLooseFile> storeIncomingLooseFile(
   IncomingLooseFile incoming, {
-  Directory? tempBase,
+  Directory? docsBase,
 }) async {
   final source = File(incoming.path);
-  Directory? sessionRoot;
+  File? partial;
   try {
     final name = resolveLooseFileName(incoming.name, incoming.mimeType);
     if (name == null) {
@@ -267,41 +332,37 @@ Future<LooseFileSession> prepareLooseFileSession(
     }
     if (!source.existsSync() ||
         source.statSync().type != FileSystemEntityType.file) {
-      throw const LooseFileProblem(
-        LooseFileProblemKind.readFailed,
-        message: 'Shared file is missing',
-      );
+      throw const LooseFileProblem(LooseFileProblemKind.missing);
     }
     if (source.lengthSync() > kLooseFileMaxBytes) {
       throw const LooseFileProblem(LooseFileProblemKind.tooLarge);
     }
-    final base = tempBase ?? await getTemporaryDirectory();
-    sessionRoot = Directory(p.join(base.path, 'loose_files', _newSessionId()));
-    final docRoot = Directory(p.join(sessionRoot.path, 'doc'));
-    docRoot.createSync(recursive: true);
-    final target = File(p.join(docRoot.path, name));
-    try {
-      source.renameSync(target.path);
-    } on FileSystemException {
-      source.copySync(target.path);
-      source.deleteSync();
-    }
+    final docs = docsBase ?? await getApplicationDocumentsDirectory();
+    final folder = ensureOpenedFilesDir(docs);
+    final targetName = _uniqueOpenedName(folder, name);
+    final target = File(p.join(folder.path, targetName));
+    final temp = File(
+      p.join(folder.path, '.incoming-${DateTime.now().microsecondsSinceEpoch}'),
+    );
+    partial = temp;
+    source.copySync(temp.path);
+    temp.renameSync(target.path);
+    partial = null;
     final stat = target.statSync();
-    return LooseFileSession._(
-      sessionRoot: sessionRoot,
-      repoRoot: docRoot.path,
+    return StoredLooseFile(
+      repoRoot: folder.path,
       note: NoteFile(
-        relativePath: name,
+        relativePath: targetName,
         absolutePath: target.path,
         modified: stat.modified,
         sizeBytes: stat.size,
       ),
     );
   } on LooseFileProblem {
-    if (sessionRoot != null) _deleteQuietly(sessionRoot);
+    _deleteQuietly(partial);
     rethrow;
   } on Object catch (e) {
-    if (sessionRoot != null) _deleteQuietly(sessionRoot);
+    _deleteQuietly(partial);
     throw LooseFileProblem(
       LooseFileProblemKind.readFailed,
       message: e.toString(),
@@ -315,15 +376,16 @@ Future<LooseFileSession> prepareLooseFileSession(
   }
 }
 
-void _deleteQuietly(Directory dir) {
+void _deleteQuietly(File? file) {
   try {
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    if (file != null && file.existsSync()) file.deleteSync();
   } on Object {
     // Best-effort cleanup.
   }
 }
 
-/// Removes temporary loose-file workspaces left by a previous process.
+/// Removes temporary loose-file workspaces left by versions that deleted
+/// shared files after closing. The persistent opened-files folder is untouched.
 Future<void> cleanupStaleLooseFileSessions({Directory? tempBase}) async {
   try {
     final base = tempBase ?? await getTemporaryDirectory();

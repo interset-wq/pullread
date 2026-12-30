@@ -64,6 +64,7 @@ class AiResultSheet extends StatefulWidget {
 }
 
 class _AiResultSheetState extends State<AiResultSheet> {
+  final String _sessionId = newAiSessionId();
   final StringBuffer _buffer = StringBuffer();
   StreamSubscription<String>? _subscription;
   AiCancellation? _cancellation;
@@ -117,6 +118,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
       apiKey: widget.apiKey,
       messages: widget.messages,
       cancellation: cancellation,
+      sessionId: _sessionId,
     );
     _subscription = stream.listen(
       (chunk) {

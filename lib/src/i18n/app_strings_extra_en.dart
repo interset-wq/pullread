@@ -164,10 +164,14 @@ const _enValuesExtra = <String, String>{
   'share.missing': 'File no longer exists.',
   'share.failed': 'Could not share file: {error}',
   'loose.unsupported': 'Only Markdown, plain text, Jupyter notebook and HTML files can be opened',
-  'loose.tooLarge':
-      'File is too large to open as a temporary copy (limit {size})',
+  'loose.tooLarge': 'The file is too large to keep locally (limit {size})',
   'loose.multipleFiles': 'Open one shared file at a time',
+  'loose.missing': 'The shared file no longer exists.',
   'loose.readFailed': 'Could not read the shared file: {message}',
+  'loose.folderTitle': 'Opened files',
+  'loose.folderCount': '{count} saved · tap to view',
+  'loose.folderEmpty':
+      'No files yet · files opened from other apps are saved here',
   'home.menuCollections': 'Collections',
   'reader.addToCollection': 'Add to collection',
   'collections.title': 'Collections',
@@ -434,10 +438,17 @@ const _enValuesExtra = <String, String>{
   'settings.ai.baseUrl.title': 'Base URL',
   'settings.ai.baseUrl.hint': 'https://api.openai.com/v1',
   'settings.ai.baseUrl.help':
-      'OpenAI-compatible API base URL, for example OpenAI, DeepSeek or a '
-      'local server',
+      'OpenAI-compatible API base URL, for example OpenAI, DeepSeek, '
+      'OpenCode Go or a local server',
   'settings.ai.model.title': 'Model',
   'settings.ai.model.hint': 'gpt-4o-mini',
+  'settings.ai.model.load': 'Load models',
+  'settings.ai.model.loading': 'Loading models…',
+  'settings.ai.model.listLabel': 'Available models',
+  'settings.ai.model.listHint': 'Select a model',
+  'settings.ai.model.loaded': 'Loaded {count} models.',
+  'settings.ai.model.empty':
+      'The provider returned no models. Enter a model name manually.',
   'settings.ai.apiKey.title': 'API key',
   'settings.ai.apiKey.hint': 'Enter your API key',
   'settings.ai.apiKey.help':
@@ -477,12 +488,18 @@ const _enValuesExtra = <String, String>{
       'Plain HTTP is blocked. Use HTTPS or explicitly allow insecure HTTP in '
       'AI settings.',
   'ai.error.missingApiKey': 'Enter an API key in AI settings.',
+  'ai.error.invalidApiKey':
+      'The API key looks invalid. Paste only the key itself, without quotes, '
+      'spaces or a NAME=value prefix.',
   'ai.error.missingModel': 'Enter a model name in AI settings.',
   'ai.error.network':
       'Network request failed. Check your connection and endpoint.',
   'ai.error.timeout': 'The AI request timed out.',
   'ai.error.cancelled': 'Request cancelled.',
   'ai.error.unauthorized': 'Authentication failed. Check your API key.',
+  'ai.error.forbidden':
+      'Access denied (HTTP {status}). Check that your API key can use this '
+      'model and endpoint.',
   'ai.error.rateLimited':
       'The provider is rate limiting requests. Try again shortly.',
   'ai.error.server': 'The provider returned an error (HTTP {status}).',

@@ -20,7 +20,7 @@ const Map<String, int> kRatchetCeilings = <String, int>{
   'lib/src/ui/reader/local_reader_server.dart': 765,
   'lib/src/ui/markdown_editor.dart': 668,
   'lib/src/local/local_folder_service.dart': 839,
-  'lib/src/ui/repo_page.dart': 679,
+  'lib/src/ui/repo_page.dart': 678,
   'lib/src/ui/home_feed.dart': 286,
 };
 

@@ -43,8 +43,11 @@ engineering rules for changing the code live in
   viewer or hex preview.
   Loose single-file intake uses `pullread/loose_file` from Android
   `ACTION_VIEW`/`ACTION_SEND` intents and iOS `UIScene` file URLs; native code
-  copies the incoming file (20 MB cap) and Dart opens a temporary workspace
-  that is deleted on close. Fixed-layout PDF export uses a `pullread/pdf`
+  copies the incoming file (20 MB cap) to a cache path, Dart validates and
+  stores it in `<docs>/local/opened` (the **Opened files** folder), and opens it
+  through the normal reader pages. The folder keeps the same `.meta` progress,
+  bookmarks and annotations as local mirrors and is listed on the home Local
+  folders tab. Fixed-layout PDF export uses a `pullread/pdf`
   channel (with `cancel` and native-to-Dart progress) plus a
   `pullread/pdf_task` notification channel: Android prints the loopback print
   page with a passive hidden WebView and `PrintDocumentAdapter` while a

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../i18n/app_strings.dart';
+import '../local/loose_file_service.dart';
 import '../notes/note_scanner.dart';
 import '../search/repo_search.dart';
 import '../search/saved_search.dart';
@@ -64,11 +65,12 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       out.add(_SearchSource(id: label, label: label, root: repo));
     }
     for (final local in widget.locals) {
-      final label = local.path.split(Platform.pathSeparator).last;
+      final name = local.path.split(Platform.pathSeparator).last;
+      final label = openedFilesDisplayName(name, context.strings);
       out.add(
         _SearchSource(
           // 本地镜像使用独立 id，与同名 Git 仓库区分；显示名走本地化。
-          id: 'local:$label',
+          id: 'local:$name',
           label: label,
           root: local,
           isLocal: true,

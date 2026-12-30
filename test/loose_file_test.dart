@@ -5,15 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/main.dart';
 import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/local/loose_file_service.dart';
 import 'package:pullread/src/ui/code_viewer.dart';
-import 'package:pullread/src/ui/loose_file_page.dart';
 import 'package:pullread/src/ui/markdown_viewer.dart';
+import 'package:pullread/src/ui/repo_page.dart';
 import 'package:pullread/src/ui/standalone_preview_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,11 +36,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory temp;
-  late Directory tempBase;
+  late Directory docs;
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('pullread-loose-test-');
-    tempBase = Directory(p.join(temp.path, 'tmp'))..createSync(recursive: true);
+    docs = Directory(p.join(temp.path, 'docs'))..createSync(recursive: true);
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -94,53 +93,83 @@ void main() {
     });
   });
 
-  group('prepareLooseFileSession', () {
+  group('storeIncomingLooseFile', () {
     test(
-      'moves the incoming file into an isolated temporary workspace',
+      'keeps incoming files in the persistent opened-files folder',
       () async {
         const payload = '# Shared note\n\nBody\n';
         final incoming = File(p.join(temp.path, 'incoming.bin'))
           ..writeAsStringSync(payload);
-        final session = await prepareLooseFileSession(
+        final stored = await storeIncomingLooseFile(
           IncomingLooseFile(path: incoming.path, name: 'shared.md'),
-          tempBase: tempBase,
+          docsBase: docs,
         );
 
         expect(incoming.existsSync(), isFalse, reason: 'native cache cleaned');
-        expect(session.note.relativePath, 'shared.md');
-        expect(session.note.absolutePath, endsWith(p.join('doc', 'shared.md')));
-        expect(session.note.absolutePath, startsWith(session.sessionRoot.path));
-        expect(session.note.sizeBytes, payload.length);
         expect(
-          File(session.note.absolutePath).readAsStringSync(),
+          stored.repoRoot,
+          p.joinAll([docs.path, 'local', openedFilesFolderName]),
+        );
+        expect(stored.note.relativePath, 'shared.md');
+        expect(
+          stored.note.absolutePath,
+          endsWith(p.join('opened', 'shared.md')),
+        );
+        expect(stored.note.sizeBytes, payload.length);
+        expect(
+          File(stored.note.absolutePath).readAsStringSync(),
           contains('Body'),
         );
+        expect(isOpenedFilesFolder(stored.repoRoot), isTrue);
         expect(
-          Directory(p.join(tempBase.path, 'loose_files')).existsSync(),
+          File(p.join(stored.repoRoot, '.pullread_local')).existsSync(),
           isTrue,
         );
+        expect(countOpenedFiles(Directory(stored.repoRoot)), 1);
 
-        RepoMeta.touchLastOpened(session.repoRoot, session.note.relativePath);
+        RepoMeta.touchLastOpened(stored.repoRoot, stored.note.relativePath);
         expect(
-          Directory(p.join(session.sessionRoot.path, '.meta')).existsSync(),
-          isTrue,
+          RepoMeta.read(stored.repoRoot)?.lastOpened,
+          stored.note.relativePath,
         );
-        final root = session.sessionRoot;
-        session.dispose();
-        expect(root.existsSync(), isFalse);
-        expect(Directory(p.join(tempBase.path, '.meta')).existsSync(), isFalse);
       },
     );
 
     test(
-      'rejects unsupported, missing and oversized files and cleans up',
+      'keeps existing files when a same-named file is opened again',
+      () async {
+        Future<StoredLooseFile> store(String content) {
+          final incoming = File(
+            p.join(temp.path, 'incoming-${content.hashCode}'),
+          )..writeAsStringSync(content);
+          return storeIncomingLooseFile(
+            IncomingLooseFile(path: incoming.path, name: 'note.md'),
+            docsBase: docs,
+          );
+        }
+
+        final first = await store('first');
+        final second = await store('second');
+        final third = await store('third');
+
+        expect(first.note.relativePath, 'note.md');
+        expect(second.note.relativePath, 'note-2.md');
+        expect(third.note.relativePath, 'note-3.md');
+        expect(File(first.note.absolutePath).readAsStringSync(), 'first');
+        expect(File(second.note.absolutePath).readAsStringSync(), 'second');
+        expect(countOpenedFiles(Directory(first.repoRoot)), 3);
+      },
+    );
+
+    test(
+      'rejects unsupported, missing and oversized files without leaks',
       () async {
         final unsupported = File(p.join(temp.path, 'notes.exe'))
           ..writeAsStringSync('binary');
         await expectLater(
-          prepareLooseFileSession(
+          storeIncomingLooseFile(
             IncomingLooseFile(path: unsupported.path, name: 'notes.exe'),
-            tempBase: tempBase,
+            docsBase: docs,
           ),
           throwsA(
             isA<LooseFileProblem>().having(
@@ -153,18 +182,18 @@ void main() {
         expect(unsupported.existsSync(), isFalse);
 
         await expectLater(
-          prepareLooseFileSession(
+          storeIncomingLooseFile(
             IncomingLooseFile(
               path: p.join(temp.path, 'missing.md'),
               name: 'missing.md',
             ),
-            tempBase: tempBase,
+            docsBase: docs,
           ),
           throwsA(
             isA<LooseFileProblem>().having(
               (e) => e.kind,
               'kind',
-              LooseFileProblemKind.readFailed,
+              LooseFileProblemKind.missing,
             ),
           ),
         );
@@ -174,9 +203,9 @@ void main() {
         raf.truncateSync(kLooseFileMaxBytes + 1);
         raf.closeSync();
         await expectLater(
-          prepareLooseFileSession(
+          storeIncomingLooseFile(
             IncomingLooseFile(path: huge.path, name: 'huge.md'),
-            tempBase: tempBase,
+            docsBase: docs,
           ),
           throwsA(
             isA<LooseFileProblem>().having(
@@ -187,41 +216,53 @@ void main() {
           ),
         );
         expect(huge.existsSync(), isFalse);
-        final looseRoot = Directory(p.join(tempBase.path, 'loose_files'));
-        if (looseRoot.existsSync()) expect(looseRoot.listSync(), isEmpty);
+        final opened = Directory(
+          p.joinAll([docs.path, 'local', openedFilesFolderName]),
+        );
+        if (opened.existsSync()) expect(countOpenedFiles(opened), 0);
       },
     );
 
-    test('localizes failure messages and cleans stale sessions', () async {
-      final error = const LooseFileProblem(LooseFileProblemKind.tooLarge)
-          .localized(AppStrings.en);
-      expect(error, contains('20.0 MB'));
-      expect(
-        const LooseFileProblem(LooseFileProblemKind.unsupported)
-            .localized(AppStrings.zh),
-        contains('Markdown'),
-      );
-      expect(
-        const LooseFileProblem(LooseFileProblemKind.multiple)
-            .localized(AppStrings.en),
-        contains('one shared file'),
-      );
-      expect(
-        const LooseFileProblem(
-          LooseFileProblemKind.readFailed,
-          message: 'denied',
-        ).localized(AppStrings.en),
-        contains('denied'),
-      );
-      final stale = Directory(
-        p.join(tempBase.path, 'loose_files', 'old-session'),
-      )..createSync(recursive: true);
-      File(p.join(stale.path, 'doc', 'old.md'))
-        ..createSync(recursive: true)
-        ..writeAsStringSync('# old');
-      await cleanupStaleLooseFileSessions(tempBase: tempBase);
-      expect(stale.existsSync(), isFalse);
-    });
+    test(
+      'localizes failure messages and cleans legacy temp sessions',
+      () async {
+        final error = const LooseFileProblem(LooseFileProblemKind.tooLarge)
+            .localized(AppStrings.en);
+        expect(error, contains('20.0 MB'));
+        expect(
+          const LooseFileProblem(LooseFileProblemKind.unsupported)
+              .localized(AppStrings.zh),
+          contains('Markdown'),
+        );
+        expect(
+          const LooseFileProblem(LooseFileProblemKind.multiple)
+              .localized(AppStrings.en),
+          contains('one shared file'),
+        );
+        expect(
+          const LooseFileProblem(LooseFileProblemKind.missing)
+              .localized(AppStrings.en),
+          contains('no longer exists'),
+        );
+        expect(
+          const LooseFileProblem(
+            LooseFileProblemKind.readFailed,
+            message: 'denied',
+          ).localized(AppStrings.en),
+          contains('denied'),
+        );
+        final stale = Directory(p.join(temp.path, 'loose_files', 'old-session'))
+          ..createSync(recursive: true);
+        File(p.join(stale.path, 'doc', 'old.md'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('# old');
+        final opened = ensureOpenedFilesDir(docs);
+        File(p.join(opened.path, 'kept.md')).writeAsStringSync('# kept');
+        await cleanupStaleLooseFileSessions(tempBase: temp);
+        expect(stale.existsSync(), isFalse);
+        expect(File(p.join(opened.path, 'kept.md')).existsSync(), isTrue);
+      },
+    );
   });
 
   group('LooseFileInbox channel', () {
@@ -290,90 +331,13 @@ void main() {
     });
   });
 
-  testWidgets('LooseFilePage routes markdown and cleanup is disposal-bound', (
-    tester,
-  ) async {
-    final incoming = File(p.join(temp.path, 'incoming.bin'))
-      ..writeAsStringSync('# Loose\n\nbody\n');
-    final session = await prepareLooseFileSession(
-      IncomingLooseFile(path: incoming.path, name: 'loose.md'),
-      tempBase: tempBase,
-    );
-    final root = session.sessionRoot;
-
-    await tester.pumpWidget(MaterialApp(home: LooseFilePage(session: session)));
-    await tester.pump();
-    expect(find.byType(MarkdownViewerPage), findsOneWidget);
-    expect(root.existsSync(), isTrue);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    expect(root.existsSync(), isFalse);
-  });
-
-  testWidgets('LooseFilePage routes plain text to the code viewer', (
-    tester,
-  ) async {
-    final incoming = File(p.join(temp.path, 'incoming.txt'))
-      ..writeAsStringSync('Douyin chat text\n第二行\n');
-    final session = await prepareLooseFileSession(
-      IncomingLooseFile(
-        path: incoming.path,
-        name: '聊天记录.txt',
-        mimeType: 'text/plain',
-      ),
-      tempBase: tempBase,
-    );
-    await tester.runAsync(() async {
-      await tester.pumpWidget(
-        MaterialApp(home: LooseFilePage(session: session)),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byType(CodeViewerPage), findsOneWidget);
-    final rich = tester.widget<RichText>(
-      find.descendant(
-        of: find.byType(HighlightView),
-        matching: find.byType(RichText),
-      ),
-    );
-    expect(rich.text.toPlainText(), contains('Douyin chat text'));
-  });
-
-  testWidgets('LooseFilePage routes standalone HTML previews', (tester) async {
-    final incoming = File(p.join(temp.path, 'incoming.bin'))
-      ..writeAsStringSync('<html><body><p>Hello</p></body></html>');
-    final session = await prepareLooseFileSession(
-      IncomingLooseFile(path: incoming.path, name: 'page.html'),
-      tempBase: tempBase,
-    );
-    final root = session.sessionRoot;
-
-    await tester.runAsync(() async {
-      await tester.pumpWidget(
-        MaterialApp(home: LooseFilePage(session: session)),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pump();
-    expect(find.byType(StandalonePreviewPage), findsOneWidget);
-
-    await tester.runAsync(() async {
-      await tester.pumpWidget(const SizedBox());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pump();
-    expect(root.existsSync(), isFalse);
-  });
-
   group('HomePage loose-file intake', () {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
     setUp(() {
-      PathProviderPlatform.instance = _FakePathProvider(temp.path);
+      docs.createSync(recursive: true);
+      PathProviderPlatform.instance = _FakePathProvider(docs.path);
     });
 
     tearDown(() {
@@ -383,7 +347,7 @@ void main() {
     Future<void> pumpUntil(
       WidgetTester tester,
       bool Function() condition, {
-      int tries = 20,
+      int tries = 40,
     }) async {
       for (var i = 0; i < tries; i++) {
         await tester.runAsync(
@@ -394,10 +358,10 @@ void main() {
       }
     }
 
-    testWidgets('opens a shared file at launch and deletes it on pop', (
+    testWidgets('stores a shared file at launch and keeps it after pop', (
       tester,
     ) async {
-      final incoming = File(p.join(temp.path, 'incoming-shared'))
+      final incoming = File(p.join(docs.path, 'incoming-shared'))
         ..writeAsStringSync('# Shared\n\nbody\n');
       final replies = <Object?>[
         {
@@ -417,18 +381,20 @@ void main() {
       }
       await pumpUntil(
         tester,
-        () => find.byType(LooseFilePage).evaluate().isNotEmpty,
+        () => find.byType(MarkdownViewerPage).evaluate().isNotEmpty,
       );
-      expect(find.byType(LooseFilePage), findsOneWidget);
       expect(find.byType(MarkdownViewerPage), findsOneWidget);
       expect(incoming.existsSync(), isFalse);
+      final stored = File(
+        p.joinAll([docs.path, 'local', 'opened', 'shared.md']),
+      );
+      expect(stored.existsSync(), isTrue);
 
-      Navigator.of(tester.element(find.byType(LooseFilePage))).pop();
+      Navigator.of(tester.element(find.byType(MarkdownViewerPage))).pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(LooseFilePage), findsNothing);
-      final looseRoot = Directory(p.join(temp.path, 'loose_files'));
-      if (looseRoot.existsSync()) expect(looseRoot.listSync(), isEmpty);
+      expect(find.byType(MarkdownViewerPage), findsNothing);
+      expect(stored.existsSync(), isTrue);
 
       await tester.pumpWidget(const SizedBox());
     });
@@ -436,7 +402,7 @@ void main() {
     testWidgets('opens a shared plain-text file in the code viewer', (
       tester,
     ) async {
-      final incoming = File(p.join(temp.path, 'incoming-txt'))
+      final incoming = File(p.join(docs.path, 'incoming-txt'))
         ..writeAsStringSync('聊天记录 1\n聊天记录 2\n');
       final replies = <Object?>[
         {'path': incoming.path, 'name': 'chat.txt', 'mimeType': 'text/plain'},
@@ -454,9 +420,13 @@ void main() {
         tester,
         () => find.byType(CodeViewerPage).evaluate().isNotEmpty,
       );
-      expect(find.byType(LooseFilePage), findsOneWidget);
       expect(find.byType(CodeViewerPage), findsOneWidget);
       expect(incoming.existsSync(), isFalse);
+      expect(
+        File(p.joinAll([docs.path, 'local', 'opened', 'chat.txt']))
+            .existsSync(),
+        isTrue,
+      );
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(
@@ -495,7 +465,7 @@ void main() {
         findsOneWidget,
       );
 
-      final shared = File(p.join(temp.path, 'live-shared'))
+      final shared = File(p.join(docs.path, 'live-shared'))
         ..writeAsStringSync('# Live\n\nbody\n');
       reply = {
         'path': shared.path,
@@ -511,10 +481,79 @@ void main() {
       );
       await pumpUntil(
         tester,
-        () => find.byType(LooseFilePage).evaluate().isNotEmpty,
+        () => find.byType(MarkdownViewerPage).evaluate().isNotEmpty,
       );
-      expect(find.byType(LooseFilePage), findsOneWidget);
+      expect(find.byType(MarkdownViewerPage), findsOneWidget);
       expect(shared.existsSync(), isFalse);
+      expect(
+        File(p.joinAll([docs.path, 'local', 'opened', 'live.md'])).existsSync(),
+        isTrue,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    });
+
+    testWidgets('Opened files card lists saved files in the local folder', (
+      tester,
+    ) async {
+      final opened = ensureOpenedFilesDir(docs);
+      File(p.join(opened.path, 'saved.md')).writeAsStringSync('# Saved\n');
+      PathProviderPlatform.instance = _FakePathProvider(docs.path);
+
+      await tester.pumpWidget(const ReaderApp());
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.text('Local folders'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Opened files'), findsOneWidget);
+      expect(find.text('1 saved · tap to view'), findsOneWidget);
+      await tester.tap(find.text('Opened files'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.byType(RepoPage), findsOneWidget);
+      expect(find.text('Opened files'), findsOneWidget);
+      await pumpUntil(
+        tester,
+        () => find.text('saved.md').evaluate().isNotEmpty,
+      );
+      expect(find.text('saved.md'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    });
+
+    testWidgets('standalone HTML files from other apps open offline', (
+      tester,
+    ) async {
+      final incoming = File(p.join(docs.path, 'incoming-html'))
+        ..writeAsStringSync('<html><body><p>Hello</p></body></html>');
+      final stored = await storeIncomingLooseFile(
+        IncomingLooseFile(path: incoming.path, name: 'page.html'),
+        docsBase: docs,
+      );
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StandalonePreviewPage(
+              note: stored.note,
+              repoRoot: stored.repoRoot,
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      expect(find.byType(StandalonePreviewPage), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(

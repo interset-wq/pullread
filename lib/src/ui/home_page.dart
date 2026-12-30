@@ -37,7 +37,6 @@ import 'books/books_home_page.dart';
 import 'clone_credential_hint.dart';
 import 'clone_task.dart';
 import 'collections_page.dart';
-import 'loose_file_page.dart';
 import 'open_note.dart';
 import 'reading_queue_page.dart';
 import 'pull_progress.dart';
@@ -105,8 +104,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 进入「多开」前的底部 tab，退出多开时恢复。
   int _previousFooterTab = 0;
 
-  /// 系统分享/Files 打开的单文件入口：临时副本读完即删。
+  /// Opened-files folder keeps files shared/opened from other apps.
   final LooseFileInbox _looseInbox = const LooseFileInbox();
+  Directory? _openedFilesDir;
+  int _openedFilesCount = 0;
   bool _drainingLooseFiles = false;
   bool _looseFilesDirty = false;
   bool _looseUiReady = false;
@@ -199,23 +200,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _openLooseFile(IncomingLooseFile incoming) async {
-    LooseFileSession? prepared;
     try {
-      final created = await prepareLooseFileSession(incoming);
-      prepared = created;
+      final stored = await storeIncomingLooseFile(incoming);
       if (!mounted) return;
-      prepared = null;
-      try {
-        unawaited(
-          Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => LooseFilePage(session: created),
-            ),
-          ),
-        );
-      } on Object {
-        created.dispose();
-        rethrow;
+      await _refreshOpenedFilesMeta();
+      if (!mounted) return;
+      await openNoteFile(context, repoRoot: stored.repoRoot, note: stored.note);
+      if (mounted) {
+        await _refreshOpenedFilesMeta();
+        setState(() {});
       }
     } on LooseFileProblem catch (e) {
       if (mounted) _showLooseProblem(e);
@@ -228,10 +221,68 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         );
       }
-    } finally {
-      prepared?.dispose();
     }
   }
+
+  Future<void> _refreshOpenedFilesMeta() async {
+    Directory? dir;
+    int count = 0;
+    try {
+      dir = await openedFilesDir();
+      count = countOpenedFiles(dir);
+    } on Object {
+      dir = null;
+      count = 0;
+    }
+    if (!mounted) return;
+    final mirrors = _localMirrors;
+    setState(() {
+      _openedFilesDir = dir;
+      _openedFilesCount = count;
+      if (dir != null && !mirrors.any((entry) => entry.path == dir!.path)) {
+        _localMirrors = [...mirrors, dir];
+      }
+    });
+  }
+
+  Future<void> _openOpenedFiles() async {
+    Directory? dir;
+    try {
+      final cached = _openedFilesDir;
+      dir = cached != null && cached.existsSync()
+          ? cached
+          : await openedFilesDir();
+    } on Object catch (e) {
+      if (mounted) {
+        _showLooseProblem(
+          LooseFileProblem(
+            LooseFileProblemKind.readFailed,
+            message: e.toString(),
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    final target = dir;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RepoPage(repoDir: target),
+        settings: const RouteSettings(name: 'repo-root'),
+      ),
+    );
+    if (mounted) {
+      await _refreshOpenedFilesMeta();
+      setState(() {});
+    }
+  }
+
+  String _localFolderLabel(String name) =>
+      openedFilesDisplayName(name, context.strings);
+
+  String _localSourceName(Directory dir) =>
+      _localFolderLabel(dir.path.split(Platform.pathSeparator).last);
 
   void _showLooseProblem(LooseFileProblem problem) {
     if (!mounted) return;
@@ -302,13 +353,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         // 单个镜像目录不可用不影响其他来源
       }
     }
+    Directory? openedDir;
+    try {
+      openedDir = await openedFilesDir();
+    } on Object {
+      openedDir = null;
+    }
+    final localSources = <Directory>[...mirrors, ?openedDir];
     if (!mounted) return;
     setState(() {
       _localFolders = folders;
-      _localMirrors = mirrors;
+      _localMirrors = localSources;
+      _openedFilesDir = openedDir;
+      _openedFilesCount = openedDir == null ? 0 : countOpenedFiles(openedDir);
     });
     unawaited(_refreshUpdateCount());
-    unawaited(_refreshBookIndexesFromCache([...?_repos, ...mirrors]));
+    unawaited(_refreshBookIndexesFromCache([...?_repos, ...localSources]));
     _flushPendingNativeShortcut();
   }
 
@@ -527,10 +587,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// 打开标签页：仓库 + 本地文件夹镜像一起聚合（跨来源）。
   Future<void> _openTags(List<Directory> repos) async {
-    final roots = <Directory>[...repos];
-    for (final folder in _localFolders ?? const <LocalFolder>[]) {
-      roots.add(await LocalFolderService.mirrorDir(folder.name));
-    }
+    final roots = <Directory>[...repos, ..._localMirrors];
     if (!mounted) return;
     Navigator.push(
       context,
@@ -576,13 +633,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
     }
-    for (final folder in _localFolders ?? const <LocalFolder>[]) {
-      sources.add(
-        AnnotationSource(
-          name: folder.name,
-          root: await LocalFolderService.mirrorDir(folder.name),
-        ),
-      );
+    for (final dir in _localMirrors) {
+      sources.add(AnnotationSource(name: _localSourceName(dir), root: dir));
     }
     if (!mounted) return;
     await Navigator.push<void>(
@@ -604,13 +656,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
     }
-    for (final folder in _localFolders ?? const <LocalFolder>[]) {
-      sources.add(
-        ReadingQueueSource(
-          name: folder.name,
-          root: await LocalFolderService.mirrorDir(folder.name),
-        ),
-      );
+    for (final dir in _localMirrors) {
+      sources.add(ReadingQueueSource(name: _localSourceName(dir), root: dir));
     }
     if (!mounted) return;
     await Navigator.push<void>(
@@ -632,13 +679,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
     }
-    for (final folder in _localFolders ?? const <LocalFolder>[]) {
-      sources.add(
-        CollectionSource(
-          name: folder.name,
-          root: await LocalFolderService.mirrorDir(folder.name),
-        ),
-      );
+    for (final dir in _localMirrors) {
+      sources.add(CollectionSource(name: _localSourceName(dir), root: dir));
     }
     if (!mounted) return;
     await Navigator.push<void>(
@@ -660,13 +702,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
     }
-    for (final folder in _localFolders ?? const <LocalFolder>[]) {
-      sources.add(
-        BookmarkSource(
-          name: folder.name,
-          root: await LocalFolderService.mirrorDir(folder.name),
-        ),
-      );
+    for (final dir in _localMirrors) {
+      sources.add(BookmarkSource(name: _localSourceName(dir), root: dir));
     }
     if (!mounted) return;
     await Navigator.push<void>(
