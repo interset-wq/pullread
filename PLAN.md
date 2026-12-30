@@ -4,6 +4,13 @@ Status: active cycle **v3.x → v4.0.0** (own published libraries and AI
 integration). Phases 0–9 are completed history kept below. This is a living
 document: update the checkboxes and dates as work lands.
 
+> Release note: PullRead v3.9.0 (2026-12-30) adds bundled offline PDF/Office
+> document preview, sharing original files, a persistent **Opened files** local
+> folder, OpenCode Go-compatible AI provider fixes and model discovery, faster
+> update mirror fallback with SHA-256 verification, and the wide table wrapping
+> fix. Library 1.0.0 promotion and platform smoke checks remain follow-up items
+> below.
+
 > Release note: PullRead v3.8.0 (2026-12-29) adds the opt-in, bring-your-own-key
 > AI reading assistant with OpenAI-compatible streaming, explicit privacy and
 > HTTP opt-in controls, reader Explain/Summarize actions and secure key storage.
@@ -278,7 +285,9 @@ out of scope.
       performance/memory baseline, iOS CI build and Android device smoke.
 - [ ] Sync README/README.zh-CN, features/architecture/backup/security docs,
       library docs/examples, `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`;
-      review AI network/privacy boundaries. Release PullRead v3.9.0.
+      review AI network/privacy boundaries.
+- [x] Release PullRead v3.9.0 (2026-12-30) with release notes and the three
+      required release assets.
 
 #### v4.0.0 — Stable platform release
 
