@@ -9,6 +9,7 @@ enum AiErrorKind {
   invalidUrl,
   insecureHttp,
   missingApiKey,
+  invalidApiKey,
   missingModel,
   network,
   timeout,
@@ -105,8 +106,35 @@ AiException? validateAiConfig(
   if (requireModel && config.model.trim().isEmpty) {
     return const AiException(AiErrorKind.missingModel);
   }
-  if (apiKey != null && apiKey.trim().isEmpty) {
-    return const AiException(AiErrorKind.missingApiKey);
+  if (apiKey != null) {
+    final keyError = validateAiApiKey(apiKey);
+    if (keyError != null) return keyError;
+  }
+  return null;
+}
+
+/// Removes whitespace a copied API key may have picked up.
+String normalizeAiApiKey(String raw) => raw.replaceAll(RegExp(r'\s'), '');
+
+/// Validates an API key before it is stored or sent.
+///
+/// Keys are printable ASCII without whitespace. Pasting an environment
+/// assignment (`NAME=value`) or a quoted value is rejected with a clear error
+/// instead of sending a key that can never authenticate.
+AiException? validateAiApiKey(String raw) {
+  final key = normalizeAiApiKey(raw);
+  if (key.isEmpty) return const AiException(AiErrorKind.missingApiKey);
+  if (RegExp(r'^[A-Z][A-Z0-9_]*=[^=]').hasMatch(key)) {
+    return const AiException(AiErrorKind.invalidApiKey);
+  }
+  final first = key[0];
+  if (key.length > 1 &&
+      (first == '"' || first == "'" || first == '`') &&
+      key.endsWith(first)) {
+    return const AiException(AiErrorKind.invalidApiKey);
+  }
+  if (!RegExp(r'^[\x21-\x7E]+$').hasMatch(key)) {
+    return const AiException(AiErrorKind.invalidApiKey);
   }
   return null;
 }
@@ -174,6 +202,12 @@ class AiModelInfo {
   /// Secondary line shown when the provider supplies a distinct name.
   String? get idSubtitle => label == id ? null : id;
 }
+
+/// User-Agent sent with provider requests.
+///
+/// OpenCode Go asks clients to identify themselves with their own product
+/// token instead of a generic HTTP-library name.
+const String aiUserAgent = 'PullRead';
 
 /// Generates a random, non-sensitive conversation id for request routing.
 ///

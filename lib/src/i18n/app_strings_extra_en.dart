@@ -484,6 +484,9 @@ const _enValuesExtra = <String, String>{
       'Plain HTTP is blocked. Use HTTPS or explicitly allow insecure HTTP in '
       'AI settings.',
   'ai.error.missingApiKey': 'Enter an API key in AI settings.',
+  'ai.error.invalidApiKey':
+      'The API key looks invalid. Paste only the key itself, without quotes, '
+      'spaces or a NAME=value prefix.',
   'ai.error.missingModel': 'Enter a model name in AI settings.',
   'ai.error.network':
       'Network request failed. Check your connection and endpoint.',

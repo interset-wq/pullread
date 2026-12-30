@@ -234,6 +234,42 @@ void main() {
     expect(visibleTexts.where((text) => text.contains('sk-wrong')), isEmpty);
   });
 
+  testWidgets('normalizes copied API keys and rejects pasted assignments', (
+    tester,
+  ) async {
+    final settings = await loadSettings();
+    final provider = _FakeProvider();
+    await pumpPage(tester, settings, client: provider);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-base-url-field')),
+      'https://opencode.ai/inference/go/openai/v1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-model-field')),
+      'deepseek-v4.1-flash',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-api-key-field')),
+      ' sk-user\n key ',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('ai-test-button')));
+    await tester.tap(find.byKey(const ValueKey('ai-test-button')));
+    await tester.pumpAndSettle();
+    expect(provider.calls.single['apiKey'], 'sk-userkey');
+    expect(memory.values[AiSecretStore.storageKey], 'sk-userkey');
+
+    await tester.enterText(
+      find.byKey(const ValueKey('ai-api-key-field')),
+      'OPENCODE_API_KEY=sk-user-key',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('ai-test-button')));
+    await tester.tap(find.byKey(const ValueKey('ai-test-button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The API key looks invalid'), findsOneWidget);
+    expect(provider.calls, hasLength(1));
+  });
+
   testWidgets('loads provider models and applies the selected model', (
     tester,
   ) async {

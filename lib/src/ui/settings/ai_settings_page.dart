@@ -86,7 +86,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   Future<void> _loadKey() async {
     final key = await AiSecretStore.read();
     if (!mounted || _keyTouched || _apiKey.text.isNotEmpty) return;
-    _apiKey.text = key ?? '';
+    _apiKey.text = normalizeAiApiKey(key ?? '');
   }
 
   void _onFieldChanged() {
@@ -134,7 +134,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   Future<void> _commitKey() async {
-    await AiSecretStore.write(_apiKey.text);
+    await AiSecretStore.write(normalizeAiApiKey(_apiKey.text));
     _keyTouched = false;
   }
 
@@ -144,7 +144,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     await Future.wait([
       settings.setBaseUrl(_baseUrl.text),
       settings.setModel(_model.text),
-      AiSecretStore.write(_apiKey.text),
+      AiSecretStore.write(normalizeAiApiKey(_apiKey.text)),
     ]);
     _keyTouched = false;
   }
@@ -163,7 +163,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     await _commitAll();
     if (!mounted) return;
     final strings = context.strings;
-    final apiKey = _apiKey.text.trim();
+    final apiKey = normalizeAiApiKey(_apiKey.text);
     final validation = validateAiConfig(
       settings.config,
       apiKey: apiKey,
@@ -233,7 +233,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     await _commitAll();
     if (!mounted) return;
     final strings = context.strings;
-    final apiKey = _apiKey.text.trim();
+    final apiKey = normalizeAiApiKey(_apiKey.text);
     final validation = settings.validate(apiKey: apiKey);
     if (validation != null) {
       setState(() {
@@ -269,7 +269,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   void dispose() {
     final url = _baseUrl.text;
     final model = _model.text;
-    final key = _apiKey.text;
+    final key = normalizeAiApiKey(_apiKey.text);
     final settings = _settings;
     if (settings != null) {
       unawaited(

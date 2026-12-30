@@ -38,6 +38,7 @@ void main() {
         'auth': request.headers.value('authorization'),
         'accept': request.headers.value('accept'),
         'session': request.headers.value('x-opencode-session'),
+        'userAgent': request.headers.value('user-agent'),
         'body': body,
       });
       await _writeSse(request.response, [_chunk('Hel'), _chunk('lo')]);
@@ -56,7 +57,7 @@ void main() {
     final chunks = await client
         .streamChat(
           config: config,
-          apiKey: 'sk-secret-key',
+          apiKey: ' sk-secret-\nkey ',
           messages: const [
             AiChatMessage(role: 'system', content: 'system'),
             AiChatMessage(role: 'user', content: 'question'),
@@ -71,6 +72,7 @@ void main() {
     expect(requests.single['accept'], 'text/event-stream');
     expect(requests.single['session'], isA<String>());
     expect((requests.single['session'] as String), isNotEmpty);
+    expect(requests.single['userAgent'], aiUserAgent);
     final body = requests.single['body'] as Map;
     expect(body['model'], 'demo-model');
     expect(body['stream'], isTrue);
@@ -478,6 +480,8 @@ void main() {
         'path': request.uri.path,
         'auth': request.headers.value('authorization'),
         'accept': request.headers.value('accept'),
+        'session': request.headers.value('x-opencode-session'),
+        'userAgent': request.headers.value('user-agent'),
       });
       request.response.headers.contentType = ContentType.json;
       request.response.write(
@@ -515,6 +519,8 @@ void main() {
     expect(requests.single['path'], '/v1/models');
     expect(requests.single['auth'], 'Bearer sk-test');
     expect(requests.single['accept'], 'application/json');
+    expect(requests.single['session'], isNotEmpty);
+    expect(requests.single['userAgent'], aiUserAgent);
     expect(models.map((model) => model.id), [
       'deepseek-v4.1-flash',
       'minimax-m2',
@@ -523,6 +529,81 @@ void main() {
     expect(models.first.idSubtitle, 'deepseek-v4.1-flash');
     expect(models.last.label, 'minimax-m2');
     expect(models.last.idSubtitle, isNull);
+  });
+
+  test('listModels accepts alternate list shapes and model names', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          'models': [
+            {
+              'name': 'models/gemini-demo',
+              'displayName': 'Gemini Demo',
+              'supportedGenerationMethods': ['generateContent'],
+            },
+            {
+              'name': 'models/embed-demo',
+              'displayName': 'Embedding',
+              'supportedGenerationMethods': ['embedContent'],
+            },
+            'plain-model',
+            'models/prefixed-model',
+          ],
+        }),
+      );
+      await request.response.close();
+    });
+    final client = OpenAiCompatibleClient(
+      connectTimeout: const Duration(seconds: 2),
+      idleTimeout: const Duration(seconds: 2),
+    );
+    final models = await client.listModels(
+      config: AiProviderConfig(
+        baseUrl: 'http://127.0.0.1:${server.port}/v1',
+        model: '',
+        allowInsecureHttp: true,
+      ),
+      apiKey: 'sk-test',
+    );
+    expect(models.map((model) => model.id), [
+      'gemini-demo',
+      'plain-model',
+      'prefixed-model',
+    ]);
+    expect(models.first.label, 'Gemini Demo');
+    expect(models[1].label, 'plain-model');
+  });
+
+  test('normalizes and validates provider API keys', () {
+    expect(normalizeAiApiKey(' sk-a\nb c '), 'sk-abc');
+    expect(validateAiApiKey('sk-test'), isNull);
+    for (final invalid in const [
+      'OPENCODE_API_KEY=sk-test',
+      '"sk-test"',
+      "'sk-test'",
+      'sk-测试',
+      'sk-\x7f',
+    ]) {
+      expect(
+        validateAiApiKey(invalid)?.kind,
+        AiErrorKind.invalidApiKey,
+        reason: invalid,
+      );
+    }
+    expect(validateAiApiKey(' \n ')?.kind, AiErrorKind.missingApiKey);
+    expect(
+      validateAiConfig(
+        const AiProviderConfig(
+          baseUrl: 'https://opencode.ai/inference/go/openai/v1',
+          model: 'deepseek-v4.1-flash',
+        ),
+        apiKey: 'OPENCODE_API_KEY=sk-test',
+      )?.kind,
+      AiErrorKind.invalidApiKey,
+    );
   });
 
   test('listModels validates config and maps errors', () async {

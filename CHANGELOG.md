@@ -29,9 +29,12 @@ body.
 
 - AI assistant providers that require the OpenCode Go session header now work
   for **Test connection**, streaming requests and retries; the sender includes
-  a stable per-conversation `x-opencode-session` value. **Load models** now
-  fetches available models from the provider's OpenAI-compatible `/models`
-  endpoint with the configured API key so they can be selected in settings.
+  a stable per-conversation `x-opencode-session` value and identifies itself
+  with a `PullRead` User-Agent. Copied API keys have stray whitespace removed
+  and pasted `NAME=value` or quoted values are rejected with a clear message.
+  **Load models** now fetches available models from the provider's
+  OpenAI-compatible `/models` endpoint with the configured API key so they can
+  be selected in settings.
 - Plain `.txt` files shared from chat/download apps or opened through another
   app now open in PullRead's read-only text/code viewer instead of failing as
   unsupported. Shared `text/plain` files without an extension are inferred as

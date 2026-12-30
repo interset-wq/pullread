@@ -371,10 +371,15 @@ class OpenAiCompatibleClient implements AiProvider {
     );
     if (validation != null) throw validation;
     final endpoint = resolveModelsEndpoint(config);
+    final sessionId = newAiSessionId();
     var attempt = 0;
     while (true) {
       try {
-        return await _listModelsAttempt(endpoint: endpoint, apiKey: apiKey);
+        return await _listModelsAttempt(
+          endpoint: endpoint,
+          apiKey: apiKey,
+          sessionId: sessionId,
+        );
       } on AiException catch (error) {
         if (!error.isRetryable || attempt >= maxRetries) rethrow;
         attempt++;
@@ -386,12 +391,17 @@ class OpenAiCompatibleClient implements AiProvider {
   Future<List<AiModelInfo>> _listModelsAttempt({
     required Uri endpoint,
     required String apiKey,
+    required String sessionId,
   }) async {
     final client = _clientFactory();
     try {
       final request = http.Request('GET', endpoint);
       request.headers.addAll(
-        _requestHeaders(apiKey: apiKey, accept: 'application/json'),
+        _requestHeaders(
+          apiKey: apiKey,
+          accept: 'application/json',
+          sessionId: sessionId,
+        ),
       );
       final response = await client.send(request).timeout(connectTimeout);
       final body = await response.stream.bytesToString().timeout(idleTimeout);
@@ -405,10 +415,10 @@ class OpenAiCompatibleClient implements AiProvider {
         throw const AiException(AiErrorKind.invalidResponse);
       }
       final Object? rawList;
-      if (decoded is Map) {
-        rawList = decoded['data'];
-      } else if (decoded is List) {
+      if (decoded is List) {
         rawList = decoded;
+      } else if (decoded is Map) {
+        rawList = decoded['data'] ?? decoded['models'];
       } else {
         throw const AiException(AiErrorKind.invalidResponse);
       }
@@ -418,19 +428,39 @@ class OpenAiCompatibleClient implements AiProvider {
       final models = <AiModelInfo>[];
       final seen = <String>{};
       for (final item in rawList) {
-        if (item is! Map) continue;
-        final rawId = item['id'];
-        if (rawId is! String || rawId.trim().isEmpty) continue;
-        final id = rawId.trim();
-        if (!seen.add(id)) continue;
+        String? rawId;
         String? name;
-        for (final key in const ['name', 'display_name', 'title']) {
-          final value = item[key];
-          if (value is String && value.trim().isNotEmpty) {
-            name = value.trim();
-            break;
+        if (item is String) {
+          rawId = item;
+        } else if (item is Map) {
+          final methods = item['supportedGenerationMethods'];
+          if (methods is List && !methods.contains('generateContent')) {
+            continue;
+          }
+          final id = item['id'];
+          final itemName = item['name'];
+          rawId = id is String
+              ? id
+              : itemName is String
+              ? itemName
+              : null;
+          for (final key in const [
+            'displayName',
+            'display_name',
+            'title',
+            'name',
+          ]) {
+            final value = item[key];
+            if (value is String && value.trim().isNotEmpty) {
+              name = value.trim();
+              break;
+            }
           }
         }
+        if (rawId == null || rawId.trim().isEmpty) continue;
+        var id = rawId.trim();
+        if (id.startsWith('models/')) id = id.substring('models/'.length);
+        if (id.isEmpty || !seen.add(id)) continue;
         models.add(AiModelInfo(id: id, name: name));
       }
       return models;
@@ -453,9 +483,10 @@ class OpenAiCompatibleClient implements AiProvider {
     String? sessionId,
   }) {
     final headers = <String, String>{
-      'Authorization': 'Bearer ${apiKey.trim()}',
+      'Authorization': 'Bearer ${normalizeAiApiKey(apiKey)}',
       'Content-Type': 'application/json',
       'Accept': accept,
+      'User-Agent': aiUserAgent,
     };
     if (sessionId != null) {
       headers['x-opencode-session'] = sessionId;

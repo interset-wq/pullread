@@ -361,6 +361,7 @@ const _zhValuesExtra = <String, String>{
   'ai.error.invalidUrl': '请输入有效的 OpenAI 兼容接口地址（https://…）。',
   'ai.error.insecureHttp': '已阻止明文 HTTP。请使用 HTTPS，或在 AI 设置中明确允许不安全的 HTTP。',
   'ai.error.missingApiKey': '请在 AI 设置中输入 API 密钥。',
+  'ai.error.invalidApiKey': 'API 密钥格式无效。请只粘贴密钥本身，不要带引号、空格或 NAME=value 前缀。',
   'ai.error.missingModel': '请在 AI 设置中输入模型名称。',
   'ai.error.network': '网络请求失败，请检查网络连接和接口地址。',
   'ai.error.timeout': 'AI 请求超时。',

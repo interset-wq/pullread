@@ -11,6 +11,7 @@ String aiErrorMessage(AppStrings strings, Object? error) {
     AiErrorKind.invalidUrl => strings('ai.error.invalidUrl'),
     AiErrorKind.insecureHttp => strings('ai.error.insecureHttp'),
     AiErrorKind.missingApiKey => strings('ai.error.missingApiKey'),
+    AiErrorKind.invalidApiKey => strings('ai.error.invalidApiKey'),
     AiErrorKind.missingModel => strings('ai.error.missingModel'),
     AiErrorKind.network => strings('ai.error.network'),
     AiErrorKind.timeout => strings('ai.error.timeout'),
