@@ -181,6 +181,7 @@ void main() {
       'appIcon': 'book',
       'swipePaging': true,
       'wideTable': true,
+      'readerPagedMode': true,
       'ignoreDefaults': false,
       'ignoreRules': ['node_modules'],
       'detailsExpanded': true,
@@ -228,6 +229,7 @@ void main() {
     expect(prefs.showRepoBooks, isTrue);
     expect(prefs.readAloudRate, 1.5);
     expect(prefs.autoHideChrome, isFalse);
+    expect(prefs.readerPagedMode, isTrue);
     expect(prefs.savedSearches.single.name, 'Notes');
     expect(prefs.savedSearches.single.query, 'flutter');
     expect(prefs.mode, ThemeMode.dark);

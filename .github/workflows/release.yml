@@ -65,8 +65,14 @@ jobs:
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
+      # --split-debug-info moves DWARF debug info out of libapp.so, which
+      # shrinks the shipped APK; the symbol files are uploaded as artifacts so
+      # crash stack traces can still be symbolized with `flutter symbolize`.
       - name: Build arm64 (v8a) release APK
-        run: flutter build apk --split-per-abi --target-platform android-arm64
+        run: >-
+          flutter build apk --split-per-abi
+          --target-platform android-arm64
+          --split-debug-info=build/symbols/v8a
 
       # 先暂存 v8a 产物，再构建通用 APK，避免第二次构建覆盖/清理已生成的 APK。
       - name: Stage arm64 (v8a) release APK
@@ -76,7 +82,9 @@ jobs:
             release-assets/app-arm64-v8a-release.apk
 
       - name: Build universal release APK
-        run: flutter build apk --release
+        run: >-
+          flutter build apk --release
+          --split-debug-info=build/symbols/universal
 
       - name: Stage universal release APK
         run: |
@@ -111,6 +119,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload Android symbol files
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-symbols
+          path: build/symbols/
+          if-no-files-found: error
+          retention-days: 30
+
   ios:
     needs: validate
     # iOS 资产是可选的：macOS runner 资源不足或排队超时不阻塞 Android 发布。
@@ -130,7 +146,9 @@ jobs:
       # --no-codesign：runner 上没有开发者证书。Flutter 仍会完整编译
       # Runner.app（arm64），只是不执行 codesign。
       - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign
+        run: >-
+          flutter build ios --release --no-codesign
+          --split-debug-info=build/symbols/ios
 
       - name: Package unsigned IPA
         run: |
