@@ -419,6 +419,31 @@ extension _RepoPageGitOps on _RepoPageState {
     );
   }
 
+  /// Shows the current `origin` URL and lets the reader switch to a mirror.
+  /// The local Git config and the repository `.meta` source stay in sync.
+  Future<void> _editRemoteUrl() async {
+    final strings = context.strings;
+    final repoRoot = widget.repoDir.path;
+    final gitUrl = GitSyncService.readRemoteUrl(repoRoot);
+    final metaUrl = RepoMeta.read(repoRoot)?.url ?? '';
+    final current = gitUrl.isNotEmpty ? gitUrl : metaUrl;
+    final updated = await showRemoteUrlDialog(
+      context,
+      initialUrl: current,
+      onSave: (url) async {
+        GitSyncService.setRemoteUrl(repoDir: widget.repoDir, url: url);
+        RepoMeta.setUrl(repoRoot, url);
+      },
+    );
+    if (updated == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(strings('repo.remoteUpdated')),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   /// 预缓存笔记中的远程图片到本地磁盘缓存（离线可读）。
   Future<void> _precacheImages() async {
     final scanner = _scanner;
@@ -625,8 +650,8 @@ extension _RepoPageGitOps on _RepoPageState {
     GitCredential? credential;
     final credentialId = meta?.credentialId;
     if (credentialId != null && credentialId.isNotEmpty) {
-      credential = await GitCredentialStore.lookup(credentialId);
-      if (credential == null) {
+      final stored = await GitCredentialStore.lookup(credentialId);
+      if (stored == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(context.s('repo.missingCredential'))),
@@ -634,6 +659,8 @@ extension _RepoPageGitOps on _RepoPageState {
         }
         return;
       }
+      // Ignore a token/key saved for a different host after a remote switch.
+      credential = credentialMatchesUrl(stored, sanitizedUrl) ? stored : null;
     }
     if (!mounted) return;
     final cloneTasks = CloneTaskController.instance;

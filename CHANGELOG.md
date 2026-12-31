@@ -4,6 +4,21 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Added
+
+- Offline commit history on the repository page (**More → Commit history**):
+  browse local commits with author, relative time and short SHA, load more
+  pages, inspect commit metadata and merge parents, and open per-file unified
+  diffs with binary/truncation notices. Everything stays on-device and
+  read-only, and is hidden for local folder mirrors and opened files.
+- View and change a repository's `origin` remote URL from **More → Remote
+  address** (for example to switch GitHub to a mirror host). The dialog shows
+  the current URL, validates and copies it, updates the local Git config and
+  repository metadata without fetching, and keeps saved credentials bound to
+  their original host.
+
 ## v3.9.0 (2026-12-30)
 
 ### Added

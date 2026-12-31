@@ -194,6 +194,18 @@ same WebView.
 - **Switch branches**: **Repository page → More → Switch branch** lists local
   `origin/*` refs and works offline. It is a read-only checkout (no commit or
   push), and progress and favourites are preserved by path.
+- **Remote address and mirrors**: **Repository page → More → Remote address**
+  shows the local `origin` URL and lets you edit or copy it (for example to a
+  mirror host). Saving updates `.git/config` and the repository metadata without
+  fetching or deleting local files; saved credentials are only sent to their
+  own host. The entry is hidden for local folder mirrors and opened files.
+- **Offline commit history**: **Repository page → More → Commit history** reads
+  the local Git history without network access: branch or detached-HEAD header,
+  commit rows with author, relative time, short SHA and merge markers, load more
+  and pull-to-refresh, commit details with message, parents and first-parent
+  changed files, and per-file unified diffs with binary/truncation notices and
+  copy full SHA. The entry is hidden for local folder mirrors and opened files;
+  history stays read-only.
 - **Visible sync**: repository cards show the last sync time; files added,
   updated or deleted by a pull are badged, and the "update inbox" collects unread
   changes on a single page. Each source in the inbox shows changed-line totals

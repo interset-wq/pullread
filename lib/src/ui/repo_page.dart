@@ -32,6 +32,7 @@ import '../search/repo_search.dart';
 import '../search/text_search.dart';
 import '../theme/app_prefs.dart';
 import 'clone_task.dart';
+import 'commit_history_page.dart';
 import 'desktop_shortcuts.dart';
 import 'markdown_editor.dart';
 import 'image_prefetch_dialog.dart';
@@ -39,6 +40,7 @@ import 'artifact_icon.dart';
 import 'open_note.dart';
 import 'reader/book_reader_page.dart';
 import 'pull_progress.dart';
+import 'remote_url_dialog.dart';
 import 'repo_capability_dialogs.dart';
 import '../share/file_share.dart';
 import 'search_snippet_text.dart';
@@ -110,15 +112,8 @@ class _RepoPageState extends State<RepoPage> {
 
   /// 文件排序：按名称（自然序，默认）或按修改时间（新的在前）。
   bool _sortByModified = false;
-
   // 就地展开的目录（相对仓库根路径集合），会话内保持；默认全部折叠
   final Set<String> _expandedDirs = <String>{};
-
-  Directory get _currentDir => Directory(
-    '${widget.repoDir.path}${Platform.pathSeparator}'
-            '${widget.subPath.replaceAll('/', Platform.pathSeparator)}'
-        .replaceAll(RegExp(r'[/\\]+$'), ''),
-  );
 
   /// 供 part 文件里的 extension 触发重建（setState 是受保护成员）。
   void _setStateInPart(VoidCallback fn) => setState(fn);
