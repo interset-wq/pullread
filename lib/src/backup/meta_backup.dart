@@ -97,7 +97,7 @@ class MetaBackup {
     'codeFoldEnabled',
     'swipePaging',
     'wideTable',
-    'readerPagedMode',
+    'readerChapterPaging',
     'ignoreDefaults',
     'detailsExpanded',
     'silentPull',

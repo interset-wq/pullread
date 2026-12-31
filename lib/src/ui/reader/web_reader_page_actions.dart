@@ -243,7 +243,19 @@ extension _WebReaderPageActions on _WebReaderPageState {
 
   Widget? _buildFooterNav() {
     if (_bookMode) return null;
+    final chapterNav = _buildChapterFooterNav();
+    if (chapterNav != null) return _footerContainer(chapterNav);
     if (_siblings.length < 2 || _siblingIndex < 0) return null;
+    return _footerContainer(
+      ReaderPrevNextNav(
+        siblings: _siblings,
+        index: _siblingIndex,
+        onOpen: _openSibling,
+      ),
+    );
+  }
+
+  Widget _footerContainer(Widget child) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       decoration: BoxDecoration(
@@ -251,11 +263,40 @@ extension _WebReaderPageActions on _WebReaderPageState {
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: ReaderPrevNextNav(
-        siblings: _siblings,
-        index: _siblingIndex,
-        onOpen: _openSibling,
-      ),
+      child: child,
+    );
+  }
+
+  /// Optional in-article chapter paging: treat `##` headings as chapters for
+  /// the footer buttons. Falls back to file paging when the setting is off or
+  /// the article has fewer than two chapters.
+  Widget? _buildChapterFooterNav() {
+    if (!(AppPrefs.instance?.readerChapterPaging ?? false)) return null;
+    final chapterIndexes = chapterHeadingIndexes([
+      for (final entry in _toc) entry.level,
+    ]);
+    if (chapterIndexes.length < 2) return null;
+    final current = currentChapterPosition(chapterIndexes, _heading);
+    final strings = context.strings;
+    final titles = <String>[
+      for (final index in chapterIndexes)
+        _toc[index].text.isEmpty
+            ? strings('reader.untitledHeading')
+            : _toc[index].text,
+    ];
+    return ReaderChapterNav(
+      titles: titles,
+      previousIndex: previousChapterPosition(current),
+      nextIndex: nextChapterPosition(chapterIndexes.length, current),
+      onSelect: (position) {
+        if (position < 0 || position >= chapterIndexes.length) return;
+        final id = _toc[chapterIndexes[position]].id;
+        unawaited(
+          _evaluate(
+            'window.reader && window.reader.scrollToId(${jsonEncode(id)})',
+          ),
+        );
+      },
     );
   }
 

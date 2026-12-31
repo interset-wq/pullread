@@ -288,7 +288,10 @@ same WebView.
   hierarchical numbering.
 - Reading progress is saved per file and restored automatically.
 - Previous/next file in the same directory uses one ordering across modes, with
-  a persistent pager at the bottom.
+  a persistent pager at the bottom. Enable **Chapter paging** in reading
+  settings to make the footer buttons jump between `##` sections inside the
+  current article for long notes; articles with fewer than two `##` sections
+  keep file-by-file paging.
 - In-file search shows a hit count and previous/next controls; opening a search
   result jumps to the first hit.
 - **Highlights and annotations**: select text in the reader to create highlights
