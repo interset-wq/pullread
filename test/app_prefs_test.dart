@@ -26,6 +26,7 @@ void main() {
     expect(AppPrefs.kBackupPreferenceKeys, contains('autoHideChrome'));
     expect(prefs.treeMode, isFalse);
     expect(prefs.showRepoBooks, isFalse);
+    expect(prefs.showBooksTab, isTrue);
     expect(prefs.dirTags, isTrue);
     expect(prefs.searchHistory, isEmpty);
     expect(prefs.tapFeedback, isTrue);
@@ -53,6 +54,7 @@ void main() {
     await prefs.setDefaultOwner('me');
     await prefs.setTreeMode(true);
     await prefs.setShowRepoBooks(true);
+    await prefs.setShowBooksTab(false);
     await prefs.setLineHeight(1.9);
     await prefs.setAutoHideChrome(false);
 
@@ -63,6 +65,7 @@ void main() {
     expect(reloaded.defaultOwner, 'me');
     expect(reloaded.treeMode, isTrue);
     expect(reloaded.showRepoBooks, isTrue);
+    expect(reloaded.showBooksTab, isFalse);
     expect(reloaded.lineHeight, 1.9);
     expect(reloaded.autoHideChrome, isFalse);
   });

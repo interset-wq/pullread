@@ -365,6 +365,22 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['图标', '启动图标', 'launcher', 'icon'],
   ),
   SettingsEntry(
+    titleKey: 'settings.search.entry.showBooksTab',
+    sectionKey: 'settings.search.section.navigation',
+    target: SettingsTarget.appearance,
+    anchor: 'showBooksTab',
+    icon: Icons.tab_outlined,
+    aliases: [
+      '书架',
+      '底部导航',
+      '标签页',
+      'tab',
+      'bookshelf',
+      'navigation',
+      'bottom bar',
+    ],
+  ),
+  SettingsEntry(
     titleKey: 'settings.search.entry.tapFeedback',
     sectionKey: 'settings.search.section.interaction',
     target: SettingsTarget.appearance,

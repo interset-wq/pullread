@@ -220,6 +220,10 @@ same WebView.
 
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
+- **Bookshelf tab (optional)**: the Bookshelf tab can be hidden from **Settings
+  → Appearance → Navigation** when it is not used, shortening the bottom bar
+  and removing its launcher shortcut; existing books and reading progress stay
+  untouched.
 - **Bookshelf**: a responsive cover grid shows three books per row on phones
   (with a continue-reading hero card, a horizontal recent row, search, status/
   format/repository filters and pin/sort controls) above the compact "Detected
@@ -271,7 +275,8 @@ same WebView.
   current continue-reading note or ebook (or a short empty-state prompt) with
   reading progress and one-tap resume. The app icon long-press menu on Android
   and iOS offers localized shortcuts for Continue reading (when a note or
-  shelf book is in progress), Bookshelf, Search and Updates; shortcuts and
+  shelf book is in progress), Bookshelf (when the tab is shown), Search and
+  Updates; shortcuts and
   widget taps route into the running app and work from cold starts.
 - **In-app updates**: Android checks GitHub Releases and downloads the universal
   or arm64 APK in-app. Release checks and APK downloads automatically probe

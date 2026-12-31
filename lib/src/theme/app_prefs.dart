@@ -62,6 +62,7 @@ class AppPrefs extends ChangeNotifier {
   static const _textScaleMultiplierKey = 'textScaleMultiplier';
   static const _autoBackupKey = 'autoBackupEnabled';
   static const _showRepoBooksKey = 'showRepoBooks';
+  static const _showBooksTabKey = 'showBooksTab';
   static const _readAloudRateKey = 'readAloudRate';
   static const _autoHideChromeKey = 'autoHideChrome';
 
@@ -105,6 +106,7 @@ class AppPrefs extends ChangeNotifier {
     _textScaleMultiplierKey,
     _autoBackupKey,
     _showRepoBooksKey,
+    _showBooksTabKey,
     _readAloudRateKey,
     _autoHideChromeKey,
   };
@@ -212,6 +214,10 @@ class AppPrefs extends ChangeNotifier {
   bool? _showRepoBooks;
   bool get showRepoBooks => _showRepoBooks ?? false;
 
+  /// Whether the bottom navigation shows the Bookshelf tab.
+  bool? _showBooksTab;
+  bool get showBooksTab => _showBooksTab ?? true;
+
   Future<void> setShowRepoBooks(bool v) async {
     if (v == showRepoBooks) return;
     _showRepoBooks = v;
@@ -221,6 +227,20 @@ class AppPrefs extends ChangeNotifier {
         const Duration(seconds: 3),
       );
       await sp.setBool(_showRepoBooksKey, v);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  Future<void> setShowBooksTab(bool v) async {
+    if (v == showBooksTab) return;
+    _showBooksTab = v;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setBool(_showBooksTabKey, v);
     } on Object {
       // 保存失败不影响本次会话
     }
@@ -460,6 +480,7 @@ class AppPrefs extends ChangeNotifier {
     int? lastAutoSyncAt;
     var autoBackupEnabled = false;
     var showRepoBooks = false;
+    var showBooksTab = true;
     var treeMode = false;
     var searchHistory = const <String>[];
     var savedSearches = const <SavedSearch>[];
@@ -524,6 +545,7 @@ class AppPrefs extends ChangeNotifier {
       }
       autoBackupEnabled = sp.getBool(_autoBackupKey) ?? false;
       showRepoBooks = sp.getBool(_showRepoBooksKey) ?? false;
+      showBooksTab = sp.getBool(_showBooksTabKey) ?? true;
       treeMode = sp.getBool(_treeModeKey) ?? false;
       searchHistory = sp.getStringList(_searchHistoryKey) ?? const <String>[];
       savedSearches = SavedSearch.decodeList(
@@ -583,6 +605,7 @@ class AppPrefs extends ChangeNotifier {
         : DateTime.fromMillisecondsSinceEpoch(lastAutoSyncAt);
     prefs._autoBackupEnabled = autoBackupEnabled;
     prefs._showRepoBooks = showRepoBooks;
+    prefs._showBooksTab = showBooksTab;
     prefs._treeMode = treeMode;
     prefs._searchHistory = searchHistory;
     prefs._savedSearches = List.unmodifiable(savedSearches);
@@ -628,6 +651,7 @@ class AppPrefs extends ChangeNotifier {
     _lastAutoSyncAt = fresh._lastAutoSyncAt;
     _autoBackupEnabled = fresh._autoBackupEnabled;
     _showRepoBooks = fresh._showRepoBooks;
+    _showBooksTab = fresh._showBooksTab;
     _treeMode = fresh._treeMode;
     _searchHistory = fresh._searchHistory;
     _savedSearches = fresh._savedSearches;

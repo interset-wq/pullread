@@ -90,6 +90,26 @@ void main() {
     expect(find.text('Theme'), findsWidgets);
     expect(find.text('App icon'), findsNothing);
     expect(find.text('Tap feedback'), findsOneWidget);
+    expect(find.text('Bookshelf tab'), findsOneWidget);
+  });
+
+  testWidgets('appearance can hide the bookshelf tab and reset restores it', (
+    tester,
+  ) async {
+    final prefs = await pumpSettings(tester);
+    await tester.tap(find.text('Appearance & Icons'));
+    await tester.pumpAndSettle();
+
+    expect(prefs.showBooksTab, isTrue);
+    await tester.ensureVisible(find.text('Bookshelf tab'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bookshelf tab'));
+    await tester.pumpAndSettle();
+    expect(prefs.showBooksTab, isFalse);
+
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+    expect(prefs.showBooksTab, isTrue);
   });
 
   testWidgets('tap feedback switch updates preference and reset restores it', (
@@ -260,6 +280,8 @@ void main() {
     expect(titles('dark', en), contains('Theme'));
     expect(titles('diagnostics', en), contains('Diagnostics log'));
     expect(titles('detected', en), contains('Books in repositories'));
+    expect(titles('底部导航', zh), contains('书架标签页'));
+    expect(titles('bookshelf tab', en), contains('Bookshelf tab'));
     expect(titles('行距', en), contains('Body line height'));
   });
 

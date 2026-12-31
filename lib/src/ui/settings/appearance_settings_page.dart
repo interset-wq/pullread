@@ -102,6 +102,7 @@ class AppearanceSettingsPage extends StatelessWidget {
     await prefs.setMode(ThemeMode.system);
     await prefs.setAppIcon('book');
     await prefs.setTapFeedback(true);
+    await prefs.setShowBooksTab(true);
   }
 
   @override
@@ -145,6 +146,20 @@ class AppearanceSettingsPage extends StatelessWidget {
                 ),
               ],
             ),
+          SettingsSection(
+            title: strings('settings.appearance.navigationSection'),
+            children: [
+              SettingsSwitchTile(
+                anchor: 'showBooksTab',
+                icon: Icons.tab_outlined,
+                title: strings('settings.appearance.showBooksTab.title'),
+                subtitle: strings('settings.appearance.showBooksTab.subtitle'),
+                value: prefs.showBooksTab,
+                onChanged: (v) => unawaited(prefs.setShowBooksTab(v)),
+                help: strings('settings.appearance.showBooksTab.help'),
+              ),
+            ],
+          ),
           SettingsSection(
             title: strings('settings.appearance.interactionSection'),
             help: strings('settings.appearance.interactionHelp'),
