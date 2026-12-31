@@ -16,7 +16,7 @@ const Map<String, int> kOversizedAllowlist = <String, int>{};
 /// Keep these ceilings in sync with the `PLAN.md` file-size ratchet table:
 /// growth fails CI and a reduction must lower the ceiling in the same change.
 const Map<String, int> kRatchetCeilings = <String, int>{
-  'lib/src/ui/reader/web_reader_page.dart': 850,
+  'lib/src/ui/reader/web_reader_page.dart': 568,
   'lib/src/ui/reader/local_reader_server.dart': 484,
   'lib/src/ui/markdown_editor.dart': 668,
   'lib/src/local/local_folder_service.dart': 597,

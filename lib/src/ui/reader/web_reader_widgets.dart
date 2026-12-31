@@ -151,3 +151,32 @@ class _WebTocEntry {
   final String text;
   final String id;
 }
+
+/// 正文纸色，与 `assets/reader/reader.css` 的 `--bg` 保持一致；状态栏、
+/// 顶栏和隐藏顶栏后的安全区也使用同一底色，避免边缘出现色带。
+const Color _readerPageBackgroundLight = Color(0xFFFFFFFF);
+const Color _readerPageBackgroundDark = Color(0xFF0D1117);
+
+Color _readerPageBackground(ThemeData theme) =>
+    theme.brightness == Brightness.dark
+    ? _readerPageBackgroundDark
+    : _readerPageBackgroundLight;
+
+SystemUiOverlayStyle _readerOverlayStyle(ThemeData theme) {
+  final dark = theme.brightness == Brightness.dark;
+  final background = _readerPageBackground(theme);
+  return SystemUiOverlayStyle(
+    // 状态栏保持透明，让 Scaffold 的同色底透出来；不透明色块会盖住
+    // debug 模式右上角横幅等应用层内容。
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: background,
+    systemNavigationBarDividerColor: background,
+    systemNavigationBarIconBrightness: dark
+        ? Brightness.light
+        : Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
+  );
+}
