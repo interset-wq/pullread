@@ -289,6 +289,22 @@ out of scope.
 - [x] Release PullRead v3.9.0 (2026-12-30) with release notes and the two
       required Android release assets (iOS IPA optional).
 
+#### AI assistant expansion (action-oriented tools)
+
+Goal: turn the opt-in assistant from one-shot explanations into a practical
+assistant without adding hosted services, indexing or provider tool-calling.
+
+- [x] Multi-turn in-memory follow-up conversation in the result sheet with
+      Stop/Retry/Copy/Save behavior preserved.
+- [x] Code explanation for a whole file or selected line ranges in the code
+      viewer, bounded by prompt budgets and explicit source boundaries.
+- [x] AI ebook builder: plan chapters and draft Markdown from a topic plus
+      explicitly selected repository notes; store generated chapters as virtual
+      `.meta` user-book content that flows through the reader, server search,
+      editor, shelf and EPUB export without modifying repository files.
+- [x] English/Simplified Chinese strings and tests for chat, code explanation,
+      generated chapters, search/EPUB and privacy boundaries.
+
 #### v4.0.0 — Stable platform release
 
 - [ ] Internal cleanup complete with public behavior preserved; AI assistant

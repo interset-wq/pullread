@@ -189,6 +189,24 @@ extension _LocalReaderServerData on LocalReaderServer {
     BookPage page, {
     bool includeImages = true,
   }) async {
+    final generated = page.content;
+    if (generated != null) {
+      final cacheKey = 'gen:${page.path}';
+      final cached = _bookTextCache[cacheKey];
+      if (cached != null && cached.size == generated.length) return cached;
+      final frontMatter = FrontMatter.parse(generated);
+      final meta = Map<String, Object?>.from(frontMatter.toMetadataJson())
+        ..remove('tags');
+      final text = _CachedBookText(
+        modified: DateTime.fromMillisecondsSinceEpoch(0),
+        size: generated.length,
+        title: frontMatter.title ?? page.title,
+        meta: meta,
+        markdown: frontMatter.body,
+      );
+      _bookTextCache[cacheKey] = text;
+      return text;
+    }
     final file = await _safeRepoFile(page.path);
     if (file == null) return null;
     FileStat stat;

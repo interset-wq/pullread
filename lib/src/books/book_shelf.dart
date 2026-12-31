@@ -25,7 +25,9 @@ class ShelfEntry {
       userBook != null ? BookOutlineSource.user : detected!.source;
   BookFormat? get format => detected?.format;
   String get author => detected?.author ?? '';
-  String get description => detected?.description ?? '';
+  String get description => (userBook?.description.isNotEmpty ?? false)
+      ? userBook!.description
+      : (detected?.description ?? '');
   String? get coverPath => detected?.coverPath;
 }
 
@@ -266,12 +268,14 @@ class BookShelf {
       id: id,
       title: outline.title,
       rootPath: root,
+      description: outline.description,
       chapters: [
         for (final chapter in outline.chapters)
           UserChapter(
             path: chapter.path,
             title: chapter.title,
             depth: chapter.depth,
+            content: chapter.content,
           ),
       ],
     );

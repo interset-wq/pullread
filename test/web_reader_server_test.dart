@@ -813,6 +813,60 @@ void main() {
       }
     });
 
+    test('AI 生成的虚拟章节按需读取并进入全文检索', () async {
+      final site = BookSite.fromOutline(
+        outline: const BookOutline(
+          rootPath: 'ai-books/demo',
+          title: 'AI 电子书',
+          source: BookOutlineSource.user,
+          chapters: [
+            BookChapter(
+              title: '生成章节',
+              path: 'ai-books/demo/01-intro.md',
+              content: '# 生成章节\n\n这是保存在 .meta 中的独特生成正文。',
+            ),
+          ],
+        ),
+        initialPath: 'ai-books/demo/01-intro.md',
+      );
+      final bookServer = await LocalReaderServer.startBook(
+        repoRoot: bookRepo.path,
+        site: site,
+      );
+      try {
+        final pageRes = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/page?path='
+            '${Uri.encodeComponent('ai-books/demo/01-intro.md')}',
+          ),
+        );
+        expect(pageRes.status, HttpStatus.ok);
+        final pageJson = jsonDecode(pageRes.body) as Map<String, dynamic>;
+        expect(pageJson['missing'], isNot(true));
+        expect(pageJson['markdown'], contains('独特生成正文'));
+        expect(pageJson['chapterTitle'], '生成章节');
+
+        final searchRes = await _get(
+          Uri.parse(
+            '${bookServer.origin}/api/search?q='
+            '${Uri.encodeComponent('独特生成正文')}',
+          ),
+        );
+        expect(searchRes.status, HttpStatus.ok);
+        final searchJson = jsonDecode(searchRes.body) as Map<String, dynamic>;
+        final results = searchJson['results'] as List<dynamic>;
+        expect(results, hasLength(1));
+        expect((results.first as Map)['path'], 'ai-books/demo/01-intro.md');
+        expect(
+          File(p.join(bookRepo.path, 'ai-books', 'demo', '01-intro.md'))
+              .existsSync(),
+          isFalse,
+        );
+      } finally {
+        await bookServer.close();
+      }
+    });
+
     test('全书检索覆盖标题与正文并给出行内摘要', () async {
       final (bookServer, _) = await startSite();
       try {

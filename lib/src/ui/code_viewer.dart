@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ai/ai_prompt.dart';
+import '../ai/ai_types.dart';
 import '../diagnostics/app_log.dart';
 import '../i18n/app_strings.dart';
 import '../notes/code_outline.dart';
@@ -13,9 +15,11 @@ import '../theme/app_prefs.dart';
 import '../theme/reading_paper.dart';
 import '../utils/dir_size.dart' show formatBytes;
 import '../utils/text_encoding.dart';
+import 'ai_access.dart';
 import 'code_font.dart';
 import 'code_view.dart';
 import 'desktop_shortcuts.dart';
+import 'reader/ai_result_sheet.dart';
 import 'reader/reading_chrome.dart';
 import 'text_format_labels.dart';
 
@@ -71,6 +75,9 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
 
   /// 非空表示内容是 Git LFS 指针：保留原文展示，并在顶部提示实际内容未下载。
   LfsPointer? _lfsPointer;
+
+  /// Last decoded source text; used by the explicit AI explain action only.
+  String? _sourceText;
 
   /// 每次重新读取递增；过期的异步读取不能覆盖较新的编码选择结果。
   int _loadGeneration = 0;
@@ -153,6 +160,7 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
     _decodeFallback = fallback;
     _lineEnding = detectLineEnding(text);
     _lfsPointer = parseLfsPointer(text);
+    _sourceText = text;
     _symbols = extractCodeOutline(
       text.replaceAll('\r\n', '\n').replaceAll('\r', '\n'),
       _language,
@@ -161,6 +169,42 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
     // 一起重建，这里主动刷新一次
     if (mounted) setState(() {});
     return text;
+  }
+
+  Future<void> _explainCode({int? start, int? end}) async {
+    final source = _sourceText;
+    if (source == null || source.trim().isEmpty) return;
+    final access = await prepareAiAccess(context);
+    if (access == null || !mounted) return;
+    final prompt = buildAiCodePrompt(
+      fileName: widget.fileName,
+      language: _language,
+      source: source,
+      startLine: start,
+      endLine: end,
+    );
+    final lineCount = source
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .split('\n')
+        .length;
+    final preview = start == null || end == null
+        ? context.s(
+            'ai.codePreviewFile',
+            args: {'file': widget.fileName, 'count': lineCount},
+          )
+        : context.s(
+            'ai.codePreviewSelection',
+            args: {'file': widget.fileName, 'start': start + 1, 'end': end + 1},
+          );
+    await showAiResultSheet(
+      context,
+      task: AiTask.explain,
+      preview: preview,
+      config: access.config,
+      apiKey: access.apiKey,
+      messages: prompt.messages,
+    );
   }
 
   Future<void> _shareFile() async {
@@ -475,6 +519,13 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                   ).onAppBar,
                   title: Text(widget.fileName, overflow: TextOverflow.ellipsis),
                   actions: [
+                    IconButton(
+                      tooltip: context.s('ai.explainCode'),
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      onPressed: (_sourceText ?? '').trim().isEmpty
+                          ? null
+                          : () => _explainCode(),
+                    ),
                     // 平板横屏大纲侧栏常驻（规范 2.3），大纲钮只在窄屏出现
                     if (MediaQuery.sizeOf(context).width < 1000)
                       IconButton(
@@ -554,6 +605,10 @@ class _CodeViewerPageState extends State<CodeViewerPage> {
                       onShowFileInfo: _showFileInfo,
                       onContentTap: _chrome.toggle,
                       onScrollDirection: _chrome.handleScrollDirection,
+                      onExplainSelection: _sourceText == null
+                          ? null
+                          : (start, end) =>
+                                _explainCode(start: start, end: end),
                     );
                     final page = Column(
                       children: [

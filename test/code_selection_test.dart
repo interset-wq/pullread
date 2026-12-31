@@ -59,6 +59,45 @@ void main() {
     return p.localToGlobal(Offset(box.left + 2, box.center.dy));
   }
 
+  testWidgets('selection toolbar explains selected lines with AI', (
+    tester,
+  ) async {
+    final content = contentWith(10);
+    int? explainedStart;
+    int? explainedEnd;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CodeView(
+            content: content,
+            language: 'plaintext',
+            showHeader: false,
+            onExplainSelection: (start, end) {
+              explainedStart = start;
+              explainedEnd = end;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.longPressAt(lineCenter(tester, content, 2));
+    await tester.pump();
+    await tester.tapAt(lineCenter(tester, content, 5));
+    await tester.pump();
+    expect(find.byTooltip('Explain selected lines with AI'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Explain selected lines with AI'));
+    await tester.pump();
+    expect(explainedStart, 2);
+    expect(explainedEnd, 5);
+    expect(
+      find.byKey(const ValueKey('code-selection-highlight')),
+      findsNothing,
+    );
+  });
+
   testWidgets('selection highlight matches real line metrics', (tester) async {
     final content = contentWith(30);
     await tester.pumpWidget(

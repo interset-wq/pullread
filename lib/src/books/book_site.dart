@@ -15,6 +15,7 @@ class BookPage {
     this.depth = 0,
     this.number,
     this.isHome = false,
+    this.content,
   });
 
   final String path;
@@ -25,6 +26,11 @@ class BookPage {
   /// 目录编号（1、1.1…）；未开启编号或首页时为 null。
   final String? number;
   final bool isHome;
+
+  /// Inline Markdown for AI-generated virtual chapters; null for repo files.
+  final String? content;
+
+  bool get isGenerated => content != null;
 
   Map<String, Object?> toJson() => {
     'path': path,
@@ -146,6 +152,7 @@ class BookSite {
               ? null
               : numberByPath[chapter.path],
           isHome: chapter.path == resolvedHomePath,
+          content: chapter.content,
         ),
       );
     }

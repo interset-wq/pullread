@@ -47,7 +47,7 @@ class AiException implements Exception {
       : 'AiException(${kind.name}, status=$statusCode)';
 }
 
-enum AiTask { explain, summarize }
+enum AiTask { explain, summarize, generate }
 
 @immutable
 class AiChatMessage {

@@ -31,6 +31,7 @@ class CodeView extends StatefulWidget {
     this.onShowFileInfo,
     this.onContentTap,
     this.onScrollDirection,
+    this.onExplainSelection,
     super.key,
   });
 
@@ -63,6 +64,10 @@ class CodeView extends StatefulWidget {
 
   /// 正文用户滚动方向：正数向下、负数向上，供宿主隐藏/恢复栏位。
   final ValueChanged<int>? onScrollDirection;
+
+  /// Invoked from the line-selection bar to explain lines [start]..[end]
+  /// (0-based inclusive). Null hides the AI action (for example Markdown Raw).
+  final void Function(int start, int end)? onExplainSelection;
 
   @override
   State<CodeView> createState() => _CodeViewState();
@@ -611,6 +616,20 @@ class _CodeViewState extends State<CodeView> {
                   await SharePlus.instance.share(ShareParams(text: text));
                 },
               ),
+              if (widget.onExplainSelection != null)
+                IconButton(
+                  tooltip: context.s('ai.explainSelection'),
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  color: iconColor,
+                  onPressed: () {
+                    final explain = widget.onExplainSelection!;
+                    setState(() {
+                      _selAnchor = null;
+                      _selFocus = null;
+                    });
+                    explain(selStart, selEnd);
+                  },
+                ),
               IconButton(
                 tooltip: context.s('code.cancelSelection'),
                 icon: const Icon(Icons.close),

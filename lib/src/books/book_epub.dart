@@ -253,15 +253,25 @@ class _EpubBuilder {
       if (docs.length >= BookEpubExporter.maxChapters) break;
       final normalized = _normalizeRelativePath(chapter.path);
       if (normalized.isEmpty || !seen.add(normalized)) continue;
-      final file = _resolveExistingFile(normalized);
-      if (file == null) continue;
-      final length = await file.length();
-      if (length > BookEpubExporter.maxChapterBytes) {
-        throw EpubExportException(
-          'Chapter is too large to export: $normalized',
-        );
+      String raw;
+      if (chapter.isGenerated) {
+        raw = chapter.content!;
+        if (utf8.encode(raw).length > BookEpubExporter.maxChapterBytes) {
+          throw EpubExportException(
+            'Chapter is too large to export: $normalized',
+          );
+        }
+      } else {
+        final file = _resolveExistingFile(normalized);
+        if (file == null) continue;
+        final length = await file.length();
+        if (length > BookEpubExporter.maxChapterBytes) {
+          throw EpubExportException(
+            'Chapter is too large to export: $normalized',
+          );
+        }
+        raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
       }
-      final raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
       final titleFallback = normalized.split('/').last;
       final doc = _ChapterDoc(
         title: chapter.title.trim().isEmpty
