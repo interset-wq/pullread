@@ -52,6 +52,7 @@ import 'update/update_check.dart';
 import 'updates_page.dart';
 
 part 'home_page_blocks.dart';
+part 'home_page_clone_dialog.dart';
 
 /// 首页：已克隆仓库卡片 + 添加仓库（克隆）。
 /// 移动端优先：大卡片、下拉刷新、底部导航结构。
