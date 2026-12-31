@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 超宽内容（代码块/表格）的水平滚动容器：
 /// 滚动条不叠加在内容上（Material Scrollbar 的滑块锚定在视口底缘，

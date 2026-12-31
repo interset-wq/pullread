@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../books/book_shelf.dart';
 import '../../git/repo_meta.dart';

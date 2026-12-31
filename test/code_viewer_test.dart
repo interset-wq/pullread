@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:fast_gbk/fast_gbk.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/ai/ai_settings.dart';

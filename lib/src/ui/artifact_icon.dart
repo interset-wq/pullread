@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 二进制资产在文件树和查看页使用的图标。
 IconData artifactIconForExtension(String extension) {

@@ -30,8 +30,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_localizations:
-    sdk: flutter
 
   git2dart: ^0.5.6
   http: ^1.6.0
@@ -64,6 +62,10 @@ dependencies:
   lottie: ^3.8.2
   flutter_secure_storage: ^11.2.0
   cryptography: ^2.9.0
+  # Flutter 3.50 moved Material and Cupertino design libraries out of the
+  # framework into standalone packages (supported by Flutter 3.47+).
+  cupertino_ui: ^1.1.8
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:
