@@ -97,7 +97,7 @@ the same change.
 | `lib/src/ui/reader/web_reader_page.dart` | ~568 | Boot and actions split into parts; keep under limit |
 | `lib/src/ui/home_feed.dart` | ~99 | Entries, cards and controls split into parts; tokens remain in the main library |
 | `lib/src/ui/repo_page.dart` | ~678 | Split actions/controls/status helpers into parts; keep under limit |
-| `lib/src/ui/markdown_editor.dart` | ~668 | Preview migrated; controller and find bar split |
+| `lib/src/ui/markdown_editor.dart` | ~458 | Preview migrated; controller, find bar and find/replace logic split |
 | `lib/src/local/local_folder_service.dart` | ~597 | Thin package adapter; models and folder adapters split into parts |
 | `lib/src/ui/reader/local_reader_server.dart` | ~484 | Thin `webview_content_kit` adapter; sources, data and media split into parts |
 

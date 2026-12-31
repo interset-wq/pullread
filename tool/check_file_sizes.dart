@@ -18,7 +18,7 @@ const Map<String, int> kOversizedAllowlist = <String, int>{};
 const Map<String, int> kRatchetCeilings = <String, int>{
   'lib/src/ui/reader/web_reader_page.dart': 568,
   'lib/src/ui/reader/local_reader_server.dart': 484,
-  'lib/src/ui/markdown_editor.dart': 668,
+  'lib/src/ui/markdown_editor.dart': 458,
   'lib/src/local/local_folder_service.dart': 597,
   'lib/src/ui/repo_page.dart': 678,
   'lib/src/ui/home_feed.dart': 99,
