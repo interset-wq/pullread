@@ -39,6 +39,7 @@ class AppPrefs extends ChangeNotifier {
   static const _appIconKey = 'appIcon';
   static const _swipePagingKey = 'swipePaging';
   static const _wideTableKey = 'wideTable';
+  static const _readerPagedModeKey = 'readerPagedMode';
   static const _ignoreDefaultsKey = 'ignoreDefaults';
   static const _ignoreRulesKey = 'ignoreRules';
   static const _detailsExpandedKey = 'detailsExpanded';
@@ -81,6 +82,7 @@ class AppPrefs extends ChangeNotifier {
     _appIconKey,
     _swipePagingKey,
     _wideTableKey,
+    _readerPagedModeKey,
     _ignoreDefaultsKey,
     _ignoreRulesKey,
     _detailsExpandedKey,
@@ -171,6 +173,10 @@ class AppPrefs extends ChangeNotifier {
   // 切换为按比例分摊的换行档（7e42d04 行为）
   bool? _wideTable;
   bool get wideTable => _wideTable ?? true;
+
+  /// 分页阅读：按页横向翻页而非纵向滚动（默认关闭）。
+  bool? _readerPagedMode;
+  bool get readerPagedMode => _readerPagedMode ?? false;
 
   // Ignore 配置（Ignore 配置）：默认隐藏规则开关
   // （点开头的文件/目录名，.git 恒忽略，见 NoteScanner）+
@@ -445,6 +451,7 @@ class AppPrefs extends ChangeNotifier {
     var appIcon = 'book';
     var swipePaging = false;
     var wideTable = true;
+    var readerPagedMode = false;
     var ignoreDefaults = true;
     var ignoreRules = const <String>[];
     var detailsExpanded = true;
@@ -503,6 +510,7 @@ class AppPrefs extends ChangeNotifier {
       appIcon = sp.getString(_appIconKey) ?? 'book';
       swipePaging = sp.getBool(_swipePagingKey) ?? false;
       wideTable = sp.getBool(_wideTableKey) ?? true;
+      readerPagedMode = sp.getBool(_readerPagedModeKey) ?? false;
       ignoreDefaults = sp.getBool(_ignoreDefaultsKey) ?? true;
       ignoreRules = sp.getStringList(_ignoreRulesKey) ?? const <String>[];
       detailsExpanded = sp.getBool(_detailsExpandedKey) ?? true;
@@ -564,6 +572,7 @@ class AppPrefs extends ChangeNotifier {
     prefs._pageMargin = pageMargin;
     prefs._swipePaging = swipePaging;
     prefs._wideTable = wideTable;
+    prefs._readerPagedMode = readerPagedMode;
     prefs._ignoreDefaults = ignoreDefaults;
     prefs._ignoreRules = ignoreRules;
     prefs._detailsExpanded = detailsExpanded;
@@ -610,6 +619,7 @@ class AppPrefs extends ChangeNotifier {
     _codeFoldEnabled = fresh._codeFoldEnabled;
     _swipePaging = fresh._swipePaging;
     _wideTable = fresh._wideTable;
+    _readerPagedMode = fresh._readerPagedMode;
     _ignoreDefaults = fresh._ignoreDefaults;
     _ignoreRules = fresh._ignoreRules;
     _detailsExpanded = fresh._detailsExpanded;
@@ -778,6 +788,20 @@ class AppPrefs extends ChangeNotifier {
         const Duration(seconds: 3),
       );
       await sp.setBool(_wideTableKey, v);
+    } on Object {
+      // 保存失败不影响本次会话
+    }
+  }
+
+  Future<void> setReaderPagedMode(bool v) async {
+    if (v == readerPagedMode) return;
+    _readerPagedMode = v;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      await sp.setBool(_readerPagedModeKey, v);
     } on Object {
       // 保存失败不影响本次会话
     }

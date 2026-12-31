@@ -480,44 +480,63 @@
 
   function sendScroll(force) {
     if (!renderSettled) return;
-    var doc = document.documentElement;
-    var y = window.scrollY || window.pageYOffset || 0;
-    var viewportHeight = window.innerHeight || 0;
-    var docHeight = doc.scrollHeight || 0;
     var now = Date.now();
-    if (!layoutMetricsInitialized) {
-      layoutMetricsInitialized = true;
-      lastViewportHeight = viewportHeight;
-      lastDocHeight = docHeight;
-    }
-    var layoutChanged =
-      viewportHeight !== lastViewportHeight || docHeight !== lastDocHeight;
-    if (layoutChanged) {
-      // 隐藏/显示栏位或内容重排会改变视口/文档高度，浏览器可能顺带调整
-      // scrollY；这不是用户滚动，不能反过来切换栏位，否则会形成来回抖动
-      // 的无限循环。先重置基准并在短时间内禁止上报方向。
-      lastViewportHeight = viewportHeight;
-      lastDocHeight = docHeight;
-      chromeDirectionSuppressedUntil = now + 250;
-      lastScrollDirection = '';
-      lastScrollY = y;
-    }
-    var allowDirection = now >= chromeDirectionSuppressedUntil;
-    var max = Math.max(0, docHeight - viewportHeight);
-    var fraction = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+    var fraction = 0;
     var direction = '';
-    if (allowDirection) {
-      direction = y > lastScrollY + 1
-        ? 'down'
-        : (y < lastScrollY - 1 ? 'up' : '');
+    if (pagedMode) {
+      var x = content ? (content.scrollLeft || 0) : 0;
+      fraction = currentPagedFraction();
+      var allowDirection = now >= chromeDirectionSuppressedUntil;
+      if (allowDirection) {
+        direction = x > lastScrollY + 1
+          ? 'down'
+          : (x < lastScrollY - 1 ? 'up' : '');
+      }
+      var directionChanged = !!direction && direction !== lastScrollDirection;
+      lastScrollY = x;
+      if (!force && !directionChanged &&
+          Math.abs(fraction - lastFraction) < 0.0008 && now - lastPostAt < 500) {
+        return;
+      }
+      if (direction) lastScrollDirection = direction;
+    } else {
+      var doc = document.documentElement;
+      var y = window.scrollY || window.pageYOffset || 0;
+      var viewportHeight = window.innerHeight || 0;
+      var docHeight = doc.scrollHeight || 0;
+      if (!layoutMetricsInitialized) {
+        layoutMetricsInitialized = true;
+        lastViewportHeight = viewportHeight;
+        lastDocHeight = docHeight;
+      }
+      var layoutChanged =
+        viewportHeight !== lastViewportHeight || docHeight !== lastDocHeight;
+      if (layoutChanged) {
+        // 隐藏/显示栏位或内容重排会改变视口/文档高度，浏览器可能顺带调整
+        // scrollY；这不是用户滚动，不能反过来切换栏位，否则会形成来回抖动
+        // 的无限循环。先重置基准并在短时间内禁止上报方向。
+        lastViewportHeight = viewportHeight;
+        lastDocHeight = docHeight;
+        chromeDirectionSuppressedUntil = now + 250;
+        lastScrollDirection = '';
+        lastScrollY = y;
+      }
+      var allowDirection = now >= chromeDirectionSuppressedUntil;
+      var max = Math.max(0, docHeight - viewportHeight);
+      fraction = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+      if (allowDirection) {
+        direction = y > lastScrollY + 1
+          ? 'down'
+          : (y < lastScrollY - 1 ? 'up' : '');
+      }
+      var directionChanged = !!direction && direction !== lastScrollDirection;
+      lastScrollY = y;
+      if (!force && !directionChanged &&
+          Math.abs(fraction - lastFraction) < 0.0008 && now - lastPostAt < 500) {
+        return;
+      }
+      if (direction) lastScrollDirection = direction;
     }
-    var directionChanged = !!direction && direction !== lastScrollDirection;
-    lastScrollY = y;
-    if (!force && !directionChanged &&
-        Math.abs(fraction - lastFraction) < 0.0008 && now - lastPostAt < 500) {
-      return;
-    }
-    if (direction) lastScrollDirection = direction;
     lastFraction = fraction;
     lastPostAt = now;
     var payload = {
@@ -738,7 +757,100 @@
     return total;
   }
 
+  var pagedMode = false;
+
+  function pageStride() {
+    var el = content;
+    if (!el) return window.innerWidth || 1;
+    return Math.max(1, el.clientWidth || window.innerWidth || 1);
+  }
+
+  function maxPageIndex() {
+    if (!content) return 0;
+    var stride = pageStride();
+    var total = Math.max(content.scrollWidth || 0, content.clientWidth || 0);
+    if (total <= stride + 2) return 0;
+    return Math.max(0, Math.ceil(total / stride) - 1);
+  }
+
+  function currentPageIndex() {
+    if (!content) return 0;
+    var stride = pageStride();
+    return Math.max(0, Math.min(maxPageIndex(), Math.round((content.scrollLeft || 0) / stride)));
+  }
+
+  function goToPage(index, behavior) {
+    if (!content) return;
+    var stride = pageStride();
+    var max = maxPageIndex();
+    var next = Math.max(0, Math.min(max, Math.round(index)));
+    try {
+      content.scrollTo({ left: next * stride, top: 0, behavior: behavior || 'auto' });
+    } catch (e) {
+      content.scrollLeft = next * stride;
+    }
+  }
+
+  function pageTurn(delta) {
+    if (!pagedMode) return false;
+    var n = parseFloat(delta);
+    if (!isFinite(n) || n === 0) return false;
+    var before = currentPageIndex();
+    var next = before + (n > 0 ? 1 : -1);
+    if (next < 0 || next > maxPageIndex()) return true;
+    goToPage(next, 'smooth');
+    return true;
+  }
+
+  function handlePagedTap(event) {
+    var x = typeof event.clientX === 'number' ? event.clientX : 0;
+    var w = window.innerWidth || document.documentElement.clientWidth || 1;
+    var ratio = x / Math.max(1, w);
+    if (ratio < 0.25) {
+      pageTurn(-1);
+      return true;
+    }
+    if (ratio > 0.75) {
+      pageTurn(1);
+      return true;
+    }
+    return false;
+  }
+
+  function currentPagedFraction() {
+    var max = maxPageIndex();
+    if (max <= 0) return 0;
+    return Math.max(0, Math.min(1, currentPageIndex() / max));
+  }
+
+  function updatePagedLayout() {
+    if (!pagedMode) return;
+    goToPage(currentPageIndex(), 'auto');
+  }
+
+  function setPagedMode(enabled) {
+    var next = !!enabled;
+    if (pagedMode === next) {
+      if (pagedMode) updatePagedLayout();
+      return;
+    }
+    var fraction = currentScrollFraction();
+    pagedMode = next;
+    document.documentElement.dataset.paged = pagedMode ? '1' : '0';
+    if (!pagedMode) {
+      if (content) content.scrollLeft = 0;
+      scrollToFraction(fraction);
+    } else {
+      window.scrollTo(0, 0);
+      if (content) content.scrollTop = 0;
+      var max = maxPageIndex();
+      goToPage(Math.round(fraction * max), 'auto');
+    }
+    reportScroll(true);
+  }
+
   function currentScrollFraction() {
+    if (pagedMode) return currentPagedFraction();
     var doc = document.documentElement;
     var max = Math.max(0, doc.scrollHeight - window.innerHeight);
     var y = window.scrollY || window.pageYOffset || 0;
@@ -1543,6 +1655,7 @@
       : null;
     if (!anchor) {
       if (isContentTapTarget(event, target)) {
+        if (pagedMode && handlePagedTap(event)) return;
         post({ type: 'contentTap' });
       }
       return;
@@ -1736,14 +1849,23 @@
 
   function scrollToFraction(fraction) {
     var f = Math.max(0, Math.min(1, parseFloat(fraction) || 0));
+    if (pagedMode) {
+      goToPage(Math.round(f * maxPageIndex()), 'auto');
+      reportScroll(true);
+      return;
+    }
     var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     window.scrollTo({ top: f * max, behavior: 'auto' });
   }
 
-  /** 音量键翻页：按屏滚动，正数向下。 */
+  /** 音量键/按钮翻页：滚动模式按屏滚动，分页模式翻一页。 */
   function scrollByScreens(screens) {
     var n = parseFloat(screens);
     if (!isFinite(n) || n === 0) return;
+    if (pagedMode) {
+      pageTurn(n);
+      return;
+    }
     window.scrollBy({
       top: n * window.innerHeight * 0.9,
       behavior: 'smooth',
@@ -2753,6 +2875,9 @@
     scheduleSelectionUpdate(60);
   });
   window.addEventListener('scroll', onScroll, { passive: true });
+  if (content) {
+    content.addEventListener('scroll', onScroll, { passive: true });
+  }
   window.addEventListener(
     'scroll',
     function () {
@@ -2768,7 +2893,8 @@
     layoutMetricsInitialized = true;
     chromeDirectionSuppressedUntil = Date.now() + 250;
     lastScrollDirection = '';
-    lastScrollY = window.scrollY || window.pageYOffset || 0;
+    lastScrollY = pagedMode ? (content ? content.scrollLeft || 0 : 0) : (window.scrollY || window.pageYOffset || 0);
+    if (pagedMode) updatePagedLayout();
     updateHeadingTops();
     hideSelectionToolbar();
     sendScroll(false);
@@ -2781,6 +2907,7 @@
     setPageMargin: applyPageMargin,
     setWideTable: applyWideTable,
     setTypography: applyTypography,
+    setPagedMode: setPagedMode,
     scrollToId: scrollToId,
     scrollToFraction: scrollToFraction,
     scrollByScreens: scrollByScreens,

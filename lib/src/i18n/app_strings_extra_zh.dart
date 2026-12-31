@@ -425,6 +425,12 @@ const _zhValuesExtra = <String, String>{
   'repo.remoteUpdated': '远端地址已更新',
   'repo.remoteUpdateFailed': '更新远端地址失败：{error}',
 
+  'settings.reading.pagedMode.title': '分页阅读',
+  'settings.reading.pagedMode.subtitle': '长文内左右翻页，而不是纵向滚动',
+  'settings.reading.pagedMode.help':
+      '开启后，长文章会按屏幕分页显示。可点击左右区域、左右滑动或使用音量键/方向键翻页；关闭后恢复连续滚动。',
+  'reader.pagedMode': '分页阅读',
+
   'history.open': '提交历史',
   'history.title': '提交',
   'history.detachedHead': '分离的 HEAD',
