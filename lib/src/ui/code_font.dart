@@ -3,7 +3,7 @@
 /// （Windows 可用，移动端缺失时回退到内置 JetBrains Mono）。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_prefs.dart';
 

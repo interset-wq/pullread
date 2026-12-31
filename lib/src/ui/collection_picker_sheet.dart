@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../git/repo_meta.dart';
 import '../i18n/app_strings.dart';

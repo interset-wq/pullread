@@ -20,7 +20,9 @@ straightforward.
 | [`git2dart_binaries`](https://pub.dev/packages/git2dart_binaries) | 1.14.0 | MIT | libgit2 binaries and CA certificate bootstrap for each platform |
 | [`crypto`](https://pub.dev/packages/crypto) | 3.0.8 | BSD-3-Clause | SHA-256 fingerprints for pinned SSH host keys |
 | [`cryptography`](https://pub.dev/packages/cryptography) | 2.9.0 | Apache-2.0 | Pure-Dart Ed25519 key generation for in-app SSH keys |
+| [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) | 1.1.8 | BSD-3-Clause | Official Flutter Cupertino design widgets and page transitions |
 | [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) | 11.2.0 | BSD-3-Clause | System secure storage for private repository credentials |
+| [`material_ui`](https://pub.dev/packages/material_ui) | 1.14.0 | BSD-3-Clause | Official Flutter Material design widgets, themes and localizations |
 | [`markdown`](https://pub.dev/packages/markdown) | 7.3.1 | BSD-3-Clause | Markdown parsing |
 | [`flutter_highlight`](https://pub.dev/packages/flutter_highlight) | 0.7.0 | MIT | highlight.js bindings for code highlighting |
 | [`highlight`](https://pub.dev/packages/highlight) | 0.7.0 | MIT | highlight.js lexer engine (editor source highlighting) |
@@ -53,7 +55,7 @@ straightforward.
 | libssh2 | Provided by `git2dart_binaries` 1.14.0 (1.11.1) | BSD-3-Clause | SSH transport for clone/fetch/pull; unmodified. Full text: [`LICENSES/libssh2-BSD-3-Clause.txt`](LICENSES/libssh2-BSD-3-Clause.txt); source: <https://libssh2.org/> |
 | CA certificate bundle | `cacert.pem` bundled with `git2dart_binaries` (from curl / Mozilla) | MPL-2.0 | Used only for HTTPS certificate validation; unmodified |
 | JetBrains Mono | 2.211 | SIL OFL-1.1 | Code font; full text: [`LICENSES/JetBrainsMono-OFL.txt`](LICENSES/JetBrainsMono-OFL.txt) |
-| Material Icons | Bundled with Flutter | Apache-2.0 | UI icons |
+| Material Icons | Bundled with `material_ui` | Apache-2.0 | UI icons |
 | AndroidX Core (`androidx.core:core` 1.17.0) | Maven, already bundled via Flutter plugins | Apache-2.0 | FileProvider for read-only artifact cache copies handed to Android system viewers |
 | App icons and logo | This project | MIT | `assets/icons/`, `assets/icon/`, `design/icons/` |
 | Animated splash | Compiled from `design/icons/splash_animated.svg` with svg2lottie 0.3.1 | MIT | `assets/lottie/splash.json`; the compiler is build-time only and not bundled |
@@ -87,7 +89,7 @@ libgit2 must continue to comply with GPL-2.0.
 
 ## 3. Complete dependency inventory
 
-The table below covers all 130 hosted packages in `pubspec.lock` (excluding
+The table below covers all 132 hosted packages in `pubspec.lock` (excluding
 packages shipped with the Flutter/Dart SDK). "Transitive" means pulled in
 indirectly by a direct dependency and still bundled with the app; "Development"
 means used only for builds, icon generation and tests, and not included in the
@@ -136,6 +138,7 @@ app package.
 | [`cross_file`](https://pub.dev/packages/cross_file) | 0.3.5+5 | BSD-3-Clause | Transitive |
 | [`crypto`](https://pub.dev/packages/crypto) | 3.0.8 | BSD-3-Clause | Runtime |
 | [`cryptography`](https://pub.dev/packages/cryptography) | 2.9.0 | Apache-2.0 | Runtime |
+| [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) | 1.1.8 | BSD-3-Clause | Runtime |
 | [`dbus`](https://pub.dev/packages/dbus) | 0.8.0 | MPL-2.0 | Transitive |
 | [`equatable`](https://pub.dev/packages/equatable) | 2.1.0 | MIT | Transitive |
 | [`fake_async`](https://pub.dev/packages/fake_async) | 1.3.3 | Apache-2.0 | Transitive |
@@ -168,6 +171,7 @@ app package.
 | [`lottie`](https://pub.dev/packages/lottie) | 3.8.2 | MIT | Runtime |
 | [`matcher`](https://pub.dev/packages/matcher) | 0.12.20 | BSD-3-Clause | Transitive |
 | [`material_color_utilities`](https://pub.dev/packages/material_color_utilities) | 0.13.0 | Apache-2.0 | Transitive |
+| [`material_ui`](https://pub.dev/packages/material_ui) | 1.14.0 | BSD-3-Clause | Runtime |
 | [`meta`](https://pub.dev/packages/meta) | 1.19.0 | BSD-3-Clause | Transitive |
 | [`mime`](https://pub.dev/packages/mime) | 2.1.0 | BSD-3-Clause | Transitive |
 | [`objective_c`](https://pub.dev/packages/objective_c) | 9.6.2 | BSD-3-Clause | Transitive |
@@ -228,7 +232,7 @@ app package.
 
 ### License distribution
 
-- BSD-3-Clause: 104 (mostly official Flutter plugins and the `package:test` ecosystem)
+- BSD-3-Clause: 106 (mostly official Flutter plugins and the `package:test` ecosystem)
 - MIT: 20
 - Apache-2.0: 5 (including `clock`, `fake_async`, `material_color_utilities`, `cryptography`)
 - MPL-2.0: 1 (`dbus`, a desktop plugin dependency)

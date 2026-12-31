@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 当前平台是否具备桌面键鼠能力（Windows / Linux / macOS）。
 bool get isDesktopPlatform =>
