@@ -101,9 +101,7 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         final nextHeading = (data['heading'] as num?)?.toInt() ?? -1;
         final headingChanged = nextHeading != _heading;
         _heading = nextHeading;
-        if (headingChanged &&
-            !_bookMode &&
-            (AppPrefs.instance?.readerChapterPaging ?? false)) {
+        if (headingChanged && _chapterPagingEnabled) {
           _updateUi(() {});
         }
         if (manual) {

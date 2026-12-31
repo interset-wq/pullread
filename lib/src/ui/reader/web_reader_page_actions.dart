@@ -1,6 +1,10 @@
 part of 'web_reader_page.dart';
 
 extension _WebReaderPageActions on _WebReaderPageState {
+  bool get _isLocalMirrorMd =>
+      (_bookMode || widget.note.isMarkdown) &&
+      LocalFolderService.isLocalMirror(widget.repoRoot);
+
   /// 音量键翻页：上下键滚动约一屏，返回 handled 阻止系统调音量。
   bool _handleVolumeKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
@@ -267,11 +271,32 @@ extension _WebReaderPageActions on _WebReaderPageState {
     );
   }
 
+  /// Effective chapter-paging mode for this single note: a per-note override
+  /// falls back to the global setting.
+  bool get _chapterPagingEnabled => _bookMode
+      ? false
+      : (_chapterPagingOverride ??
+            (AppPrefs.instance?.readerChapterPaging ?? false));
+
+  void _toggleChapterPaging() {
+    final global = AppPrefs.instance?.readerChapterPaging ?? false;
+    final next = !_chapterPagingEnabled;
+    final override = next == global ? null : next;
+    _chapterPagingOverride = override;
+    RepoMeta.setChapterPagingOverride(widget.repoRoot, _activePath, override);
+    _updateUi(() {});
+    _hint(
+      context.s(
+        next ? 'reader.chapterPagingEnabled' : 'reader.chapterPagingDisabled',
+      ),
+    );
+  }
+
   /// Optional in-article chapter paging: treat `##` headings as chapters for
   /// the footer buttons. Falls back to file paging when the setting is off or
   /// the article has fewer than two chapters.
   Widget? _buildChapterFooterNav() {
-    if (!(AppPrefs.instance?.readerChapterPaging ?? false)) return null;
+    if (!_chapterPagingEnabled) return null;
     final chapterIndexes = chapterHeadingIndexes([
       for (final entry in _toc) entry.level,
     ]);

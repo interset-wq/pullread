@@ -153,6 +153,9 @@ class _WebReaderPageState extends State<WebReaderPage> {
   List<NoteFile> _siblings = const [];
   int _siblingIndex = -1;
 
+  /// 当前文章对「按章节翻页」的覆盖；null 跟随全局设置。
+  bool? _chapterPagingOverride;
+
   /// 续读提示只弹一次（ready 可能在重载时重复到达）。
   bool _restoredHinted = false;
 
@@ -213,10 +216,6 @@ class _WebReaderPageState extends State<WebReaderPage> {
       : widget.note.absolutePath;
 
   String get _activeFileName => p.basename(_activePath);
-
-  bool get _isLocalMirrorMd =>
-      (_bookMode || widget.note.isMarkdown) &&
-      LocalFolderService.isLocalMirror(widget.repoRoot);
 
   List<Bookmark> get _noteBookmarks => [
     for (final b in RepoMeta.readBookmarks(widget.repoRoot))
