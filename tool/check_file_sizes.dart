@@ -21,7 +21,7 @@ const Map<String, int> kRatchetCeilings = <String, int>{
   'lib/src/ui/markdown_editor.dart': 668,
   'lib/src/local/local_folder_service.dart': 597,
   'lib/src/ui/repo_page.dart': 678,
-  'lib/src/ui/home_feed.dart': 286,
+  'lib/src/ui/home_feed.dart': 99,
 };
 
 const List<String> kDartSourceRoots = [
