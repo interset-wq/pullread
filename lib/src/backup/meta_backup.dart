@@ -109,6 +109,7 @@ class MetaBackup {
     'hapticFeedback',
     'autoBackupEnabled',
     'showRepoBooks',
+    'showBooksTab',
     'autoHideChrome',
   };
   static const _intKeys = {'fontIndex', 'codeFoldThreshold'};

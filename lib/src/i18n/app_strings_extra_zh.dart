@@ -437,6 +437,13 @@ const _zhValuesExtra = <String, String>{
   'reader.firstChapter': '已是第一章',
   'reader.lastChapter': '已是最后一章',
 
+  'settings.appearance.navigationSection': '导航',
+  'settings.appearance.showBooksTab.title': '书架标签页',
+  'settings.appearance.showBooksTab.subtitle': '在底部导航栏显示「书架」标签页',
+  'settings.appearance.showBooksTab.help': '关闭后底部导航栏将隐藏「书架」标签页；已有书籍和阅读进度不受影响。',
+  'settings.search.section.navigation': '导航',
+  'settings.search.entry.showBooksTab': '书架标签页',
+
   'history.open': '提交历史',
   'history.title': '提交',
   'history.detachedHead': '分离的 HEAD',

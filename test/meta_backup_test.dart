@@ -206,6 +206,7 @@ void main() {
       'textScaleMultiplier': 1.1,
       'autoBackupEnabled': true,
       'showRepoBooks': true,
+      'showBooksTab': false,
       'readAloudRate': 1.5,
       'autoHideChrome': false,
     };
@@ -227,6 +228,7 @@ void main() {
 
     expect(prefs.appLanguage, AppLanguage.simplifiedChinese);
     expect(prefs.showRepoBooks, isTrue);
+    expect(prefs.showBooksTab, isFalse);
     expect(prefs.readAloudRate, 1.5);
     expect(prefs.autoHideChrome, isFalse);
     expect(prefs.readerChapterPaging, isTrue);

@@ -581,6 +581,16 @@ const _enValuesExtra = <String, String>{
   'reader.firstChapter': 'Already at the first chapter',
   'reader.lastChapter': 'Already at the last chapter',
 
+  'settings.appearance.navigationSection': 'Navigation',
+  'settings.appearance.showBooksTab.title': 'Bookshelf tab',
+  'settings.appearance.showBooksTab.subtitle':
+      'Show the Bookshelf tab in the bottom bar',
+  'settings.appearance.showBooksTab.help':
+      'Turn off to hide the Bookshelf tab from the bottom navigation bar; '
+      'existing books and reading progress are kept.',
+  'settings.search.section.navigation': 'Navigation',
+  'settings.search.entry.showBooksTab': 'Bookshelf tab',
+
   'history.open': 'Commit history',
   'history.title': 'Commits',
   'history.detachedHead': 'Detached HEAD',

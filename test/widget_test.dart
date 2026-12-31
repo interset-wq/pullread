@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pullread/main.dart';
+import 'package:pullread/src/theme/app_prefs.dart';
 import 'package:pullread/src/ui/brand_splash.dart';
 import 'package:pullread/src/ui/tap_feedback.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,6 +38,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    AppPrefs.resetForTest();
     docs = Directory.systemTemp.createTempSync('pullread-home-');
     PathProviderPlatform.instance = _FakePathProvider(docs.path);
   });
@@ -89,6 +91,24 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.byType(Scaffold), findsOneWidget);
+  });
+
+  testWidgets('隐藏书架标签页时底部导航仍可切换其他标签页', (tester) async {
+    SharedPreferences.setMockInitialValues({'showBooksTab': false});
+    AppPrefs.resetForTest();
+    await tester.pumpWidget(const ReaderApp());
+    for (var i = 0; i < 45; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.text('Bookshelf'), findsNothing);
+    expect(find.text('Tabs'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.text('Tabs'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.widgetWithText(AppBar, 'Tabs'), findsOneWidget);
   });
 
   testWidgets('书架与多开 tab 显示页面标题', (tester) async {

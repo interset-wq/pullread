@@ -18,6 +18,9 @@ body.
   the current URL, validates and copies it, updates the local Git config and
   repository metadata without fetching, and keeps saved credentials bound to
   their original host.
+- Optional Bookshelf tab switch (Settings → Appearance → Navigation): hide the
+  Bookshelf tab, its bottom-bar slot and its launcher shortcut if you do not use
+  bookshelves; existing books and reading progress are kept.
 - Optional chapter paging for long articles (Settings → Reading, or the
   reader's top-right menu for a single article): the footer previous/next
   buttons can move between `##` sections inside the current article instead of

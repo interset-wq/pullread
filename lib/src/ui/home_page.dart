@@ -139,6 +139,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _looseInbox.listen(_onLooseFileAvailable);
     _looseCleanup = cleanupStaleLooseFileSessions();
     NativeIntegration.instance.attach();
+    AppPrefs.instance?.addListener(_onPrefsChanged);
     _nativeActionSub = NativeIntegration.instance.actions.listen(
       _onNativeShortcut,
     );
@@ -299,6 +300,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() => _footerTab = _previousFooterTab);
   }
 
+  void _onPrefsChanged() {
+    if (!mounted) return;
+    final showBooks = AppPrefs.instance?.showBooksTab ?? true;
+    setState(() {
+      if (!showBooks) {
+        if (_footerTab == 1) _footerTab = 0;
+        if (_previousFooterTab == 1) _previousFooterTab = 0;
+      }
+    });
+  }
+
   void _onCloneTaskChanged() {
     if (!mounted) return;
     final cloneTasks = CloneTaskController.instance;
@@ -324,6 +336,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     CloneTaskController.instance.removeListener(_onCloneTaskChanged);
     ReaderTabController.instance.removeListener(_onTabControllerChanged);
+    AppPrefs.instance?.removeListener(_onPrefsChanged);
     _nativeActionSub?.cancel();
     _looseInbox.cancel();
     super.dispose();
@@ -780,7 +793,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final locals = _localFolders ?? const <LocalFolder>[];
     switch (action) {
       case NativeShortcutAction.bookshelf:
-        setState(() => _footerTab = 1);
+        setState(
+          () => _footerTab = (AppPrefs.instance?.showBooksTab ?? true) ? 1 : 0,
+        );
       case NativeShortcutAction.search:
         _openGlobalSearch(repos, locals);
       case NativeShortcutAction.updates:
@@ -888,10 +903,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           action: NativeShortcutAction.continueReading,
           label: strings('books.continueReading'),
         ),
-      NativeShortcutItem(
-        action: NativeShortcutAction.bookshelf,
-        label: strings('nav.books'),
-      ),
+      if (AppPrefs.instance?.showBooksTab ?? true)
+        NativeShortcutItem(
+          action: NativeShortcutAction.bookshelf,
+          label: strings('nav.books'),
+        ),
       NativeShortcutItem(
         action: NativeShortcutAction.search,
         label: strings('native.shortcutSearch'),
@@ -989,6 +1005,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         : null;
     _syncNativeIntegration(resume?.entry, resume?.fraction, shelfContinue);
     final isLandscape = MediaQuery.sizeOf(context).width >= 1000;
+    final showBooksTab = AppPrefs.instance?.showBooksTab ?? true;
+    final footerTab = !showBooksTab && _footerTab == 1 ? 0 : _footerTab;
     return DesktopShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
@@ -996,10 +1014,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       },
       child: Scaffold(
         backgroundColor: tokens.paper,
-        appBar: _footerTab != 0 || isLandscape
+        appBar: footerTab != 0 || isLandscape
             ? null
             : _buildAppBar(tokens, repos, locals),
-        floatingActionButton: _footerTab == 0 && _tab == _HomeTab.repos
+        floatingActionButton: footerTab == 0 && _tab == _HomeTab.repos
             ? FloatingActionButton(
                 backgroundColor: tokens.green,
                 foregroundColor: tokens.paper,
@@ -1016,16 +1034,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     : const Icon(Icons.add),
               )
             : null,
-        body: _footerTab == 3
+        body: footerTab == 3
             ? AppPrefs.instance != null
                   ? SettingsPage(prefs: AppPrefs.instance!)
                   : const SizedBox.shrink()
-            : _footerTab == 2
+            : footerTab == 2
             ? ReaderTabsPage(
                 sources: [...repos, ..._localMirrors],
                 embedded: true,
               )
-            : _footerTab == 1
+            : footerTab == 1
             ? BooksHomePage(
                 sources: [...repos, ..._localMirrors],
                 onOpenRepository: _openRepo,
@@ -1035,21 +1053,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             : _buildPortrait(context, tokens, repos, locals, resume),
         // 多开 tab 全屏（隐藏底栏，浏览器体验）；通过总览页的
         // 「退出多开」返回之前的 tab。
-        bottomNavigationBar: _footerTab == 2
+        bottomNavigationBar: footerTab == 2
             ? null
             : NavigationBar(
-                selectedIndex: _footerTab,
+                selectedIndex: showBooksTab
+                    ? footerTab
+                    : (footerTab == 0 ? 0 : footerTab - 1),
                 destinations: [
                   NavigationDestination(
                     icon: const Icon(Icons.menu_book_outlined),
                     selectedIcon: const Icon(Icons.menu_book),
                     label: context.s('nav.repos'),
                   ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.auto_stories_outlined),
-                    selectedIcon: const Icon(Icons.auto_stories),
-                    label: context.s('nav.books'),
-                  ),
+                  if (showBooksTab)
+                    NavigationDestination(
+                      icon: const Icon(Icons.auto_stories_outlined),
+                      selectedIcon: const Icon(Icons.auto_stories),
+                      label: context.s('nav.books'),
+                    ),
                   NavigationDestination(
                     icon: const Icon(Icons.tab_outlined),
                     selectedIcon: const Icon(Icons.tab),
@@ -1062,10 +1083,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ],
                 onDestinationSelected: (index) => setState(() {
-                  if (index == 2 && _footerTab != 2) {
+                  final logical = showBooksTab
+                      ? index
+                      : (index == 0 ? 0 : index + 1);
+                  if (logical == 2 && _footerTab != 2) {
                     _previousFooterTab = _footerTab;
                   }
-                  _footerTab = index;
+                  _footerTab = logical;
                 }),
               ),
       ),
