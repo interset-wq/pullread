@@ -1,0 +1,207 @@
+part of 'repo_page.dart';
+
+/// 仓库页顶部栏：电子书模式、同步/排序操作与「更多」菜单。
+extension _RepoPageAppBar on _RepoPageState {
+  AppBar _buildRepoAppBar(BuildContext context, AppStrings strings) {
+    return AppBar(
+      title: Text(_repoPageTitle(strings)),
+      actions: [
+        IconButton(
+          onPressed: () {
+            Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => BookReaderPage(
+                  repoRoot: widget.repoDir.path,
+                  rootPath: widget.subPath,
+                  files: _allNotes,
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.menu_book_outlined),
+          tooltip: strings('repo.ebookModeTooltip'),
+        ),
+        if (_showSyncAction)
+          IconButton(
+            onPressed: _pull,
+            icon: const Icon(Icons.sync),
+            tooltip: strings('repo.syncTooltip'),
+          ),
+        IconButton(
+          tooltip: strings(
+            _sortByModified ? 'repo.sortByName' : 'repo.sortByModified',
+          ),
+          icon: Icon(_sortByModified ? Icons.sort_by_alpha : Icons.schedule),
+          onPressed: () =>
+              _setStateInPart(() => _sortByModified = !_sortByModified),
+        ),
+        PopupMenuButton<String>(
+          tooltip: strings('common.more'),
+          onSelected: (value) {
+            switch (value) {
+              case 'new-note':
+                _createLocalNote();
+              case 'unread':
+                _setStateInPart(() => _unreadOnly = !_unreadOnly);
+              case 'home':
+                Navigator.popUntil(
+                  context,
+                  (route) =>
+                      route.settings.name == 'repo-root' || route.isFirst,
+                );
+              case 'updates':
+                _checkUpdates();
+              case 'branch':
+                _switchBranch();
+              case 'links':
+                _checkLinks();
+              case 'create-book':
+                _createBookFromTree();
+              case 'precache':
+                _precacheImages();
+            }
+          },
+          itemBuilder: (_) => [
+            if (_canCreateLocalNote)
+              PopupMenuItem(
+                value: 'new-note',
+                child: Row(
+                  children: [
+                    const Icon(Icons.note_add_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Text(strings('repo.menuNewNote')),
+                  ],
+                ),
+              ),
+            PopupMenuItem(
+              value: 'create-book',
+              child: Row(
+                children: [
+                  const Icon(Icons.menu_book_outlined, size: 20),
+                  const SizedBox(width: 12),
+                  Text(strings('repo.menuCreateBook')),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'precache',
+              child: Row(
+                children: [
+                  const Icon(Icons.download_for_offline_outlined, size: 20),
+                  const SizedBox(width: 12),
+                  Text(strings('repo.menuPrecacheImages')),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'unread',
+              child: Row(
+                children: [
+                  Icon(
+                    _unreadOnly
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    strings(
+                      _unreadOnly ? 'repo.showAllFiles' : 'repo.unreadOnly',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.subPath.isNotEmpty)
+              PopupMenuItem(
+                value: 'home',
+                child: Row(
+                  children: [
+                    const Icon(Icons.home_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Text(strings('repo.backToRoot')),
+                  ],
+                ),
+              ),
+            const PopupMenuDivider(),
+            if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
+              PopupMenuItem(
+                value: 'updates',
+                child: Row(
+                  children: [
+                    const Icon(Icons.system_update_alt, size: 20),
+                    const SizedBox(width: 12),
+                    Text(strings('repo.menuCheckUpdates')),
+                  ],
+                ),
+              ),
+            if (!LocalFolderService.isLocalMirror(widget.repoDir.path))
+              PopupMenuItem(
+                value: 'branch',
+                child: Row(
+                  children: [
+                    const Icon(Icons.alt_route, size: 20),
+                    const SizedBox(width: 12),
+                    Text(strings('repo.switchBranch')),
+                  ],
+                ),
+              ),
+            PopupMenuItem(
+              value: 'links',
+              child: Row(
+                children: [
+                  const Icon(Icons.link_off, size: 20),
+                  const SizedBox(width: 12),
+                  Text(strings('repo.menuCheckLinks')),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchBar(
+    BuildContext context,
+    AppStrings strings, {
+    required bool searching,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: SearchBar(
+        controller: _searchController,
+        focusNode: _searchFocus,
+        hintText: _contentMode
+            ? (searching
+                  ? strings('repo.searchContentActive')
+                  : strings('repo.searchContent'))
+            : (searching
+                  ? strings('repo.searching')
+                  : strings('repo.searchFiles')),
+        leading: const Icon(Icons.search),
+        elevation: const WidgetStatePropertyAll(0),
+        constraints: const BoxConstraints(minHeight: 44),
+        trailing: [
+          if (_contentMode)
+            IconButton(
+              tooltip: strings('search.syntaxHelp'),
+              icon: const Icon(Icons.help_outline, size: 20),
+              onPressed: () => showSearchSyntaxHelp(context),
+            ),
+          IconButton(
+            tooltip: strings(
+              _contentMode ? 'repo.searchFilesTooltip' : 'repo.searchContent',
+            ),
+            icon: Icon(_contentMode ? Icons.title : Icons.subject, size: 20),
+            onPressed: _toggleContentMode,
+          ),
+          if (searching)
+            IconButton(icon: const Icon(Icons.close), onPressed: _clearSearch),
+        ],
+        onChanged: _onQueryChanged,
+      ),
+    );
+  }
+}
