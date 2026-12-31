@@ -566,6 +566,15 @@ const _enValuesExtra = <String, String>{
   'repo.remoteUpdated': 'Remote address updated',
   'repo.remoteUpdateFailed': 'Could not update remote address: {error}',
 
+  'settings.reading.pagedMode.title': 'Paged reading',
+  'settings.reading.pagedMode.subtitle':
+      'Turn pages horizontally inside long articles instead of scrolling',
+  'settings.reading.pagedMode.help':
+      'When enabled, long articles use horizontal pages. Tap the left or '
+      'right side, swipe, or use volume/arrow keys to turn pages. Turn this '
+      'off to return to continuous scrolling.',
+  'reader.pagedMode': 'Paged reading',
+
   'history.open': 'Commit history',
   'history.title': 'Commits',
   'history.detachedHead': 'Detached HEAD',

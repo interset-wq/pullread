@@ -325,6 +325,15 @@ class _ReadingSettingsPageState extends State<ReadingSettingsPage> {
                 help: strings('settings.reading.swipePaging.help'),
               ),
               SettingsSwitchTile(
+                anchor: 'pagedReading',
+                icon: Icons.auto_stories_outlined,
+                title: strings('settings.reading.pagedMode.title'),
+                subtitle: strings('settings.reading.pagedMode.subtitle'),
+                value: _prefs.readerPagedMode,
+                onChanged: (v) => unawaited(_prefs.setReaderPagedMode(v)),
+                help: strings('settings.reading.pagedMode.help'),
+              ),
+              SettingsSwitchTile(
                 anchor: 'wideTable',
                 icon: Icons.table_rows_outlined,
                 title: strings('settings.reading.wideTable.title'),

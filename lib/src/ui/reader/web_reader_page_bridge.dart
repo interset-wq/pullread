@@ -387,6 +387,11 @@ extension _WebReaderPageBridge on _WebReaderPageState {
         '${jsonEncode(typography.toJson())})',
       ),
     );
+    unawaited(
+      _evaluate(
+        'window.reader && window.reader.setPagedMode(${prefs?.readerPagedMode ?? false})',
+      ),
+    );
   }
 
   Future<void> _evaluate(String script) async {

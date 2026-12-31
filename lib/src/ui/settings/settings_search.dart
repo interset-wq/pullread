@@ -206,6 +206,14 @@ const List<SettingsEntry> kSettingsEntries = [
     aliases: ['滑动', '翻页', '手势', '左右滑', 'swipe', 'page turn', 'paging'],
   ),
   SettingsEntry(
+    titleKey: 'settings.reading.pagedMode.title',
+    sectionKey: 'settings.search.section.readingBehavior',
+    target: SettingsTarget.reading,
+    anchor: 'pagedReading',
+    icon: Icons.auto_stories_outlined,
+    aliases: ['分页', '翻页', '页码', '横向', 'paged', 'pagination', 'page'],
+  ),
+  SettingsEntry(
     titleKey: 'settings.search.entry.wideTable',
     sectionKey: 'settings.search.section.readingBehavior',
     target: SettingsTarget.reading,
