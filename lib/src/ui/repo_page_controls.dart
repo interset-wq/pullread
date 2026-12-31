@@ -1,6 +1,12 @@
 part of 'repo_page.dart';
 
 extension _RepoPageControls on _RepoPageState {
+  Directory get _currentDir => Directory(
+    '${widget.repoDir.path}${Platform.pathSeparator}'
+            '${widget.subPath.replaceAll('/', Platform.pathSeparator)}'
+        .replaceAll(RegExp(r'[/\\]+$'), ''),
+  );
+
   void _focusSearch() {
     _searchFocus.requestFocus();
     _searchController.selection = TextSelection(

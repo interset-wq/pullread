@@ -96,7 +96,7 @@ the same change.
 | --- | ---: | --- |
 | `lib/src/ui/reader/web_reader_page.dart` | ~568 | Boot and actions split into parts; keep under limit |
 | `lib/src/ui/home_feed.dart` | ~99 | Entries, cards and controls split into parts; tokens remain in the main library |
-| `lib/src/ui/repo_page.dart` | ~248 | App bar, entry lists, actions, controls and status helpers split into parts; keep under limit |
+| `lib/src/ui/repo_page.dart` | ~243 | App bar, entry lists, actions, controls and status helpers split into parts; keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~458 | Preview migrated; controller, find bar and find/replace logic split |
 | `lib/src/local/local_folder_service.dart` | ~597 | Thin package adapter; models and folder adapters split into parts |
 | `lib/src/ui/reader/local_reader_server.dart` | ~484 | Thin `webview_content_kit` adapter; sources, data and media split into parts |
@@ -304,6 +304,27 @@ assistant without adding hosted services, indexing or provider tool-calling.
       editor, shelf and EPUB export without modifying repository files.
 - [x] English/Simplified Chinese strings and tests for chat, code explanation,
       generated chapters, search/EPUB and privacy boundaries.
+
+#### Offline commit history (GitHub Mobile-style)
+
+Goal: let readers inspect how a repository evolved offline without turning
+PullRead into a Git client or issuing network requests.
+
+- [x] Read local history through `git2dart` in a background isolate, bounded
+      per page and read-only (no system `git`, no repository mutations).
+- [x] Repository page **More → Commit history** opens a branch/detached-HEAD
+      header plus commit rows (summary, author, relative time, short SHA, merge
+      marker) with load more and pull-to-refresh; hidden for local mirrors and
+      opened-file folders.
+- [x] Commit details show message/body, author/time, parents for merges and the
+      first-parent changed-file list with status and line stats; tapping a file
+      opens a unified diff view with binary and truncation notices, plus copy
+      full SHA.
+- [x] All UI strings in English and Simplified Chinese `AppStrings`, with
+      service, widget and i18n tests.
+- [x] View and switch the repository's `origin` URL locally (for example
+      GitHub to a mirror) from **More → Remote address**, updating Git config
+      and metadata without network access; stored credentials stay host-bound.
 
 #### v4.0.0 — Stable platform release
 

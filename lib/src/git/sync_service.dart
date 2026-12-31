@@ -501,6 +501,50 @@ class GitSyncService {
   }
 
   /// 读取本地仓库当前分支名（克隆后写 meta 用；读不到返回 null）。
+  /// Reads the configured `origin` fetch URL, or an empty string when the
+  /// repository or remote cannot be read.
+  static String readRemoteUrl(String repoPath) {
+    try {
+      final repo = Repository.open(repoPath);
+      try {
+        final remote = Remote.lookup(repo: repo, name: 'origin');
+        try {
+          return remote.url;
+        } finally {
+          remote.free();
+        }
+      } finally {
+        repo.free();
+      }
+    } on Object {
+      return '';
+    }
+  }
+
+  /// Updates the local `origin` fetch URL in `.git/config` without fetching or
+  /// touching working-tree files. Only local configuration is changed.
+  static void setRemoteUrl({required Directory repoDir, required String url}) {
+    final normalized = normalizeGitUrl(url);
+    if (normalized.isEmpty) {
+      throw ArgumentError.value(url, 'url');
+    }
+    final repo = Repository.open(repoDir.path);
+    try {
+      if (Remote.list(repo).contains('origin')) {
+        Remote.setUrl(repo: repo, remote: 'origin', url: normalized);
+      } else {
+        final remote = Remote.create(
+          repo: repo,
+          name: 'origin',
+          url: normalized,
+        );
+        remote.free();
+      }
+    } finally {
+      repo.free();
+    }
+  }
+
   static String? readHeadBranch(String repoPath) {
     try {
       final repo = Repository.open(repoPath);

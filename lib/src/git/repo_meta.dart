@@ -478,6 +478,13 @@ class RepoMeta {
     _write(repoRoot, raw);
   }
 
+  /// Updates the recorded remote URL after the reader switches remotes.
+  static void setUrl(String repoRoot, String url) {
+    final raw = _readRaw(repoRoot);
+    raw['url'] = url;
+    _write(repoRoot, raw);
+  }
+
   /// 切换分支成功后更新记录的分支名（卡片/详情展示用）。
   static void setBranch(String repoRoot, String branch) {
     final raw = _readRaw(repoRoot);

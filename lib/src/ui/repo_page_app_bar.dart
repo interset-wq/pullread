@@ -2,6 +2,10 @@ part of 'repo_page.dart';
 
 /// 仓库页顶部栏：电子书模式、同步/排序操作与「更多」菜单。
 extension _RepoPageAppBar on _RepoPageState {
+  bool get _showCommitHistory =>
+      !_isOpenedFilesFolder &&
+      !LocalFolderService.isLocalMirror(widget.repoDir.path);
+
   AppBar _buildRepoAppBar(BuildContext context, AppStrings strings) {
     return AppBar(
       title: Text(_repoPageTitle(strings)),
@@ -54,6 +58,16 @@ extension _RepoPageAppBar on _RepoPageState {
                 _checkUpdates();
               case 'branch':
                 _switchBranch();
+              case 'remote':
+                _editRemoteUrl();
+              case 'history':
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        CommitHistoryPage(repoRoot: widget.repoDir.path),
+                  ),
+                );
               case 'links':
                 _checkLinks();
               case 'create-book':
@@ -70,7 +84,7 @@ extension _RepoPageAppBar on _RepoPageState {
                   children: [
                     const Icon(Icons.note_add_outlined, size: 20),
                     const SizedBox(width: 12),
-                    Text(strings('repo.menuNewNote')),
+                    Flexible(child: Text(strings('repo.menuNewNote'))),
                   ],
                 ),
               ),
@@ -80,7 +94,7 @@ extension _RepoPageAppBar on _RepoPageState {
                 children: [
                   const Icon(Icons.menu_book_outlined, size: 20),
                   const SizedBox(width: 12),
-                  Text(strings('repo.menuCreateBook')),
+                  Flexible(child: Text(strings('repo.menuCreateBook'))),
                 ],
               ),
             ),
@@ -90,7 +104,7 @@ extension _RepoPageAppBar on _RepoPageState {
                 children: [
                   const Icon(Icons.download_for_offline_outlined, size: 20),
                   const SizedBox(width: 12),
-                  Text(strings('repo.menuPrecacheImages')),
+                  Flexible(child: Text(strings('repo.menuPrecacheImages'))),
                 ],
               ),
             ),
@@ -105,9 +119,11 @@ extension _RepoPageAppBar on _RepoPageState {
                     size: 20,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    strings(
-                      _unreadOnly ? 'repo.showAllFiles' : 'repo.unreadOnly',
+                  Flexible(
+                    child: Text(
+                      strings(
+                        _unreadOnly ? 'repo.showAllFiles' : 'repo.unreadOnly',
+                      ),
                     ),
                   ),
                 ],
@@ -120,7 +136,7 @@ extension _RepoPageAppBar on _RepoPageState {
                   children: [
                     const Icon(Icons.home_outlined, size: 20),
                     const SizedBox(width: 12),
-                    Text(strings('repo.backToRoot')),
+                    Flexible(child: Text(strings('repo.backToRoot'))),
                   ],
                 ),
               ),
@@ -132,7 +148,7 @@ extension _RepoPageAppBar on _RepoPageState {
                   children: [
                     const Icon(Icons.system_update_alt, size: 20),
                     const SizedBox(width: 12),
-                    Text(strings('repo.menuCheckUpdates')),
+                    Flexible(child: Text(strings('repo.menuCheckUpdates'))),
                   ],
                 ),
               ),
@@ -143,7 +159,29 @@ extension _RepoPageAppBar on _RepoPageState {
                   children: [
                     const Icon(Icons.alt_route, size: 20),
                     const SizedBox(width: 12),
-                    Text(strings('repo.switchBranch')),
+                    Flexible(child: Text(strings('repo.switchBranch'))),
+                  ],
+                ),
+              ),
+            if (_showCommitHistory)
+              PopupMenuItem(
+                value: 'remote',
+                child: Row(
+                  children: [
+                    const Icon(Icons.link, size: 20),
+                    const SizedBox(width: 12),
+                    Flexible(child: Text(strings('repo.menuRemoteUrl'))),
+                  ],
+                ),
+              ),
+            if (_showCommitHistory)
+              PopupMenuItem(
+                value: 'history',
+                child: Row(
+                  children: [
+                    const Icon(Icons.history, size: 20),
+                    const SizedBox(width: 12),
+                    Flexible(child: Text(strings('history.open'))),
                   ],
                 ),
               ),
@@ -153,7 +191,7 @@ extension _RepoPageAppBar on _RepoPageState {
                 children: [
                   const Icon(Icons.link_off, size: 20),
                   const SizedBox(width: 12),
-                  Text(strings('repo.menuCheckLinks')),
+                  Flexible(child: Text(strings('repo.menuCheckLinks'))),
                 ],
               ),
             ),
