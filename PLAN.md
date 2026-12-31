@@ -95,7 +95,7 @@ the same change.
 | File | Current lines | Action |
 | --- | ---: | --- |
 | `lib/src/ui/reader/web_reader_page.dart` | ~850 | Actions split into `web_reader_page_actions.dart`; keep under limit |
-| `lib/src/ui/home_feed.dart` | ~286 | Split cards/controls into parts; keep under limit |
+| `lib/src/ui/home_feed.dart` | ~99 | Entries, cards and controls split into parts; tokens remain in the main library |
 | `lib/src/ui/repo_page.dart` | ~678 | Split actions/controls/status helpers into parts; keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~668 | Preview migrated; controller and find bar split |
 | `lib/src/local/local_folder_service.dart` | ~597 | Thin package adapter; models and folder adapters split into parts |
