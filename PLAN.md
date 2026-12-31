@@ -98,7 +98,7 @@ the same change.
 | `lib/src/ui/home_feed.dart` | ~286 | Split cards/controls into parts; keep under limit |
 | `lib/src/ui/repo_page.dart` | ~678 | Split actions/controls/status helpers into parts; keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~668 | Preview migrated; controller and find bar split |
-| `lib/src/local/local_folder_service.dart` | ~839 | Thin package adapter; keep under limit |
+| `lib/src/local/local_folder_service.dart` | ~597 | Thin package adapter; models and folder adapters split into parts |
 | `lib/src/ui/reader/local_reader_server.dart` | ~484 | Thin `webview_content_kit` adapter; sources, data and media split into parts |
 
 ## Active cycle — v3.x → v4.0.0: own libraries and AI integration
