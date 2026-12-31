@@ -88,8 +88,8 @@ Release CI builds the universal APK sequentially after the arm64-v8a APK.
   touch an existing screen, migrate its remaining hardcoded strings rather
   than adding more.
 - **Rendering**: the bundled offline WebView frontend in `assets/reader/` is
-  the only Markdown renderer. Do not add features to the native `ReaderPane`
-  compatibility fallback.
+  the only Markdown renderer. Do not add native Flutter Markdown rendering
+  paths or legacy engine preferences.
 - **File size**: no Dart source file may exceed 1500 lines. Split files before
   growing past the limit; existing oversized files must shrink when touched.
 - **Licenses**: when `pubspec.lock` or `assets/reader/vendor/` changes, update

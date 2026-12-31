@@ -27,7 +27,7 @@
 - [ ] Docs updated (`README.md`, `README.zh-CN.md`, `docs/`, `PLAN.md`) where relevant
 - [ ] `THIRD_PARTY_NOTICES.md` / `LicenseRegistry` updated if dependencies or
       bundled assets changed
-- [ ] No new features added to the native `ReaderPane` fallback
+- [ ] No native Flutter Markdown renderer or legacy engine preference was added
 - [ ] No concurrent or multi-ABI local Android builds were run
 
 ## Screenshots / notes

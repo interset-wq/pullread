@@ -58,8 +58,8 @@ straightforward.
 | App icons and logo | This project | MIT | `assets/icons/`, `assets/icon/`, `design/icons/` |
 | Animated splash | Compiled from `design/icons/splash_animated.svg` with svg2lottie 0.3.1 | MIT | `assets/lottie/splash.json`; the compiler is build-time only and not bundled |
 | markdown-reader-kit | 0.4.0 | MIT | Published npm browser runtime vendored into `assets/reader/vendor/markdown-reader.{js,css}`; full text: [`LICENSES/markdown-reader-kit-MIT.txt`](LICENSES/markdown-reader-kit-MIT.txt) |
-| markdown-it | 15.2.1 | MIT | Markdown parsing bundled inside markdown-reader-kit |
-| markdown-it-footnote | 4.1.0 | MIT | Footnotes bundled inside markdown-reader-kit |
+| markdown-it | 15.2.1 | MIT | Markdown parsing bundled inside markdown-reader-kit; full text: [`LICENSES/markdown-it-MIT.txt`](LICENSES/markdown-it-MIT.txt) |
+| markdown-it-footnote | 4.1.0 | MIT | Footnotes bundled inside markdown-reader-kit; full text: [`LICENSES/markdown-it-footnote-MIT.txt`](LICENSES/markdown-it-footnote-MIT.txt) |
 | DOMPurify | 3.5.2 | MPL-2.0 OR Apache-2.0 | HTML/SVG sanitization bundled inside markdown-reader-kit, distributed under the Apache-2.0 option; both texts in [`LICENSES/dompurify-Apache-2.0.txt`](LICENSES/dompurify-Apache-2.0.txt) and [`LICENSES/dompurify-MPL-2.0.txt`](LICENSES/dompurify-MPL-2.0.txt) |
 | KaTeX | 0.19.1 | MIT | Math, CSS and 20 local woff2 fonts in `assets/reader/vendor/` (`LICENSES/katex-MIT.txt`) |
 | highlight.js | 11.13.0 | BSD-3-Clause | Code highlighting bundled inside markdown-reader-kit (`LICENSES/highlight.js-BSD-3-Clause.txt`) |
@@ -198,7 +198,7 @@ app package.
 | [`string_scanner`](https://pub.dev/packages/string_scanner) | 1.4.1 | BSD-3-Clause | Transitive |
 | [`sync_http`](https://pub.dev/packages/sync_http) | 0.3.1 | BSD-3-Clause | Transitive |
 | [`term_glyph`](https://pub.dev/packages/term_glyph) | 1.2.2 | BSD-3-Clause | Transitive |
-| [`test_api`](https://pub.dev/packages/test_api) | 0.7.12 | BSD-3-Clause | Transitive |
+| [`test_api`](https://pub.dev/packages/test_api) | 0.7.14 | BSD-3-Clause | Transitive |
 | [`typed_data`](https://pub.dev/packages/typed_data) | 1.4.0 | BSD-3-Clause | Transitive |
 | [`url_launcher_android`](https://pub.dev/packages/url_launcher_android) | 6.3.33 | BSD-3-Clause | Transitive |
 | [`url_launcher_ios`](https://pub.dev/packages/url_launcher_ios) | 6.4.2 | BSD-3-Clause | Transitive |

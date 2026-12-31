@@ -60,11 +60,11 @@ intentionally manual because it needs a real WebView engine and profile build.
 
 - **Mermaid large-diagram guard**: the reader keeps Mermaid lazy-loaded and
   skips parsing/rendering diagrams whose source exceeds 20,000 characters or
-  500 lines (`MERMAID_MAX_SOURCE_CHARS` / `MERMAID_MAX_SOURCE_LINES` in
-  `assets/reader/reader.js`). Oversized diagrams stay as source with the
-  copy-source button and a localized notice (`reader.mermaidTooLarge`), avoiding
-  a main-thread stall and memory spike. Tests assert the guard and both
-  translations exist.
+  500 lines (the defaults in `markdown-reader-kit`, passed as `maxSourceChars`
+  and `maxSourceLines` from `assets/reader/reader.js` and `print.js`). Oversized
+  diagrams stay as source with the copy-source button and a localized notice
+  (`reader.mermaidTooLarge`), avoiding a main-thread stall and memory spike.
+  Tests assert the guard and both translations exist.
 - Unit/widget tests cover the local server responses, frontend assets and
   labels; the device baseline above covers frame pacing, cold start and RSS.
 
