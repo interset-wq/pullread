@@ -98,7 +98,14 @@ extension _WebReaderPageBridge on _WebReaderPageState {
           }
         }
         _fraction = fraction.clamp(0.0, 1.0);
-        _heading = (data['heading'] as num?)?.toInt() ?? -1;
+        final nextHeading = (data['heading'] as num?)?.toInt() ?? -1;
+        final headingChanged = nextHeading != _heading;
+        _heading = nextHeading;
+        if (headingChanged &&
+            !_bookMode &&
+            (AppPrefs.instance?.readerChapterPaging ?? false)) {
+          _updateUi(() {});
+        }
         if (manual) {
           _manualScroll = true;
           _saveProgress();
@@ -385,11 +392,6 @@ extension _WebReaderPageBridge on _WebReaderPageState {
       _evaluate(
         'window.reader && window.reader.setTypography('
         '${jsonEncode(typography.toJson())})',
-      ),
-    );
-    unawaited(
-      _evaluate(
-        'window.reader && window.reader.setPagedMode(${prefs?.readerPagedMode ?? false})',
       ),
     );
   }

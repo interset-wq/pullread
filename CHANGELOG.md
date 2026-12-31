@@ -18,9 +18,10 @@ body.
   the current URL, validates and copies it, updates the local Git config and
   repository metadata without fetching, and keeps saved credentials bound to
   their original host.
-- Optional paged reading mode for long articles (Settings → Reading): turn
-  pages horizontally by tapping the left/right side, swiping, or using
-  volume/arrow keys instead of continuous vertical scrolling.
+- Optional chapter paging for long articles (Settings → Reading): the footer
+  previous/next buttons can move between `##` sections inside the current
+  article instead of switching files; articles with fewer than two `##`
+  sections keep file-by-file paging.
 
 ## v3.9.0 (2026-12-30)
 
