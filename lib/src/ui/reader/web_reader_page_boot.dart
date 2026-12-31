@@ -11,6 +11,10 @@ extension _WebReaderPageBoot on _WebReaderPageState {
     _closeOldServer();
     _server = null;
     _activePath = widget.note.relativePath;
+    _chapterPagingOverride = RepoMeta.readChapterPagingOverride(
+      widget.repoRoot,
+      _activePath,
+    );
     _chapterTitle = '';
     _currentIndex = -1;
     final controller = ReaderController(

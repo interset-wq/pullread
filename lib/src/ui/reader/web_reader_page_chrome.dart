@@ -207,6 +207,8 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         unawaited(_toggleReadAloud());
       case 'appearance':
         unawaited(_showAppearanceSheet());
+      case 'chapterPaging':
+        _toggleChapterPaging();
       case 'precacheImages':
         unawaited(_precacheBookImages());
       case 'find':
@@ -308,6 +310,19 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         strings('reader.appearance'),
         detail: '${AppPrefs.instance?.readingFontSize.round() ?? 16} dp',
       ),
+      if (!_bookMode)
+        tile(
+          'chapterPaging',
+          _chapterPagingEnabled
+              ? Icons.check_box
+              : Icons.check_box_outline_blank,
+          strings('reader.chapterPagingMenu'),
+          detail: strings(
+            _chapterPagingEnabled
+                ? 'reader.chapterPagingOn'
+                : 'reader.chapterPagingOff',
+          ),
+        ),
       tile('find', Icons.search, strings('reader.find')),
       tile(
         'star',

@@ -485,6 +485,41 @@ class RepoMeta {
     _write(repoRoot, raw);
   }
 
+  /// Per-article footer paging override: `null` follows the global setting.
+  static bool? readChapterPagingOverride(String repoRoot, String relativePath) {
+    final map = _readRaw(repoRoot)['chapterPaging'];
+    if (map is! Map) return null;
+    return map[relativePath.replaceAll('\\', '/')] is bool
+        ? map[relativePath.replaceAll('\\', '/')] as bool
+        : null;
+  }
+
+  static void setChapterPagingOverride(
+    String repoRoot,
+    String relativePath,
+    bool? value,
+  ) {
+    final path = relativePath.replaceAll('\\', '/');
+    final raw = _readRaw(repoRoot);
+    final map = <String, bool>{
+      if (raw['chapterPaging'] is Map)
+        for (final entry in (raw['chapterPaging'] as Map).entries)
+          if (entry.key is String && entry.value is bool)
+            entry.key as String: entry.value as bool,
+    };
+    if (value == null) {
+      map.remove(path);
+    } else {
+      map[path] = value;
+    }
+    if (map.isEmpty) {
+      raw.remove('chapterPaging');
+    } else {
+      raw['chapterPaging'] = map;
+    }
+    _write(repoRoot, raw);
+  }
+
   /// 切换分支成功后更新记录的分支名（卡片/详情展示用）。
   static void setBranch(String repoRoot, String branch) {
     final raw = _readRaw(repoRoot);

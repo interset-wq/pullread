@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/notes/note_index.dart';
 import 'package:pullread/src/notes/note_scanner.dart';
@@ -49,6 +50,28 @@ void main() {
       expect(nextChapterPosition(3, 2), isNull);
       expect(nextChapterPosition(0, -1), isNull);
     });
+  });
+
+  test('per-article chapter paging override is persisted in repo meta', () {
+    final parent = Directory.systemTemp.createTempSync(
+      'pullread-chapter-meta-',
+    );
+    addTearDown(() {
+      try {
+        parent.deleteSync(recursive: true);
+      } on Object {
+        // Ignore Windows handle-lock errors.
+      }
+    });
+    final repo = Directory(p.join(parent.path, 'repo'))..createSync();
+    expect(RepoMeta.readChapterPagingOverride(repo.path, 'a.md'), isNull);
+    RepoMeta.setChapterPagingOverride(repo.path, 'a.md', true);
+    expect(RepoMeta.readChapterPagingOverride(repo.path, 'a.md'), isTrue);
+    expect(RepoMeta.readChapterPagingOverride(repo.path, 'b.md'), isNull);
+    RepoMeta.setChapterPagingOverride(repo.path, 'a.md', false);
+    expect(RepoMeta.readChapterPagingOverride(repo.path, 'a.md'), isFalse);
+    RepoMeta.setChapterPagingOverride(repo.path, 'a.md', null);
+    expect(RepoMeta.readChapterPagingOverride(repo.path, 'a.md'), isNull);
   });
 
   testWidgets('ReaderChapterNav disables endpoints and selects neighbours', (
@@ -190,6 +213,96 @@ void main() {
     await tester.pump();
     expect(find.text('One'), findsOneWidget);
     expect(find.text('Already at the last chapter'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+  });
+  testWidgets('top-right menu toggles chapter paging for this article only', (
+    tester,
+  ) async {
+    final parent = Directory.systemTemp.createTempSync(
+      'pullread-chapter-menu-',
+    );
+    addTearDown(() {
+      AppPrefs.resetForTest();
+      try {
+        parent.deleteSync(recursive: true);
+      } on Object {
+        // Ignore Windows handle-lock errors.
+      }
+    });
+    final repo = Directory(p.join(parent.path, 'repo'))..createSync();
+    final a = File(p.join(repo.path, 'a.md'))
+      ..writeAsStringSync(
+        '# A\n\nintro\n\n## One\n\nbody 1\n\n## Two\n\nbody 2\n',
+      );
+    final b = File(p.join(repo.path, 'b.md'))
+      ..writeAsStringSync('# B\n\nbody b\n');
+    final modified = DateTime(2026, 12, 31);
+    final noteA = NoteFile(
+      relativePath: 'a.md',
+      absolutePath: a.path,
+      modified: modified,
+      sizeBytes: a.lengthSync(),
+    );
+    final noteB = NoteFile(
+      relativePath: 'b.md',
+      absolutePath: b.path,
+      modified: modified,
+      sizeBytes: b.lengthSync(),
+    );
+    final indexDir = Directory(p.join(parent.path, '.meta', 'index'))
+      ..createSync(recursive: true);
+    File(p.join(indexDir.path, 'repo.json'))
+        .writeAsStringSync(NoteIndexCache.encode([noteA, noteB]));
+
+    SharedPreferences.setMockInitialValues({});
+    AppPrefs.resetForTest();
+    await tester.runAsync(() => AppPrefs.load());
+
+    final fakeWebView = installFakeWebViewPlatform();
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        _enApp(WebReaderPage(note: noteA, repoRoot: repo.path)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    await tester.pump();
+    final channel = fakeWebView.controllers.single.channels['Reader']!;
+    void send(String event, Map<String, Object?> data) =>
+        channel.onMessageReceived(
+          JavaScriptMessage(message: bridgeEventMessage(event, data)),
+        );
+    channel.onMessageReceived(JavaScriptMessage(message: bridgeHelloMessage()));
+    send('ready', {
+      'title': 'A',
+      'toc': [
+        {'id': 'a', 'level': 1, 'text': 'A'},
+        {'id': 'one', 'level': 2, 'text': 'One'},
+        {'id': 'two', 'level': 2, 'text': 'Two'},
+      ],
+    });
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(ReaderPrevNextNav), findsOneWidget);
+    expect(find.byType(ReaderChapterNav), findsNothing);
+
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Chapter paging for this article'), findsOneWidget);
+    await tester.tap(find.text('Chapter paging for this article'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(ReaderChapterNav), findsOneWidget);
+    expect(find.byType(ReaderPrevNextNav), findsNothing);
+    expect(RepoMeta.readChapterPagingOverride(repo.path, 'a.md'), isTrue);
+    expect(RepoMeta.readChapterPagingOverride(repo.path, 'b.md'), isNull);
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(

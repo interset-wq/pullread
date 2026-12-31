@@ -573,6 +573,11 @@ const _enValuesExtra = <String, String>{
       'When enabled, the previous/next buttons at the bottom of an article '
       'jump between its “##” sections, so long articles are easier to read. '
       'Articles with fewer than two “##” sections keep file-by-file paging.',
+  'reader.chapterPagingMenu': 'Chapter paging for this article',
+  'reader.chapterPagingOn': 'On',
+  'reader.chapterPagingOff': 'Off',
+  'reader.chapterPagingEnabled': 'Chapter paging enabled for this article',
+  'reader.chapterPagingDisabled': 'Chapter paging disabled for this article',
   'reader.firstChapter': 'Already at the first chapter',
   'reader.lastChapter': 'Already at the last chapter',
 

@@ -429,6 +429,11 @@ const _zhValuesExtra = <String, String>{
   'settings.reading.chapterPaging.subtitle': '页脚上一篇/下一篇按“##”标题翻页，而不是按文件',
   'settings.reading.chapterPaging.help':
       '开启后，页脚翻页按钮会在当前文章的“##”小节之间跳转，长文阅读更方便；少于两个“##”小节的笔记仍按文件翻页。',
+  'reader.chapterPagingMenu': '本篇按章节翻页',
+  'reader.chapterPagingOn': '开',
+  'reader.chapterPagingOff': '关',
+  'reader.chapterPagingEnabled': '本篇已开启按章节翻页',
+  'reader.chapterPagingDisabled': '本篇已关闭按章节翻页',
   'reader.firstChapter': '已是第一章',
   'reader.lastChapter': '已是最后一章',
 
