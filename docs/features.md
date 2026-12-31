@@ -51,11 +51,11 @@ surface.
 - **Math**: KaTeX inline `$...$` and block `$$...$$`. A `|` inside a table cell
   does not split a formula, and currencies such as `$100` are not misdetected as
   math.
-- **Code highlighting**: highlight.js with 190+ bundled languages, including
-  Dart, Dockerfile, Nginx, PowerShell, Groovy, CMake, protobuf, Elixir, Scala,
-  Haskell and Julia. The language is shown on the code block, and the source can
-  be copied in one tap.
-- **Mermaid**: `mermaid@10.9.8` is bundled. Fenced diagrams load and render on
+- **Code highlighting**: highlight.js with the common language set plus Dart,
+  Dockerfile, PowerShell, Nginx, HTTP, Groovy, CMake, protobuf, Elixir, Erlang,
+  Scala, Haskell and Julia. The language is shown on the code block, and the
+  source can be copied in one tap.
+- **Mermaid**: `mermaid@13.0.0` is bundled. Fenced diagrams load and render on
   demand, switch/redraw with light and dark themes, and preserve the source with
   a notice on load or syntax errors. Oversized diagrams (over 20,000 characters
   or 500 source lines) are not parsed; they stay as source with a localized
@@ -296,7 +296,8 @@ same WebView.
 - **Reading appearance**: configure font family, size, line height, page
   margins, alignment, paragraph spacing/indent and extra text scaling globally
   or override them per repository or book. A separate code font is available for
-  code blocks.
+  code blocks, and the **Wide tables scroll** switch controls whether oversized
+  tables scroll horizontally or wrap inside the viewport.
 - **Read aloud**: start text-to-speech from the reader menu. The rendered
   headings, paragraphs, list items and table cells are read in order (code
   blocks and diagrams are skipped), the active paragraph is highlighted and
