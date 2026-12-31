@@ -151,12 +151,14 @@ class _BookReaderPageState extends State<BookReaderPage> {
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       title: outline.title,
       rootPath: outline.rootPath,
+      description: outline.description,
       chapters: [
         for (final chapter in outline.chapters)
           UserChapter(
             path: chapter.path,
             title: chapter.title,
             depth: chapter.depth,
+            content: chapter.content,
           ),
       ],
     );
@@ -350,18 +352,12 @@ class _BookReaderPageState extends State<BookReaderPage> {
           }
         case 'promote':
           final chapter = chapters[index];
-          chapters[index] = UserChapter(
-            path: chapter.path,
-            title: chapter.title,
+          chapters[index] = chapter.copyWith(
             depth: (chapter.depth - 1).clamp(0, 8),
           );
         case 'demote':
           final chapter = chapters[index];
-          chapters[index] = UserChapter(
-            path: chapter.path,
-            title: chapter.title,
-            depth: chapter.depth + 1,
-          );
+          chapters[index] = chapter.copyWith(depth: chapter.depth + 1);
         case 'remove':
           unawaited(_confirmRemoveAt(index));
       }
@@ -419,8 +415,9 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final sep = Platform.pathSeparator;
     return {
       for (final chapter in outline.chapters)
-        if (!File('${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}')
-            .existsSync())
+        if (!chapter.isGenerated &&
+            !File('${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}')
+                .existsSync())
           chapter.path,
     };
   }
@@ -432,7 +429,7 @@ class _BookReaderPageState extends State<BookReaderPage> {
     final chapterFile = File(
       '${widget.repoRoot}$sep${chapter.path.replaceAll('/', sep)}',
     );
-    if (!chapterFile.existsSync()) {
+    if (!chapter.isGenerated && !chapterFile.existsSync()) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

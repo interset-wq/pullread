@@ -4,10 +4,12 @@ import 'package:fast_gbk/fast_gbk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_highlight/flutter_highlight.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pullread/src/ai/ai_settings.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/share/file_share.dart';
 import 'package:pullread/src/ui/code_viewer.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 代码查看器：大纲跳转 / 文内查找 / 自动换行。
 void main() {
@@ -17,6 +19,8 @@ void main() {
   late File file;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    AiSettings.resetForTest();
     temp = Directory.systemTemp.createTempSync('code-viewer');
     final buffer = StringBuffer()
       ..writeln('class Alpha {}')
@@ -36,6 +40,7 @@ void main() {
   });
 
   tearDown(() {
+    AiSettings.resetForTest();
     try {
       if (temp.existsSync()) temp.deleteSync(recursive: true);
     } on Object {
@@ -331,5 +336,17 @@ void main() {
     expect(find.text('Beta'), findsOneWidget);
     expect(find.text('T'), findsWidgets);
     expect(find.text('F'), findsWidgets);
+  });
+
+  testWidgets('AI explain action stays opt-in with settings hint', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+    expect(find.byTooltip('用 AI 解释此文件'), findsOneWidget);
+    await tester.tap(find.byTooltip('用 AI 解释此文件'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('AI 助手已关闭。请在「设置 → AI 助手」中开启。'), findsOneWidget);
+    expect(find.text('打开设置'), findsOneWidget);
   });
 }

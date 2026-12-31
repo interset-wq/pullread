@@ -14,6 +14,7 @@ class _ControllableProvider implements AiProvider {
   final List<AiProviderConfig> configs = [];
   final List<String> keys = [];
   final List<String?> sessionIds = [];
+  final List<List<AiChatMessage>> requests = [];
 
   @override
   Stream<String> streamChat({
@@ -29,6 +30,7 @@ class _ControllableProvider implements AiProvider {
     configs.add(config);
     keys.add(apiKey);
     sessionIds.add(sessionId);
+    requests.add(List<AiChatMessage>.unmodifiable(messages));
     return controller.stream;
   }
 
@@ -244,6 +246,70 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('ai-retry-button')), findsOneWidget);
+  });
+
+  testWidgets('follow-up question keeps in-memory conversation context', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    provider.streams.single.add('First answer');
+    await tester.pump();
+    await provider.streams.single.close();
+    await tester.pump();
+
+    final field = find.byKey(const ValueKey('ai-followup-field'));
+    expect(field, findsOneWidget);
+    await tester.enterText(field, 'Why does that happen?');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('ai-followup-send')));
+    await tester.pump();
+
+    expect(provider.streams, hasLength(2));
+    final secondRequest = provider.requests.last;
+    expect(secondRequest.map((m) => m.role).toList(), [
+      'user',
+      'assistant',
+      'user',
+    ]);
+    expect(secondRequest[0].content, 'question');
+    expect(secondRequest[1].content, 'First answer');
+    expect(secondRequest[2].content, 'Why does that happen?');
+    expect(provider.sessionIds.toSet(), hasLength(1));
+    expect(find.text('Why does that happen?'), findsOneWidget);
+    expect(find.text('First answer'), findsOneWidget);
+
+    provider.streams.last.add('Follow-up answer');
+    await tester.pump();
+    await provider.streams.last.close();
+    await tester.pump();
+    expect(resultText(tester), 'Follow-up answer');
+  });
+
+  testWidgets('follow-up input can be hidden for one-shot actions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AiResultSheet(
+            task: AiTask.explain,
+            preview: 'Code',
+            config: const AiProviderConfig(
+              baseUrl: 'https://api.example.com/v1',
+              model: 'demo-model',
+            ),
+            apiKey: 'sk-secret',
+            messages: const [AiChatMessage(role: 'user', content: 'question')],
+            allowFollowUp: false,
+            client: provider,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('ai-followup-field')), findsNothing);
+    await provider.streams.single.close();
+    await tester.pump();
   });
 
   testWidgets('follows Simplified Chinese locale', (tester) async {

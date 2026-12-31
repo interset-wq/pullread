@@ -74,10 +74,13 @@ Chinese can be selected in **Settings → Language**.
   for books and notes.
 - **Optional AI reading assistant**: disabled by default and bring-your-own-key
   with any OpenAI-compatible endpoint. Explain a selection or summarize a
-  note/chapter from the reader, stream the answer with Stop/Retry/Copy, and save
-  it as an annotation; only the text required for that request is sent, with
-  HTTPS required unless you explicitly opt in to a plain-HTTP localhost/LAN
-  provider.
+  note/chapter from the reader, follow up in an in-memory conversation sheet,
+  explain a code file or selected lines from the code viewer, and draft complete
+  ebooks from a topic plus explicitly selected source notes (saved as virtual
+  chapters under `.meta`, leaving repository files untouched). Responses stream
+  with Stop/Retry/Copy and Save as annotation; only the text required for that
+  request is sent, with HTTPS required unless you explicitly opt in to a
+  plain-HTTP localhost/LAN provider.
 - **System integration**: an Android home screen widget resumes the latest
   note or ebook with progress, and Android/iOS app-icon long-press shortcuts
   open Continue reading, Bookshelf, Search and the Update inbox.

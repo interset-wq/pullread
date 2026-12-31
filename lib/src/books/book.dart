@@ -2,21 +2,36 @@ import 'docsify_config.dart';
 
 /// 电子书章节：路径相对仓库根，统一使用 `/`。
 class BookChapter {
-  const BookChapter({required this.title, required this.path, this.depth = 0});
+  const BookChapter({
+    required this.title,
+    required this.path,
+    this.depth = 0,
+    this.content,
+  });
 
   final String title;
   final String path;
   final int depth;
+
+  /// Markdown for an AI-generated virtual chapter stored in `.meta`.
+  ///
+  /// When non-null the chapter does not require a repository file; the reader,
+  /// search and EPUB exporter serve this content instead. Repository files are
+  /// never created or modified for generated chapters.
+  final String? content;
+
+  bool get isGenerated => content != null;
 
   @override
   bool operator ==(Object other) =>
       other is BookChapter &&
       other.title == title &&
       other.path == path &&
-      other.depth == depth;
+      other.depth == depth &&
+      other.content == content;
 
   @override
-  int get hashCode => Object.hash(title, path, depth);
+  int get hashCode => Object.hash(title, path, depth, content);
 
   @override
   String toString() => 'BookChapter($path, depth: $depth)';

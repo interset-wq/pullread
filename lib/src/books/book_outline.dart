@@ -47,14 +47,22 @@ class BookOutlineReader {
 
     for (final userBook in UserBookStore.read(repoRoot)) {
       if (normalizeRoot(userBook.rootPath) != root) continue;
-      // 按真实文件过滤：pull 删文件 / 缓存过期 / 转义不一致都不再进入阅读
+      // 按真实文件过滤：pull 删文件 / 缓存过期 / 转义不一致都不再进入阅读；
+      // AI 生成的虚拟章节自带 `.meta` 内容，不需要真实文件。
       final chapters = <BookChapter>[];
       final seen = <String>{};
       for (final chapter in userBook.chapters) {
-        final path = resolvePath(chapter.path);
+        final path = chapter.isGenerated
+            ? _normalizeVirtualPath(chapter.path)
+            : resolvePath(chapter.path);
         if (path == null || !seen.add(path)) continue;
         chapters.add(
-          BookChapter(title: chapter.title, path: path, depth: chapter.depth),
+          BookChapter(
+            title: chapter.title,
+            path: path,
+            depth: chapter.depth,
+            content: chapter.content,
+          ),
         );
       }
       // 即使章节全缺失也保留用户书单本身：否则会静默回退到自动推断，
@@ -62,6 +70,7 @@ class BookOutlineReader {
       return BookOutline(
         rootPath: root,
         title: userBook.title,
+        description: userBook.description,
         chapters: chapters,
         source: BookOutlineSource.user,
       );
@@ -275,6 +284,20 @@ class BookOutlineReader {
       docsify: docsify,
       homepagePath: homepage,
     );
+  }
+
+  /// Normalizes a virtual generated-chapter path stored in `.meta`.
+  ///
+  /// Generated chapters live outside repository content, so only clean,
+  /// relative POSIX paths are accepted; traversal segments are rejected.
+  static String? _normalizeVirtualPath(String raw) {
+    final segments = <String>[];
+    for (final part in raw.replaceAll('\\', '/').split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') return null;
+      segments.add(part);
+    }
+    return segments.isEmpty ? null : segments.join('/');
   }
 
   static List<BookChapter> _parseConfigNav(

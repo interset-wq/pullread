@@ -342,7 +342,20 @@ same WebView.
   toolbar (and the Android native text-selection menu), and **Summarize** appears
   in the reader menu. The result sheet streams the response and offers Stop,
   Retry, Copy and **Save as annotation**; saving writes only to `.meta/` and
-  never modifies repository files. Requests are not retained as chat history.
+  never modifies repository files. The result sheet also supports follow-up
+  questions: earlier turns stay only in memory for that open sheet and are
+  discarded when it closes or the app restarts.
+- **Code explanation.** The code viewer adds **Explain this file with AI** and
+  an AI action in the line-selection toolbar for selected lines. Prompts include
+  a bounded file or selection excerpt with surrounding lines and keep the same
+  Stop/Retry/Copy/follow-up workflow.
+- **AI ebook builder.** From the bookshelf, describe an ebook and optionally
+  select repository notes as source material. The assistant plans a chapter
+  list, drafts each chapter as Markdown, and saves the result as a user book
+  whose virtual chapters live only in `.meta/user_books/`; repository files are
+  never created or modified. Generated ebooks render in the book reader, appear
+  in full-text book search, edit in the book editor, and export through EPUB/PDF
+  like other user books.
 - **Limitations.** Output quality and privacy depend on the configured provider;
   very long notes are truncated, prompts are not a security boundary, and the
   assistant is unavailable when no key/endpoint is configured. A real-provider

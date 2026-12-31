@@ -227,6 +227,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
       title: _titleController.text.trim(),
       // 编辑时保留原书根；新建沿用进入时的书根，避免保存后书单被移走。
       rootPath: widget.book?.rootPath ?? widget.initialRootPath,
+      description: widget.book?.description ?? '',
       chapters: chapters,
     );
     books.removeWhere((b) => b.id == book.id);
@@ -255,9 +256,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
   void _changeDepth(int index, int delta) {
     setState(() {
       final chapter = _chapters[index];
-      _chapters[index] = UserChapter(
-        path: chapter.path,
-        title: chapter.title,
+      _chapters[index] = chapter.copyWith(
         depth: (chapter.depth + delta).clamp(0, 8),
       );
       _selectedIndex = index;
@@ -299,11 +298,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
     if (title.isEmpty || title == chapter.title) return;
     if (!mounted || index >= _chapters.length) return;
     setState(() {
-      _chapters[index] = UserChapter(
-        path: chapter.path,
-        title: title,
-        depth: chapter.depth,
-      );
+      _chapters[index] = chapter.copyWith(title: title);
     });
     _persist();
   }
@@ -498,6 +493,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
       id: _editId ?? 'preview',
       title: _titleController.text.trim(),
       rootPath: widget.book?.rootPath ?? '',
+      description: widget.book?.description ?? '',
       chapters: [..._chapters],
     ).toSidebarMarkdown();
     showDialog<void>(
@@ -689,7 +685,9 @@ class _BookEditorPageState extends State<BookEditorPage> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          chapter.path,
+                          chapter.isGenerated
+                              ? context.s('books.aiGenerated')
+                              : chapter.path,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

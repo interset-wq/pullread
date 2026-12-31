@@ -508,6 +508,52 @@ const _enValuesExtra = <String, String>{
   'ai.error.invalidResponse': 'The provider returned an unreadable response.',
   'ai.error.empty': 'The provider returned an empty response.',
 
+  'ai.result.generateTitle': 'Generated content',
+  'ai.followUpHint': 'Ask a follow-up question',
+  'ai.send': 'Send',
+  'ai.explainCode': 'Explain this file with AI',
+  'ai.explainSelection': 'Explain selected lines with AI',
+  'ai.codePreviewFile': '{file} · {count} lines',
+  'ai.codePreviewSelection': '{file} · lines {start}–{end}',
+  'books.aiGenerated': 'AI-generated',
+  'books.aiEbook': 'Build ebook with AI',
+  'books.aiBuilderTitle': 'Build an ebook with AI',
+  'books.aiBuilderIntro':
+      'Describe the ebook you want and optionally pick repository notes as '
+      'source material. Generated chapters are saved in .meta and never '
+      'change repository files.',
+  'books.aiProviderPrivacy':
+      'Only your instructions and the selected source notes are sent to your '
+      'configured AI provider.',
+  'books.aiTitleLabel': 'Book title',
+  'books.aiTitleHint': 'A shorter guide to this repository',
+  'books.aiTopicLabel': 'Topic and instructions',
+  'books.aiTopicHint':
+      'For example: a practical onboarding guide for new contributors, with '
+      'short chapters and concrete examples.',
+  'books.aiSourcesLabel': 'Source notes (optional)',
+  'books.aiSourcesTitle': 'Select source notes',
+  'books.aiSourcesNone':
+      'No notes selected; the ebook will use your topic '
+      'only.',
+  'books.aiSourcesSelected': '{count} selected',
+  'books.aiSourcesChoose': 'Choose notes',
+  'books.aiSourcesClear': 'Clear',
+  'books.aiSourcesEmpty': 'No Markdown notes found in this repository.',
+  'books.aiSourcesLoading': 'Loading notes…',
+  'books.aiSourcesSearch': 'Search notes',
+  'books.aiSourcesDone': 'Done',
+  'books.aiGenerate': 'Generate ebook',
+  'books.aiCancel': 'Stop',
+  'books.aiPlanning': 'Planning chapters…',
+  'books.aiWriting': 'Writing chapter {index} of {total}: {title}',
+  'books.aiTitleRequired': 'Enter a book title and a topic first.',
+  'books.aiInvalidOutline':
+      'The provider did not return a usable chapter plan. Try again.',
+  'books.aiGenerateFailed': 'Could not build the ebook. Try again.',
+  'books.aiSaved': 'Ebook “{title}” created.',
+  'books.aiCancelled': 'Ebook generation stopped.',
+
   'settings.search.section.ai': 'AI assistant',
   'settings.search.entry.aiEnabled': 'AI assistant',
   'settings.search.entry.aiBaseUrl': 'AI base URL',

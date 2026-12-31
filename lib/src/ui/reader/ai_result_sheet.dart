@@ -10,9 +10,9 @@ import '../../i18n/app_strings.dart';
 
 /// Opens the streaming AI result sheet.
 ///
-/// The sheet keeps request history only in memory for this sheet; closing or
-/// stopping it cancels the in-flight request and discards the result unless
-/// the user explicitly copies it or saves it as an annotation.
+/// The sheet keeps conversation turns only in memory for this sheet; closing
+/// or stopping it cancels the in-flight request and discards the conversation
+/// unless the user explicitly copies it or saves it as an annotation.
 Future<void> showAiResultSheet(
   BuildContext context, {
   required AiTask task,
@@ -20,7 +20,9 @@ Future<void> showAiResultSheet(
   required AiProviderConfig config,
   required String apiKey,
   required List<AiChatMessage> messages,
-  required Future<void> Function(String result) onSave,
+  Future<void> Function(String result)? onSave,
+  String? saveLabel,
+  bool allowFollowUp = true,
   AiProvider? client,
 }) {
   return showModalBottomSheet<void>(
@@ -34,9 +36,20 @@ Future<void> showAiResultSheet(
       apiKey: apiKey,
       messages: messages,
       onSave: onSave,
+      saveLabel: saveLabel,
+      allowFollowUp: allowFollowUp,
       client: client,
     ),
   );
+}
+
+class _AiTurn {
+  const _AiTurn({required this.user, required this.assistant});
+
+  /// Null for the initial request, whose user prompt is already in the
+  /// sheet's base [AiResultSheet.messages].
+  final String? user;
+  final String assistant;
 }
 
 class AiResultSheet extends StatefulWidget {
@@ -46,7 +59,9 @@ class AiResultSheet extends StatefulWidget {
     required this.config,
     required this.apiKey,
     required this.messages,
-    required this.onSave,
+    this.onSave,
+    this.saveLabel,
+    this.allowFollowUp = true,
     this.client,
     super.key,
   });
@@ -56,7 +71,9 @@ class AiResultSheet extends StatefulWidget {
   final AiProviderConfig config;
   final String apiKey;
   final List<AiChatMessage> messages;
-  final Future<void> Function(String result) onSave;
+  final Future<void> Function(String result)? onSave;
+  final String? saveLabel;
+  final bool allowFollowUp;
   final AiProvider? client;
 
   @override
@@ -66,10 +83,13 @@ class AiResultSheet extends StatefulWidget {
 class _AiResultSheetState extends State<AiResultSheet> {
   final String _sessionId = newAiSessionId();
   final StringBuffer _buffer = StringBuffer();
+  final List<_AiTurn> _history = [];
+  final TextEditingController _followUpController = TextEditingController();
   StreamSubscription<String>? _subscription;
   AiCancellation? _cancellation;
   Timer? _copiedTimer;
   String? _error;
+  String? _currentPrompt;
   bool _streaming = false;
   bool _stopped = false;
   bool _copied = false;
@@ -84,6 +104,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
   void dispose() {
     _copiedTimer?.cancel();
     _cancelCurrent();
+    _followUpController.dispose();
     super.dispose();
   }
 
@@ -93,6 +114,20 @@ class _AiResultSheetState extends State<AiResultSheet> {
     final subscription = _subscription;
     _subscription = null;
     if (subscription != null) unawaited(subscription.cancel());
+  }
+
+  List<AiChatMessage> _requestMessages() {
+    final out = <AiChatMessage>[...widget.messages];
+    for (final turn in _history) {
+      if (turn.user != null) {
+        out.add(AiChatMessage(role: 'user', content: turn.user!));
+      }
+      out.add(AiChatMessage(role: 'assistant', content: turn.assistant));
+    }
+    if (_currentPrompt != null) {
+      out.add(AiChatMessage(role: 'user', content: _currentPrompt!));
+    }
+    return out;
   }
 
   void _start({bool notify = true}) {
@@ -116,7 +151,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
     final stream = client.streamChat(
       config: widget.config,
       apiKey: widget.apiKey,
-      messages: widget.messages,
+      messages: _requestMessages(),
       cancellation: cancellation,
       sessionId: _sessionId,
     );
@@ -162,6 +197,19 @@ class _AiResultSheetState extends State<AiResultSheet> {
     });
   }
 
+  void _sendFollowUp() {
+    final prompt = _followUpController.text.trim();
+    if (prompt.isEmpty || _streaming) return;
+    final answer = _buffer.toString().trim();
+    if (answer.isEmpty) return;
+    setState(() {
+      _history.add(_AiTurn(user: _currentPrompt, assistant: answer));
+      _currentPrompt = prompt;
+      _followUpController.clear();
+    });
+    _start();
+  }
+
   Future<void> _copy() async {
     final text = _buffer.toString().trim();
     if (text.isEmpty) return;
@@ -177,8 +225,44 @@ class _AiResultSheetState extends State<AiResultSheet> {
   Future<void> _save() async {
     final text = _buffer.toString().trim();
     if (text.isEmpty) return;
+    final onSave = widget.onSave;
+    if (onSave == null) return;
     Navigator.of(context).pop();
-    await widget.onSave(text);
+    await onSave(text);
+  }
+
+  Widget _userBubble(ThemeData theme, String text) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.only(top: 10, bottom: 6, left: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: SelectableText(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _assistantText(
+    ThemeData theme,
+    String text, {
+    Key? key,
+    EdgeInsets padding = EdgeInsets.zero,
+  }) {
+    return Padding(
+      padding: padding,
+      child: SelectableText(
+        text,
+        key: key,
+        style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
+      ),
+    );
   }
 
   @override
@@ -188,11 +272,11 @@ class _AiResultSheetState extends State<AiResultSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final text = _buffer.toString();
     final hasText = text.trim().isNotEmpty;
-    final title = strings(
-      widget.task == AiTask.explain
-          ? 'ai.result.explainTitle'
-          : 'ai.result.summarizeTitle',
-    );
+    final title = strings(switch (widget.task) {
+      AiTask.explain => 'ai.result.explainTitle',
+      AiTask.summarize => 'ai.result.summarizeTitle',
+      AiTask.generate => 'ai.result.generateTitle',
+    });
     final host =
         Uri.tryParse(widget.config.baseUrl.trim())?.host ??
         widget.config.baseUrl.trim();
@@ -249,13 +333,26 @@ class _AiResultSheetState extends State<AiResultSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      for (var i = 0; i < _history.length; i++) ...[
+                        if (_history[i].user != null)
+                          _userBubble(theme, _history[i].user!),
+                        _assistantText(
+                          theme,
+                          _history[i].assistant,
+                          key: ValueKey('ai-history-text-$i'),
+                          padding: EdgeInsets.only(
+                            top: _history[i].user == null ? 0 : 2,
+                            bottom: 8,
+                          ),
+                        ),
+                      ],
+                      if (_currentPrompt != null)
+                        _userBubble(theme, _currentPrompt!),
                       if (hasText)
-                        SelectableText(
+                        _assistantText(
+                          theme,
                           text,
                           key: const ValueKey('ai-result-text'),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            height: 1.65,
-                          ),
                         )
                       else if (_streaming)
                         Row(
@@ -307,6 +404,37 @@ class _AiResultSheetState extends State<AiResultSheet> {
                   ),
                 ),
               ),
+              if (widget.allowFollowUp) ...[
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('ai-followup-field'),
+                        controller: _followUpController,
+                        enabled: !_streaming && hasText,
+                        minLines: 1,
+                        maxLines: 3,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _sendFollowUp(),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: strings('ai.followUpHint'),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      key: const ValueKey('ai-followup-send'),
+                      tooltip: strings('ai.send'),
+                      onPressed: !_streaming && hasText ? _sendFollowUp : null,
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
@@ -337,12 +465,15 @@ class _AiResultSheetState extends State<AiResultSheet> {
                       strings(_copied ? 'ai.result.copied' : 'ai.result.copy'),
                     ),
                   ),
-                  FilledButton.icon(
-                    key: const ValueKey('ai-save-button'),
-                    onPressed: hasText && !_streaming ? _save : null,
-                    icon: const Icon(Icons.note_add_outlined, size: 18),
-                    label: Text(strings('ai.result.save')),
-                  ),
+                  if (widget.onSave != null)
+                    FilledButton.icon(
+                      key: const ValueKey('ai-save-button'),
+                      onPressed: hasText && !_streaming ? _save : null,
+                      icon: const Icon(Icons.note_add_outlined, size: 18),
+                      label: Text(
+                        widget.saveLabel ?? strings('ai.result.save'),
+                      ),
+                    ),
                 ],
               ),
             ],
