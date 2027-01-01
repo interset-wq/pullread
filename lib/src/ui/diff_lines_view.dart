@@ -72,8 +72,16 @@ class DiffLinesView extends StatelessWidget {
             children: [
               _gutter(line.oldLine, theme, codeStyle),
               _gutter(line.newLine, theme, codeStyle),
-              SizedBox(
-                width: 18,
+              Container(
+                width: 22,
+                padding: const EdgeInsets.only(left: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(
+                      color: theme.colorScheme.outlineVariant.withAlpha(90),
+                    ),
+                  ),
+                ),
                 child: Text(
                   sign,
                   style: codeStyle.copyWith(
@@ -107,13 +115,17 @@ class DiffLinesView extends StatelessWidget {
 }
 
 Widget _gutter(int? number, ThemeData theme, TextStyle codeStyle) => SizedBox(
-  width: 34,
-  child: Text(
-    number?.toString() ?? '',
-    textAlign: TextAlign.right,
-    style: codeStyle.copyWith(
-      fontSize: 11,
-      color: theme.colorScheme.onSurfaceVariant.withAlpha(170),
+  width: 30,
+  child: Padding(
+    padding: const EdgeInsets.only(right: 6),
+    child: Text(
+      number?.toString() ?? '',
+      textAlign: TextAlign.right,
+      style: codeStyle.copyWith(
+        fontSize: 11,
+        height: 1.45,
+        color: theme.colorScheme.onSurfaceVariant.withAlpha(140),
+      ),
     ),
   ),
 );
