@@ -98,7 +98,7 @@ the same change.
 | `lib/src/ui/home_feed.dart` | ~99 | Entries, cards and controls split into parts; tokens remain in the main library |
 | `lib/src/ui/repo_page.dart` | ~243 | App bar, entry lists, actions, controls and status helpers split into parts; keep under limit |
 | `lib/src/ui/markdown_editor.dart` | ~458 | Preview migrated; controller, find bar and find/replace logic split |
-| `lib/src/local/local_folder_service.dart` | ~597 | Thin package adapter; models and folder adapters split into parts |
+| `lib/src/local/local_folder_service.dart` | ~442 | Thin package adapter; models, folder adapters and note operations split into parts |
 | `lib/src/ui/reader/local_reader_server.dart` | ~484 | Thin `webview_content_kit` adapter; sources, data and media split into parts |
 
 ## Active cycle — v3.x → v4.0.0: own libraries and AI integration
