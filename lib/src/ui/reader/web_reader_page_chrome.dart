@@ -83,13 +83,25 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       _hint(strings('reader.noHeadings'));
       return;
     }
-    final selected = await showModalBottomSheet<String>(
+    final width = MediaQuery.sizeOf(context).width;
+    final selected = width >= 720
+        ? await _showTocSidePanel()
+        : await _showTocBottomSheet();
+    if (selected != null) {
+      await _evaluate(
+        'window.reader && window.reader.scrollToId(${jsonEncode(selected)})',
+      );
+    }
+  }
+
+  Future<String?> _showTocBottomSheet() {
+    return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
-        final sheetStrings = sheetContext.s;
+        final strings = sheetContext.strings;
         final height = MediaQuery.sizeOf(sheetContext).height * 0.72;
         return SafeArea(
           child: SizedBox(
@@ -100,54 +112,110 @@ extension _WebReaderPageChrome on _WebReaderPageState {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: Text(
-                    sheetStrings(
-                      'reader.tocTitle',
-                      args: {'count': _toc.length},
-                    ),
+                    strings('reader.tocTitle', args: {'count': _toc.length}),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _toc.length,
-                    itemBuilder: (context, index) {
-                      final item = _toc[index];
-                      final indent = (item.level - 1).clamp(0, 5) * 14.0;
-                      return ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.only(
-                          left: 20 + indent,
-                          right: 16,
-                        ),
-                        title: Text(
-                          item.text.isEmpty
-                              ? sheetStrings('reader.untitledHeading')
-                              : item.text,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: item.level <= 2
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            fontSize: item.level <= 2 ? null : 13.5,
-                          ),
-                        ),
-                        onTap: () => Navigator.pop(context, item.id),
-                      );
-                    },
-                  ),
-                ),
+                Expanded(child: _buildTocList(strings)),
               ],
             ),
           ),
         );
       },
     );
-    if (selected != null) {
-      await _evaluate(
-        'window.reader && window.reader.scrollToId(${jsonEncode(selected)})',
-      );
-    }
+  }
+
+  Future<String?> _showTocSidePanel() {
+    return showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        final theme = Theme.of(dialogContext);
+        final strings = dialogContext.strings;
+        return Align(
+          alignment: Alignment.centerRight,
+          child: Material(
+            color: theme.colorScheme.surface,
+            child: SafeArea(
+              child: SizedBox(
+                width: 360,
+                height: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              strings(
+                                'reader.tocTitle',
+                                args: {'count': _toc.length},
+                              ),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: MaterialLocalizations.of(dialogContext)
+                                .closeButtonTooltip,
+                            onPressed: () => Navigator.pop(dialogContext),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(child: _buildTocList(strings)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
+    );
+  }
+
+  Widget _buildTocList(AppStrings strings) {
+    return ListView.builder(
+      itemCount: _toc.length,
+      itemBuilder: (context, index) {
+        final item = _toc[index];
+        final indent = (item.level - 1).clamp(0, 5) * 14.0;
+        return ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.only(left: 20 + indent, right: 16),
+          title: Text(
+            item.text.isEmpty ? strings('reader.untitledHeading') : item.text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: item.level <= 2 ? FontWeight.w600 : FontWeight.w400,
+              fontSize: item.level <= 2 ? null : 13.5,
+            ),
+          ),
+          onTap: () => Navigator.pop(context, item.id),
+        );
+      },
+    );
   }
 
   Future<void> _exportPdf() async {

@@ -11,6 +11,8 @@ body.
 - Tablet and wide-screen layouts now use a navigation rail instead of the
   bottom navigation bar, keeping repository, bookshelf, tabs and settings
   reachable without a cramped bottom bar.
+- The reader table of contents opens as a right-side panel on wide screens
+  instead of a full-width bottom sheet.
 
 ## v4.0.0 (2027-01-01)
 
