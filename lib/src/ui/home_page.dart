@@ -1281,6 +1281,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!mounted) return;
     // 仓库页里打开文件会清掉更新标记、拉取会新增标记
     await _refreshUpdateCount();
+    await _loadRepos();
+    await _loadLocals();
   }
 
   Future<void> _confirmDelete(Directory repo) async {

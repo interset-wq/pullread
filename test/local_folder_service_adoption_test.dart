@@ -394,4 +394,36 @@ void main() {
     );
     expect(LocalFolderService.pendingCount(mirror.path), 0);
   });
+
+  test('convertRepoToLocalFolder moves repo into managed local folder', () async {
+    final reposRoot = Directory('${docs.path}${Platform.pathSeparator}repos')
+      ..createSync(recursive: true);
+    final repo = Directory('${reposRoot.path}${Platform.pathSeparator}demo')
+      ..createSync(recursive: true);
+    Directory('${repo.path}${Platform.pathSeparator}.git').createSync();
+    File('${repo.path}${Platform.pathSeparator}README.md')
+        .writeAsStringSync('# Demo');
+
+    final folder = await LocalFolderService.convertRepoToLocalFolder(repo);
+
+    expect(folder.name, 'demo');
+    expect(folder.isManaged, isTrue);
+    expect(repo.existsSync(), isFalse);
+    final converted = Directory(
+      '${docs.path}${Platform.pathSeparator}local${Platform.pathSeparator}demo',
+    );
+    expect(converted.existsSync(), isTrue);
+    expect(
+      Directory('${converted.path}${Platform.pathSeparator}.git').existsSync(),
+      isFalse,
+    );
+    expect(
+      File('${converted.path}${Platform.pathSeparator}README.md')
+          .readAsStringSync(),
+      '# Demo',
+    );
+    expect(LocalFolderService.isLocalMirror(converted.path), isTrue);
+    final folders = await LocalFolderService.listFolders();
+    expect(folders.any((f) => f.name == 'demo' && f.isManaged), isTrue);
+  });
 }

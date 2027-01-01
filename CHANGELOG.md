@@ -17,6 +17,9 @@ body.
 
 ### Changed
 
+- Repositories can be converted to local folders (irreversible): Git history
+  and sync are removed and the files remain available as a managed local
+  folder.
 - Tablet and wide-screen layouts now use a navigation rail instead of the
   bottom navigation bar, keeping repository, bookshelf, tabs and settings
   reachable without a cramped bottom bar.
