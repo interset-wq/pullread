@@ -322,4 +322,27 @@ void main() {
     expect(AnnotationStore.read(repoA.path), isEmpty);
     expect(find.textContaining('长按选中正文'), findsOneWidget);
   });
+
+  testWidgets('annotations page handles empty source without crashing', (
+    tester,
+  ) async {
+    final emptyRepo = Directory.systemTemp.createTempSync('ann-empty-');
+    addTearDown(() {
+      if (emptyRepo.existsSync()) emptyRepo.deleteSync(recursive: true);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: AnnotationsPage(
+          sources: [AnnotationSource(name: 'empty', root: emptyRepo)],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No annotations yet'), findsOneWidget);
+  });
 }

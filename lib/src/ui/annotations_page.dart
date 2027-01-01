@@ -59,7 +59,7 @@ class _AnnotationsPageState extends State<AnnotationsPage> {
   void _load() {
     final groups = <_AnnotationGroup>[];
     for (final source in widget.sources) {
-      final items = AnnotationStore.read(source.root.path)
+      final items = List<Annotation>.of(AnnotationStore.read(source.root.path))
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       if (items.isEmpty) continue;
       groups.add(_AnnotationGroup(source.name, source.root, items));

@@ -12,6 +12,8 @@ body.
   longer hangs on the loading spinner.
 - AI result messages render Markdown on supported platforms instead of showing
   raw Markdown text after completion.
+- Opening the annotations page no longer crashes when a repository or local
+  folder has no annotation entries.
 
 ### Changed
 
