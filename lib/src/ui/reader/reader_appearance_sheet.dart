@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/app_strings.dart';
 import '../../theme/app_prefs.dart';
+import 'adaptive_sheet.dart';
 
 /// Quick reading appearance sheet shared by note and book readers:
 /// theme, font size, line height and page margin. Changes persist through
@@ -15,10 +16,11 @@ Future<void> showReaderAppearanceSheet(
 }) async {
   final prefs = AppPrefs.instance;
   if (prefs == null) return;
-  await showModalBottomSheet<void>(
+  await showAdaptiveReaderSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    maxWidth: 560,
     builder: (sheetContext) => _ReaderAppearanceSheet(
       prefs: prefs,
       onChanged: onChanged,

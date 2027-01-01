@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../annotations/annotation.dart';
 import '../../annotations/annotation_export.dart';
 import '../../i18n/app_strings.dart';
+import 'adaptive_sheet.dart';
 
 /// 批注导出面板：复制/分享 Markdown 或带 schema 版本的 JSON。
 Future<void> showAnnotationExportSheet(
@@ -23,9 +24,10 @@ Future<void> showAnnotationExportSheet(
     ).showSnackBar(SnackBar(content: Text(strings('annotationExport.empty'))));
     return;
   }
-  await showModalBottomSheet<void>(
+  await showAdaptiveReaderSheet<void>(
     context: context,
     showDragHandle: true,
+    maxWidth: 520,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       Future<void> shareText({

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
+import 'adaptive_sheet.dart';
 
 /// 构造并持久化一条文章书签；引擎各自负责提示与列表刷新。
 ///
@@ -51,9 +52,10 @@ Future<void> showNoteBookmarksSheet(
     );
     return;
   }
-  await showModalBottomSheet<void>(
+  await showAdaptiveReaderSheet<void>(
     context: context,
     showDragHandle: true,
+    maxWidth: 520,
     builder: (sheetContext) => StatefulBuilder(
       builder: (sheetContext, setSheetState) => SafeArea(
         child: ListView(

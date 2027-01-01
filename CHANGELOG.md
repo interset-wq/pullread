@@ -13,6 +13,9 @@ body.
   reachable without a cramped bottom bar.
 - The reader table of contents opens as a right-side panel on wide screens
   instead of a full-width bottom sheet.
+- Reader bookmarks, appearance, typography, annotations and AI sheets use a
+  centered constrained dialog on wide screens instead of edge-to-edge bottom
+  sheets.
 
 ## v4.0.0 (2027-01-01)
 

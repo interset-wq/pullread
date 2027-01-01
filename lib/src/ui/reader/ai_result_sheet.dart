@@ -7,6 +7,7 @@ import '../../ai/ai_client.dart';
 import '../../ai/ai_error_messages.dart';
 import '../../ai/ai_types.dart';
 import '../../i18n/app_strings.dart';
+import 'adaptive_sheet.dart';
 
 /// Opens the streaming AI result sheet.
 ///
@@ -25,7 +26,7 @@ Future<void> showAiResultSheet(
   bool allowFollowUp = true,
   AiProvider? client,
 }) {
-  return showModalBottomSheet<void>(
+  return showAdaptiveReaderSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
