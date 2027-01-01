@@ -17,6 +17,7 @@ import 'ios_folder_access.dart';
 
 part 'local_folder_adapters.dart';
 part 'local_folder_models.dart';
+part 'local_folder_notes.dart';
 
 /// 本地文件夹服务：系统选择器授权 → 镜像到应用私有目录 → 与 git 仓库
 /// 同构地用 RepoPage/MarkdownViewerPage 浏览阅读（渲染、进度、收藏、
@@ -279,195 +280,39 @@ class LocalFolderService {
 
   /// 校验并规范化相对镜像根的笔记路径（`/` 分隔）。
   ///
-  /// 拒绝绝对路径、`..`/`.`、隐藏段与跨平台非法字符；返回 null 表示无效。
-  static String? normalizeRelativeNotePath(String input) {
-    final raw = input.trim().replaceAll('\\', '/');
-    if (raw.isEmpty || raw.startsWith('/')) return null;
-    final parts = raw.split('/');
-    for (final part in parts) {
-      if (part.isEmpty || part == '.' || part == '..') return null;
-      if (part.startsWith('.') || part.endsWith('.')) return null;
-      if (RegExp(r'[\x00-\x1F:*?"<>|]').hasMatch(part)) return null;
-    }
-    return parts.join('/');
-  }
+  static String? normalizeRelativeNotePath(String input) =>
+      _normalizeRelativeNotePath(input);
 
-  /// 规范化新建/重命名对话框输入的文件名：无 Markdown 扩展名时自动补 `.md`。
-  /// 无效（空、隐藏、含路径分隔符或非法字符）返回 null。
-  static String? normalizeNoteFileName(String input) {
-    var name = input.trim();
-    if (name.isEmpty || name == '.' || name == '..') return null;
-    if (RegExp(r'[/\\\x00-\x1F:*?"<>|]').hasMatch(name)) return null;
-    if (name.startsWith('.') || name.endsWith('.')) return null;
-    final lower = name.toLowerCase();
-    if (!lower.endsWith('.md') &&
-        !lower.endsWith('.markdown') &&
-        !lower.endsWith('.mdx')) {
-      name = '$name.md';
-    }
-    return name;
-  }
+  static String? normalizeNoteFileName(String input) =>
+      _normalizeNoteFileName(input);
 
-  /// 新建本地笔记：先写镜像，再写原文件夹（必要时创建父目录）。
-  /// 原文件夹失败时保留镜像并记入待写回队列，下次同步重试。
   static Future<LocalNoteResult> createNote({
     required LocalFolder? folder,
     required String mirrorRoot,
     required String relativePath,
     List<int> bytes = const [],
     AppStrings strings = AppStrings.en,
-  }) async {
-    final rel = normalizeRelativeNotePath(relativePath);
-    if (rel == null) {
-      return LocalNoteResult(error: strings('localNote.error.filenameInvalid'));
-    }
-    final mirror = Directory(mirrorRoot);
-    final target = File(_abs(mirror, rel));
-    if (FileSystemEntity.typeSync(target.path, followLinks: false) !=
-        FileSystemEntityType.notFound) {
-      return LocalNoteResult(error: strings('localNote.error.alreadyExists'));
-    }
-    FolderSession? session;
-    try {
-      if (folder != null) {
-        try {
-          session = await _openSource(
-            folder.toGrant(),
-            preserveExistingParents: false,
-          );
-        } on Object {
-          session = null;
-        }
-        if (session != null) {
-          final existing = await _safeSourceStamp(session.source, rel);
-          if (existing != null) {
-            return LocalNoteResult(
-              error: strings('localNote.error.sourceAlreadyExists'),
-            );
-          }
-        }
-      }
-      final engine = _engineForRoot(mirrorRoot);
-      final saved = await engine.saveEdit(session?.source, rel, bytes);
-      if (!saved.mirrorOk) {
-        return LocalNoteResult(
-          error: strings(
-            'localNote.error.createFailed',
-            args: {'error': saved.error ?? ''},
-          ),
-        );
-      }
-      if (folder == null) {
-        return LocalNoteResult(
-          mirrorOk: true,
-          sourceOk: false,
-          pending: true,
-          error: strings('localNote.error.noFolderSavedToMirror'),
-        );
-      }
-      if (!saved.sourceOk) {
-        return LocalNoteResult(
-          mirrorOk: true,
-          sourceOk: false,
-          pending: true,
-          error: strings('localNote.error.writeSourceFailed'),
-        );
-      }
-      return const LocalNoteResult(mirrorOk: true, sourceOk: true);
-    } finally {
-      await _closeSession(session);
-    }
-  }
+  }) => _createNote(
+    folder: folder,
+    mirrorRoot: mirrorRoot,
+    relativePath: relativePath,
+    bytes: bytes,
+    strings: strings,
+  );
 
-  /// 重命名本地笔记（同目录内）：镜像与原文件夹一起改名。
-  ///
-  /// 原文件夹重命名失败时回滚镜像改名，避免镜像与源侧路径分叉。
   static Future<LocalNoteResult> renameNote({
     required LocalFolder? folder,
     required String mirrorRoot,
     required String fromRelativePath,
     required String toRelativePath,
     AppStrings strings = AppStrings.en,
-  }) async {
-    final from = normalizeRelativeNotePath(fromRelativePath);
-    final to = normalizeRelativeNotePath(toRelativePath);
-    if (from == null || to == null) {
-      return LocalNoteResult(error: strings('localNote.error.filenameInvalid'));
-    }
-    if (from == to) {
-      return const LocalNoteResult(mirrorOk: true, sourceOk: true);
-    }
-    if (_parentOf(from) != _parentOf(to)) {
-      return LocalNoteResult(
-        error: strings('localNote.error.renameSameDirOnly'),
-      );
-    }
-    if (folder == null) {
-      return LocalNoteResult(error: strings('localNote.error.noFolderReadd'));
-    }
-    final mirror = Directory(mirrorRoot);
-    final oldFile = File(_abs(mirror, from));
-    final newFile = File(_abs(mirror, to));
-    if (!oldFile.existsSync()) {
-      return LocalNoteResult(error: strings('localNote.error.sourceMissing'));
-    }
-    if (FileSystemEntity.typeSync(newFile.path, followLinks: false) !=
-        FileSystemEntityType.notFound) {
-      return LocalNoteResult(error: strings('localNote.error.alreadyExists'));
-    }
-    FolderSession? session;
-    try {
-      try {
-        session = await _openSource(
-          folder.toGrant(),
-          preserveExistingParents: false,
-        );
-      } on Object {
-        session = null;
-      }
-      if (session != null) {
-        final existing = await _safeSourceStamp(session.source, to);
-        if (existing != null) {
-          return LocalNoteResult(
-            error: strings('localNote.error.sourceAlreadyExists'),
-          );
-        }
-      }
-      final engine = _engineForRoot(mirrorRoot);
-      final moved = await engine.rename(
-        session?.source,
-        from,
-        to,
-        rollbackOnSourceFailure: true,
-      );
-      if (moved.ok) {
-        return const LocalNoteResult(mirrorOk: true, sourceOk: true);
-      }
-      if (moved.error == 'source_target_exists') {
-        return LocalNoteResult(
-          error: strings('localNote.error.sourceAlreadyExists'),
-        );
-      }
-      if (moved.error?.startsWith('mirror_rename_failed') ?? false) {
-        return LocalNoteResult(
-          error: strings(
-            'localNote.error.mirrorRenameFailed',
-            args: {'error': moved.error},
-          ),
-        );
-      }
-      return LocalNoteResult(
-        error: strings('localNote.error.sourceRenameFailed'),
-      );
-    } finally {
-      await _closeSession(session);
-    }
-  }
-
-  static String _parentOf(String relativePath) {
-    final slash = relativePath.lastIndexOf('/');
-    return slash < 0 ? '' : relativePath.substring(0, slash);
-  }
+  }) => _renameNote(
+    folder: folder,
+    mirrorRoot: mirrorRoot,
+    fromRelativePath: fromRelativePath,
+    toRelativePath: toRelativePath,
+    strings: strings,
+  );
 
   // ---- 包适配与状态文件 ------------------------------------------------
 
