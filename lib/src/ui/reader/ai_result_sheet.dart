@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../ai/ai_client.dart';
 import '../../ai/ai_error_messages.dart';
 import '../../ai/ai_types.dart';
 import '../../i18n/app_strings.dart';
+import 'adaptive_sheet.dart';
+import '../markdown_preview.dart';
 
 /// Opens the streaming AI result sheet.
 ///
@@ -25,7 +29,7 @@ Future<void> showAiResultSheet(
   bool allowFollowUp = true,
   AiProvider? client,
 }) {
-  return showModalBottomSheet<void>(
+  return showAdaptiveReaderSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -254,15 +258,20 @@ class _AiResultSheetState extends State<AiResultSheet> {
     String text, {
     Key? key,
     EdgeInsets padding = EdgeInsets.zero,
+    bool renderMarkdown = true,
   }) {
-    return Padding(
-      padding: padding,
-      child: SelectableText(
-        text,
-        key: key,
-        style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
-      ),
-    );
+    final webSupported =
+        Platform.isAndroid ||
+        Platform.isIOS ||
+        WebViewPlatform.instance != null;
+    final Widget child = renderMarkdown && webSupported
+        ? SizedBox(height: 320, child: MarkdownSnippet(markdown: text))
+        : SelectableText(
+            text,
+            key: key,
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
+          );
+    return Padding(padding: padding, child: child);
   }
 
   @override
@@ -353,6 +362,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
                           theme,
                           text,
                           key: const ValueKey('ai-result-text'),
+                          renderMarkdown: !_streaming,
                         )
                       else if (_streaming)
                         Row(

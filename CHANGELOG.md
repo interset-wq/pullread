@@ -4,6 +4,30 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Fixed
+
+- Reloading a web reader page now performs a full bootstrap so the page no
+  longer hangs on the loading spinner.
+- AI result messages render Markdown on supported platforms instead of showing
+  raw Markdown text after completion.
+
+### Changed
+
+- Tablet and wide-screen layouts now use a navigation rail instead of the
+  bottom navigation bar, keeping repository, bookshelf, tabs and settings
+  reachable without a cramped bottom bar.
+- The reader table of contents opens as a right-side panel on wide screens
+  instead of a full-width bottom sheet.
+- Reader bookmarks, appearance, typography, annotations and AI sheets use a
+  centered constrained dialog on wide screens instead of edge-to-edge bottom
+  sheets.
+- Book detail opens as a centered dialog on wide screens, and the bookshelf
+  grid expands to more columns on very wide layouts.
+- On wide screens the repository page uses a split layout with the file list
+  on the left and an inline file preview on the right.
+
 ## v4.0.0 (2027-01-01)
 
 ### Added

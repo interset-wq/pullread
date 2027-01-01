@@ -118,6 +118,10 @@ class _RepoPageState extends State<RepoPage> {
   /// 供 part 文件里的 extension 触发重建（setState 是受保护成员）。
   void _setStateInPart(VoidCallback fn) => setState(fn);
 
+  /// 平板宽屏下选中的文件（右侧预览），窄屏为 null 走路由跳转。
+  NoteFile? _selectedNote;
+  String? _selectedFindQuery;
+
   @override
   void initState() {
     super.initState();
@@ -195,47 +199,17 @@ class _RepoPageState extends State<RepoPage> {
       },
       child: Scaffold(
         appBar: _buildRepoAppBar(context, strings),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
-            child: Column(
-              children: [
-                const CloneProgressBanner(),
-                if (_syncIssue != null)
-                  _SyncIssueBanner(
-                    issue: _syncIssue!,
-                    onRetry: _pull,
-                    onReclone: _offerReclone,
-                    onDismiss: () {
-                      RepoMeta.clearSyncIssue(widget.repoDir.path);
-                      _loadRecentChanges();
-                    },
-                  ),
-                _buildSearchBar(context, strings, searching: searching),
-                if (_scanning || _linkChecking)
-                  const LinearProgressIndicator(minHeight: 2),
-                if (widget.subPath.isEmpty) _buildCapabilityHints(theme),
-                if (widget.subPath.isEmpty && !searching)
-                  _buildDetectedBooks(theme),
-                Expanded(
-                  child: contentSearch
-                      ? _buildContentResults(theme)
-                      : _buildRepoEntries(
-                          context,
-                          theme,
-                          strings: strings,
-                          searching: searching,
-                          treeMode: treeMode,
-                          isEmpty: isEmpty,
-                          dirs: dirs,
-                          entries: entries,
-                          notes: notes,
-                        ),
-                ),
-              ],
-            ),
-          ),
+        body: _buildRepoScaffoldBody(
+          context: context,
+          strings: strings,
+          theme: theme,
+          searching: searching,
+          contentSearch: contentSearch,
+          treeMode: treeMode,
+          isEmpty: isEmpty,
+          dirs: dirs,
+          entries: entries,
+          notes: notes,
         ),
       ),
     );

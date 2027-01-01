@@ -5,6 +5,7 @@ import '../../annotations/annotation_store.dart';
 import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
 import 'annotation_export_sheet.dart';
+import 'adaptive_sheet.dart';
 import 'annotation_widgets.dart';
 
 /// Book-scoped bookmarks sheet: lists bookmarks across every chapter of the
@@ -30,7 +31,7 @@ Future<void> showBookBookmarksSheet(
     );
     return;
   }
-  await showModalBottomSheet<void>(
+  await showAdaptiveReaderSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -141,7 +142,7 @@ Future<void> showBookAnnotationsSheet(
       if (chapterPaths.contains(annotation.relativePath)) annotation,
   ];
   var list = current();
-  await showModalBottomSheet<void>(
+  await showAdaptiveReaderSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

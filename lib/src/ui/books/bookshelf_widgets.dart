@@ -409,7 +409,8 @@ class ShelfBookGridSliver extends StatelessWidget {
     if (width < 600) return 3;
     if (width < 900) return 4;
     if (width < 1200) return 5;
-    return 6;
+    if (width < 1500) return 6;
+    return 7;
   }
 
   @override

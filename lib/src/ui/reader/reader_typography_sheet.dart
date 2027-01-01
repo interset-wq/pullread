@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/app_strings.dart';
 import '../../reader/reader_typography.dart';
 import '../../theme/app_prefs.dart';
+import 'adaptive_sheet.dart';
 
 enum TypographyScope { global, repo, book }
 
@@ -16,10 +17,11 @@ Future<void> showReaderTypographySheet(
   String? bookKey,
   required VoidCallback onChanged,
 }) {
-  return showModalBottomSheet<void>(
+  return showAdaptiveReaderSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    maxWidth: 560,
     builder: (_) => _ReaderTypographySheet(
       repoRoot: repoRoot,
       bookKey: bookKey,

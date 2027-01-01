@@ -301,3 +301,78 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
     );
   }
 }
+
+/// Renders a markdown string with the same offline WebView reader frontend.
+class MarkdownSnippet extends StatefulWidget {
+  const MarkdownSnippet({required this.markdown, this.title = '', super.key});
+
+  final String markdown;
+  final String title;
+
+  @override
+  State<MarkdownSnippet> createState() => _MarkdownSnippetState();
+}
+
+class _MarkdownSnippetState extends State<MarkdownSnippet> {
+  String? _repoRoot;
+
+  bool get _webSupported =>
+      Platform.isAndroid || Platform.isIOS || WebViewPlatform.instance != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_webSupported) unawaited(_prepare());
+  }
+
+  Future<void> _prepare() async {
+    final dir = await Directory.systemTemp.createTemp('pullread_ai_');
+    if (!mounted) {
+      try {
+        await dir.delete(recursive: true);
+      } on Object {
+        // Ignore cleanup failure.
+      }
+      return;
+    }
+    setState(() => _repoRoot = dir.path);
+  }
+
+  @override
+  void dispose() {
+    final root = _repoRoot;
+    if (root != null) {
+      unawaited(() async {
+        try {
+          await Directory(root).delete(recursive: true);
+        } on Object {
+          // Ignore cleanup failure.
+        }
+      }());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_webSupported) {
+      return SelectableText(
+        widget.markdown,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.65),
+      );
+    }
+    final root = _repoRoot;
+    if (root == null) {
+      return const SizedBox(
+        height: 120,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return MarkdownPreview(
+      markdown: widget.markdown,
+      title: widget.title,
+      repoRoot: root,
+      relativePath: 'ai.md',
+    );
+  }
+}

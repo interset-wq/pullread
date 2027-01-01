@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../annotations/annotation.dart';
 import '../../annotations/annotation_store.dart';
 import '../../i18n/app_strings.dart';
+import 'adaptive_sheet.dart';
 import 'annotation_export_sheet.dart';
 
 Color annotationSwatch(AnnotationColor color) => switch (color) {
@@ -42,7 +43,7 @@ Future<AnnotationEditResult?> showAnnotationEditorSheet(
   String? title,
 }) {
   final resolvedTitle = title ?? context.strings('reader.addAnnotation');
-  return showModalBottomSheet<AnnotationEditResult>(
+  return showAdaptiveReaderSheet<AnnotationEditResult>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -204,9 +205,10 @@ Future<AnnotationDetailAction?> showAnnotationDetailSheet(
   BuildContext context, {
   required Annotation annotation,
 }) {
-  return showModalBottomSheet<AnnotationDetailAction>(
+  return showAdaptiveReaderSheet<AnnotationDetailAction>(
     context: context,
     showDragHandle: true,
+    maxWidth: 480,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       final strings = sheetContext.strings;
@@ -334,7 +336,7 @@ Future<void> showNoteAnnotationsSheet(
   VoidCallback? onChanged,
 }) async {
   var list = AnnotationStore.readForPath(repoRoot, noteRelativePath);
-  await showModalBottomSheet<void>(
+  await showAdaptiveReaderSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -535,9 +537,10 @@ Future<TranslateAction?> showTranslateSelectionSheet(
   BuildContext context, {
   required String quote,
 }) {
-  return showModalBottomSheet<TranslateAction>(
+  return showAdaptiveReaderSheet<TranslateAction>(
     context: context,
     showDragHandle: true,
+    maxWidth: 480,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       final strings = sheetContext.strings;
