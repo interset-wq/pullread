@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../git/git_credentials.dart';
+import '../../git/repo_auth.dart';
+import '../../git/repo_meta.dart';
 import '../../git/ssh_host_keys.dart';
 import '../../git/ssh_public_key.dart';
 import '../../git/sync_policy.dart';
@@ -35,6 +39,7 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
   List<GitCredential> _credentials = const [];
   Map<String, String> _credentialPublicKeys = const {};
   Map<String, SshHostKey> _sshHostKeys = const {};
+  Map<String, List<String>> _credentialRepoNames = const {};
   bool _credentialsLoaded = false;
 
   AppPrefs get _prefs => widget.prefs;
@@ -81,6 +86,50 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
       _sshHostKeys = hosts;
       _credentialsLoaded = true;
     });
+    unawaited(_loadCredentialRepoNames(saved));
+  }
+
+  Future<void> _loadCredentialRepoNames(List<GitCredential> saved) async {
+    final repoNames = await _credentialRepoNamesFor(saved);
+    if (!mounted) return;
+    setState(() {
+      _credentialRepoNames = repoNames;
+    });
+  }
+
+  Future<Map<String, List<String>>> _credentialRepoNamesFor(
+    List<GitCredential> credentials,
+  ) async {
+    if (credentials.isEmpty) return const {};
+    final byId = <String, List<String>>{};
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final reposRoot = Directory('${docs.path}${Platform.pathSeparator}repos');
+      if (!reposRoot.existsSync()) return const {};
+      final entries = reposRoot.listSync().whereType<Directory>().toList()
+        ..sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+      for (final dir in entries) {
+        final name = dir.path.split(Platform.pathSeparator).last;
+        if (name == '.meta') continue;
+        final meta = RepoMeta.read(dir.path);
+        var credentialId = meta?.credentialId;
+        if (credentialId == null || credentialId.isEmpty) {
+          // Match the same fallback used by sync: URL-matched saved credential.
+          final url = meta?.url?.trim() ?? '';
+          if (url.isEmpty) continue;
+          final matched = await GitCredentialStore.lookupForUrl(
+            url: url,
+            platform: guessPlatform(url),
+          );
+          if (matched == null || !credentialMatchesUrl(matched, url)) continue;
+          credentialId = matched.id;
+        }
+        byId.putIfAbsent(credentialId, () => <String>[]).add(name);
+      }
+    } on Object {
+      // Best-effort: usage labels are informational only.
+    }
+    return byId;
   }
 
   Future<void> _pickSshKeyFile(
@@ -935,61 +984,96 @@ class _RepoSettingsPageState extends State<RepoSettingsPage> {
                       )
                     else
                       for (final credential in _credentials)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: SettingsIconTile(
-                            icon: credential.isSsh
-                                ? Icons.vpn_key_outlined
-                                : Icons.key_outlined,
-                          ),
-                          title: Text(
-                            credential.username,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            credential.isSsh
-                                ? '${context.s('settings.repo.credentials.sshKind')} · ${credential.port == null ? credential.host : '${credential.host}:${credential.port}'}'
-                                : credential.port == null
+                        Builder(
+                          builder: (context) {
+                            final host = credential.port == null
                                 ? credential.host
-                                : '${credential.host}:${credential.port}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_credentialPublicKeys[credential.id]
-                                  case final publicKey?)
-                                IconButton(
-                                  key: ValueKey(
-                                    'copy-ssh-public-key-${credential.id}',
-                                  ),
-                                  tooltip: context.s('ssh.copyPublicKey'),
-                                  icon: const Icon(Icons.copy_all_outlined),
-                                  onPressed: () {
-                                    final messenger = ScaffoldMessenger.of(
-                                      context,
-                                    );
-                                    unawaited(
-                                      copySshPublicKey(
-                                        publicKey,
-                                        messenger: messenger,
-                                        strings: context.strings,
-                                      ),
-                                    );
-                                  },
+                                : '${credential.host}:${credential.port}';
+                            final kindLabel = context.s(
+                              credential.isSsh
+                                  ? 'settings.repo.credentials.sshKind'
+                                  : 'settings.repo.credentials.tokenKind',
+                            );
+                            final repos =
+                                _credentialRepoNames[credential.id] ??
+                                const <String>[];
+                            final usage = repos.isEmpty
+                                ? context.s(
+                                    'settings.repo.credentials.usedByNone',
+                                  )
+                                : context.s(
+                                    'settings.repo.credentials.usedBy',
+                                    args: {'repos': repos.join(', ')},
+                                  );
+                            final isGithubAlias =
+                                credential.isSsh &&
+                                ((credential.normalizedHost == 'github.com') ||
+                                    (credential.normalizedHost ==
+                                            'ssh.github.com' &&
+                                        credential.normalizedPort == 443));
+                            final details = <String>[
+                              '$kindLabel · ${credential.username}',
+                              if (isGithubAlias)
+                                context.s(
+                                  'settings.repo.credentials.githubAlias',
                                 ),
-                              IconButton(
-                                tooltip: context.s(
-                                  'settings.repo.credentials.deleteTooltip',
-                                ),
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () =>
-                                    unawaited(_deleteCredential(credential)),
+                              usage,
+                            ];
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: SettingsIconTile(
+                                icon: credential.isSsh
+                                    ? Icons.vpn_key_outlined
+                                    : Icons.key_outlined,
                               ),
-                            ],
-                          ),
+                              title: Text(
+                                host,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                details.join('\n'),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              isThreeLine: details.length > 2,
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_credentialPublicKeys[credential.id]
+                                      case final publicKey?)
+                                    IconButton(
+                                      key: ValueKey(
+                                        'copy-ssh-public-key-${credential.id}',
+                                      ),
+                                      tooltip: context.s('ssh.copyPublicKey'),
+                                      icon: const Icon(Icons.copy_all_outlined),
+                                      onPressed: () {
+                                        final messenger = ScaffoldMessenger.of(
+                                          context,
+                                        );
+                                        unawaited(
+                                          copySshPublicKey(
+                                            publicKey,
+                                            messenger: messenger,
+                                            strings: context.strings,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  IconButton(
+                                    tooltip: context.s(
+                                      'settings.repo.credentials.deleteTooltip',
+                                    ),
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () => unawaited(
+                                      _deleteCredential(credential),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
                     Padding(
                       padding: const EdgeInsets.only(top: 4),

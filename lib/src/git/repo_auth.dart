@@ -1,21 +1,34 @@
 import 'git_credentials.dart';
 import 'repo_meta.dart';
+import '../platforms/git_platform.dart';
 import '../platforms/repo_url.dart';
 
-/// Resolves the stored credential referenced by a repository's `.meta`.
+/// Resolves the credential for [repoRoot].
 ///
-/// Returns null for public repositories or when a non-remembered credential is
-/// no longer in memory.
+/// Prefers the explicit credential id stored in `.meta` (set at clone time or
+/// after a remote change). When no id is stored, falls back to a saved
+/// credential that matches the repository's remote URL host, so credentials
+/// added later in Settings can be used without re-cloning.
 Future<GitCredential?> credentialForRepo(String repoRoot) async {
   final meta = RepoMeta.read(repoRoot);
+  final url = meta?.url?.trim() ?? '';
   final id = meta?.credentialId;
-  if (id == null || id.isEmpty) return null;
-  final credential = await GitCredentialStore.lookup(id);
+  if (id != null && id.isNotEmpty) {
+    final credential = await GitCredentialStore.lookup(id);
+    if (credential != null) {
+      // A saved credential is host-bound. After switching the remote to another
+      // host (for example a mirror), do not offer the old host's secret to it.
+      return credentialMatchesUrl(credential, url) ? credential : null;
+    }
+    // Stored id is stale (deleted/renamed credential). Fall back to URL match.
+  }
+  if (url.isEmpty) return null;
+  final credential = await GitCredentialStore.lookupForUrl(
+    url: url,
+    platform: guessPlatform(url),
+  );
   if (credential == null) return null;
-  // A saved credential is host-bound. After switching the remote to another
-  // host (for example a mirror), do not offer the old host's secret to it.
-  if (!credentialMatchesUrl(credential, meta?.url)) return null;
-  return credential;
+  return credentialMatchesUrl(credential, url) ? credential : null;
 }
 
 /// Whether [credential] belongs to the host of [url]. Unknown/empty URLs keep

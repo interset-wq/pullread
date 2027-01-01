@@ -21,6 +21,10 @@ body.
 
 ### Changed
 
+- Credentials settings now show host, credential kind, username and which
+  local repositories use each saved credential, making HTTPS tokens and SSH
+  keys easier to distinguish. Repository sync now falls back to a
+  URL-matched saved credential when a repository has no stored credential id.
 - Repository page header now shows at most two actions, moving secondary
   actions into the More menu.
 - Adding a local folder now uses the same bottom-right `+` floating action

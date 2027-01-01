@@ -21,7 +21,7 @@ void main() {
     GitCredentialStore.setBackendForTest(null);
   });
 
-  testWidgets('saved credentials show host/username only and can be deleted', (
+  testWidgets('saved credentials show host, kind, usage and can be deleted', (
     tester,
   ) async {
     const credential = GitCredential(
@@ -36,8 +36,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Saved private repository credentials'), findsOneWidget);
-    expect(find.text('alice'), findsOneWidget);
     expect(find.text('git.example.com:8443'), findsOneWidget);
+    expect(find.textContaining('HTTPS token'), findsOneWidget);
+    expect(find.textContaining('alice'), findsWidgets);
+    expect(
+      find.textContaining('Not used by local repositories'),
+      findsOneWidget,
+    );
     expect(find.textContaining('top-secret-token'), findsNothing);
 
     await tester.ensureVisible(find.byTooltip('Delete credential'));
@@ -48,7 +53,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
 
-    expect(find.text('alice'), findsNothing);
+    expect(find.text('git.example.com:8443'), findsNothing);
     expect(find.text('No saved credentials'), findsOneWidget);
     expect(await GitCredentialStore.listSaved(), isEmpty);
   });
@@ -83,8 +88,9 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
-    expect(find.text('bob'), findsOneWidget);
     expect(find.text('git.example.com:8443'), findsOneWidget);
+    expect(find.textContaining('bob'), findsWidgets);
+    expect(find.textContaining('HTTPS token'), findsOneWidget);
     expect(find.textContaining('new-secret'), findsNothing);
     final saved = await GitCredentialStore.listSaved();
     expect(saved, hasLength(1));
@@ -153,8 +159,17 @@ QyNTUxOQAAACBfakekeymaterialfakekeymaterialfakekeymaterialfake
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
 
-    expect(find.text('git'), findsOneWidget);
-    expect(find.text('SSH · ssh.github.com:443'), findsOneWidget);
+    expect(find.text('ssh.github.com:443'), findsOneWidget);
+    expect(find.textContaining('SSH key'), findsWidgets);
+    expect(find.textContaining('git@'), findsNothing);
+    expect(
+      find.textContaining('Also applies to github.com and ssh.github.com:443'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Not used by local repositories'),
+      findsOneWidget,
+    );
     expect(find.textContaining('PRIVATE KEY'), findsNothing);
     expect(find.textContaining('key-passphrase'), findsNothing);
 

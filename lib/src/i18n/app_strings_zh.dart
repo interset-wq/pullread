@@ -390,8 +390,9 @@ const _zhValues = <String, String>{
   'settings.repo.subtitle': '平台、用户名与同步',
   'settings.repo.credentials.title': '已保存的私有仓库凭据',
   'settings.repo.credentials.help':
-      '用于私有仓库的克隆、拉取和检查更新。Token 与 SSH 私钥保存在系统安全存储中，'
-      '保存后不再回显。',
+      '用于私有仓库的克隆、拉取和检查更新。每条凭据按主机（以及端口/用户名）匹配：'
+      '同一主机上的仓库可共用同一条凭据，不同主机或不同账号请分别添加。'
+      'Token 与 SSH 私钥保存在系统安全存储中，保存后不再回显。',
   'settings.repo.credentials.empty': '尚未保存凭据',
   'settings.repo.credentials.add': '添加凭据',
   'settings.repo.credentials.addTitle': '添加或更新凭据',
