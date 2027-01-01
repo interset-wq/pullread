@@ -6,6 +6,13 @@ body.
 
 ## Unreleased
 
+### Fixed
+
+- Reloading a web reader page now performs a full bootstrap so the page no
+  longer hangs on the loading spinner.
+- AI result messages render Markdown on supported platforms instead of showing
+  raw Markdown text after completion.
+
 ### Changed
 
 - Tablet and wide-screen layouts now use a navigation rail instead of the
