@@ -150,105 +150,14 @@ class LocalFolderService {
     return report.copied;
   }
 
-  /// 将 Git 仓库转换为托管本地文件夹（不可逆）。
-  ///
-  /// 删除 `.git`，将仓库目录迁移到本地文件夹存储，并注册为不参与外部
-  /// 同步的托管本地文件夹。仓库元数据会被清理。
-  static Future<LocalFolder> convertRepoToLocalFolder(Directory repoDir) async {
-    final repoName = repoDir.path.split(Platform.pathSeparator).last;
-    final existing = (await listFolders()).map((f) => f.name).toSet();
-    var name = repoName;
-    var i = 2;
-    while (existing.contains(name)) {
-      final candidate = await mirrorDir(name);
-      if (!candidate.existsSync()) break;
-      name = '$repoName-$i';
-      i++;
-    }
-    final target = await mirrorDir(name);
-    if (target.existsSync()) {
-      target.deleteSync(recursive: true);
-    }
-
-    try {
-      repoDir.renameSync(target.path);
-    } on FileSystemException {
-      // Cross-device move fallback.
-      _copyDirectorySync(repoDir, target);
-      repoDir.deleteSync(recursive: true);
-    }
-
-    final gitDir = Directory('${target.path}${Platform.pathSeparator}.git');
-    if (gitDir.existsSync()) {
-      gitDir.deleteSync(recursive: true);
-    }
-    _writeMarker(target);
-
-    final folder = LocalFolder(uri: 'managed://$name', name: name);
-    await _saveFolders([...await listFolders(), folder]);
-
-    try {
-      RepoMeta.remove(repoDir.path);
-      NoteIndexCache.remove(repoDir.path);
-      BookIndex.remove(repoDir.path);
-      _engines.remove(_normalizeRoot(repoDir.path));
-    } on Object {
-      // Best-effort cleanup.
-    }
-
-    try {
-      await BookIndex.refresh(target.path);
-    } on Object {
-      // Best-effort index refresh.
-    }
-    return folder;
-  }
-
-  static void _copyDirectorySync(Directory source, Directory destination) {
-    if (!destination.existsSync()) {
-      destination.createSync(recursive: true);
-    }
-    for (final entity in source.listSync(
-      recursive: false,
-      followLinks: false,
-    )) {
-      final name = entity.path.split(Platform.pathSeparator).last;
-      final newPath = '${destination.path}${Platform.pathSeparator}$name';
-      if (entity is Directory) {
-        _copyDirectorySync(entity, Directory(newPath));
-      } else if (entity is File) {
-        entity.copySync(newPath);
-      } else if (entity is Link) {
-        Link(newPath).createSync(entity.targetSync());
-      }
-    }
-  }
+  static Future<LocalFolder> convertRepoToLocalFolder(Directory repoDir) =>
+      _convertRepoToLocalFolderImpl(repoDir);
 
   /// 把 [folder] 的源文件增量同步到 [target]，返回本次实际写入的文件数。
   /// 单独暴露镜像目录是为了让测试能直接指定临时目录（不经过 path_provider）。
   @visibleForTesting
-  static Future<int> syncInto(LocalFolder folder, Directory target) async {
-    if (folder.isManaged) {
-      _writeMarker(target);
-      await _refreshBookIndex(target.path);
-      return 0;
-    }
-    final engine = _engineForRoot(target.path);
-    FolderSession? session;
-    try {
-      session = await _openSource(folder.toGrant());
-    } on Object {
-      session = null;
-    }
-    try {
-      final report = await engine.sync(session?.source, retryPending: false);
-      _writeMarker(target);
-      await _refreshBookIndex(target.path);
-      return report.copied;
-    } finally {
-      await _closeSession(session);
-    }
-  }
+  static Future<int> syncInto(LocalFolder folder, Directory target) =>
+      _syncIntoImpl(folder, target);
 
   // ---- 待写回（编辑器保存失败） ---------------------------------------
 
