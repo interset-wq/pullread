@@ -326,23 +326,8 @@ extension _WebReaderPageActions on _WebReaderPageState {
   }
 
   void _reload() {
-    unawaited(_stopReadAloud());
-    _readAloudNextChapter = false;
-    _readyTimer?.cancel();
-    _chrome.show();
-    _updateUi(() {
-      _loading = true;
-      _error = null;
-      _showFooterAtBottom = false;
-    });
-    _readyTimer = Timer(const Duration(seconds: 20), () {
-      if (mounted && _loading) {
-        _updateUi(() {
-          _loading = false;
-          _error = context.s('reader.pageLoadTimeout');
-        });
-      }
-    });
-    unawaited(_web?.reload() ?? Future<void>.value());
+    // Full re-bootstrap: simple webview.reload() reuses a one-shot bridge
+    // handshake and the "ready" event never arrives again.
+    unawaited(_retry());
   }
 }
