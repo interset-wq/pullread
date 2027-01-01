@@ -16,6 +16,8 @@ body.
 - Reader bookmarks, appearance, typography, annotations and AI sheets use a
   centered constrained dialog on wide screens instead of edge-to-edge bottom
   sheets.
+- Book detail opens as a centered dialog on wide screens, and the bookshelf
+  grid expands to more columns on very wide layouts.
 
 ## v4.0.0 (2027-01-01)
 

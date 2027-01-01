@@ -597,30 +597,49 @@ class _BooksHomePageState extends State<BooksHomePage>
 
   Future<void> _openDetail(ShelfBook book) async {
     if (!book.isUser) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.9,
-        child: BookDetailSheet(
-          book: book,
-          onOpenChapter: (path) => _openChapter(book, chapterPath: path),
-          onOpenContents: () => _openContents(book),
-          onEdit: () => _edit(book),
-          onChanged: _reloadFromDisk,
-          onOpenRepository: widget.onOpenRepository == null
-              ? null
-              : () => _openRepository(book),
-          onExportEpub: () => _exportEpub(book),
-          onExportPdf: () => _exportPdf(book),
-        ),
-      ),
+    final sheet = BookDetailSheet(
+      book: book,
+      onOpenChapter: (path) => _openChapter(book, chapterPath: path),
+      onOpenContents: () => _openContents(book),
+      onEdit: () => _edit(book),
+      onChanged: _reloadFromDisk,
+      onOpenRepository: widget.onOpenRepository == null
+          ? null
+          : () => _openRepository(book),
+      onExportEpub: () => _exportEpub(book),
+      onExportPdf: () => _exportPdf(book),
     );
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < 720) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) => FractionallySizedBox(heightFactor: 0.9, child: sheet),
+      );
+    } else {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 760,
+              maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.9,
+            ),
+            child: sheet,
+          ),
+        ),
+      );
+    }
     if (mounted) _reloadFromDisk();
   }
 
