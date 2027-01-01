@@ -73,6 +73,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
   }
 
+  /// Taps Save and waits for the real mirror/pending IO to finish and the
+  /// result SnackBar to appear, instead of relying on a fixed delay that can
+  /// flake under load.
+  Future<void> tapSaveAndWait(WidgetTester tester) async {
+    // Drop any earlier SnackBar (for example the format-changed notice) so the
+    // wait below observes the SnackBar produced by this save.
+    ScaffoldMessenger.of(tester.element(find.byType(MarkdownEditorPage)))
+        .removeCurrentSnackBar();
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('保存'));
+    });
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (find.byType(SnackBar).evaluate().isEmpty) {
+      if (DateTime.now().isAfter(deadline)) {
+        fail('Timed out waiting for the editor save to finish');
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   testWidgets('save writes the mirror and records a pending write-back', (
     tester,
   ) async {
@@ -80,12 +105,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '# 新标题\n\n改过的正文');
     // 保存会真实写文件：用 runAsync 等 IO 完成，pump 只推进动画
-    await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapSaveAndWait(tester);
 
     expect(file.readAsStringSync(), contains('改过的正文'));
     // 没有授权文件夹记录时写回源侧必失败：镜像已保存，但必须记账，
@@ -117,12 +137,7 @@ void main() {
     expect(find.textContaining('原标题'), findsWidgets);
 
     await tester.enterText(find.byType(TextField), '# 新标题\n\n改过的正文');
-    await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapSaveAndWait(tester);
 
     final saved = file.readAsBytesSync();
     expect(isUtf8Bytes(saved), isFalse, reason: 'GBK 原文件不应被改成 UTF-8');
@@ -137,12 +152,7 @@ void main() {
     expect(find.textContaining('原标题'), findsWidgets);
 
     await tester.enterText(find.byType(TextField), '# 新标题\n\n改过的正文');
-    await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapSaveAndWait(tester);
 
     final saved = file.readAsBytesSync();
     expect(saved.take(2), [0xFF, 0xFE], reason: 'UTF-16LE BOM 应保留');
@@ -160,12 +170,7 @@ void main() {
     expect(controller.text, '# Title\n\nBody\n');
 
     await tester.enterText(source, '# Title\n\nChanged line\n');
-    await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapSaveAndWait(tester);
 
     final saved = utf8.decode(file.readAsBytesSync());
     expect(saved, '# Title\r\n\r\nChanged line\r\n');
@@ -199,12 +204,7 @@ void main() {
       find.byKey(const ValueKey('editor-source-field')),
       '# 标题\n\n正文',
     );
-    await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapSaveAndWait(tester);
 
     final saved = file.readAsBytesSync();
     expect(saved.take(3), [0xEF, 0xBB, 0xBF]);
@@ -428,12 +428,7 @@ void main() {
             as MarkdownEditingController;
     expect(controller.text, startsWith('---\ntags: [flutter]\n---\n# 原标题'));
 
-    await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapSaveAndWait(tester);
     expect(
       file.readAsStringSync(),
       startsWith('---\ntags: [flutter]\n---\n# 原标题'),
