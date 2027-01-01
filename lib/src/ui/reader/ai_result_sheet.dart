@@ -264,8 +264,12 @@ class _AiResultSheetState extends State<AiResultSheet> {
         Platform.isAndroid ||
         Platform.isIOS ||
         WebViewPlatform.instance != null;
+    final estimatedHeight = (text.length * 0.55).clamp(140.0, 420.0);
     final Widget child = renderMarkdown && webSupported
-        ? SizedBox(height: 320, child: MarkdownSnippet(markdown: text))
+        ? SizedBox(
+            height: estimatedHeight,
+            child: MarkdownSnippet(markdown: text),
+          )
         : SelectableText(
             text,
             key: key,
