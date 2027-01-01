@@ -333,7 +333,6 @@ extension _HomePageLayout on _HomePageState {
         children.add(const SizedBox(height: 10));
       }
     }
-    children.add(HomeAddLocalCard(onTap: _addLocalFolder));
     return children;
   }
 

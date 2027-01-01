@@ -73,6 +73,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 全局搜索和续读卡都需要真实目录，提前解析好避免每帧 await。
   List<Directory> _localMirrors = const [];
   bool _cloning = false;
+  bool _addingLocal = false;
   bool _launchUpdateChecked = false;
   // 克隆通知：监听 CloneTaskController 后按其版本号刷新仓库列表。
   int _seenReposRevision = 0;
@@ -426,8 +427,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// 添加本地文件夹（系统选择器授权 + 首次镜像）。
   Future<void> _addLocalFolder() async {
+    if (_addingLocal) return;
     final messenger = ScaffoldMessenger.of(context);
     final strings = context.strings;
+    setState(() => _addingLocal = true);
     try {
       final folder = await LocalFolderService.addFolder();
       if (folder != null) {
@@ -443,6 +446,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       messenger.showSnackBar(
         SnackBar(content: Text(strings('home.addFailure', args: {'error': e}))),
       );
+    } finally {
+      if (mounted) setState(() => _addingLocal = false);
     }
     await _loadLocals();
   }
@@ -1095,12 +1100,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         appBar: footerTab != 0 || isLandscape
             ? null
             : _buildAppBar(tokens, repos, locals),
-        floatingActionButton: footerTab == 0 && _tab == _HomeTab.repos
+        floatingActionButton: footerTab == 0
             ? FloatingActionButton(
+                tooltip: context.s(
+                  _tab == _HomeTab.repos
+                      ? 'home.addRepo'
+                      : 'home.addLocalFolder',
+                ),
                 backgroundColor: tokens.green,
                 foregroundColor: tokens.paper,
-                onPressed: _cloning ? null : _showCloneDialog,
-                child: _cloning
+                onPressed: (_tab == _HomeTab.repos ? _cloning : _addingLocal)
+                    ? null
+                    : (_tab == _HomeTab.repos
+                          ? _showCloneDialog
+                          : _addLocalFolder),
+                child: (_tab == _HomeTab.repos ? _cloning : _addingLocal)
                     ? SizedBox(
                         width: 24,
                         height: 24,

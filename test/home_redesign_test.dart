@@ -158,15 +158,15 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
 
-    // 切到本地 Tab：仓库卡消失，出现虚线添加入口，FAB 隐藏。
+    // 切到本地 Tab：仓库卡消失，FAB 保持为添加入口。
     await tester.tap(find.text('本地文件夹 · 1'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('本地笔记'), findsOneWidget);
     expect(find.text('math'), findsNothing);
-    expect(find.text('添加本地文件夹'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('添加本地文件夹'), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
   testWidgets('平板横屏：双栏 + 单仓库热门目录', (tester) async {
