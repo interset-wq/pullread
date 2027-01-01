@@ -199,78 +199,17 @@ class _RepoPageState extends State<RepoPage> {
       },
       child: Scaffold(
         appBar: _buildRepoAppBar(context, strings),
-        body: Builder(
-          builder: (context) {
-            final wide = MediaQuery.sizeOf(context).width >= 1000;
-            final listColumn = Column(
-              children: [
-                const CloneProgressBanner(),
-                if (_syncIssue != null)
-                  _SyncIssueBanner(
-                    issue: _syncIssue!,
-                    onRetry: _pull,
-                    onReclone: _offerReclone,
-                    onDismiss: () {
-                      RepoMeta.clearSyncIssue(widget.repoDir.path);
-                      _loadRecentChanges();
-                    },
-                  ),
-                _buildSearchBar(context, strings, searching: searching),
-                if (_scanning || _linkChecking)
-                  const LinearProgressIndicator(minHeight: 2),
-                if (widget.subPath.isEmpty) _buildCapabilityHints(theme),
-                if (widget.subPath.isEmpty && !searching)
-                  _buildDetectedBooks(theme),
-                Expanded(
-                  child: contentSearch
-                      ? _buildContentResults(theme)
-                      : _buildRepoEntries(
-                          context,
-                          theme,
-                          strings: strings,
-                          searching: searching,
-                          treeMode: treeMode,
-                          isEmpty: isEmpty,
-                          dirs: dirs,
-                          entries: entries,
-                          notes: notes,
-                        ),
-                ),
-              ],
-            );
-
-            if (!wide) {
-              return Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1040),
-                  child: listColumn,
-                ),
-              );
-            }
-
-            final listPaneWidth = (MediaQuery.sizeOf(context).width * 0.34)
-                .clamp(320.0, 460.0);
-            return Row(
-              children: [
-                SizedBox(
-                  width: listPaneWidth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      border: Border(
-                        right: BorderSide(
-                          color: Theme.of(context).dividerColor,
-                        ),
-                      ),
-                    ),
-                    child: listColumn,
-                  ),
-                ),
-                Expanded(child: _buildPreviewPane(context, strings)),
-              ],
-            );
-          },
+        body: _buildRepoScaffoldBody(
+          context: context,
+          strings: strings,
+          theme: theme,
+          searching: searching,
+          contentSearch: contentSearch,
+          treeMode: treeMode,
+          isEmpty: isEmpty,
+          dirs: dirs,
+          entries: entries,
+          notes: notes,
         ),
       ),
     );
