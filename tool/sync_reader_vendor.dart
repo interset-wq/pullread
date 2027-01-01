@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 /// Exact published npm version of markdown-reader-kit vendored into the app.
-const String kReaderKitVersion = '0.4.0';
+const String kReaderKitVersion = '1.0.0';
 const String kReaderKitPackage = 'markdown-reader-kit';
 
 /// Files under assets/reader/vendor/ that are replaced by the synced package.

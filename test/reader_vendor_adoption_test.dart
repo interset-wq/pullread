@@ -102,7 +102,7 @@ void main() {
         .where((f) => f.path.endsWith('.woff2'));
     expect(fonts.length, 20);
     final syncScript = File('tool/sync_reader_vendor.dart').readAsStringSync();
-    expect(syncScript, contains("kReaderKitVersion = '0.4.0'"));
+    expect(syncScript, contains("kReaderKitVersion = '1.0.0'"));
     expect(
       File('LICENSES/markdown-reader-kit-MIT.txt').readAsStringSync(),
       contains('MIT License'),

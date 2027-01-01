@@ -1029,10 +1029,10 @@ packages:
     dependency: "direct main"
     description:
       name: webview_content_kit
-      sha256: d36b96dce17816e3f90659515345b311337ca71e6801ba1f60ec9c823fceab2f
+      sha256: "656186b20a81c96eedd4dd6c547a06c259d8ce00c9b4652481f9cc326b2880d0"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.1"
+    version: "1.0.0"
   webview_flutter:
     dependency: "direct main"
     description:

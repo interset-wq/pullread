@@ -29,7 +29,7 @@ void main() {
       );
       await bridge.ready;
       expect(scripts.single, contains('welcome'));
-      expect(scripts.single, contains('webview-content-kit-dart/0.4.1'));
+      expect(scripts.single, contains('webview-content-kit-dart/1.0.0'));
       expect(scripts.single, contains('__webviewContentKitReceive'));
 
       bridge.handleMessage(
