@@ -16,6 +16,8 @@ body.
   folder has no annotation entries.
 - The clear reading history action now lives on the Recent reading settings
   page instead of Data settings.
+- The reader table of contents highlights the current heading, scrolls to it
+  when opened, and allows temporarily toggling heading numbering.
 
 ### Changed
 

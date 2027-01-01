@@ -129,6 +129,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   String? _error;
   String _title = '';
   List<_WebTocEntry> _toc = const [];
+  bool _showTocNumbering = AppPrefs.instance?.tocNumbering ?? true;
   double _fraction = 0;
   int _heading = -1;
   bool _manualScroll = false;

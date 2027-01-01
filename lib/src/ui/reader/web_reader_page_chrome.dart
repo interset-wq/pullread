@@ -103,21 +103,50 @@ extension _WebReaderPageChrome on _WebReaderPageState {
         final theme = Theme.of(sheetContext);
         final strings = sheetContext.strings;
         final height = MediaQuery.sizeOf(sheetContext).height * 0.72;
-        return SafeArea(
-          child: SizedBox(
-            height: height,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Text(
-                    strings('reader.tocTitle', args: {'count': _toc.length}),
-                    style: theme.textTheme.titleMedium,
+        final controller = ScrollController(
+          initialScrollOffset: _tocInitialOffset(height - 72),
+        );
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) => SafeArea(
+            child: SizedBox(
+              height: height,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            strings(
+                              'reader.tocTitle',
+                              args: {'count': _toc.length},
+                            ),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: strings(
+                            'settings.reading.tocNumbering.title',
+                          ),
+                          onPressed: () => setSheetState(() {
+                            _showTocNumbering = !_showTocNumbering;
+                          }),
+                          icon: Icon(
+                            _showTocNumbering
+                                ? Icons.format_list_numbered
+                                : Icons.format_list_bulleted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(child: _buildTocList(strings)),
-              ],
+                  Expanded(
+                    child: _buildTocList(strings, controller: controller),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -135,42 +164,64 @@ extension _WebReaderPageChrome on _WebReaderPageState {
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
         final theme = Theme.of(dialogContext);
         final strings = dialogContext.strings;
-        return Align(
-          alignment: Alignment.centerRight,
-          child: Material(
-            color: theme.colorScheme.surface,
-            child: SafeArea(
-              child: SizedBox(
-                width: 360,
-                height: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              strings(
-                                'reader.tocTitle',
-                                args: {'count': _toc.length},
+        final controller = ScrollController(
+          initialScrollOffset: _tocInitialOffset(
+            MediaQuery.sizeOf(dialogContext).height - 120,
+          ),
+        );
+        return StatefulBuilder(
+          builder: (dialogContext, setSheetState) => Align(
+            alignment: Alignment.centerRight,
+            child: Material(
+              color: theme.colorScheme.surface,
+              child: SafeArea(
+                child: SizedBox(
+                  width: 360,
+                  height: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 4, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                strings(
+                                  'reader.tocTitle',
+                                  args: {'count': _toc.length},
+                                ),
+                                style: theme.textTheme.titleMedium,
                               ),
-                              style: theme.textTheme.titleMedium,
                             ),
-                          ),
-                          IconButton(
-                            tooltip: MaterialLocalizations.of(dialogContext)
-                                .closeButtonTooltip,
-                            onPressed: () => Navigator.pop(dialogContext),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
+                            IconButton(
+                              tooltip: strings(
+                                'settings.reading.tocNumbering.title',
+                              ),
+                              onPressed: () => setSheetState(() {
+                                _showTocNumbering = !_showTocNumbering;
+                              }),
+                              icon: Icon(
+                                _showTocNumbering
+                                    ? Icons.format_list_numbered
+                                    : Icons.format_list_bulleted,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: MaterialLocalizations.of(dialogContext)
+                                  .closeButtonTooltip,
+                              onPressed: () => Navigator.pop(dialogContext),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const Divider(height: 1),
-                    Expanded(child: _buildTocList(strings)),
-                  ],
+                      const Divider(height: 1),
+                      Expanded(
+                        child: _buildTocList(strings, controller: controller),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -194,21 +245,42 @@ extension _WebReaderPageChrome on _WebReaderPageState {
     );
   }
 
-  Widget _buildTocList(AppStrings strings) {
+  double _tocInitialOffset(double viewportHeight) {
+    if (_heading <= 0 || _toc.isEmpty) return 0;
+    final index = _heading.clamp(0, _toc.length - 1);
+    const itemExtent = 44.0;
+    final target = index * itemExtent - (viewportHeight / 2) + (itemExtent / 2);
+    final maxOffset = _toc.length * itemExtent - viewportHeight;
+    final max = maxOffset < 0 ? 0.0 : maxOffset;
+    return target.clamp(0.0, max);
+  }
+
+  Widget _buildTocList(AppStrings strings, {ScrollController? controller}) {
     return ListView.builder(
+      controller: controller,
       itemCount: _toc.length,
       itemBuilder: (context, index) {
         final item = _toc[index];
         final indent = (item.level - 1).clamp(0, 5) * 14.0;
+        final selected = index == _heading;
+        final label = item.text.isEmpty
+            ? strings('reader.untitledHeading')
+            : item.text;
+        final display = _showTocNumbering ? '${index + 1}. $label' : label;
         return ListTile(
           dense: true,
+          selected: selected,
+          selectedTileColor: Theme.of(context).colorScheme.secondaryContainer
+              .withAlpha(90),
           contentPadding: EdgeInsets.only(left: 20 + indent, right: 16),
           title: Text(
-            item.text.isEmpty ? strings('reader.untitledHeading') : item.text,
+            display,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontWeight: item.level <= 2 ? FontWeight.w600 : FontWeight.w400,
+              fontWeight: item.level <= 2 || selected
+                  ? FontWeight.w600
+                  : FontWeight.w400,
               fontSize: item.level <= 2 ? null : 13.5,
             ),
           ),
