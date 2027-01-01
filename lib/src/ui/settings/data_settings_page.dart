@@ -39,7 +39,6 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
   DateTime? _lastAutoBackupAt;
   DateTime? _lastBackupAt;
   bool _busy = false;
-  int? _recentsCount;
   int? _starsCount;
   int? _pendingCount;
   int _conflictCount = 0;
@@ -104,7 +103,6 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       _localRoot = localRoot;
       _lastAutoBackupAt = lastAuto;
       _lastBackupAt = lastBackup;
-      _recentsCount = counts.recents;
       _starsCount = counts.stars;
       _pendingCount = pendingCount;
       _conflictCount = conflictCount;
@@ -136,35 +134,6 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       builder: (_) => _PendingDialog(items: items),
     );
     await _loadCounts();
-  }
-
-  Future<void> _clearRecents() async {
-    final roots = [
-      _reposRoot,
-      _localRoot,
-    ].where((root) => root.isNotEmpty).toList();
-    if (roots.isEmpty) return;
-    final strings = context.s;
-    final count = _recentsCount ?? 0;
-    final ok = await confirmDestructiveAction(
-      context,
-      title: strings('settings.data.clearRecentsTitle'),
-      message: strings(
-        'settings.data.clearRecentsBody',
-        args: {'count': count},
-      ),
-    );
-    if (!ok || !mounted) return;
-    await Isolate.run(() {
-      for (final root in roots) {
-        RepoMeta.clearRecents(root);
-      }
-    });
-    await _loadCounts();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(strings('settings.data.clearRecentsDone'))),
-    );
   }
 
   Future<void> _clearStars() async {
@@ -468,7 +437,6 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
       animation: Listenable.merge([_prefs, AppLog.instance]),
       builder: (context, _) {
         final pending = _pendingCount;
-        final recents = _recentsCount;
         final stars = _starsCount;
         final searchCount = _prefs.searchHistory.length;
         return SettingsSubpage(
@@ -605,22 +573,6 @@ class _DataSettingsPageState extends State<DataSettingsPage> {
             SettingsSection(
               title: strings('settings.data.dangerSection'),
               children: [
-                SettingsNavTile(
-                  anchor: 'clearRecents',
-                  icon: Icons.history_toggle_off,
-                  title: strings('settings.data.clearRecentsTitle'),
-                  subtitle: recents == null
-                      ? strings('settings.data.clearRecentsChecking')
-                      : recents == 0
-                      ? strings('settings.data.clearRecentsEmpty')
-                      : strings(
-                          'settings.data.clearRecentsCount',
-                          args: {'count': recents},
-                        ),
-                  destructive: true,
-                  enabled: recents != null && recents > 0,
-                  onTap: _clearRecents,
-                ),
                 SettingsNavTile(
                   anchor: 'clearStars',
                   icon: Icons.star_outline,

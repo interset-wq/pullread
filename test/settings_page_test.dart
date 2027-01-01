@@ -393,7 +393,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Danger zone'), findsOneWidget);
-    expect(find.text('Clear reading history'), findsOneWidget);
+    expect(find.text('Clear reading history'), findsNothing);
     expect(find.text('Clear favorites'), findsOneWidget);
     expect(find.text('Storage usage'), findsOneWidget);
     expect(find.text('Pending write-backs'), findsOneWidget);

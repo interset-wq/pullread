@@ -14,6 +14,8 @@ body.
   raw Markdown text after completion.
 - Opening the annotations page no longer crashes when a repository or local
   folder has no annotation entries.
+- The clear reading history action now lives on the Recent reading settings
+  page instead of Data settings.
 
 ### Changed
 

@@ -742,8 +742,8 @@ const List<SettingsEntry> kSettingsEntries = [
   ),
   SettingsEntry(
     titleKey: 'settings.search.entry.clearRecents',
-    sectionKey: 'settings.search.section.danger',
-    target: SettingsTarget.data,
+    sectionKey: 'settings.search.section.recents',
+    target: SettingsTarget.recents,
     anchor: 'clearRecents',
     icon: Icons.history_toggle_off,
     aliases: ['阅读', '历史', '清空', '最近', 'reading', 'history'],

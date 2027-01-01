@@ -29,6 +29,8 @@ class RecentSettingsPage extends StatefulWidget {
 
 class _RecentSettingsPageState extends State<RecentSettingsPage> {
   List<HomeRecentEntry>? _entries;
+  String _reposRoot = '';
+  String _localRoot = '';
 
   @override
   void initState() {
@@ -38,9 +40,13 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
 
   Future<void> _loadEntries() async {
     var entries = <HomeRecentEntry>[];
+    var reposRootPath = _reposRoot;
+    var localRootPath = _localRoot;
     try {
       final docs = await getApplicationDocumentsDirectory();
-      final reposRoot = Directory(p.join(docs.path, 'repos'));
+      reposRootPath = p.join(docs.path, 'repos');
+      localRootPath = p.join(docs.path, 'local');
+      final reposRoot = Directory(reposRootPath);
       final repos = <Directory>[];
       if (reposRoot.existsSync()) {
         for (final entity in reposRoot.listSync(followLinks: false)) {
@@ -72,7 +78,38 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
       entries = const [];
     }
     if (!mounted) return;
-    setState(() => _entries = entries);
+    setState(() {
+      _entries = entries;
+      _reposRoot = reposRootPath;
+      _localRoot = localRootPath;
+    });
+  }
+
+  Future<void> _clearRecents() async {
+    final strings = context.s;
+    final count = _entries?.length ?? 0;
+    final ok = await confirmDestructiveAction(
+      context,
+      title: strings('settings.data.clearRecentsTitle'),
+      message: strings(
+        'settings.data.clearRecentsBody',
+        args: {'count': count},
+      ),
+    );
+    if (!ok || !mounted) return;
+    final roots = <String>[
+      _reposRoot,
+      _localRoot,
+    ].where((root) => root.isNotEmpty).toList();
+    for (final root in roots) {
+      RepoMeta.clearRecents(root);
+    }
+    if (!mounted) return;
+    await _loadEntries();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(strings('settings.data.clearRecentsDone'))),
+    );
   }
 
   Future<void> _open(HomeRecentEntry entry) async {
@@ -147,41 +184,54 @@ class _RecentSettingsPageState extends State<RecentSettingsPage> {
                       ),
                     ),
                   ]
-                : visible.isEmpty
-                ? [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(
-                        strings('settings.recent.empty'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ]
                 : [
-                    for (final entry in visible)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: SettingsIconTile(
-                          icon: entry.isLocal
-                              ? Icons.folder_open
-                              : Icons.description_outlined,
-                          size: 36,
+                    if (visible.isNotEmpty)
+                      SettingsAnchor(
+                        id: 'clearRecents',
+                        child: SettingsNavTile(
+                          icon: Icons.delete_outline,
+                          title: strings('settings.data.clearRecentsTitle'),
+                          subtitle: strings(
+                            'settings.data.clearRecentsCount',
+                            args: {'count': visible.length},
+                          ),
+                          destructive: true,
+                          onTap: _clearRecents,
                         ),
-                        title: Text(
-                          entry.fileName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          _subtitle(context, entry),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const Icon(Icons.chevron_right, size: 20),
-                        onTap: () => _open(entry),
                       ),
+                    if (visible.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          strings('settings.recent.empty'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else
+                      for (final entry in visible)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: SettingsIconTile(
+                            icon: entry.isLocal
+                                ? Icons.folder_open
+                                : Icons.description_outlined,
+                            size: 36,
+                          ),
+                          title: Text(
+                            entry.fileName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            _subtitle(context, entry),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Icon(Icons.chevron_right, size: 20),
+                          onTap: () => _open(entry),
+                        ),
                   ],
           ),
         ),
