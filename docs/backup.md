@@ -36,7 +36,8 @@ backup section.
 - Search history, saved searches, tag overrides, book metadata and indexes, and
   other `.meta/` files under `repos/.meta/` and `local/.meta/`.
 - Allowlisted settings such as theme, typography, language, sync schedule,
-  background sync, and text preferences.
+  background sync, chapter paging, Bookshelf tab visibility and text
+  preferences.
 
 ## What is not included
 

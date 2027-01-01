@@ -16,7 +16,10 @@ engineering rules for changing the code live in
   app can also generate ed25519 key pairs in OpenSSH format locally with the
   pure-Dart `cryptography` package. Git operations run in a background isolate,
   and native errors are converted to ordinary exceptions before crossing the
-  isolate boundary.
+  isolate boundary. Offline commit history (bounded pages, commit details and
+  per-file unified diffs) also runs read-only through `git2dart` in a background
+  isolate; editing the local `origin` URL updates only Git config and PullRead
+  metadata without fetching or modifying repository content.
 - **Body rendering**: the offline WebView frontend in `assets/reader/` renders
   Markdown, GFM, raw HTML, notebooks, math, code and Mermaid diagrams. Notes and
   repository images are served by a loopback HTTP server with a random token;
@@ -128,9 +131,9 @@ engineering rules for changing the code live in
 - User preferences use `shared_preferences`.
 - Reading progress, favourites, recent reading, update markers, the latest
   pull review snapshot (line summaries, size-limited diff text and reviewed
-  state), bookmarks, annotations, read-aloud positions and book metadata are
-  stored as JSON in `.meta/` next to each repository. Pulls never overwrite
-  this directory.
+  state), per-article chapter paging overrides, bookmarks, annotations,
+  read-aloud positions and book metadata are stored as JSON in `.meta/` next to
+  each repository. Pulls never overwrite this directory.
 - Private repository credentials (HTTPS tokens, SSH private keys and
   passphrases), along with pinned SSH host keys, are stored through
   `flutter_secure_storage` in the platform Keychain / Keystore and are excluded
@@ -177,7 +180,7 @@ assets/reader/              # offline web frontend (index.html / reader.js / pri
 - **pub dependencies**: mostly BSD-3-Clause, MIT and Apache-2.0, including
   hosted `local_folder_mirror` and `webview_content_kit`; see
   [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for the full inventory.
-- **Frontend runtime**: `markdown-reader-kit` 0.4.0 (MIT) and its bundled
+- **Frontend runtime**: `markdown-reader-kit` 1.0.0 (MIT) and its bundled
   dependencies — markdown-it / markdown-it-footnote / KaTeX / highlight.js /
   Mermaid and transitive packages — plus DOMPurify (Apache-2.0 option) under
   `assets/reader/vendor/`; license texts live in `LICENSES/` and are registered

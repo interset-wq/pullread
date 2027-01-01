@@ -117,10 +117,10 @@ Trusted Publishing workflow; PullRead never publishes them.
 
 | Library | Registry | Baseline | PullRead code to replace |
 | --- | --- | --- | --- |
-| `markdown_reader_kit` | npm `markdown-reader-kit` | 0.4.0 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
-| `webview_content_kit` | pub.dev | 0.4.1 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
+| `markdown_reader_kit` | npm `markdown-reader-kit` | 1.0.0 | Vendored Markdown/GFM/KaTeX/Mermaid/highlight assets and reusable renderer code in `assets/reader/` |
+| `webview_content_kit` | pub.dev | 1.0.0 | `local_reader_server.dart` loopback server and custom JSON bridge/JS protocol |
 | `local_folder_mirror` | pub.dev | 0.3.0 | Mirror, manifest, pending write-back and conflict engine inside `local_folder_service.dart` |
-| `i18n_guard` | pub.dev | 0.3.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
+| `i18n_guard` | pub.dev | 1.0.0 | Ad-hoc localization drift checks and CI configuration (keep app parity tests) |
 
 ### Library readiness rules (every integration)
 
@@ -176,7 +176,8 @@ Trusted Publishing workflow; PullRead never publishes them.
       `app_strings_*` tables and Dart/JS sources; fix findings and keep the
       existing parity/CJK unit tests as defense in depth.
 - [x] Document generic configuration and an example outside PullRead.
-- [ ] Promote `i18n_guard` to 1.0.0 when the CLI/config contract is final;
+- [x] Promote `i18n_guard` to 1.0.0 (2027-01-01) with the CLI/config contract
+      frozen under Semantic Versioning and the published-CLI example passing;
       release PullRead v3.4.0.
 
 #### v3.5.0 — `local_folder_mirror` adoption
@@ -272,9 +273,13 @@ out of scope.
 
 #### v3.9.0 — Stabilization and migration
 
+- [x] Publish `i18n_guard`, `markdown_reader_kit` and `webview_content_kit`
+      1.0.0 (2027-01-01) with stable SemVer contracts and publish the PullRead
+      dependency/vendor updates to those hosted 1.0.0 releases.
 - [ ] All four libraries published at 1.0.0; PullRead uses only hosted npm/pub
       versions, and the npm asset sync check passes. No library API requires
-      PullRead concepts.
+      PullRead concepts. (`local_folder_mirror` 1.0.0 remains gated on Android
+      SAF device smoke and iOS build/channel verification.)
 - [ ] Remove legacy duplicated code and vendored renderer assets, delete stale
       `dev` experiments, split remaining oversized files and keep the file-size
       ratchet shrinking.
@@ -283,7 +288,7 @@ out of scope.
       without loss (`test/compatibility_suite_test.dart` plus focused tests).
 - [ ] Platform compatibility checks: shortcuts/widget/deep links,
       performance/memory baseline, iOS CI build and Android device smoke.
-- [ ] Sync README/README.zh-CN, features/architecture/backup/security docs,
+- [x] Sync README/README.zh-CN, features/architecture/backup/security docs,
       library docs/examples, `THIRD_PARTY_NOTICES.md` and `LicenseRegistry`;
       review AI network/privacy boundaries.
 - [x] Release PullRead v3.9.0 (2026-12-30) with release notes and the two

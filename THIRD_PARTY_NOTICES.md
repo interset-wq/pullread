@@ -41,7 +41,7 @@ straightforward.
 | [`share_plus`](https://pub.dev/packages/share_plus) | 13.3.1 | BSD-3-Clause | Image/file sharing |
 | [`gal`](https://pub.dev/packages/gal) | 2.3.3 | BSD-3-Clause | Save images to the gallery |
 | [`url_launcher`](https://pub.dev/packages/url_launcher) | 6.3.3 | BSD-3-Clause | Open external links |
-| [`webview_content_kit`](https://pub.dev/packages/webview_content_kit) | 0.4.1 | MIT | Token-guarded loopback server, mounted content policies, JSON/raw routes and JSON bridge runtime for the WebView reader |
+| [`webview_content_kit`](https://pub.dev/packages/webview_content_kit) | 1.0.0 | MIT | Token-guarded loopback server, mounted content policies, JSON/raw routes and JSON bridge runtime for the WebView reader |
 | [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | Experimental WebView reader (Android/iOS) |
 | [`path`](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | Repository link and local path normalisation |
 | [`wakelock_plus`](https://pub.dev/packages/wakelock_plus) | 1.8.2 | BSD-3-Clause | Keep the screen on while reading |
@@ -59,7 +59,7 @@ straightforward.
 | AndroidX Core (`androidx.core:core` 1.17.0) | Maven, already bundled via Flutter plugins | Apache-2.0 | FileProvider for read-only artifact cache copies handed to Android system viewers |
 | App icons and logo | This project | MIT | `assets/icons/`, `assets/icon/`, `design/icons/` |
 | Animated splash | Compiled from `design/icons/splash_animated.svg` with svg2lottie 0.3.1 | MIT | `assets/lottie/splash.json`; the compiler is build-time only and not bundled |
-| markdown-reader-kit | 0.4.0 | MIT | Published npm browser runtime vendored into `assets/reader/vendor/markdown-reader.{js,css}`; full text: [`LICENSES/markdown-reader-kit-MIT.txt`](LICENSES/markdown-reader-kit-MIT.txt) |
+| markdown-reader-kit | 1.0.0 | MIT | Published npm browser runtime vendored into `assets/reader/vendor/markdown-reader.{js,css}`; full text: [`LICENSES/markdown-reader-kit-MIT.txt`](LICENSES/markdown-reader-kit-MIT.txt) |
 | markdown-it | 15.2.1 | MIT | Markdown parsing bundled inside markdown-reader-kit; full text: [`LICENSES/markdown-it-MIT.txt`](LICENSES/markdown-it-MIT.txt) |
 | markdown-it-footnote | 4.1.0 | MIT | Footnotes bundled inside markdown-reader-kit; full text: [`LICENSES/markdown-it-footnote-MIT.txt`](LICENSES/markdown-it-footnote-MIT.txt) |
 | DOMPurify | 3.5.2 | MPL-2.0 OR Apache-2.0 | HTML/SVG sanitization bundled inside markdown-reader-kit, distributed under the Apache-2.0 option; both texts in [`LICENSES/dompurify-Apache-2.0.txt`](LICENSES/dompurify-Apache-2.0.txt) and [`LICENSES/dompurify-MPL-2.0.txt`](LICENSES/dompurify-MPL-2.0.txt) |
@@ -220,7 +220,7 @@ app package.
 | [`wakelock_plus_platform_interface`](https://pub.dev/packages/wakelock_plus_platform_interface) | 1.7.0 | BSD-3-Clause | Transitive |
 | [`web`](https://pub.dev/packages/web) | 1.1.2 | BSD-3-Clause | Transitive |
 | [`webdriver`](https://pub.dev/packages/webdriver) | 3.2.0 | Apache-2.0 | Transitive |
-| [`webview_content_kit`](https://pub.dev/packages/webview_content_kit) | 0.4.1 | MIT | Runtime |
+| [`webview_content_kit`](https://pub.dev/packages/webview_content_kit) | 1.0.0 | MIT | Runtime |
 | [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | Runtime |
 | [`webview_flutter_android`](https://pub.dev/packages/webview_flutter_android) | 4.14.1 | BSD-3-Clause | Transitive |
 | [`webview_flutter_platform_interface`](https://pub.dev/packages/webview_flutter_platform_interface) | 2.15.1 | BSD-3-Clause | Transitive |

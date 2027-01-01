@@ -49,7 +49,8 @@ Chinese can be selected in **Settings → Language**.
 - **Offline library**: clone complete repositories with their original
   directory structure; pull incremental updates with change markers and an
   update inbox with search, change-type filters, per-item read actions and
-  review progress.
+  review progress. The Bookshelf tab can be hidden from the appearance settings
+  when you only read repositories.
 - **Browser-grade rendering**: Markdown, GFM, raw HTML, Jupyter notebooks,
   KaTeX math, syntax-highlighted code and Mermaid diagrams, plus Docsify-style
   ebook Pages mode. Standalone `.html`/`.svg` files get a safe source/preview
@@ -57,8 +58,9 @@ Chinese can be selected in **Settings → Language**.
 - **Repository-aware navigation**: original file tree, article TOC, tag
   management (rename/merge/delete with local overrides), front matter,
   in-repository and cross-repository search with phrase/AND/OR, field filters,
-  regex syntax and saved searches, and a read-only code viewer with outlines,
-  find/go-to-line, encoding and line-ending status.
+  regex syntax and saved searches, a read-only code viewer with outlines,
+  find/go-to-line, encoding and line-ending status, offline commit history
+  with per-file unified diffs, and local `origin` remote URL viewing/editing.
 - **Documents and media**: PDF, DOCX, XLSX/XLS/ODS and PPTX (text preview) open
   in a bundled offline viewer (rendered locally with pdf.js, docx-preview,
   SheetJS and JSZip) with an external-app action; audio/video, archives and
@@ -68,7 +70,8 @@ Chinese can be selected in **Settings → Language**.
   up/tap/system back to restore; can be disabled to keep the header always
   visible), bookmarks,
   named collections, searchable highlights and annotations, reading queue,
-  progress, favourites, typography controls, read-aloud with background
+  progress (with optional per-article `##` chapter paging in the footer),
+  favourites, typography controls, read-aloud with background
   playback and saved position, raw source view, copy/export actions, sharing
   original note/code files through the system share sheet, and EPUB/PDF export
   for books and notes.
@@ -83,7 +86,8 @@ Chinese can be selected in **Settings → Language**.
   plain-HTTP localhost/LAN provider.
 - **System integration**: an Android home screen widget resumes the latest
   note or ebook with progress, and Android/iOS app-icon long-press shortcuts
-  open Continue reading, Bookshelf, Search and the Update inbox.
+  open Continue reading, Bookshelf (when the tab is shown), Search and the
+  Update inbox.
 - **Loose single-file reading**: share or open one Markdown, plain text,
   Jupyter notebook or standalone HTML file from the system share sheet or Files
   app without cloning a repository; PullRead keeps the copy in a dedicated
