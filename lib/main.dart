@@ -253,9 +253,9 @@ class _ReaderAppState extends State<ReaderApp> {
   }
 
   /// Boots preferences and, when animations are enabled, keeps the splash up
-  /// until its entrance animation finishes. Without this gate the fast
-  /// startup path replaces the animated splash with HomePage's static
-  /// placeholder before the Lottie can play a single frame.
+  /// until its entrance sequence (logo animation and wordmark reveal) finishes.
+  /// Without this gate the fast startup path replaces the animated splash with
+  /// HomePage's static placeholder before the Lottie can play a single frame.
   Future<AppPrefs> _startup() async {
     final prefsFuture = _bootstrap();
     final disableAnimations = WidgetsBinding
@@ -266,7 +266,7 @@ class _ReaderAppState extends State<ReaderApp> {
     if (disableAnimations) return prefsFuture;
     final gate = _splashGate = Completer<void>();
     final splashFuture = gate.future.timeout(
-      BrandSplash.animationDuration + const Duration(seconds: 1),
+      BrandSplash.totalDuration + const Duration(seconds: 1),
       onTimeout: () {},
     );
     final results = await Future.wait<Object?>([

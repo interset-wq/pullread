@@ -52,7 +52,7 @@ void main() {
     // 首屏仓库列表走 fake path_provider，几帧内就绪；这里仍按固定帧数
     // 推进（覆盖启动闪屏动画时长），避免 pumpAndSettle 撞上图片解码等
     // 不确定的异步任务。
-    for (var i = 0; i < 45; i++) {
+    for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     // 头部品牌已由文字改为 logo；标签/更新收进「更多」菜单；
@@ -71,11 +71,14 @@ void main() {
 
   testWidgets('启动闪屏播放完整入场动画后再进入首页', (tester) async {
     await tester.pumpWidget(const ReaderApp());
-    await tester.pump(const Duration(milliseconds: 500));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.byType(BrandSplash), findsOneWidget);
     expect(find.byType(Scaffold), findsNothing);
 
-    for (var i = 0; i < 30; i++) {
+    // Logo animation has finished but the wordmark reveal/hold has not.
+    for (var i = 0; i < 15; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pump();
@@ -97,7 +100,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'showBooksTab': false});
     AppPrefs.resetForTest();
     await tester.pumpWidget(const ReaderApp());
-    for (var i = 0; i < 45; i++) {
+    for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
@@ -113,7 +116,7 @@ void main() {
 
   testWidgets('书架与多开 tab 显示页面标题', (tester) async {
     await tester.pumpWidget(const ReaderApp());
-    for (var i = 0; i < 45; i++) {
+    for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
