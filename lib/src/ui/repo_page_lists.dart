@@ -34,6 +34,7 @@ extension _RepoPageLists on _RepoPageState {
               children: [
                 for (final note in notes)
                   ListTile(
+                    selected: _selectedNote?.absolutePath == note.absolutePath,
                     dense: true,
                     minVerticalPadding: 4,
                     leading: _noteIcon(note, theme),
@@ -113,6 +114,9 @@ extension _RepoPageLists on _RepoPageState {
                     )
                   else
                     ListTile(
+                      selected:
+                          _selectedNote?.absolutePath ==
+                          entry.note!.absolutePath,
                       dense: true,
                       minVerticalPadding: 4,
                       // 与同层目录行同缩进（不再额外 +22，
@@ -168,6 +172,7 @@ extension _RepoPageLists on _RepoPageState {
                   ),
                 for (final note in notes)
                   ListTile(
+                    selected: _selectedNote?.absolutePath == note.absolutePath,
                     dense: true,
                     minVerticalPadding: 4,
                     leading: Icon(

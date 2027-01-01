@@ -84,7 +84,9 @@ extension _RepoPageActions on _RepoPageState {
         }
         final result = results[i - 1];
         final name = result.relativePath.split('/').last;
+        final selected = _selectedNote?.relativePath == result.relativePath;
         return ListTile(
+          selected: selected,
           title: Row(
             children: [
               Expanded(
