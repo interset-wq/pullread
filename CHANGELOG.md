@@ -17,6 +17,8 @@ body.
 
 ### Changed
 
+- Adding a local folder now uses the same bottom-right `+` floating action
+  button as adding a repository.
 - Repositories can be converted to local folders (irreversible): Git history
   and sync are removed and the files remain available as a managed local
   folder.
