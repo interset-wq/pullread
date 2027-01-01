@@ -139,6 +139,7 @@ const _zhValues = <String, String>{
   'repo.sortByName': '按名称排序',
   'repo.sortByModified': '按修改时间排序',
   'repo.menuNewNote': '新建笔记',
+  'repo.openFullScreen': '全屏打开',
   'repo.menuCreateBook': '创建电子书',
   'repo.menuPrecacheImages': '预缓存网络图片',
   'repo.showAllFiles': '显示全部文件',

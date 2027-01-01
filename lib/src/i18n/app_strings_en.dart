@@ -173,6 +173,7 @@ const _enValues = <String, String>{
   'repo.sortByName': 'Sort by name',
   'repo.sortByModified': 'Sort by modified time',
   'repo.menuNewNote': 'New note',
+  'repo.openFullScreen': 'Open full screen',
   'repo.menuCreateBook': 'Create ebook',
   'repo.menuPrecacheImages': 'Pre-cache network images',
   'repo.showAllFiles': 'Show all files',

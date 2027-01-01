@@ -185,19 +185,6 @@ extension _RepoPageActions on _RepoPageState {
         _selectedFindQuery = findQuery;
         _progress = RepoMeta.readAllProgress(widget.repoDir.path);
       });
-      final nav = _previewNavigatorKey.currentState;
-      if (nav != null) {
-        nav.pushAndRemoveUntil(
-          MaterialPageRoute<void>(
-            builder: (_) => buildNoteViewer(
-              repoRoot: widget.repoDir.path,
-              note: note,
-              findQuery: findQuery,
-            ),
-          ),
-          (_) => false,
-        );
-      }
       return;
     }
     unawaited(
@@ -216,7 +203,24 @@ extension _RepoPageActions on _RepoPageState {
     );
   }
 
+  void _openFileFullScreen(NoteFile note) {
+    unawaited(
+      openNoteFile(
+        context,
+        repoRoot: widget.repoDir.path,
+        note: note,
+        findQuery: _selectedFindQuery,
+      ).then((_) {
+        if (!mounted) return;
+        _setStateInPart(() {
+          _progress = RepoMeta.readAllProgress(widget.repoDir.path);
+        });
+      }),
+    );
+  }
+
   Widget _buildPreviewPane(BuildContext context, AppStrings strings) {
+    final note = _selectedNote;
     Widget placeholder() => Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -241,25 +245,68 @@ extension _RepoPageActions on _RepoPageState {
       ),
     );
 
-    return ClipRect(
-      child: Navigator(
-        key: _previewNavigatorKey,
-        onGenerateInitialRoutes: (_, _) {
-          final note = _selectedNote;
-          return [
-            MaterialPageRoute<void>(
-              builder: (_) => note == null
-                  ? placeholder()
-                  : buildNoteViewer(
-                      repoRoot: widget.repoDir.path,
-                      note: note,
-                      findQuery: _selectedFindQuery,
-                    ),
+    return Column(
+      children: [
+        Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    note == null
+                        ? strings('reader.selectFileToPreview')
+                        : '${note.fileName}${note.extension}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                ),
+                if (note != null) ...[
+                  IconButton(
+                    tooltip: strings('repo.openFullScreen'),
+                    onPressed: () => _openFileFullScreen(note),
+                    icon: const Icon(Icons.open_in_full),
+                  ),
+                  IconButton(
+                    tooltip: strings('common.close'),
+                    onPressed: () => _setStateInPart(() {
+                      _selectedNote = null;
+                      _selectedFindQuery = null;
+                      _progress = RepoMeta.readAllProgress(widget.repoDir.path);
+                    }),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ],
             ),
-          ];
-        },
-        onGenerateRoute: (_) => null,
-      ),
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ClipRect(
+            child: Navigator(
+              key: ValueKey<String>('preview-${note?.absolutePath ?? 'none'}'),
+              onGenerateInitialRoutes: (_, _) {
+                final current = _selectedNote;
+                return [
+                  MaterialPageRoute<void>(
+                    builder: (_) => current == null
+                        ? placeholder()
+                        : buildNoteViewer(
+                            repoRoot: widget.repoDir.path,
+                            note: current,
+                            findQuery: _selectedFindQuery,
+                          ),
+                  ),
+                ];
+              },
+              onGenerateRoute: (_) => null,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

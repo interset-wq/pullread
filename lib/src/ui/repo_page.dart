@@ -121,8 +121,6 @@ class _RepoPageState extends State<RepoPage> {
   /// 平板宽屏下选中的文件（右侧预览），窄屏为 null 走路由跳转。
   NoteFile? _selectedNote;
   String? _selectedFindQuery;
-  final GlobalKey<NavigatorState> _previewNavigatorKey =
-      GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -251,10 +249,12 @@ class _RepoPageState extends State<RepoPage> {
               );
             }
 
+            final listPaneWidth = (MediaQuery.sizeOf(context).width * 0.34)
+                .clamp(320.0, 460.0);
             return Row(
               children: [
                 SizedBox(
-                  width: 420,
+                  width: listPaneWidth,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.surface,
