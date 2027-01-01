@@ -10,40 +10,29 @@ extension _RepoPageAppBar on _RepoPageState {
     return AppBar(
       title: Text(_repoPageTitle(strings)),
       actions: [
-        IconButton(
-          onPressed: () {
-            Navigator.push<void>(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => BookReaderPage(
-                  repoRoot: widget.repoDir.path,
-                  rootPath: widget.subPath,
-                  files: _allNotes,
-                ),
-              ),
-            );
-          },
-          icon: const Icon(Icons.menu_book_outlined),
-          tooltip: strings('repo.ebookModeTooltip'),
-        ),
         if (_showSyncAction)
           IconButton(
             onPressed: _pull,
             icon: const Icon(Icons.sync),
             tooltip: strings('repo.syncTooltip'),
           ),
-        IconButton(
-          tooltip: strings(
-            _sortByModified ? 'repo.sortByName' : 'repo.sortByModified',
-          ),
-          icon: Icon(_sortByModified ? Icons.sort_by_alpha : Icons.schedule),
-          onPressed: () =>
-              _setStateInPart(() => _sortByModified = !_sortByModified),
-        ),
         PopupMenuButton<String>(
           tooltip: strings('common.more'),
           onSelected: (value) {
             switch (value) {
+              case 'ebook':
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => BookReaderPage(
+                      repoRoot: widget.repoDir.path,
+                      rootPath: widget.subPath,
+                      files: _allNotes,
+                    ),
+                  ),
+                );
+              case 'sort':
+                _setStateInPart(() => _sortByModified = !_sortByModified);
               case 'new-note':
                 _createLocalNote();
               case 'unread':
@@ -79,6 +68,38 @@ extension _RepoPageAppBar on _RepoPageState {
             }
           },
           itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'ebook',
+              child: Row(
+                children: [
+                  const Icon(Icons.menu_book_outlined, size: 20),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(strings('repo.ebookModeTooltip'))),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'sort',
+              child: Row(
+                children: [
+                  Icon(
+                    _sortByModified ? Icons.sort_by_alpha : Icons.schedule,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      strings(
+                        _sortByModified
+                            ? 'repo.sortByName'
+                            : 'repo.sortByModified',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const PopupMenuDivider(),
             if (_canCreateLocalNote)
               PopupMenuItem(
                 value: 'new-note',

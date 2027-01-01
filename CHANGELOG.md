@@ -21,6 +21,8 @@ body.
 
 ### Changed
 
+- Repository page header now shows at most two actions, moving secondary
+  actions into the More menu.
 - Adding a local folder now uses the same bottom-right `+` floating action
   button as adding a repository.
 - Repositories can be converted to local folders (irreversible): Git history
