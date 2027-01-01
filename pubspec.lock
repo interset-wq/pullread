@@ -512,10 +512,10 @@ packages:
     dependency: "direct main"
     description:
       name: local_folder_mirror
-      sha256: dd9e2f0c0514473e487a7408f2ee912caa0dd85caec538deae6fc3587a31bc4a
+      sha256: "1ceb4b5b9aa4f330664bd571db9c35ba4933b33c5b3256dc634a7b8511b0e229"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.0"
+    version: "1.0.0"
   logging:
     dependency: transitive
     description:

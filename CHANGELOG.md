@@ -4,7 +4,7 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
-## Unreleased
+## v4.0.0 (2027-01-01)
 
 ### Added
 
@@ -26,6 +26,29 @@ body.
   buttons can move between `##` sections inside the current article instead of
   switching files; articles with fewer than two `##` sections keep file-by-file
   paging.
+- AI assistant expansion: the result sheet keeps an in-memory multi-turn
+  follow-up conversation with Stop, Retry, Copy and Save preserved; the code
+  viewer explains a whole file or selected line ranges with AI; and the
+  bookshelf's **Create an ebook with AI** builder plans chapters and drafts
+  Markdown into virtual `.meta` user-book content that flows through the
+  reader, search, editor and EPUB/PDF export without modifying repositories.
+
+### Changed
+
+- PullRead now consumes stable hosted 1.0.0 releases of its own libraries:
+  `local_folder_mirror: ^1.0.0` and `webview_content_kit: ^1.0.0`, exact
+  vendored `markdown-reader-kit` 1.0.0 assets checked by CI, and `i18n_guard`
+  1.0.0 in CI. Local-folder grants, mirror layouts, `.meta`, backups and
+  repository data remain compatible.
+- Internal cleanup split remaining large UI and service files into focused part
+  files (including `local_folder_service.dart`, which shrank from 597 to 442
+  lines), migrated imports to standalone `material_ui`/`cupertino_ui`, and
+  tightened the file-size ratchet without changing public behavior.
+
+### Fixed
+
+- The animated splash icon now stops after its first play instead of
+  continuing to animate in the background.
 
 ## v3.9.0 (2026-12-30)
 

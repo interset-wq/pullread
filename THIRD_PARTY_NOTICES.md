@@ -37,7 +37,7 @@ straightforward.
 | [`shared_preferences_android`](https://pub.dev/packages/shared_preferences_android) | 2.3.2 | BSD-3-Clause | Android preferences implementation |
 | [`saf`](https://pub.dev/packages/saf) | 2.1.2 | MIT | Android SAF directory authorisation |
 | [`file_selector`](https://pub.dev/packages/file_selector) | 1.1.0 | BSD-3-Clause | Desktop directory selection |
-| [`local_folder_mirror`](https://pub.dev/packages/local_folder_mirror) | 0.3.0 | MIT | Incremental local-folder mirror, pending write-back and conflict engine |
+| [`local_folder_mirror`](https://pub.dev/packages/local_folder_mirror) | 1.0.0 | MIT | Incremental local-folder mirror, pending write-back and conflict engine |
 | [`share_plus`](https://pub.dev/packages/share_plus) | 13.3.1 | BSD-3-Clause | Image/file sharing |
 | [`gal`](https://pub.dev/packages/gal) | 2.3.3 | BSD-3-Clause | Save images to the gallery |
 | [`url_launcher`](https://pub.dev/packages/url_launcher) | 6.3.3 | BSD-3-Clause | Open external links |
@@ -113,7 +113,7 @@ app package.
 | [`git2dart`](https://pub.dev/packages/git2dart) | 0.5.6 | MIT | Runtime |
 | [`git2dart_binaries`](https://pub.dev/packages/git2dart_binaries) | 1.14.0 | MIT | Runtime |
 | [`http`](https://pub.dev/packages/http) | 1.6.0 | BSD-3-Clause | Runtime |
-| [`local_folder_mirror`](https://pub.dev/packages/local_folder_mirror) | 0.3.0 | MIT | Runtime |
+| [`local_folder_mirror`](https://pub.dev/packages/local_folder_mirror) | 1.0.0 | MIT | Runtime |
 | [`markdown`](https://pub.dev/packages/markdown) | 7.3.1 | BSD-3-Clause | Runtime |
 | [`path_provider`](https://pub.dev/packages/path_provider) | 2.1.6 | BSD-3-Clause | Runtime |
 | [`saf`](https://pub.dev/packages/saf) | 2.1.2 | MIT | Runtime |
