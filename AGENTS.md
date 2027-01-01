@@ -55,10 +55,8 @@ the same commit.
   and merge changes through a pull request after CI passes.
 - GitHub CLI (`gh`): use sparingly to avoid rate limits and account risk
   control. Do not poll, watch or repeatedly query Actions runs/logs, and do
-  not trigger or rerun workflows via `gh` unless specifically needed. Create
-  at most 5 pull requests per day in the morning (00:00–11:59 local computer
-  time) and 5 per day in the afternoon (12:00–23:59 local computer time),
-  combining related changes where practical.
+  not trigger or rerun workflows via `gh` unless specifically needed. Combine
+  related changes into one pull request where practical.
 - Good first issues: at most a few (2–3) small, well-scoped, non-blocking
   `good first issue` tasks may be opened per day; tie them to the roadmap or
   cleanup work and keep them independently completable.

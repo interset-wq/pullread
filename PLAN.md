@@ -334,9 +334,12 @@ PullRead into a Git client or issuing network requests.
 #### v4.0.0 — Stable platform release
 
 - [ ] Internal cleanup complete with public behavior preserved; AI assistant
-      and native widget/shortcuts stable.
+      and native widget/shortcuts stable. (Ratchet PR pending; Android smoke
+      completed on DIO-AN00 API 31.)
 - [ ] Own libraries pinned to published `^1.0.0` releases (exact npm lock for
-      the renderer); independent consumer checks green.
+      the renderer); independent consumer checks green. (`i18n_guard`,
+      `markdown_reader_kit`, `webview_content_kit`, `local_folder_mirror` 1.0.0
+      published; PullRead upgraded to `local_folder_mirror: ^1.0.0`.)
 - [ ] Add English `CHANGELOG.md` section `## v4.0.0 (YYYY-MM-DD)`, bump version,
       merge through a PR, tag `v4.0.0`, and verify the Release contains notes
       and the required Android assets (arm64-v8a, universal); attach the
