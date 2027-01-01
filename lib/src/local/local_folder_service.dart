@@ -141,6 +141,7 @@ class LocalFolderService {
   /// 包内的 `sync` 会先尽力写回待写回编辑，再增量扫描源侧，避免源侧旧
   /// 内容覆盖镜像里尚未写回的修改。
   static Future<int> syncFolder(LocalFolder folder) async {
+    if (folder.isManaged) return 0;
     final target = await mirrorDir(folder.name);
     final mirror = await _mirrorInstance();
     final report = await mirror.sync(folder.toGrant());
@@ -149,26 +150,14 @@ class LocalFolderService {
     return report.copied;
   }
 
+  static Future<LocalFolder> convertRepoToLocalFolder(Directory repoDir) =>
+      _convertRepoToLocalFolderImpl(repoDir);
+
   /// 把 [folder] 的源文件增量同步到 [target]，返回本次实际写入的文件数。
   /// 单独暴露镜像目录是为了让测试能直接指定临时目录（不经过 path_provider）。
   @visibleForTesting
-  static Future<int> syncInto(LocalFolder folder, Directory target) async {
-    final engine = _engineForRoot(target.path);
-    FolderSession? session;
-    try {
-      session = await _openSource(folder.toGrant());
-    } on Object {
-      session = null;
-    }
-    try {
-      final report = await engine.sync(session?.source, retryPending: false);
-      _writeMarker(target);
-      await _refreshBookIndex(target.path);
-      return report.copied;
-    } finally {
-      await _closeSession(session);
-    }
-  }
+  static Future<int> syncInto(LocalFolder folder, Directory target) =>
+      _syncIntoImpl(folder, target);
 
   // ---- 待写回（编辑器保存失败） ---------------------------------------
 

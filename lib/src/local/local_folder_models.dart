@@ -15,6 +15,9 @@ class LocalFolder {
   /// 重启后靠它重新拿到读写权限。
   final String? bookmark;
 
+  /// 由仓库“转为本地文件夹”生成的托管目录：没有外部源，不参与同步。
+  bool get isManaged => uri.startsWith('managed://');
+
   /// 持久化编码 `uri||name[||bookmark]`。
   /// URI 与 base64 书签都不含 `||`，可安全切分；旧记录只有前两段。
   static LocalFolder decode(String s) {

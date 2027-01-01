@@ -74,6 +74,8 @@ extension _RepoPageAppBar on _RepoPageState {
                 _createBookFromTree();
               case 'precache':
                 _precacheImages();
+              case 'convert-local':
+                unawaited(_convertToLocalFolder());
             }
           },
           itemBuilder: (_) => [
@@ -195,6 +197,18 @@ extension _RepoPageAppBar on _RepoPageState {
                 ],
               ),
             ),
+            if (!LocalFolderService.isLocalMirror(widget.repoDir.path) &&
+                !isOpenedFilesFolder(widget.repoDir.path))
+              PopupMenuItem(
+                value: 'convert-local',
+                child: Row(
+                  children: [
+                    const Icon(Icons.folder_open_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Flexible(child: Text(strings('repo.convertToLocal'))),
+                  ],
+                ),
+              ),
           ],
         ),
       ],
