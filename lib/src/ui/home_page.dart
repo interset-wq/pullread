@@ -1004,9 +1004,87 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ? _shelfContinueBook(repos, _localMirrors)
         : null;
     _syncNativeIntegration(resume?.entry, resume?.fraction, shelfContinue);
-    final isLandscape = MediaQuery.sizeOf(context).width >= 1000;
+    final width = MediaQuery.sizeOf(context).width;
+    final isLandscape = width >= 1000;
     final showBooksTab = AppPrefs.instance?.showBooksTab ?? true;
     final footerTab = !showBooksTab && _footerTab == 1 ? 0 : _footerTab;
+    final useRail = width >= 720 && footerTab != 2;
+
+    Widget content = footerTab == 3
+        ? AppPrefs.instance != null
+              ? SettingsPage(prefs: AppPrefs.instance!)
+              : const SizedBox.shrink()
+        : footerTab == 2
+        ? ReaderTabsPage(sources: [...repos, ..._localMirrors], embedded: true)
+        : footerTab == 1
+        ? BooksHomePage(
+            sources: [...repos, ..._localMirrors],
+            onOpenRepository: _openRepo,
+          )
+        : isLandscape
+        ? _buildLandscape(context, tokens, repos, locals, resume)
+        : _buildPortrait(context, tokens, repos, locals, resume);
+
+    if (useRail) {
+      content = Row(
+        children: [
+          NavigationRail(
+            selectedIndex: showBooksTab
+                ? footerTab
+                : (footerTab == 0 ? 0 : footerTab - 1),
+            onDestinationSelected: (index) => setState(() {
+              final logical = showBooksTab
+                  ? index
+                  : (index == 0 ? 0 : index + 1);
+              if (logical == 2 && _footerTab != 2) {
+                _previousFooterTab = _footerTab;
+              }
+              _footerTab = logical;
+            }),
+            labelType: NavigationRailLabelType.all,
+            backgroundColor: tokens.paper,
+            indicatorColor: tokens.greenTint,
+            selectedIconTheme: IconThemeData(color: tokens.green),
+            selectedLabelTextStyle: TextStyle(
+              color: tokens.green,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+            unselectedIconTheme: IconThemeData(color: tokens.secondary),
+            unselectedLabelTextStyle: TextStyle(
+              color: tokens.secondary,
+              fontSize: 12,
+            ),
+            destinations: [
+              NavigationRailDestination(
+                icon: const Icon(Icons.menu_book_outlined),
+                selectedIcon: const Icon(Icons.menu_book),
+                label: Text(context.s('nav.repos')),
+              ),
+              if (showBooksTab)
+                NavigationRailDestination(
+                  icon: const Icon(Icons.auto_stories_outlined),
+                  selectedIcon: const Icon(Icons.auto_stories),
+                  label: Text(context.s('nav.books')),
+                ),
+              NavigationRailDestination(
+                icon: const Icon(Icons.tab_outlined),
+                selectedIcon: const Icon(Icons.tab),
+                label: Text(context.s('nav.tabs')),
+              ),
+              NavigationRailDestination(
+                icon: const Icon(Icons.settings_outlined),
+                selectedIcon: const Icon(Icons.settings),
+                label: Text(context.s('nav.settings')),
+              ),
+            ],
+          ),
+          VerticalDivider(width: 1, thickness: 1, color: tokens.heroDivider),
+          Expanded(child: content),
+        ],
+      );
+    }
+
     return DesktopShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
@@ -1034,26 +1112,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     : const Icon(Icons.add),
               )
             : null,
-        body: footerTab == 3
-            ? AppPrefs.instance != null
-                  ? SettingsPage(prefs: AppPrefs.instance!)
-                  : const SizedBox.shrink()
-            : footerTab == 2
-            ? ReaderTabsPage(
-                sources: [...repos, ..._localMirrors],
-                embedded: true,
-              )
-            : footerTab == 1
-            ? BooksHomePage(
-                sources: [...repos, ..._localMirrors],
-                onOpenRepository: _openRepo,
-              )
-            : isLandscape
-            ? _buildLandscape(context, tokens, repos, locals, resume)
-            : _buildPortrait(context, tokens, repos, locals, resume),
+        body: content,
         // 多开 tab 全屏（隐藏底栏，浏览器体验）；通过总览页的
         // 「退出多开」返回之前的 tab。
-        bottomNavigationBar: footerTab == 2
+        bottomNavigationBar: (footerTab == 2 || useRail)
             ? null
             : NavigationBar(
                 selectedIndex: showBooksTab

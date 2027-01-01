@@ -154,6 +154,9 @@ void main() {
     // 置顶只在标题旁出现一次，行内没有垃圾桶/图钉按钮常驻。
     expect(find.byIcon(Icons.push_pin), findsOneWidget);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
+    // 手机宽度使用底部导航栏。
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
 
     // 切到本地 Tab：仓库卡消失，出现虚线添加入口，FAB 隐藏。
     await tester.tap(find.text('本地文件夹 · 1'));
@@ -215,6 +218,26 @@ void main() {
     // 单仓库是大卡 + 热门目录 + 轻引导卡，右栏不空。
     expect(find.byType(HomeRepoCard), findsOneWidget);
     expect(find.textContaining('添加一个仓库'), findsWidgets);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+    // 宽屏使用侧边导航栏替代底部导航栏。
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('平板竖屏：使用侧边导航栏，内容单栏居中', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('zh', 'CN')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await pumpHome(tester);
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    // 竖屏平板仍使用 AppBar + 单栏内容。
+    expect(find.byType(AppBar), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 

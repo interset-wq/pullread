@@ -4,6 +4,14 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## Unreleased
+
+### Changed
+
+- Tablet and wide-screen layouts now use a navigation rail instead of the
+  bottom navigation bar, keeping repository, bookshelf, tabs and settings
+  reachable without a cramped bottom bar.
+
 ## v4.0.0 (2027-01-01)
 
 ### Added
