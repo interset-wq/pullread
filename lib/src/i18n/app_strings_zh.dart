@@ -461,6 +461,7 @@ const _zhValues = <String, String>{
   'reader.retry': '重试',
   'reader.tocTitle': '目录 · {count} 项',
   'reader.untitledHeading': '未命名标题',
+  'reader.selectFileToPreview': '选择一个文件进行预览',
   'reader.noHeadings': '这篇文档没有标题',
   'reader.findHint': '在正文中查找',
   'reader.findMatchLabel': '第 {index} 处，共 {total} 处',

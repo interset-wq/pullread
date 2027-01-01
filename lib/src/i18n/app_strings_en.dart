@@ -541,6 +541,7 @@ const _enValues = <String, String>{
   'reader.retry': 'Retry',
   'reader.tocTitle': 'Contents · {count}',
   'reader.untitledHeading': 'Untitled heading',
+  'reader.selectFileToPreview': 'Select a file to preview',
   'reader.noHeadings': 'This document has no headings',
   'reader.findHint': 'Find in document',
   'reader.findMatchLabel': 'Match {index} of {total}',

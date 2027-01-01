@@ -18,6 +18,8 @@ body.
   sheets.
 - Book detail opens as a centered dialog on wide screens, and the bookshelf
   grid expands to more columns on very wide layouts.
+- On wide screens the repository page uses a split layout with the file list
+  on the left and an inline file preview on the right.
 
 ## v4.0.0 (2027-01-01)
 

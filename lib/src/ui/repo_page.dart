@@ -118,6 +118,12 @@ class _RepoPageState extends State<RepoPage> {
   /// 供 part 文件里的 extension 触发重建（setState 是受保护成员）。
   void _setStateInPart(VoidCallback fn) => setState(fn);
 
+  /// 平板宽屏下选中的文件（右侧预览），窄屏为 null 走路由跳转。
+  NoteFile? _selectedNote;
+  String? _selectedFindQuery;
+  final GlobalKey<NavigatorState> _previewNavigatorKey =
+      GlobalKey<NavigatorState>();
+
   @override
   void initState() {
     super.initState();
@@ -195,11 +201,10 @@ class _RepoPageState extends State<RepoPage> {
       },
       child: Scaffold(
         appBar: _buildRepoAppBar(context, strings),
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
-            child: Column(
+        body: Builder(
+          builder: (context) {
+            final wide = MediaQuery.sizeOf(context).width >= 1000;
+            final listColumn = Column(
               children: [
                 const CloneProgressBanner(),
                 if (_syncIssue != null)
@@ -234,8 +239,38 @@ class _RepoPageState extends State<RepoPage> {
                         ),
                 ),
               ],
-            ),
-          ),
+            );
+
+            if (!wide) {
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1040),
+                  child: listColumn,
+                ),
+              );
+            }
+
+            return Row(
+              children: [
+                SizedBox(
+                  width: 420,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      border: Border(
+                        right: BorderSide(
+                          color: Theme.of(context).dividerColor,
+                        ),
+                      ),
+                    ),
+                    child: listColumn,
+                  ),
+                ),
+                Expanded(child: _buildPreviewPane(context, strings)),
+              ],
+            );
+          },
         ),
       ),
     );

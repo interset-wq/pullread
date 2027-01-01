@@ -174,6 +174,30 @@ extension _RepoPageActions on _RepoPageState {
 
   void _openFile(NoteFile note, {String? findQuery}) {
     _markOpened(note);
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    if (wide) {
+      RepoMeta.touchLastOpened(widget.repoDir.path, note.relativePath);
+      RepoMeta.clearRecentChange(widget.repoDir.path, note.relativePath);
+      _setStateInPart(() {
+        _selectedNote = note;
+        _selectedFindQuery = findQuery;
+        _progress = RepoMeta.readAllProgress(widget.repoDir.path);
+      });
+      final nav = _previewNavigatorKey.currentState;
+      if (nav != null) {
+        nav.pushAndRemoveUntil(
+          MaterialPageRoute<void>(
+            builder: (_) => buildNoteViewer(
+              repoRoot: widget.repoDir.path,
+              note: note,
+              findQuery: findQuery,
+            ),
+          ),
+          (_) => false,
+        );
+      }
+      return;
+    }
     unawaited(
       openNoteFile(
         context,
@@ -187,6 +211,53 @@ extension _RepoPageActions on _RepoPageState {
           _progress = RepoMeta.readAllProgress(widget.repoDir.path);
         });
       }),
+    );
+  }
+
+  Widget _buildPreviewPane(BuildContext context, AppStrings strings) {
+    Widget placeholder() => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.article_outlined,
+              size: 40,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              strings('reader.selectFileToPreview'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return ClipRect(
+      child: Navigator(
+        key: _previewNavigatorKey,
+        onGenerateInitialRoutes: (_, _) {
+          final note = _selectedNote;
+          return [
+            MaterialPageRoute<void>(
+              builder: (_) => note == null
+                  ? placeholder()
+                  : buildNoteViewer(
+                      repoRoot: widget.repoDir.path,
+                      note: note,
+                      findQuery: _selectedFindQuery,
+                    ),
+            ),
+          ];
+        },
+        onGenerateRoute: (_) => null,
+      ),
     );
   }
 
