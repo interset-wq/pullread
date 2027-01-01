@@ -135,8 +135,7 @@ class _WebReaderPageState extends State<WebReaderPage> {
   bool _manualScroll = false;
   DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// 滑到页面底部时单独露出上一篇/下一篇条，即使顶栏仍处于隐藏状态；
-  /// 用户向上滚动、点按切换全屏或重载页面后清除。
+  /// 滑到底部时露出上一篇/下一篇条，即使顶栏仍隐藏；向上滚动或重载后清除。
   bool _showFooterAtBottom = false;
 
   bool _findOpen = false;
