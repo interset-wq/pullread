@@ -21,6 +21,10 @@ class MarkdownPreview extends StatefulWidget {
     required this.title,
     required this.repoRoot,
     required this.relativePath,
+    this.snippet = false,
+    this.onContentHeight,
+    this.onReady,
+    this.onError,
     super.key,
   });
 
@@ -28,6 +32,13 @@ class MarkdownPreview extends StatefulWidget {
   final String title;
   final String repoRoot;
   final String relativePath;
+
+  /// Embedded mode for AI snippets: the page reports its real content height
+  /// through `contentHeight` events and drops the reader page padding.
+  final bool snippet;
+  final ValueChanged<double>? onContentHeight;
+  final VoidCallback? onReady;
+  final ValueChanged<String>? onError;
 
   @override
   State<MarkdownPreview> createState() => _MarkdownPreviewState();
@@ -119,6 +130,7 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
         textAlign: typography.align,
         paragraphSpacing: typography.paragraphSpacing,
         paragraphIndent: typography.paragraphIndent,
+        snippet: widget.snippet,
       );
       final web = WebViewController();
       await web.setJavaScriptMode(JavaScriptMode.unrestricted);
@@ -196,6 +208,15 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
           _loading = false;
           _error = null;
         });
+        widget.onReady?.call();
+      case 'contentHeight':
+        final raw = data['height'];
+        final value = raw is num
+            ? raw.toDouble()
+            : double.tryParse('${raw ?? ''}');
+        if (value != null && value.isFinite && value > 0) {
+          widget.onContentHeight?.call(value);
+        }
       case 'error':
         final text = data['message'];
         _fail(
@@ -218,6 +239,7 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
       _loading = false;
       _error = message;
     });
+    widget.onError?.call(message);
   }
 
   void _retry() {
@@ -303,11 +325,25 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
 }
 
 /// Renders a markdown string with the same offline WebView reader frontend.
+///
+/// The fallback stays visible while the WebView boots, then cross-fades to the
+/// rendered markdown once the page reports its real content height. The
+/// WebView is always laid out at that exact height, so it never becomes an
+/// inner scroll area inside a chat or result sheet.
 class MarkdownSnippet extends StatefulWidget {
-  const MarkdownSnippet({required this.markdown, this.title = '', super.key});
+  const MarkdownSnippet({
+    required this.markdown,
+    this.title = '',
+    this.fallback,
+    super.key,
+  });
 
   final String markdown;
   final String title;
+
+  /// Shown while the WebView is not ready, on platforms without WebView
+  /// support, and if rendering fails. Usually the plain text of the reply.
+  final Widget? fallback;
 
   @override
   State<MarkdownSnippet> createState() => _MarkdownSnippetState();
@@ -315,6 +351,12 @@ class MarkdownSnippet extends StatefulWidget {
 
 class _MarkdownSnippetState extends State<MarkdownSnippet> {
   String? _repoRoot;
+  double? _height;
+  bool _ready = false;
+  bool _failed = false;
+  bool _fadeComplete = false;
+  int _generation = 0;
+  Timer? _revealTimer;
 
   bool get _webSupported =>
       Platform.isAndroid || Platform.isIOS || WebViewPlatform.instance != null;
@@ -323,6 +365,20 @@ class _MarkdownSnippetState extends State<MarkdownSnippet> {
   void initState() {
     super.initState();
     if (_webSupported) unawaited(_prepare());
+  }
+
+  @override
+  void didUpdateWidget(MarkdownSnippet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.markdown != widget.markdown ||
+        oldWidget.title != widget.title) {
+      _revealTimer?.cancel();
+      _generation++;
+      _height = null;
+      _ready = false;
+      _failed = false;
+      _fadeComplete = false;
+    }
   }
 
   Future<void> _prepare() async {
@@ -338,8 +394,43 @@ class _MarkdownSnippetState extends State<MarkdownSnippet> {
     setState(() => _repoRoot = dir.path);
   }
 
+  void _onContentHeight(double height) {
+    if (!mounted || _failed || !height.isFinite || height <= 0) return;
+    final next = height.clamp(1.0, 100000.0).toDouble();
+    if (_height != null && (next - _height!).abs() < 0.5) return;
+    setState(() => _height = next);
+    _armRevealTimer();
+  }
+
+  void _onReady() {
+    if (!mounted || _failed || _ready) return;
+    setState(() => _ready = true);
+    _armRevealTimer();
+  }
+
+  void _onError(String message) {
+    if (!mounted) return;
+    _revealTimer?.cancel();
+    if (_failed) return;
+    setState(() => _failed = true);
+  }
+
+  void _armRevealTimer() {
+    if (_ready && _height != null && !_failed) {
+      _revealTimer?.cancel();
+      // Safety net so layout always settles even if the fade callback is
+      // skipped (for example when animations are disabled).
+      _revealTimer = Timer(const Duration(milliseconds: 220), () {
+        if (mounted && _ready && _height != null && !_failed) {
+          if (!_fadeComplete) setState(() => _fadeComplete = true);
+        }
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _revealTimer?.cancel();
     final root = _repoRoot;
     if (root != null) {
       unawaited(() async {
@@ -355,24 +446,69 @@ class _MarkdownSnippetState extends State<MarkdownSnippet> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_webSupported) {
-      return SelectableText(
-        widget.markdown,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.65),
-      );
-    }
+    final fallback =
+        widget.fallback ??
+        SelectableText(
+          widget.markdown,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.65),
+        );
+    if (!_webSupported) return fallback;
     final root = _repoRoot;
-    if (root == null) {
-      return const SizedBox(
-        height: 120,
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    return MarkdownPreview(
+    if (root == null) return fallback;
+    final height = _height;
+    final showWeb = _ready && height != null && !_failed;
+    final web = MarkdownPreview(
+      key: ValueKey('markdown-snippet-preview-$_generation'),
       markdown: widget.markdown,
       title: widget.title,
       repoRoot: root,
       relativePath: 'ai.md',
+      snippet: true,
+      onContentHeight: _onContentHeight,
+      onReady: _onReady,
+      onError: _onError,
+    );
+    final keepFallbackVisible = !showWeb || !_fadeComplete;
+    return SizedBox(
+      width: double.infinity,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Stack(
+          alignment: Alignment.topLeft,
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !showWeb || !_fadeComplete,
+                child: AnimatedOpacity(
+                  opacity: showWeb ? 1 : 0,
+                  duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOut,
+                  child: web,
+                ),
+              ),
+            ),
+            if (keepFallbackVisible)
+              IgnorePointer(
+                ignoring: showWeb,
+                child: AnimatedOpacity(
+                  opacity: showWeb ? 0 : 1,
+                  duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOut,
+                  onEnd: () {
+                    if (mounted && showWeb && !_fadeComplete) {
+                      setState(() => _fadeComplete = true);
+                    }
+                  },
+                  child: fallback,
+                ),
+              )
+            else
+              SizedBox(width: double.infinity, height: height),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import '../ai/ai_agent.dart';
 import '../ai/ai_agent_tools.dart';
@@ -60,6 +59,8 @@ class _LumiPageState extends State<LumiPage> {
   List<AiAgentToolEvent> _toolEvents = const [];
   AiCancellation? _cancellation;
   int _runId = 0;
+  bool _followBottom = true;
+  bool _followScheduled = false;
 
   @override
   void initState() {
@@ -216,11 +217,42 @@ class _LumiPageState extends State<LumiPage> {
     _persistConversations();
   }
 
-  void _scrollToBottom() {
+  bool get _nearBottom {
+    if (!_scroll.hasClients) return true;
+    final position = _scroll.position;
+    return position.maxScrollExtent - position.pixels <= 96;
+  }
+
+  void _onScrollActivity(ScrollNotification notification) {
+    if (notification is UserScrollNotification ||
+        (notification is ScrollUpdateNotification &&
+            notification.dragDetails != null) ||
+        notification is ScrollEndNotification) {
+      _followBottom = _nearBottom;
+    }
+  }
+
+  bool _onScrollMetrics(ScrollMetricsNotification notification) {
+    if (_followBottom) _scheduleFollowBottom();
+    return false;
+  }
+
+  void _scheduleFollowBottom() {
+    if (_followScheduled) return;
+    _followScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      _followScheduled = false;
+      if (!mounted || !_scroll.hasClients || !_followBottom) return;
+      final position = _scroll.position;
+      if (position.maxScrollExtent - position.pixels > 0.5) {
+        position.jumpTo(position.maxScrollExtent);
+      }
     });
+  }
+
+  void _scrollToBottom() {
+    _followBottom = true;
+    _scheduleFollowBottom();
   }
 
   Future<void> _send([String? overrideText]) async {
@@ -303,7 +335,6 @@ class _LumiPageState extends State<LumiPage> {
           if (!mounted || cancellation.isCancelled) return;
           if (visible == _streamingText) return;
           setState(() => _streamingText = visible);
-          _scrollToBottom();
         },
         onTool: (event) {
           if (!mounted) return;
@@ -311,7 +342,6 @@ class _LumiPageState extends State<LumiPage> {
             _streamingText = '';
             _toolEvents = [..._toolEvents, event];
           });
-          _scrollToBottom();
         },
       );
     } on Object catch (error) {
@@ -523,166 +553,179 @@ class _LumiPageState extends State<LumiPage> {
         Expanded(
           child: Scrollbar(
             controller: _scroll,
-            child: ListView(
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              children: [
-                if (showEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 36),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.auto_awesome,
-                          size: 40,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          strings('lumi.emptyTitle'),
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          strings('lumi.emptyBody'),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                for (var i = 0; i < messages.length; i++)
-                  _messageBubble(
-                    theme,
-                    messages[i],
-                    renderMarkdown: messages.length - i <= 12,
-                  ),
-                if (showStreamingBubble) ...[
-                  for (final event in _toolEvents)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: event.ok
-                                ? theme.colorScheme.secondaryContainer
-                                : theme.colorScheme.errorContainer,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                event.ok
-                                    ? Icons.build_circle_outlined
-                                    : Icons.error_outline,
-                                size: 14,
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _onScrollMetrics,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  _onScrollActivity(notification);
+                  return false;
+                },
+                child: ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  children: [
+                    if (showEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 36),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome,
+                              size: 40,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              strings('lumi.emptyTitle'),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              strings('lumi.emptyBody'),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                height: 1.5,
                               ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  strings(
+                            ),
+                          ],
+                        ),
+                      ),
+                    for (var i = 0; i < messages.length; i++)
+                      _messageBubble(
+                        theme,
+                        messages[i],
+                        renderMarkdown: messages.length - i <= 12,
+                      ),
+                    if (showStreamingBubble) ...[
+                      for (final event in _toolEvents)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: event.ok
+                                    ? theme.colorScheme.secondaryContainer
+                                    : theme.colorScheme.errorContainer,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
                                     event.ok
-                                        ? 'lumi.toolOk'
-                                        : 'lumi.toolFailed',
-                                    args: {'name': event.name},
+                                        ? Icons.build_circle_outlined
+                                        : Icons.error_outline,
+                                    size: 14,
                                   ),
-                                  style: theme.textTheme.labelSmall,
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      strings(
+                                        event.ok
+                                            ? 'lumi.toolOk'
+                                            : 'lumi.toolFailed',
+                                        args: {'name': event.name},
+                                      ),
+                                      style: theme.textTheme.labelSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_streamingText.trim().isNotEmpty)
+                        _assistantBubble(
+                          theme,
+                          _streamingText.trim(),
+                          streaming: true,
+                        )
+                      else if (_streaming)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Row(
+                            children: [
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                strings('lumi.thinking'),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                    ),
-                  if (_streamingText.trim().isNotEmpty)
-                    _assistantBubble(
-                      theme,
-                      _streamingText.trim(),
-                      streaming: true,
-                    )
-                  else if (_streaming)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Row(
-                        children: [
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                    ],
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.errorContainer.withAlpha(
+                              140,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          const SizedBox(width: 10),
-                          Text(
-                            strings('lumi.thinking'),
+                          child: Text(
+                            _error!,
+                            key: const ValueKey('lumi-error'),
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                              color: theme.colorScheme.onErrorContainer,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                ],
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer.withAlpha(140),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        _error!,
-                        key: const ValueKey('lumi-error'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onErrorContainer,
                         ),
                       ),
-                    ),
-                  ),
-                if (!_streaming && _stopped && _error == null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      strings('lumi.stopped'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    if (!_streaming && _stopped && _error == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          strings('lumi.stopped'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                if (!_streaming && _limitReached)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      strings('lumi.limitReached'),
-                      key: const ValueKey('lumi-limit'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    if (!_streaming && _limitReached)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          strings('lumi.limitReached'),
+                          key: const ValueKey('lumi-limit'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                if (showRetry)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        key: const ValueKey('lumi-retry'),
-                        onPressed: _retryLast,
-                        icon: const Icon(Icons.refresh, size: 18),
-                        label: Text(strings('lumi.retry')),
+                    if (showRetry)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('lumi-retry'),
+                            onPressed: _retryLast,
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: Text(strings('lumi.retry')),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -783,23 +826,13 @@ class _LumiPageState extends State<LumiPage> {
     bool streaming = false,
     bool renderMarkdown = true,
   }) {
-    final webSupported =
-        Platform.isAndroid ||
-        Platform.isIOS ||
-        WebViewPlatform.instance != null;
-    final Widget child;
-    if (renderMarkdown && !streaming && webSupported) {
-      final height = (text.length * 0.62).clamp(120.0, 560.0);
-      child = SizedBox(
-        height: height,
-        child: MarkdownSnippet(markdown: text),
-      );
-    } else {
-      child = SelectableText(
-        text,
-        style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
-      );
-    }
+    final fallback = SelectableText(
+      text,
+      style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
+    );
+    final Widget child = renderMarkdown && !streaming
+        ? MarkdownSnippet(markdown: text, fallback: fallback)
+        : fallback;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4, right: 12),
       child: Align(alignment: Alignment.centerLeft, child: child),

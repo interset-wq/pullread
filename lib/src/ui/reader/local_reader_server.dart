@@ -172,6 +172,7 @@ class LocalReaderServer {
     String? textAlign,
     double? paragraphSpacing,
     double? paragraphIndent,
+    bool snippet = false,
   }) {
     return _server.mountUri(
       'reader',
@@ -189,6 +190,7 @@ class LocalReaderServer {
         'progress': fraction.clamp(0.0, 1.0).toStringAsFixed(4),
         'heading': '$heading',
         if (anchor != null && anchor.isNotEmpty) 'anchor': anchor,
+        if (snippet) 'snippet': '1',
       },
     );
   }
