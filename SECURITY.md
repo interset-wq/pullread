@@ -46,13 +46,17 @@ The following are generally out of scope:
 - PullRead has no account system and does not upload repository content in the
   background.
 - The optional AI reading assistant is disabled by default. It uses the user's
-  own OpenAI-compatible endpoint and API key; invoking Explain or Summarize
-  sends only the text needed for that explicit request to the configured
-  provider. There is no repository-wide indexing, embeddings, chat history or
-  cloud sync. The API key lives in platform secure storage, AI settings use
-  dedicated preference keys, and both are excluded from `.meta/`, backups and
-  diagnostics. HTTPS is required unless the user explicitly opts into plain
-  HTTP for a localhost/LAN endpoint.
+  own OpenAI-compatible endpoint and API key; invoking Explain, Summarize, code
+  explanation or Lumi sends only the text needed for that explicit request to
+  the configured provider. There is no repository-wide indexing, embeddings or
+  cloud sync. Lumi conversation history is stored only on-device in app-private
+  storage, bounded in size and excluded from `.meta/`, backups, exports and
+  diagnostics. AI tools that write metadata, edit authorized local-folder notes
+  or read the redacted diagnostics log are off by default, re-checked before
+  each call and never modify repository files or `.git`. The API key lives in
+  platform secure storage, AI settings use dedicated preference keys, and both
+  are excluded from `.meta/`, backups and diagnostics. HTTPS is required unless
+  the user explicitly opts into plain HTTP for a localhost/LAN endpoint.
 - Cloned repositories, local mirrors, settings and `.meta/` metadata stay on
   the device; backup archives include `.meta/` and allowlisted settings, not
   repository content, credentials or local-folder authorisation.

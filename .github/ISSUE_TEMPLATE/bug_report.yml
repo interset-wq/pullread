@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: PullRead version
-      description: Shown in Settings → About PullRead (for example v2.5.0+48).
+      description: Shown in Settings → About PullRead, including the build number after +.
     validations:
       required: true
   - type: dropdown
@@ -76,4 +76,4 @@ body:
     id: extra
     attributes:
       label: Additional context
-      description: Does it happen offline, after a pull, with a specific file type, or with body rendering set to Native vs Web?
+      description: Does it happen offline, after a pull, with a specific file type, in book Pages mode, or only with a particular source type?

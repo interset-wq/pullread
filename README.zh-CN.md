@@ -27,11 +27,14 @@ PullRead 把 Git 知识仓库克隆到设备上，变成可离线阅读的移动
 ## 特性
 
 - **Git 优先的书库**：克隆公开/私有仓库（HTTPS Token 或 SSH 密钥），选择/切换分支，
-  拉取更新，查看提交历史与 diff，并在本地修改 `origin` 远端地址。
+  拉取更新，查看提交历史与 diff，在本地修改 `origin` 远端地址，也可把仓库转换为
+  托管本地文件夹。
 - **浏览器级阅读器**：内置离线 WebView 渲染 Markdown/GFM、原始 HTML、Jupyter
   Notebook、KaTeX、代码高亮和 Mermaid。无 CDN，无原生 Markdown 回退。
-- **为阅读而设计**：文件树、文章目录、搜索（仓库内/跨仓库、保存搜索）、标签、书签、
-  批注、合集、阅读队列、进度、朗读、排版控制，以及 EPUB/PDF/分享导出。
+- **为阅读而设计**：文件树、多标签仓库会话、文章目录、搜索（仓库内/跨仓库、保存搜索）、
+  标签、书签、批注、合集、阅读队列、进度、朗读、排版控制，以及 EPUB/PDF/分享导出。
+- **手机与平板**：平板宽度下底部导航切换为侧边导航栏，宽屏支持仓库列表与预览分栏、
+  侧边目录面板和限宽阅读弹窗。
 - **不止 Markdown**：用内置离线查看器打开 PDF/Office 文件，安全预览代码/文本，
   并以源码/预览方式打开独立 HTML/SVG。
 - **本地与外部文件**：读取 Android SAF 本地文件夹，并把其他应用打开的文件保存在
@@ -70,6 +73,8 @@ flutter build apk --release --target-platform android-arm64
 | [功能特性](docs/features.md) | 完整功能参考 |
 | [技术架构](docs/architecture.md) | 渲染、存储与源码结构 |
 | [备份流程](docs/backup.md) | 迁移元数据/设置到新设备 |
+| [开发计划](PLAN.md) | 当前基线、路线图与非目标 |
+| [安全策略](SECURITY.md) | 漏洞报告与安全模型 |
 | [参与贡献](CONTRIBUTING.md) | 环境与贡献流程 |
 | [更新日志](CHANGELOG.md) | 版本说明 |
 | [第三方声明](THIRD_PARTY_NOTICES.md) | 依赖与资源许可证 |

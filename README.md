@@ -27,14 +27,18 @@ new commits while reading progress, bookmarks and annotations stay in local
 ## Features
 
 - **Git-first library**: Clone public/private repos (HTTPS token or SSH key),
-  pick/switch branches, pull updates, review commit history and diffs, and edit
-  the `origin` remote URL locally.
+  pick/switch branches, pull updates, review commit history and diffs, edit the
+  `origin` remote URL locally, and convert a clone into a managed local folder.
 - **Browser-grade reader**: Bundled offline WebView renders Markdown/GFM, raw
   HTML, Jupyter notebooks, KaTeX, highlighted code and Mermaid. No CDN, no
   native Markdown fallback.
-- **Built for reading**: File tree, article TOC, search (repo/cross-repo,
-  saved searches), tags, bookmarks, annotations, collections, queue, progress,
-  read-aloud, typography controls, and EPUB/PDF/share export.
+- **Built for reading**: File tree, multi-tab repository sessions, article
+  TOC, search (repo/cross-repo, saved searches), tags, bookmarks, annotations,
+  collections, queue, progress, read-aloud, typography controls, and
+  EPUB/PDF/share export.
+- **Phone and tablet**: Bottom navigation becomes a navigation rail on tablets,
+  with wide-screen split repository previews, a side TOC panel and constrained
+  reader sheets.
 - **More than Markdown**: Open PDF/Office files in the bundled offline viewer,
   preview code/text safely, and handle standalone HTML/SVG with a
   source/preview switch.
@@ -76,6 +80,8 @@ flutter build apk --release --target-platform android-arm64
 | [Features](docs/features.md) | Full feature reference |
 | [Architecture](docs/architecture.md) | Rendering, storage, source layout |
 | [Backup](docs/backup.md) | Move metadata/settings to another device |
+| [Plan](PLAN.md) | Current baseline, roadmap and non-goals |
+| [Security](SECURITY.md) | Vulnerability reporting and security model |
 | [Contributing](CONTRIBUTING.md) | Setup and contribution workflow |
 | [Changelog](CHANGELOG.md) | Release notes |
 | [Third-party notices](THIRD_PARTY_NOTICES.md) | Licenses for dependencies/assets |
