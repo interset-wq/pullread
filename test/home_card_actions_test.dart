@@ -111,6 +111,7 @@ void main() {
     await tester.tap(find.text('Pin repository'));
     await tester.pumpAndSettle();
     expect(RepoMeta.isPinned(repo.path), isTrue);
+    expect(RepoMeta.read(repo.path)?.pinned, isTrue);
   });
 
   testWidgets('long press opens repo actions and local card actions', (
