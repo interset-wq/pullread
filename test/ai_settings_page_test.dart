@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/ai/ai_client.dart';
@@ -65,6 +66,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late MemoryCredentialBackend memory;
+  var clipboardText = '';
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -72,9 +74,24 @@ void main() {
     AiSettings.resetForTest();
     memory = MemoryCredentialBackend();
     AiSecretStore.setBackendForTest(memory);
+    clipboardText = '';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.getData') {
+            return <String, dynamic>{'text': clipboardText};
+          }
+          if (call.method == 'Clipboard.setData') {
+            final args = call.arguments as Map<Object?, Object?>;
+            clipboardText = (args['text'] as String?) ?? '';
+            return null;
+          }
+          return null;
+        });
   });
 
   tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
     AiSettings.resetForTest();
     AiSecretStore.setBackendForTest(null);
     AppPrefs.resetForTest();
@@ -269,6 +286,113 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('The API key looks invalid'), findsOneWidget);
     expect(provider.calls, hasLength(1));
+  });
+
+  testWidgets('auto-fills empty provider fields from clipboard on focus', (
+    tester,
+  ) async {
+    final settings = await loadSettings();
+    await pumpPage(tester, settings);
+
+    await tester.tap(find.byKey(const ValueKey('ai-base-url-clear')));
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    clipboardText = 'https://clipboard.example.com/v1';
+    await tester.tap(find.byKey(const ValueKey('ai-base-url-field')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('ai-base-url-field')))
+          .controller
+          ?.text,
+      'https://clipboard.example.com/v1',
+    );
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    clipboardText = '  sk-clip board-key  ';
+    await tester.ensureVisible(find.byKey(const ValueKey('ai-api-key-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-api-key-field')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('ai-api-key-field')))
+          .controller
+          ?.text,
+      'sk-clipboard-key',
+    );
+  });
+
+  testWidgets('auto-fill ignores invalid URLs and existing content', (
+    tester,
+  ) async {
+    final settings = await loadSettings();
+    await pumpPage(tester, settings);
+
+    final baseField = find.byKey(const ValueKey('ai-base-url-field'));
+    var controller = tester.widget<TextField>(baseField).controller!;
+    expect(controller.text, AiSettings.defaultBaseUrl);
+
+    clipboardText = 'https://clipboard.example.com/v1';
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(baseField);
+    await tester.pumpAndSettle();
+    expect(controller.text, AiSettings.defaultBaseUrl);
+
+    await tester.tap(find.byKey(const ValueKey('ai-base-url-clear')));
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    clipboardText = 'not a valid provider URL';
+    await tester.tap(baseField);
+    await tester.pumpAndSettle();
+    expect(controller.text, isEmpty);
+
+    final keyField = find.byKey(const ValueKey('ai-api-key-field'));
+    await tester.ensureVisible(keyField);
+    await tester.pumpAndSettle();
+    await tester.enterText(keyField, 'sk-existing');
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    clipboardText = 'sk-new';
+    await tester.showKeyboard(keyField);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(keyField).controller?.text, 'sk-existing');
+  });
+
+  testWidgets('paste and clear actions update provider fields', (tester) async {
+    final settings = await loadSettings();
+    await pumpPage(tester, settings);
+
+    final baseField = find.byKey(const ValueKey('ai-base-url-field'));
+    await tester.tap(find.byKey(const ValueKey('ai-base-url-clear')));
+    await tester.pump();
+    expect(tester.widget<TextField>(baseField).controller?.text, isEmpty);
+
+    clipboardText = 'https://pasted.example.com/v1';
+    await tester.tap(find.byKey(const ValueKey('ai-base-url-paste')));
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(baseField).controller?.text,
+      'https://pasted.example.com/v1',
+    );
+
+    final keyField = find.byKey(const ValueKey('ai-api-key-field'));
+    await tester.ensureVisible(keyField);
+    await tester.pumpAndSettle();
+    clipboardText = '  sk-pasted key  ';
+    await tester.tap(find.byKey(const ValueKey('ai-api-key-paste')));
+    await tester.pump();
+    expect(tester.widget<TextField>(keyField).controller?.text, 'sk-pastedkey');
+
+    await tester.ensureVisible(find.byKey(const ValueKey('ai-api-key-clear')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('ai-api-key-clear')));
+    await tester.pump();
+    expect(tester.widget<TextField>(keyField).controller?.text, isEmpty);
   });
 
   testWidgets('loads provider models and applies the selected model', (
