@@ -37,9 +37,6 @@ body.
 - Settings is now always the last tab in the bottom navigation bar and
   navigation rail, including when the Bookshelf tab is hidden or the optional
   Lumi tab is enabled.
-
-### Changed
-
 - Home repository, local-folder and opened-files cards no longer show a trailing
   chevron.
 
