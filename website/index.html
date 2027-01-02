@@ -3,13 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PullRead — Offline Git Reader</title>
-  <meta name="description" content="PullRead clones Git knowledge repositories to your device and turns them into a calm offline reading library for Android and iPadOS.">
+  <title>PullRead — Offline reader for Git repositories</title>
+  <meta name="description" content="PullRead turns Git knowledge repositories into a calm, offline reading library on Android and iPadOS. Clone once, read Markdown and books offline, pull updates without losing your place.">
   <meta name="theme-color" content="#1F6F54">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PullRead">
+  <meta property="og:title" content="PullRead — Offline reader for Git repositories">
+  <meta property="og:description" content="Clone any Git repository once and read it offline like a book. Markdown, notebooks, PDFs and docs sites — with no account required.">
+  <meta property="og:image" content="https://interset-wq.github.io/pullread/screenshots/home.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -25,9 +28,11 @@
       <span>PullRead</span>
     </a>
     <nav class="nav">
+      <a href="#screenshots" data-i18n="nav.screenshots">Screenshots</a>
       <a href="#features" data-i18n="nav.features">Features</a>
       <a href="#workflow" data-i18n="nav.workflow">Workflow</a>
-      <a href="#sources" data-i18n="nav.sources">Sources</a>
+      <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
+      <a href="#faq" data-i18n="nav.faq">FAQ</a>
       <a class="nav-gh" href="https://github.com/interset-wq/pullread" target="_blank" rel="noreferrer">GitHub</a>
       <button class="lang-btn" id="langBtn" type="button" aria-label="Switch language">中文</button>
     </nav>
@@ -42,8 +47,8 @@
           <span class="hero-title-sub" data-i18n="hero.title">Clone once. Read, pull, repeat.</span>
         </h1>
         <p class="lead" data-i18n="hero.lead">
-          Turn Git repositories into a calm reading library on your phone or tablet.
-          Pull updates when they arrive. Keep progress, bookmarks, and annotations local.
+          Turn any Git repository into a calm offline library on your phone or tablet.
+          Read Markdown, notebooks and documents like a book — then pull new commits without losing your place.
         </p>
         <div class="actions">
           <a class="btn btn-primary" href="https://github.com/interset-wq/pullread/releases" target="_blank" rel="noreferrer">
@@ -59,23 +64,66 @@
           <span data-i18n="hero.pill1">Android / iPadOS</span>
           <span data-i18n="hero.pill2">Offline-first</span>
           <span data-i18n="hero.pill3">Read-only repos</span>
+          <span data-i18n="hero.pill4">MIT open source</span>
         </div>
+        <p class="hero-note" data-i18n="hero.note">Works with GitHub, GitLab, Gitee, GitCode and self-hosted Git</p>
       </div>
 
       <div class="hero-visual">
-        <div class="device-card">
-          <div class="device-top">
-            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            <span class="device-title">PullRead</span>
-          </div>
-          <div class="device-body device-body-shot">
-            <img class="screen-shot" src="./screen-home.png" alt="PullRead app home screen screenshot">
+        <div class="hero-phone-wrap">
+          <div class="phone-frame hero-phone">
+            <img src="./screenshots/home.png" alt="PullRead home screen showing cloned repositories: awesome, rust-lang book, docsify and coding-interview-university">
           </div>
         </div>
       </div>
     </section>
 
-    <section class="features section" id="features">
+    <section class="section screenshots" id="screenshots">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="shots.eyebrow">Inside the app</p>
+        <h2 data-i18n="shots.title">A reading experience made for repositories.</h2>
+        <p class="section-lead" data-i18n="shots.lead">
+          Real screenshots from PullRead, reading the original structure of repositories you already know.
+        </p>
+      </div>
+      <div class="phone-gallery">
+        <figure class="shot-card">
+          <div class="phone-frame">
+            <img src="./screenshots/reader.png" alt="PullRead reading The Rust Programming Language in Pages mode, showing a chapter title, reading progress and chapter navigation">
+          </div>
+          <figcaption>
+            <span class="shot-tag" data-i18n="shot1.tag">Reader</span>
+            <h3 data-i18n="shot1.title">Browser-grade offline reader</h3>
+            <p data-i18n="shot1.desc">Markdown, tables, math, code and Mermaid render in a bundled WebView — no CDN required. TOC, bookmarks and reading tools stay one tap away.</p>
+            <code class="shot-meta" data-i18n="shot1.meta">rust-lang/book · Pages mode</code>
+          </figcaption>
+        </figure>
+        <figure class="shot-card">
+          <div class="phone-frame">
+            <img src="./screenshots/bookshelf.png" alt="PullRead bookshelf showing The Rust Programming Language and docsify ebooks with reading progress">
+          </div>
+          <figcaption>
+            <span class="shot-tag" data-i18n="shot2.tag">Bookshelf</span>
+            <h3 data-i18n="shot2.title">Bookshelf &amp; Pages mode</h3>
+            <p data-i18n="shot2.desc">docsify, mdBook, GitBook, MkDocs, Docusaurus and VuePress repositories become books with covers, chapter progress and book search.</p>
+            <code class="shot-meta" data-i18n="shot2.meta">Detected in repositories · rust-lang/book</code>
+          </figcaption>
+        </figure>
+        <figure class="shot-card">
+          <div class="phone-frame">
+            <img src="./screenshots/search.png" alt="PullRead full-text search showing ownership matches in The Rust Programming Language">
+          </div>
+          <figcaption>
+            <span class="shot-tag" data-i18n="shot3.tag">Search</span>
+            <h3 data-i18n="shot3.title">Search everything offline</h3>
+            <p data-i18n="shot3.desc">Find a phrase across repositories and local folders, jump to the exact hit, or save searches for later.</p>
+            <code class="shot-meta" data-i18n="shot3.meta">Full-text search · rust-lang/book</code>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="features">
       <div class="section-head">
         <p class="eyebrow" data-i18n="features.eyebrow">Built for reading, not editing</p>
         <h2 data-i18n="features.title">Everything a Git reading library needs.</h2>
@@ -85,48 +133,75 @@
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h9a3 3 0 0 1 3 3v9H7a3 3 0 0 1-3-3V6Z"/><path d="M7 4h10a3 3 0 0 1 3 3v11"/></svg>
           </div>
-          <h3 data-i18n="f1.t">Git-first library</h3>
-          <p data-i18n="f1.d">Clone repos, pull updates, switch branches, view commit history and diffs.</p>
+          <h3 data-i18n="f1.t">Git-native library</h3>
+          <p data-i18n="f1.d">Clone public or private repos over HTTPS or SSH, switch branches, pull updates and review commit history and diffs. GitHub, GitLab, Gitee, GitCode and self-hosted Git work.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v11H4z"/><path d="m8 9 2 2-2 2M12 13h3"/></svg>
           </div>
-          <h3 data-i18n="f2.t">Browser-grade rendering</h3>
-          <p data-i18n="f2.d">Markdown, GFM, HTML, notebooks, KaTeX, code highlighting and Mermaid — all bundled offline.</p>
+          <h3 data-i18n="f2.t">Browser-grade offline renderer</h3>
+          <p data-i18n="f2.d">Markdown, GFM, raw HTML, Jupyter notebooks, KaTeX math, highlighted code and Mermaid diagrams — all bundled offline, with no CDN.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 4h9l3 3v13H6z"/><path d="M15 4v4h3M9 13h6M9 17h4"/></svg>
           </div>
-          <h3 data-i18n="f3.t">Real reading tools</h3>
-          <p data-i18n="f3.d">TOC, search, bookmarks, annotations, collections, queue, read-aloud and export.</p>
+          <h3 data-i18n="f3.t">Reading tools that keep your place</h3>
+          <p data-i18n="f3.d">Table of contents, chapter paging, bookmarks, annotations, tags, collections, reading queue, read-aloud with background playback, typography controls and EPUB/PDF export.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10v10H7z"/><path d="M4 4h3v3H4zM17 4h3v3h-3zM4 17h3v3H4zM17 17h3v3h-3z"/></svg>
           </div>
           <h3 data-i18n="f4.t">More than Markdown</h3>
-          <p data-i18n="f4.d">PDF and Office files, code/text previews, and safe standalone HTML/SVG viewing.</p>
+          <p data-i18n="f4.d">Preview PDF and Office files in a bundled offline viewer, inspect code and text safely, and read standalone HTML/SVG with a source/preview switch.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v3M12 18v3M4.2 7.2l2.1 1.2M17.7 15.6l2.1 1.2M3 12h3M18 12h3M4.2 16.8l2.1-1.2M17.7 8.4l2.1-1.2"/><circle cx="12" cy="12" r="3.5"/></svg>
           </div>
-          <h3 data-i18n="f5.t">Optional AI, BYOK</h3>
-          <p data-i18n="f5.d">Bring your own OpenAI-compatible endpoint. Explain, summarize, or draft — only when you ask.</p>
+          <h3 data-i18n="f5.t">Optional AI, bring your own key</h3>
+          <p data-i18n="f5.d">Explain or summarize on request, or ask Lumi to build a docsify-style ebook index from existing repo docs. Off by default; keys stay in system secure storage.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 20 7v5c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4Z"/><path d="m9 12 2 2 4-5"/></svg>
           </div>
-          <h3 data-i18n="f6.t">Offline & private</h3>
-          <p data-i18n="f6.d">Assets bundled in-app. Metadata stays local. Back up and restore your reading data.</p>
+          <h3 data-i18n="f6.t">Private and portable</h3>
+          <p data-i18n="f6.d">No account or hosted service. Repositories stay read-only; progress and notes live in local .meta/; export a backup and move to a new device.</p>
         </article>
       </div>
     </section>
 
-    <section class="workflow section" id="workflow">
+    <section class="section repos" id="repos">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="repos.eyebrow">Made for real repositories</p>
+        <h2 data-i18n="repos.title">Read the repos you already follow.</h2>
+        <p class="section-lead" data-i18n="repos.lead">Keep the original directory tree and choose any Git URL. These are real repositories cloned for the screenshots on this page.</p>
+      </div>
+      <div class="repo-grid">
+        <article class="repo-card">
+          <code data-i18n="repo1.name">sindresorhus/awesome</code>
+          <p data-i18n="repo1.desc">Curated lists — fast to search, easy to read offline.</p>
+        </article>
+        <article class="repo-card">
+          <code data-i18n="repo2.name">rust-lang/book</code>
+          <p data-i18n="repo2.desc">mdBook — detected as a book with 108 chapters and reading progress.</p>
+        </article>
+        <article class="repo-card">
+          <code data-i18n="repo3.name">docsifyjs/docsify</code>
+          <p data-i18n="repo3.desc">Docsify docs — multi-page references on the bookshelf.</p>
+        </article>
+        <article class="repo-card">
+          <code data-i18n="repo4.name">jwasham/coding-interview-university</code>
+          <p data-i18n="repo4.desc">Long-form study notes — bookmarks, progress and search.</p>
+        </article>
+      </div>
+      <p class="section-note" data-i18n="repos.note">Example repositories are unaffiliated with PullRead; shown to illustrate the repository types it reads.</p>
+    </section>
+
+    <section class="section workflow" id="workflow">
       <div class="section-head">
         <p class="eyebrow" data-i18n="workflow.eyebrow">Simple by design</p>
         <h2 data-i18n="workflow.title">From repository to reading in three steps.</h2>
@@ -135,40 +210,107 @@
         <div class="step">
           <div class="step-no">01</div>
           <h3 data-i18n="s1.t">Add a source</h3>
-          <p data-i18n="s1.d">Clone a Git repo, open a local folder, or import a single file.</p>
+          <p data-i18n="s1.d">Clone a Git repository, open an Android SAF local folder, or open a single file shared from another app.</p>
         </div>
         <div class="step">
           <div class="step-no">02</div>
           <h3 data-i18n="s2.t">Read offline</h3>
-          <p data-i18n="s2.d">Browse the original structure and read with a browser-quality renderer.</p>
+          <p data-i18n="s2.d">Browse the original tree and read with browser-grade rendering, book tools and comfortable typography.</p>
         </div>
         <div class="step">
           <div class="step-no">03</div>
           <h3 data-i18n="s3.t">Pull and continue</h3>
-          <p data-i18n="s3.d">Sync new commits anytime. Your notes, progress and bookmarks stay put.</p>
+          <p data-i18n="s3.d">Fetch new commits whenever you want. Changed files are marked and your reading place stays safe.</p>
         </div>
       </div>
     </section>
 
-    <section class="sources section" id="sources">
+    <section class="section privacy" id="privacy">
+      <div class="privacy-layout">
+        <div class="privacy-copy">
+          <p class="eyebrow" data-i18n="privacy.eyebrow">Private by default</p>
+          <h2 data-i18n="privacy.title">Yours, on your device.</h2>
+          <p class="section-lead" data-i18n="privacy.lead">PullRead is a local library, not a cloud service. No account, no tracking, no background indexing.</p>
+        </div>
+        <div class="privacy-list">
+          <article class="privacy-item">
+            <h3 data-i18n="p1.t">No account</h3>
+            <p data-i18n="p1.d">Connect directly to any Git host. There is no PullRead sign-up or sync service.</p>
+          </article>
+          <article class="privacy-item">
+            <h3 data-i18n="p2.t">Read-only repositories</h3>
+            <p data-i18n="p2.d">PullRead never edits or pushes repository files. Your sources stay clean and portable.</p>
+          </article>
+          <article class="privacy-item">
+            <h3 data-i18n="p3.t">Local .meta/</h3>
+            <p data-i18n="p3.d">Reading progress, bookmarks and annotations stay beside each source and travel in backups.</p>
+          </article>
+          <article class="privacy-item">
+            <h3 data-i18n="p4.t">AI only when you ask</h3>
+            <p data-i18n="p4.d">Optional Lumi uses your own endpoint and key; per-tool permissions start off and every request is explicit.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section sources" id="sources">
       <div class="sources-card">
         <div>
           <p class="eyebrow" data-i18n="sources.eyebrow">Flexible sources</p>
           <h2 data-i18n="sources.title">Bring the content you already have.</h2>
-          <p class="sources-lead" data-i18n="sources.lead">Public repos, private repos with HTTPS/SSH credentials, local folders, and files shared from other apps.</p>
+          <p class="sources-lead" data-i18n="sources.lead">Public or private repos with HTTPS/SSH credentials, local folders, shared files and documents — all in one offline library.</p>
         </div>
         <div class="source-tags">
-          <span>GitHub / GitLab / Gitee</span>
+          <span>GitHub / GitLab / Gitee / GitCode</span>
           <span data-i18n="sources.tag1">Self-hosted Git</span>
           <span data-i18n="sources.tag2">SSH keys</span>
           <span data-i18n="sources.tag3">Local folders (SAF)</span>
-          <span data-i18n="sources.tag4">Markdown / Notebook / HTML</span>
-          <span data-i18n="sources.tag5">PDF / Office</span>
+          <span data-i18n="sources.tag4">Shared / loose files</span>
+          <span data-i18n="sources.tag5">Markdown / Notebook / HTML</span>
+          <span data-i18n="sources.tag6">PDF / Office</span>
         </div>
       </div>
     </section>
 
-    <section class="cta section">
+    <section class="section faq" id="faq">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="faq.eyebrow">Questions</p>
+        <h2 data-i18n="faq.title">Good to know before you clone.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary data-i18n="q1">Is PullRead free and open source?</summary>
+          <p data-i18n="a1">Yes. PullRead is MIT-licensed. Source code and release assets are on GitHub.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q2">Does PullRead modify my repositories?</summary>
+          <p data-i18n="a2">No. Repository files stay read-only. Progress, bookmarks, annotations and notes live in a local .meta/ folder beside each source and never enter Git history.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q3">Do I need a GitHub account?</summary>
+          <p data-i18n="a3">No PullRead account is needed. Clone any Git URL from GitHub, GitLab, Gitee, GitCode or a self-hosted server. Private repositories use HTTPS tokens or SSH keys stored in the platform secure store.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q4">How do updates work?</summary>
+          <p data-i18n="a4">Pull fetches incremental commits and marks new or changed files. Reading progress and bookmarks are keyed by path and remain in place. Background sync is optional.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q5">Is AI required?</summary>
+          <p data-i18n="a5">No. Everything works without AI. Lumi is opt-in, uses your own OpenAI-compatible endpoint and asks for explicit permissions before reading diagnostics or writing metadata/notes.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q6">Which devices are supported?</summary>
+          <p data-i18n="a6">Android and iPadOS/iOS, built with Flutter. Releases include arm64-v8a and universal Android APKs; an unsigned iOS IPA is attached when the optional macOS CI job succeeds.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q7">How do I back up or move to a new phone?</summary>
+          <p data-i18n="a7">Settings → Storage &amp; Data includes export/import backups and weekly local auto-backup. The backup guide covers exactly what is included and how to restore it.</p>
+        </details>
+      </div>
+      <p class="faq-more"><a href="https://github.com/interset-wq/pullread/blob/main/docs/backup.md" target="_blank" rel="noreferrer" data-i18n="faq.backup">Read the backup guide</a></p>
+    </section>
+
+    <section class="section cta">
       <div class="cta-inner">
         <img src="./mark.svg" alt="" width="44" height="44">
         <h2 data-i18n="cta.title">Read your repos like a library.</h2>
@@ -182,13 +324,19 @@
   </main>
 
   <footer class="footer">
-    <div class="footer-left">
-      <img src="./mark.svg" alt="" width="24" height="24">
-      <span>PullRead</span>
-    </div>
-    <div class="footer-right">
-      <a href="https://github.com/interset-wq/pullread/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>
-      <a href="https://github.com/interset-wq/pullread" target="_blank" rel="noreferrer">GitHub</a>
+    <div class="footer-top">
+      <div class="footer-left">
+        <img src="./mark.svg" alt="" width="24" height="24">
+        <span>PullRead</span>
+      </div>
+      <div class="footer-right">
+        <a href="https://github.com/interset-wq/pullread/blob/main/docs/features.md" target="_blank" rel="noreferrer" data-i18n="footer.features">Features</a>
+        <a href="https://github.com/interset-wq/pullread/blob/main/docs/backup.md" target="_blank" rel="noreferrer" data-i18n="footer.backup">Backup</a>
+        <a href="https://github.com/interset-wq/pullread/blob/main/SECURITY.md" target="_blank" rel="noreferrer" data-i18n="footer.security">Security</a>
+        <a href="https://github.com/interset-wq/pullread/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer" data-i18n="footer.contributing">Contributing</a>
+        <a href="https://github.com/interset-wq/pullread/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer" data-i18n="footer.changelog">Changelog</a>
+        <a href="https://github.com/interset-wq/pullread/blob/main/LICENSE" target="_blank" rel="noreferrer" data-i18n="footer.license">MIT License</a>
+      </div>
     </div>
   </footer>
 
