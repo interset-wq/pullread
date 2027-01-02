@@ -34,6 +34,7 @@ import 'desktop_shortcuts.dart';
 import 'dialog_lifecycle_scope.dart';
 import 'global_search_page.dart';
 import 'home_feed.dart';
+import 'home_footer_nav.dart';
 import 'lumi_page.dart';
 import 'books/books_home_page.dart';
 import 'clone_credential_hint.dart';
@@ -1007,46 +1008,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     showThemeModeSheet(context, prefs);
   }
 
-  /// Footer tab indices stay stable across optional tabs:
-  /// 0 repositories, 1 bookshelf, 2 tabs, 3 Lumi, 4 settings.
-  int _footerDestinationIndex(
-    int logical, {
-    required bool showBooksTab,
-    required bool aiEnabled,
-  }) {
-    if (logical == 0) return 0;
-    if (logical == 1) return showBooksTab ? 1 : 0;
-    var index = showBooksTab ? 2 : 1;
-    if (logical == 2) return index;
-    index++;
-    if (aiEnabled) {
-      if (logical == 3) return index;
-      index++;
-    }
-    return index;
-  }
-
-  int _footerLogicalTab(
-    int destinationIndex, {
-    required bool showBooksTab,
-    required bool aiEnabled,
-  }) {
-    var cursor = 0;
-    if (destinationIndex == cursor) return 0;
-    cursor++;
-    if (showBooksTab) {
-      if (destinationIndex == cursor) return 1;
-      cursor++;
-    }
-    if (destinationIndex == cursor) return 2;
-    cursor++;
-    if (aiEnabled) {
-      if (destinationIndex == cursor) return 3;
-      cursor++;
-    }
-    return 4;
-  }
-
   @override
   Widget build(BuildContext context) {
     // 首屏仓库列表由 _loadRepos 直接读目录，通常一两帧内就绪。这里继续显示
@@ -1103,13 +1064,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       content = Row(
         children: [
           NavigationRail(
-            selectedIndex: _footerDestinationIndex(
+            selectedIndex: footerDestinationIndex(
               footerTab,
               showBooksTab: showBooksTab,
               aiEnabled: aiEnabled,
             ),
             onDestinationSelected: (index) => setState(() {
-              final logical = _footerLogicalTab(
+              final logical = footerLogicalTab(
                 index,
                 showBooksTab: showBooksTab,
                 aiEnabled: aiEnabled,
@@ -1211,7 +1172,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         bottomNavigationBar: (footerTab == 2 || useRail)
             ? null
             : NavigationBar(
-                selectedIndex: _footerDestinationIndex(
+                selectedIndex: footerDestinationIndex(
                   footerTab,
                   showBooksTab: showBooksTab,
                   aiEnabled: aiEnabled,
@@ -1246,7 +1207,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ],
                 onDestinationSelected: (index) => setState(() {
-                  final logical = _footerLogicalTab(
+                  final logical = footerLogicalTab(
                     index,
                     showBooksTab: showBooksTab,
                     aiEnabled: aiEnabled,
