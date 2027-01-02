@@ -47,7 +47,7 @@ String _singleLine(String text, int limit) {
 String escapeAiPromptBoundaries(String text) {
   return text.replaceAllMapped(
     RegExp(
-      r'<\s*(/?)\s*(pullread_source|selection|context_before|context_after|file|code)\b',
+      r'<\s*(/?)\s*(pullread_source|selection|context_before|context_after|file|code|tool_result|pullread_tool_result)\b',
       caseSensitive: false,
     ),
     (match) => '&lt;${match[1] ?? ''}${match[2]}',

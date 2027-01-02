@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/ai/ai_client.dart';
+import 'package:pullread/src/ai/ai_permissions.dart';
 import 'package:pullread/src/ai/ai_secret_store.dart';
 import 'package:pullread/src/ai/ai_settings.dart';
 import 'package:pullread/src/ai/ai_types.dart';
@@ -293,6 +294,7 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('ai-load-models-button')),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ai-load-models-button')));
     await tester.pumpAndSettle();
 
@@ -335,6 +337,7 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('ai-load-models-button')),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ai-load-models-button')));
     await tester.pumpAndSettle();
     expect(
@@ -359,9 +362,51 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('ai-load-models-button')),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ai-load-models-button')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Access denied (HTTP 403)'), findsOneWidget);
+  });
+
+  testWidgets('permission switches default off and persist independently', (
+    tester,
+  ) async {
+    final settings = await loadSettings();
+    await pumpPage(tester, settings);
+    expect(settings.permissions.any, isFalse);
+    expect(find.text('Permissions'), findsOneWidget);
+
+    final meta = find.byKey(const ValueKey('ai-perm-meta'));
+    final local = find.byKey(const ValueKey('ai-perm-local'));
+    final diagnostics = find.byKey(const ValueKey('ai-perm-diagnostics'));
+    await tester.ensureVisible(meta);
+    await tester.pumpAndSettle();
+    await tester.tap(meta);
+    await tester.pumpAndSettle();
+    expect(settings.allowMetaWrite, isTrue);
+    expect(settings.allowLocalWrite, isFalse);
+    expect(settings.allowDiagnostics, isFalse);
+
+    await tester.ensureVisible(diagnostics);
+    await tester.pumpAndSettle();
+    await tester.tap(diagnostics);
+    await tester.pumpAndSettle();
+    expect(settings.allowMetaWrite, isTrue);
+    expect(settings.allowDiagnostics, isTrue);
+    expect(
+      settings.permissions,
+      const AiPermissions(metaWrite: true, diagnosticsRead: true),
+    );
+    final sp = await SharedPreferences.getInstance();
+    expect(sp.getBool(AiSettings.allowMetaWriteKey), isTrue);
+    expect(sp.getBool(AiSettings.allowLocalWriteKey), isNull);
+    expect(sp.getBool(AiSettings.allowDiagnosticsKey), isTrue);
+
+    await tester.ensureVisible(local);
+    await tester.pumpAndSettle();
+    await tester.tap(local);
+    await tester.pumpAndSettle();
+    expect(settings.allowLocalWrite, isTrue);
   });
 
   testWidgets('settings page exposes AI category and follows Chinese locale', (

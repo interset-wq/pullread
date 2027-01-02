@@ -429,11 +429,12 @@ const _enValuesExtra = <String, String>{
   'settings.ai.enable.subtitle':
       'Adds Explain to text selection and Summarize to the reader menu',
   'settings.ai.privacy':
-      'AI is off by default. When you run an action, only the selected text or '
-      'the current note/chapter context is sent directly to the provider you '
-      'configure. PullRead does not index repositories, upload content in the '
-      'background or keep request history. The API key is stored in the device '
-      'secure storage and excluded from backups, exports and diagnostics.',
+      'AI is off by default. When you run an action, only the selected text, '
+      'your message or the current note/chapter context is sent directly to the '
+      'provider you configure. PullRead does not index repositories or upload '
+      'content in the background. Lumi conversations stay on this device in '
+      'app-private storage and are excluded from backups, exports and '
+      'diagnostics. The API key is stored in the device secure storage.',
   'settings.ai.provider.section': 'Provider',
   'settings.ai.baseUrl.title': 'Base URL',
   'settings.ai.baseUrl.hint': 'https://api.openai.com/v1',
@@ -627,4 +628,55 @@ const _enValuesExtra = <String, String>{
   'settings.search.entry.aiApiKey': 'AI API key',
   'settings.search.entry.aiInsecure': 'Allow insecure HTTP',
   'settings.search.entry.aiTest': 'Test AI connection',
+  'settings.search.entry.aiPermMeta': 'Allow metadata writes',
+  'settings.search.entry.aiPermLocal': 'Allow local folder writes',
+  'settings.search.entry.aiPermDiagnostics': 'Allow diagnostics reading',
+
+  'nav.lumi': 'Lumi',
+  'settings.ai.permissions.section': 'Permissions',
+  'settings.ai.permissions.help':
+      'All permissions are off by default. Enable only the actions you want '
+      'Lumi to perform. Lumi never modifies repository files or Git state.',
+  'settings.ai.perm.meta.title': 'Write metadata (.meta)',
+  'settings.ai.perm.meta.subtitle': 'Save annotations and bookmarks in repository metadata outside the repository',
+  'settings.ai.perm.local.title': 'Write local folders',
+  'settings.ai.perm.local.subtitle':
+      'Create or update Markdown notes in your authorized local folders',
+  'settings.ai.perm.diagnostics.title': 'Read diagnostics',
+  'settings.ai.perm.diagnostics.subtitle': 'Inspect the redacted app log to troubleshoot issues and draft bug reports',
+  'lumi.title': 'Lumi',
+  'lumi.newChat': 'New chat',
+  'lumi.history': 'History',
+  'lumi.settings': 'AI settings',
+  'lumi.emptyTitle': 'Ask Lumi',
+  'lumi.emptyBody':
+      'Ask about PullRead features, settings or troubleshooting. Lumi can also '
+      'save metadata or notes and inspect diagnostics when you enable those '
+      'permissions in AI settings.',
+  'lumi.inputHint': 'Message Lumi',
+  'lumi.send': 'Send',
+  'lumi.stop': 'Stop',
+  'lumi.thinking': 'Lumi is thinking…',
+  'lumi.stopped': 'Stopped',
+  'lumi.limitReached':
+      'Reached the tool step limit. Send another message to continue.',
+  'lumi.toolOk': 'Tool: {name}',
+  'lumi.toolFailed': 'Tool failed: {name}',
+  'lumi.retry': 'Retry',
+  'lumi.disabledTitle': 'Lumi is off',
+  'lumi.disabledBody': 'Enable the AI assistant in Settings to chat with Lumi.',
+  'lumi.configureTitle': 'Connect a provider',
+  'lumi.configureBody':
+      'Add an API key and model in AI settings before chatting with Lumi.',
+  'lumi.openSettings': 'Open AI settings',
+  'lumi.historyTitle': 'Conversations',
+  'lumi.historyEmpty': 'No conversations yet.',
+  'lumi.historyDelete': 'Delete conversation',
+  'lumi.deleteTitle': 'Delete conversation?',
+  'lumi.deleteBody': 'This removes “{title}” from this device.',
+  'lumi.delete': 'Delete',
+  'lumi.cancel': 'Cancel',
+  'lumi.deleted': 'Conversation deleted',
+  'lumi.messages': '{count} messages',
+  'lumi.disclaimer': 'Lumi can make mistakes. Check important details.',
 };

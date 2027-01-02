@@ -75,14 +75,18 @@ Chinese can be selected in **Settings → Language**.
   playback and saved position, raw source view, copy/export actions, sharing
   original note/code files through the system share sheet, and EPUB/PDF export
   for books and notes.
-- **Optional AI reading assistant**: disabled by default and bring-your-own-key
-  with any OpenAI-compatible endpoint. Explain a selection or summarize a
-  note/chapter from the reader, follow up in an in-memory conversation sheet,
-  explain a code file or selected lines from the code viewer, and draft complete
+- **Optional AI reading assistant (Lumi)**: disabled by default and
+  bring-your-own-key with any OpenAI-compatible endpoint. Enabling AI adds a
+  **Lumi** tab with persistent on-device conversations for app/settings help,
+  bug diagnosis and drafting GitHub issues, and permitted local actions
+  (`.meta` annotations/bookmarks, Markdown notes in authorized local folders,
+  redacted diagnostics) with every permission switch off by default. From the
+  reader, explain a selection or summarize a note/chapter, follow up in an
+  in-memory sheet, explain a code file or selected lines, and draft complete
   ebooks from a topic plus explicitly selected source notes (saved as virtual
   chapters under `.meta`, leaving repository files untouched). Responses stream
-  with Stop/Retry/Copy and Save as annotation; only the text required for that
-  request is sent, with HTTPS required unless you explicitly opt in to a
+  with Stop/Retry/Copy and Save as annotation; only the context required for
+  that turn is sent, with HTTPS required unless you explicitly opt in to a
   plain-HTTP localhost/LAN provider.
 - **System integration**: an Android home screen widget resumes the latest
   note or ebook with progress, and Android/iOS app-icon long-press shortcuts
