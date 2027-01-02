@@ -171,8 +171,8 @@ void main() {
             name: 'notes',
             pinned: false,
             onTap: _noop,
-            onTogglePin: _noop,
-            onDelete: _noop,
+            actions: const [],
+            onAction: _noopAction,
             syncIssue: 'Sync paused: remote history diverged',
             syncIssueConflict: true,
           ),
@@ -189,8 +189,8 @@ void main() {
             name: 'notes',
             pinned: false,
             onTap: _noop,
-            onTogglePin: _noop,
-            onDelete: _noop,
+            actions: const [],
+            onAction: _noopAction,
           ),
         ),
       ),
@@ -201,3 +201,5 @@ void main() {
 }
 
 void _noop() {}
+
+void _noopAction(String _) {}

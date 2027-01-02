@@ -172,6 +172,10 @@ const _enValuesExtra = <String, String>{
   'loose.folderCount': '{count} saved · tap to view',
   'loose.folderEmpty':
       'No files yet · files opened from other apps are saved here',
+  'loose.clearFiles': 'Clear opened files',
+  'loose.clearTitle': 'Clear opened files?',
+  'loose.clearBody': 'Remove all {count} files saved from other apps? The original files are not affected.',
+  'loose.cleared': 'Removed {count} opened files',
   'home.menuCollections': 'Collections',
   'reader.addToCollection': 'Add to collection',
   'collections.title': 'Collections',

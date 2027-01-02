@@ -50,7 +50,9 @@ engineering rules for changing the code live in
   stores it in `<docs>/local/opened` (the **Opened files** folder), and opens it
   through the normal reader pages. The folder keeps the same `.meta` progress,
   bookmarks and annotations as local mirrors and is listed on the home Local
-  folders tab. Fixed-layout PDF export uses a `pullread/pdf`
+  folders tab. Each incoming file prunes the oldest saved copies beyond 50
+  files or 100 MB, and the card menu can clear all saved copies. Fixed-layout
+  PDF export uses a `pullread/pdf`
   channel (with `cancel` and native-to-Dart progress) plus a
   `pullread/pdf_task` notification channel: Android prints the loopback print
   page with a passive hidden WebView and `PrintDocumentAdapter` while a

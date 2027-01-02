@@ -40,6 +40,7 @@ import 'books/books_home_page.dart';
 import 'clone_credential_hint.dart';
 import 'clone_task.dart';
 import 'collections_page.dart';
+import 'commit_history_page.dart';
 import 'open_note.dart';
 import 'reading_queue_page.dart';
 import 'pull_progress.dart';
@@ -47,6 +48,7 @@ import 'reader/book_reader_page.dart';
 import 'reader/reader_tab_controller.dart';
 import 'reader/reader_tabs_page.dart';
 import 'repo_page.dart';
+import 'repo_shared_actions.dart';
 import 'settings/repo_settings_page.dart';
 import 'settings/settings_page.dart';
 import 'settings/theme_mode_selector.dart';
@@ -56,6 +58,7 @@ import 'updates_page.dart';
 
 part 'home_page_blocks.dart';
 part 'home_page_clone_dialog.dart';
+part 'home_page_repo_actions.dart';
 
 /// 首页：已克隆仓库卡片 + 添加仓库（克隆）。
 /// 移动端优先：大卡片、下拉刷新、底部导航结构。
@@ -396,6 +399,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     Directory? openedDir;
     try {
       openedDir = await openedFilesDir();
+      pruneOpenedFiles(openedDir);
     } on Object {
       openedDir = null;
     }

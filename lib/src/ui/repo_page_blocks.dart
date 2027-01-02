@@ -123,112 +123,6 @@ class _SyncIssueBanner extends StatelessWidget {
   }
 }
 
-/// 断链清单：按来源文件分组展示，可一键复制。
-class _BrokenLinksSheet extends StatelessWidget {
-  const _BrokenLinksSheet({required this.broken});
-
-  final List<BrokenLink> broken;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final strings = context.strings;
-    final height = MediaQuery.of(context).size.height * 0.6;
-    return SizedBox(
-      height: height,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    broken.isEmpty
-                        ? strings('repo.brokenLinksNone')
-                        : strings(
-                            'repo.brokenLinksCount',
-                            args: {'count': broken.length},
-                          ),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                if (broken.isNotEmpty)
-                  TextButton(
-                    onPressed: () async {
-                      final text = broken
-                          .map(
-                            (b) =>
-                                '${b.sourceRelativePath} -> ${b.displayTarget}',
-                          )
-                          .join('\n');
-                      await Clipboard.setData(ClipboardData(text: text));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(strings('repo.brokenLinksCopied')),
-                          ),
-                        );
-                      }
-                    },
-                    child: Text(strings('repo.copyList')),
-                  ),
-                IconButton(
-                  tooltip: strings('common.close'),
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: broken.isEmpty
-                ? Center(
-                    child: Text(
-                      strings('repo.brokenLinksEmptyHint'),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                : ListView.separated(
-                    itemCount: broken.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, i) {
-                      final item = broken[i];
-                      return ListTile(
-                        dense: true,
-                        leading: Icon(
-                          item.isImage
-                              ? Icons.broken_image_outlined
-                              : Icons.link_off,
-                          size: 20,
-                          color: theme.colorScheme.error,
-                        ),
-                        title: Text(
-                          item.displayTarget,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          item.sourceRelativePath,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 新建/重命名笔记的名称输入对话框：校验通过后返回规范化文件名。
 class _NoteNameDialog extends StatefulWidget {
   const _NoteNameDialog({
@@ -298,162 +192,23 @@ class _NoteNameDialogState extends State<_NoteNameDialog> {
 /// 方法仍属于 [_RepoPageState]（part 文件共享私有成员）。
 extension _RepoPageGitOps on _RepoPageState {
   /// 切换仓库分支：列出本地已有的远端分支，选中后只读检出。
-  ///
-  /// 切换后清掉文件索引缓存与「最近更新」打标（都是当前分支的快照），
-  /// 但保留阅读进度 / 收藏（按路径记录，切回原分支仍在）。失败时不动
-  /// 当前分支，只提示错误。
   Future<void> _switchBranch() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final strings = context.strings;
-    RepoBranches info;
-    try {
-      info = await GitSyncService().listBranches(
-        repoDir: widget.repoDir,
-        strings: strings,
-      );
-    } on Object catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(strings('repo.branchLoadFailed', args: {'error': e})),
-        ),
-      );
-      return;
-    }
-    if (!mounted) return;
-    if (info.branches.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(strings('repo.noBranches'))),
-      );
-      return;
-    }
-    final theme = Theme.of(context);
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        final dialogStrings = dialogContext.strings;
-        return AlertDialog(
-          title: Text(dialogStrings('repo.switchBranch')),
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final b in info.branches)
-                  ListTile(
-                    leading: Icon(
-                      b == info.current ? Icons.check_circle : Icons.alt_route,
-                      color: b == info.current
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                    title: Text(b),
-                    subtitle: b == info.current
-                        ? Text(dialogStrings('repo.currentBranch'))
-                        : null,
-                    onTap: () => Navigator.pop(dialogContext, b),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(dialogStrings('common.cancel')),
-            ),
-          ],
-        );
+    await switchRepoBranch(
+      context,
+      widget.repoDir,
+      onSwitched: () async {
+        if (!mounted) return;
+        _resetBranchView();
+        await _refresh();
       },
-    );
-    if (selected == null || selected == info.current) return;
-    if (!mounted) return;
-    try {
-      await runWithPullProgress<void>(
-        context,
-        title: strings('repo.switchingBranch'),
-        action: (_) async {
-          await GitSyncService().switchBranch(
-            repoDir: widget.repoDir,
-            branch: selected,
-            strings: strings,
-          );
-        },
-      );
-    } on SyncException catch (e) {
-      AppLog.instance.warn(
-        'branch',
-        'Switch branch failed: ${widget.repoDir.path} -> $selected',
-        details: '$e',
-      );
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-      return;
-    } on Object catch (e, st) {
-      AppLog.instance.warn(
-        'branch',
-        'Switch branch error: ${widget.repoDir.path} -> $selected',
-        details: '$e\n$st',
-      );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(strings('repo.branchSwitchFailed', args: {'error': e})),
-        ),
-      );
-      return;
-    }
-    // 索引缓存和更新打标都是旧分支的快照，直接失效；进度/收藏按路径保存
-    // 在 meta 里，不清理。
-    NoteIndexCache.remove(widget.repoDir.path);
-    RepoMeta.clearRecentChanges(widget.repoDir.path);
-    RepoMeta.setBranch(widget.repoDir.path, selected);
-    if (!mounted) return;
-    _resetBranchView();
-    await _refresh();
-    if (!mounted) return;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          strings('repo.branchSwitched', args: {'branch': selected}),
-        ),
-        duration: const Duration(seconds: 1),
-      ),
     );
   }
 
   /// Shows the current `origin` URL and lets the reader switch to a mirror.
-  /// The local Git config and the repository `.meta` source stay in sync.
-  Future<void> _editRemoteUrl() async {
-    final strings = context.strings;
-    final repoRoot = widget.repoDir.path;
-    final gitUrl = GitSyncService.readRemoteUrl(repoRoot);
-    final metaUrl = RepoMeta.read(repoRoot)?.url ?? '';
-    final current = gitUrl.isNotEmpty ? gitUrl : metaUrl;
-    final updated = await showRemoteUrlDialog(
-      context,
-      initialUrl: current,
-      onSave: (url) async {
-        GitSyncService.setRemoteUrl(repoDir: widget.repoDir, url: url);
-        RepoMeta.setUrl(repoRoot, url);
-      },
-    );
-    if (updated == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(strings('repo.remoteUpdated')),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
+  Future<void> _editRemoteUrl() => editRepoRemoteUrl(context, widget.repoDir);
 
   /// 预缓存笔记中的远程图片到本地磁盘缓存（离线可读）。
-  Future<void> _precacheImages() async {
-    final scanner = _scanner;
-    await showImagePrefetchDialog(
-      context,
-      repoRoot: widget.repoDir.path,
-      useDefaults: scanner.useDefaults,
-      customRules: scanner.customRules,
-    );
-  }
+  Future<void> _precacheImages() => precacheRepoImages(context, widget.repoDir);
 
   bool get _isOpenedFilesFolder => isOpenedFilesFolder(widget.repoDir.path);
 
