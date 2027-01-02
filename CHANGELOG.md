@@ -29,6 +29,10 @@ body.
 - Starting read-aloud on Android now enters the foreground service before
   initializing the system TTS engine and declares the TTS service query, so
   narration starts instead of failing or crashing on Android 11+ devices.
+- AI settings text fields no longer rebuild during focus transitions, so the
+  software keyboard can appear normally when entering provider settings. Base
+  URL and API key fields now offer paste/clear actions and auto-fill from the
+  clipboard when focused while empty.
 
 ## v4.1.1 (2027-01-02)
 
