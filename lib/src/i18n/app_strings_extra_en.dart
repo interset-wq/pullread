@@ -467,6 +467,8 @@ const _enValuesExtra = <String, String>{
       'Stored in the device secure storage (Keychain / Keystore).',
   'settings.ai.apiKey.show': 'Show API key',
   'settings.ai.apiKey.hide': 'Hide API key',
+  'settings.ai.field.paste': 'Paste from clipboard',
+  'settings.ai.field.clear': 'Clear',
   'settings.ai.insecure.title': 'Allow insecure HTTP',
   'settings.ai.insecure.subtitle':
       'Only for localhost or a trusted LAN endpoint; traffic is not encrypted',

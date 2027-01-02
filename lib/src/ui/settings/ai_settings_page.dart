@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ai/ai_client.dart';
@@ -48,6 +49,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   String? _modelsMessage;
   bool _modelsError = false;
   bool _lastUsesPlainHttp = false;
+  bool _autoPasteBusy = false;
 
   @override
   void initState() {
@@ -97,19 +99,17 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     final httpChanged = usesHttp != _lastUsesPlainHttp;
     _lastUsesPlainHttp = usesHttp;
     if (_apiKeyFocus.hasFocus) _keyTouched = true;
-    if (_testMessage != null ||
-        (baseChanged && (_models.isNotEmpty || _modelsMessage != null)) ||
-        httpChanged) {
-      setState(() {
+    setState(() {
+      if (_testMessage != null || httpChanged) {
         _testMessage = null;
-        if (baseChanged) {
-          _models = const [];
-          _modelsMessage = null;
-          _modelsBaseUrl = null;
-          _modelsRevision++;
-        }
-      });
-    }
+      }
+      if (baseChanged) {
+        _models = const [];
+        _modelsMessage = null;
+        _modelsBaseUrl = null;
+        _modelsRevision++;
+      }
+    });
   }
 
   void _onFocusChange() {
@@ -122,6 +122,82 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     if (lostKey) unawaited(_commitKey());
     // Avoid rebuilding during a focus gain transition: it can dismiss the IME
     // on Android. Commits above notify settings when values actually changed.
+
+    if (_baseUrlFocus.hasFocus && _baseUrl.text.trim().isEmpty) {
+      unawaited(_autoPasteBaseUrl());
+    }
+    if (_apiKeyFocus.hasFocus && _apiKey.text.trim().isEmpty) {
+      unawaited(_autoPasteApiKey());
+    }
+  }
+
+  Future<void> _autoPasteBaseUrl() async {
+    await _autoPasteInto(
+      controller: _baseUrl,
+      focusNode: _baseUrlFocus,
+      accept: (text) {
+        final uri = Uri.tryParse(text);
+        return uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
+      },
+    );
+  }
+
+  Future<void> _autoPasteApiKey() async {
+    await _autoPasteInto(
+      controller: _apiKey,
+      focusNode: _apiKeyFocus,
+      accept: (text) => text.isNotEmpty && !text.contains('\n'),
+    );
+  }
+
+  Future<void> _autoPasteInto({
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    required bool Function(String text) accept,
+  }) async {
+    if (_autoPasteBusy || !mounted) return;
+    if (!focusNode.hasFocus || controller.text.trim().isNotEmpty) return;
+    _autoPasteBusy = true;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text?.trim() ?? '';
+      if (!mounted ||
+          !focusNode.hasFocus ||
+          controller.text.trim().isNotEmpty) {
+        return;
+      }
+      if (text.isEmpty || !accept(text)) return;
+      controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    } on Object {
+      // Clipboard access is best-effort; manual paste still works.
+    } finally {
+      _autoPasteBusy = false;
+    }
+  }
+
+  Future<void> _pasteFromClipboard(
+    TextEditingController controller, {
+    bool normalizeKey = false,
+  }) async {
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      var text = data?.text?.trim() ?? '';
+      if (normalizeKey) text = normalizeAiApiKey(text);
+      if (text.isEmpty || !mounted) return;
+      controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    } on Object {
+      // Ignore clipboard failures.
+    }
+  }
+
+  void _clearField(TextEditingController controller) {
+    controller.clear();
   }
 
   Future<void> _commitBaseUrl() async {
@@ -371,6 +447,24 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                         helperText: strings('settings.ai.baseUrl.help'),
                         helperMaxLines: 2,
                         border: const OutlineInputBorder(),
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_baseUrl.text.isNotEmpty)
+                              IconButton(
+                                key: const ValueKey('ai-base-url-clear'),
+                                tooltip: strings('settings.ai.field.clear'),
+                                icon: const Icon(Icons.clear),
+                                onPressed: () => _clearField(_baseUrl),
+                              ),
+                            IconButton(
+                              key: const ValueKey('ai-base-url-paste'),
+                              tooltip: strings('settings.ai.field.paste'),
+                              icon: const Icon(Icons.paste_outlined),
+                              onPressed: () => _pasteFromClipboard(_baseUrl),
+                            ),
+                          ],
+                        ),
                       ),
                 ),
               ),
@@ -501,18 +595,40 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                         helperText: strings('settings.ai.apiKey.help'),
                         helperMaxLines: 2,
                         border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          tooltip: strings(
-                            _showKey
-                                ? 'settings.ai.apiKey.hide'
-                                : 'settings.ai.apiKey.show',
-                          ),
-                          icon: Icon(
-                            _showKey
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                          ),
-                          onPressed: () => setState(() => _showKey = !_showKey),
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_apiKey.text.isNotEmpty)
+                              IconButton(
+                                key: const ValueKey('ai-api-key-clear'),
+                                tooltip: strings('settings.ai.field.clear'),
+                                icon: const Icon(Icons.clear),
+                                onPressed: () => _clearField(_apiKey),
+                              ),
+                            IconButton(
+                              key: const ValueKey('ai-api-key-paste'),
+                              tooltip: strings('settings.ai.field.paste'),
+                              icon: const Icon(Icons.paste_outlined),
+                              onPressed: () => _pasteFromClipboard(
+                                _apiKey,
+                                normalizeKey: true,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: strings(
+                                _showKey
+                                    ? 'settings.ai.apiKey.hide'
+                                    : 'settings.ai.apiKey.show',
+                              ),
+                              icon: Icon(
+                                _showKey
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _showKey = !_showKey),
+                            ),
+                          ],
                         ),
                       ),
                 ),

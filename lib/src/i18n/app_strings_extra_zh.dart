@@ -347,6 +347,8 @@ const _zhValuesExtra = <String, String>{
   'settings.ai.apiKey.help': '保存在设备安全存储（钥匙串 / Keystore）中。',
   'settings.ai.apiKey.show': '显示 API 密钥',
   'settings.ai.apiKey.hide': '隐藏 API 密钥',
+  'settings.ai.field.paste': '从剪贴板粘贴',
+  'settings.ai.field.clear': '清空',
   'settings.ai.insecure.title': '允许不安全的 HTTP',
   'settings.ai.insecure.subtitle': '仅用于 localhost 或可信局域网服务，流量不加密',
   'settings.ai.insecure.warning':
