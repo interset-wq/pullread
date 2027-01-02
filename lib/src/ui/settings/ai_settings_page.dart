@@ -135,9 +135,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     await _autoPasteInto(
       controller: _baseUrl,
       focusNode: _baseUrlFocus,
-      accept: (text) {
+      transform: (text) {
         final uri = Uri.tryParse(text);
-        return uri != null && (uri.scheme == 'https' || uri.scheme == 'http');
+        return uri != null && (uri.scheme == 'https' || uri.scheme == 'http')
+            ? text
+            : null;
       },
     );
   }
@@ -146,14 +148,18 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     await _autoPasteInto(
       controller: _apiKey,
       focusNode: _apiKeyFocus,
-      accept: (text) => text.isNotEmpty && !text.contains('\n'),
+      transform: (text) {
+        if (text.contains('\n')) return null;
+        final key = normalizeAiApiKey(text);
+        return key.isEmpty ? null : key;
+      },
     );
   }
 
   Future<void> _autoPasteInto({
     required TextEditingController controller,
     required FocusNode focusNode,
-    required bool Function(String text) accept,
+    required String? Function(String text) transform,
   }) async {
     if (_autoPasteBusy || !mounted) return;
     if (!focusNode.hasFocus || controller.text.trim().isNotEmpty) return;
@@ -166,10 +172,12 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           controller.text.trim().isNotEmpty) {
         return;
       }
-      if (text.isEmpty || !accept(text)) return;
+      if (text.isEmpty) return;
+      final value = transform(text);
+      if (value == null || value.isEmpty) return;
       controller.value = TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: text.length),
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
       );
     } on Object {
       // Clipboard access is best-effort; manual paste still works.
