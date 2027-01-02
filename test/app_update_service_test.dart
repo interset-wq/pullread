@@ -12,6 +12,7 @@ void main() {
   Map<String, Object?> releaseJson({
     String tag = 'v3.3.0',
     String name = 'app-release.apk',
+    String? secondName,
     String? digest,
   }) => {
     'tag_name': tag,
@@ -31,6 +32,12 @@ void main() {
         'size': 6,
         'digest': ?digest,
       },
+      if (secondName != null)
+        {
+          'name': secondName,
+          'browser_download_url': 'https://example.test/$secondName',
+          'size': 7,
+        },
     ],
   };
 
@@ -118,14 +125,60 @@ void main() {
       expect(requestedHosts, contains('api.github.com'));
     });
 
+    test('prefers the arm64 APK for the main package', () async {
+      final service = AppUpdateService(
+        currentVersion: '3.2.0',
+        currentPackageName: 'com.intersetwq.pullread',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode(
+              releaseJson(
+                name: 'app-arm64-v8a-release.apk',
+                secondName: 'app-release.apk',
+              ),
+            ),
+            200,
+          ),
+        ),
+      );
+      final result = await service.check();
+      expect(
+        result.release!.apkUri,
+        Uri.parse('https://example.test/app-arm64-v8a-release.apk'),
+      );
+    });
+
+    test('uses the arm64 APK when only that asset is published', () async {
+      final service = AppUpdateService(
+        currentVersion: '3.2.0',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode(releaseJson(name: 'app-arm64-v8a-release.apk')),
+            200,
+          ),
+        ),
+      );
+      final result = await service.check();
+      expect(
+        result.release!.apkUri,
+        Uri.parse('https://example.test/app-arm64-v8a-release.apk'),
+      );
+    });
+
     test(
-      'falls back to the arm64 split APK when universal is missing',
+      'selects the dedicated universal asset for the universal package',
       () async {
         final service = AppUpdateService(
           currentVersion: '3.2.0',
+          currentPackageName: 'com.intersetwq.pullread.universal',
           client: MockClient(
             (_) async => http.Response(
-              jsonEncode(releaseJson(name: 'app-arm64-v8a-release.apk')),
+              jsonEncode(
+                releaseJson(
+                  name: 'app-arm64-v8a-release.apk',
+                  secondName: 'app-universal-release.apk',
+                ),
+              ),
               200,
             ),
           ),
@@ -133,10 +186,26 @@ void main() {
         final result = await service.check();
         expect(
           result.release!.apkUri,
-          Uri.parse('https://example.test/app-arm64-v8a-release.apk'),
+          Uri.parse('https://example.test/app-universal-release.apk'),
         );
       },
     );
+
+    test('does not offer the arm64 APK to the universal package', () async {
+      final service = AppUpdateService(
+        currentVersion: '3.2.0',
+        currentPackageName: 'com.intersetwq.pullread.universal',
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode(releaseJson(name: 'app-arm64-v8a-release.apk')),
+            200,
+          ),
+        ),
+      );
+      final result = await service.check();
+      expect(result.updateAvailable, isTrue);
+      expect(result.release!.apkUri, isNull);
+    });
 
     test('reports up to date for equal or older releases', () async {
       final service = AppUpdateService(

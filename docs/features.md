@@ -278,11 +278,14 @@ same WebView.
   shelf book is in progress), Bookshelf (when the tab is shown), Search and
   Updates; shortcuts and
   widget taps route into the running app and work from cold starts.
-- **In-app updates**: Android checks GitHub Releases and downloads the universal
-  or arm64 APK in-app. Release checks and APK downloads automatically probe
-  GitHub and public mirror channels concurrently, use the fastest healthy
-  channel with fallback to the others, and verify the release asset's SHA-256
-  digest before handing the APK to the system installer.
+- **In-app updates**: Android checks GitHub Releases and downloads the release
+  asset matching its installed package: `app-arm64-v8a-release.apk` for the
+  main `com.intersetwq.pullread` package and `app-universal-release.apk` for
+  the dedicated `com.intersetwq.pullread.universal` package. Release checks and
+  APK downloads automatically probe GitHub and public mirror channels
+  concurrently, use the fastest healthy channel with fallback to the others,
+  and verify the release asset's SHA-256 digest before handing the APK to the
+  system installer.
 - **Broken-link check**: list dead relative links and images, including
   reference-style links and in-page anchor validation (heading slugs, duplicate
   headings, explicit HTML `id`/`name`), with a copyable report.

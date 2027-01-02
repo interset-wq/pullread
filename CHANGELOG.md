@@ -4,6 +4,19 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## v4.1.1 (2027-01-02)
+
+### Fixed
+
+- Android 4.0.0 → 4.1.0 in-app or manual updates no longer fail with `-25`
+  ("cannot install a downgrade"). The arm64-v8a APK keeps the main package
+  `com.intersetwq.pullread`, while the universal fallback APK
+  (`app-universal-release.apk`) now uses the dedicated package
+  `com.intersetwq.pullread.universal`; both share the same monotonic
+  `versionCode` and in-app updates select the asset matching the installed
+  package. Non-arm64 devices using the old universal package need to install
+  the new universal package and restore a backup if they want to move data.
+
 ## v4.1.0 (2027-01-02)
 
 ### Added

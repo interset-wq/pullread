@@ -1,10 +1,15 @@
 name: Release
 
 # 推送 v* 标签触发：校验 pubspec 版本号与 tag 一致 → 构建发布资产：
-#   1. Android arm64-v8a APK（v8a）与通用 APK：必需，成功后立即创建 Release
+#   1. Android arm64-v8a APK（v8a，主包 com.intersetwq.pullread）与通用 APK
+#      （app-universal-release.apk，专属包名 com.intersetwq.pullread.universal）：
+#      必需，成功后立即创建 Release
 #   2. iOS 未签名 IPA（macOS runner，可选）：构建成功时附加到同一 Release；
 #      macOS runner 资源不足或被取消时不阻塞 Android 发布
 # Android 两个 APK 在同一个 runner 上按顺序构建（先 v8a 再通用，避免并发/OOM）。
+# 两个 APK 必须使用相同的 versionCode（pubspec 构建号）：不要对 v8a 使用
+# --split-per-abi，Flutter 会给 split APK 加上 +2000 的 ABI 偏移，导致旧包
+# 无法覆盖安装而出现 INSTALL_FAILED_VERSION_DOWNGRADE (-25)。
 # 发版流程：改 pubspec version → commit → 打同名 tag。
 # 只发布正式语义化版本，tag 必须为 vX.Y.Z，不接受预发布后缀。
 #
@@ -68,20 +73,25 @@ jobs:
       # --split-debug-info moves DWARF debug info out of libapp.so, which
       # shrinks the shipped APK; the symbol files are uploaded as artifacts so
       # crash stack traces can still be symbolized with `flutter symbolize`.
-      - name: Build arm64 (v8a) release APK
+      - name: Build arm64-only (v8a) release APK
         run: >-
-          flutter build apk --split-per-abi
+          flutter build apk --release
           --target-platform android-arm64
           --split-debug-info=build/symbols/v8a
 
       # 先暂存 v8a 产物，再构建通用 APK，避免第二次构建覆盖/清理已生成的 APK。
+      # 未使用 --split-per-abi 时输出名是 app-release.apk（仅含 arm64-v8a）。
       - name: Stage arm64 (v8a) release APK
         run: |
           mkdir -p release-assets
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+          cp build/app/outputs/flutter-apk/app-release.apk \
             release-assets/app-arm64-v8a-release.apk
 
+      # 通用 APK 使用专属包名 com.intersetwq.pullread.universal，与 arm64 主包
+      # 分开安装与升级；两个包仍共用 pubspec 构建号作为 versionCode。
       - name: Build universal release APK
+        env:
+          PULLREAD_UNIVERSAL_APK: 'true'
         run: >-
           flutter build apk --release
           --split-debug-info=build/symbols/universal
@@ -89,7 +99,44 @@ jobs:
       - name: Stage universal release APK
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk \
-            release-assets/app-release.apk
+            release-assets/app-universal-release.apk
+
+      # 校验两个 APK 的包名与 versionCode：arm64 主包必须能覆盖安装旧版，
+      # 通用包使用独立包名；versionCode 必须等于 pubspec 构建号。
+      - name: Verify APK identities
+        run: |
+          set -euo pipefail
+          EXPECTED="$(awk -F'[+]' '/^version:/ {print $2}' pubspec.yaml | tr -d '[:space:]')"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          echo "expected versionCode=$EXPECTED"
+          check_apk() {
+            local apk="$1" expected_pkg="$2" line actual_pkg actual_code
+            line="$("$AAPT" dump badging "$apk" | head -1)"
+            actual_pkg="$(printf '%s\n' "$line" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+            actual_code="$(printf '%s\n' "$line" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")"
+            echo "$(basename "$apk") package=$actual_pkg versionCode=$actual_code"
+            if [ "$actual_pkg" != "$expected_pkg" ] || [ "$actual_code" != "$EXPECTED" ]; then
+              echo "::error::$(basename "$apk") expected $expected_pkg versionCode $EXPECTED, got $actual_pkg $actual_code"
+              exit 1
+            fi
+          }
+          check_apk release-assets/app-arm64-v8a-release.apk com.intersetwq.pullread
+          check_apk release-assets/app-universal-release.apk com.intersetwq.pullread.universal
+
+          ARM64_ABIS="$("$AAPT" dump badging release-assets/app-arm64-v8a-release.apk | sed -n 's/^native-code: //p')"
+          UNIVERSAL_ABIS="$("$AAPT" dump badging release-assets/app-universal-release.apk | sed -n 's/^native-code: //p')"
+          echo "arm64 native-code=$ARM64_ABIS"
+          echo "universal native-code=$UNIVERSAL_ABIS"
+          if [ "$ARM64_ABIS" != "'arm64-v8a'" ]; then
+            echo "::error::arm64 APK must contain only arm64-v8a native libraries, got: $ARM64_ABIS"
+            exit 1
+          fi
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            if ! printf '%s' "$UNIVERSAL_ABIS" | grep -q "'$abi'"; then
+              echo "::error::universal APK is missing $abi native libraries: $UNIVERSAL_ABIS"
+              exit 1
+            fi
+          done
 
       # 构建后断言两个 APK 签名证书都 == keystore 证书，杜绝签名再次漂移
       - name: Verify APK signatures match keystore
@@ -99,7 +146,7 @@ jobs:
           echo "keystore=$KS_SHA"
           for apk in \
             release-assets/app-arm64-v8a-release.apk \
-            release-assets/app-release.apk; do
+            release-assets/app-universal-release.apk; do
             APK_SHA=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
               "$apk" | grep 'SHA-256 digest' | head -1 | sed 's/.*digest: //')
             echo "$(basename "$apk") = $APK_SHA"
@@ -115,7 +162,7 @@ jobs:
           name: android-release
           path: |
             release-assets/app-arm64-v8a-release.apk
-            release-assets/app-release.apk
+            release-assets/app-universal-release.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -187,7 +234,7 @@ jobs:
           set -euo pipefail
           ls -l dist/android
           test -f dist/android/app-arm64-v8a-release.apk
-          test -f dist/android/app-release.apk
+          test -f dist/android/app-universal-release.apk
 
       # 发行说明来自仓库根 CHANGELOG.md 对应 vX.Y.Z 小节；缺失时拒绝发布，
       # 避免 GitHub 因直接推送提交而只生成一条 Full Changelog 链接。
@@ -209,7 +256,7 @@ jobs:
         with:
           files: |
             dist/android/app-arm64-v8a-release.apk
-            dist/android/app-release.apk
+            dist/android/app-universal-release.apk
           body_path: release-notes.md
           prerelease: false
 

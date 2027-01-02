@@ -71,7 +71,11 @@ flutter build apk --release --target-platform android-arm64
 ```
 
 Never run several Gradle/Flutter builds concurrently — it exhausts memory.
-Release CI builds the universal APK sequentially after the arm64-v8a APK.
+Release CI builds the universal APK sequentially after the arm64-only APK.
+The arm64 APK uses the main package `com.intersetwq.pullread`; the universal
+APK (`app-universal-release.apk`) uses `com.intersetwq.pullread.universal` via
+`PULLREAD_UNIVERSAL_APK=true`. Both assets share the same `versionCode` from
+the `pubspec.yaml` build number (do not use `--split-per-abi` for arm64).
 
 ## Coding guidelines
 
