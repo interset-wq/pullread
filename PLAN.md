@@ -123,7 +123,7 @@ the hard 1500-line limit are not allowed at all.
 | `lib/src/ui/reader/local_reader_server.dart` | 484 | Thin `webview_content_kit` adapter; sources/data/media split |
 | `lib/src/ui/markdown_editor.dart` | 458 | Controller, find bar and find/replace logic split |
 | `lib/src/local/local_folder_service.dart` | 431 | Thin package adapter; models, adapters and note ops split |
-| `lib/src/ui/repo_page.dart` | 217 | App bar, lists, actions and controls split into parts |
+| `lib/src/ui/repo_page.dart` | 214 | App bar, lists, actions and controls split into parts |
 | `lib/src/ui/home_feed.dart` | 99 | Entries, cards and controls split into parts |
 
 ## Documentation map
