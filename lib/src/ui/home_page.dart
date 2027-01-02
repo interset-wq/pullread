@@ -779,9 +779,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     // 置顶（仓库置顶）固定在最前，其余保持原顺序
+    final pinned = {
+      for (final dir in dirs) dir.path: RepoMeta.isPinned(dir.path),
+    };
     dirs.sort((a, b) {
-      final pa = RepoMeta.isPinned(a.path) ? 0 : 1;
-      final pb = RepoMeta.isPinned(b.path) ? 0 : 1;
+      final pa = pinned[a.path]! ? 0 : 1;
+      final pb = pinned[b.path]! ? 0 : 1;
       return pa.compareTo(pb);
     });
     setState(() => _repos = dirs);

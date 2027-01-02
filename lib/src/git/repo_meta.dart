@@ -256,11 +256,15 @@ class RepoMeta {
     this.syncedAt,
     this.credentialId,
     this.syncIssue,
+    this.pinned = false,
   });
 
   final String? url;
   final String? branch;
   final String? lastOpened;
+
+  /// Whether the repository is pinned to the top of the home list.
+  final bool pinned;
 
   /// Recent successful sync (clone or pull) time; shown on repo cards.
   final DateTime? syncedAt;
@@ -280,6 +284,7 @@ class RepoMeta {
     this.syncedAt,
     this.credentialId,
     this.syncIssue,
+    this.pinned = false,
   });
 
   /// 进度/收藏/历史条目数量上限，防止 meta 文件无限膨胀。
@@ -378,6 +383,7 @@ class RepoMeta {
                   DateTime.fromMillisecondsSinceEpoch(0),
             )
           : null,
+      pinned: raw['pinned'] == true,
     );
   }
 

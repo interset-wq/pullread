@@ -358,7 +358,7 @@ extension _HomePageLayout on _HomePageState {
     final name = repo.path.split(Platform.pathSeparator).last;
     final meta = RepoMeta.read(repo.path);
     final issue = meta?.syncIssue;
-    final pinned = RepoMeta.isPinned(repo.path);
+    final pinned = meta?.pinned ?? false;
     return HomeRepoCard(
       name: name,
       source: meta?.source,
