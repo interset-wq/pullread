@@ -366,15 +366,102 @@ class HomeRecentRow extends StatelessWidget {
   }
 }
 
-/// 仓库白卡：monogram + 标题（置顶角标）+ 元信息 + ⋮ + 箭头。
+/// One action offered by a home card's more button and long-press sheet.
+class HomeActionItem {
+  const HomeActionItem({
+    required this.value,
+    required this.label,
+    required this.icon,
+    this.destructive = false,
+    this.dividerBefore = false,
+  });
+
+  final String value;
+  final String label;
+  final IconData icon;
+  final bool destructive;
+  final bool dividerBefore;
+}
+
+Future<String?> showHomeActionSheet(
+  BuildContext context, {
+  String? title,
+  required List<HomeActionItem> actions,
+}) {
+  final tokens = HomeTokens.of(context);
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    backgroundColor: tokens.card,
+    builder: (sheetContext) {
+      final strings = sheetContext.strings;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.75,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 8),
+            children: [
+              if (title != null && title.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.title,
+                    ),
+                  ),
+                ),
+              for (final action in actions) ...[
+                if (action.dividerBefore)
+                  Divider(height: 1, color: tokens.divider),
+                ListTile(
+                  leading: Icon(
+                    action.icon,
+                    size: 22,
+                    color: action.destructive ? tokens.red : tokens.icon,
+                  ),
+                  title: Text(
+                    action.label,
+                    style: TextStyle(
+                      color: action.destructive ? tokens.red : tokens.title,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, action.value),
+                ),
+              ],
+              if (actions.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    strings('common.more'),
+                    style: TextStyle(color: tokens.meta),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// 仓库白卡：monogram + 标题（置顶角标）+ 元信息 + ⋮。
 class HomeRepoCard extends StatelessWidget {
   const HomeRepoCard({
     super.key,
     required this.name,
     required this.pinned,
     required this.onTap,
-    required this.onTogglePin,
-    required this.onDelete,
+    required this.actions,
+    required this.onAction,
     this.source,
     this.lastOpened,
     this.syncedAt,
@@ -387,8 +474,8 @@ class HomeRepoCard extends StatelessWidget {
   final String name;
   final bool pinned;
   final VoidCallback onTap;
-  final VoidCallback onTogglePin;
-  final VoidCallback onDelete;
+  final List<HomeActionItem> actions;
+  final ValueChanged<String> onAction;
   final String? source;
   final String? lastOpened;
   final DateTime? syncedAt;
@@ -414,12 +501,22 @@ class HomeRepoCard extends StatelessWidget {
       if (fileName != null)
         strings('home.recentFile', args: {'file': fileName}),
     ];
+    Future<void> showActions() async {
+      final value = await showHomeActionSheet(
+        context,
+        title: name,
+        actions: actions,
+      );
+      if (value != null) onAction(value);
+    }
+
     return Material(
       color: tokens.card,
       borderRadius: BorderRadius.circular(large ? 20 : 16),
       child: InkWell(
         borderRadius: BorderRadius.circular(large ? 20 : 16),
         onTap: onTap,
+        onLongPress: actions.isEmpty ? null : showActions,
         child: Container(
           padding: large
               ? const EdgeInsets.symmetric(horizontal: 22, vertical: 20)
@@ -569,47 +666,13 @@ class HomeRepoCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              PopupMenuButton<String>(
-                tooltip: strings('common.moreActions'),
-                icon: Icon(Icons.more_vert, size: 20, color: tokens.section),
-                onSelected: (value) {
-                  switch (value) {
-                    case 'pin':
-                      onTogglePin();
-                    case 'delete':
-                      onDelete();
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'pin',
-                    child: Row(
-                      children: [
-                        Icon(Icons.push_pin_outlined, size: 20),
-                        SizedBox(width: 12),
-                        Text(
-                          strings(pinned ? 'home.unpinRepo' : 'home.pinRepo'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_outline, size: 20, color: tokens.red),
-                        SizedBox(width: 12),
-                        Text(
-                          strings('home.deleteRepo'),
-                          style: TextStyle(color: tokens.red),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              Icon(Icons.chevron_right, size: 17, color: tokens.chevron),
+              if (actions.isNotEmpty)
+                IconButton(
+                  tooltip: strings('common.moreActions'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.more_vert, size: 20, color: tokens.section),
+                  onPressed: showActions,
+                ),
             ],
           ),
         ),
@@ -618,33 +681,43 @@ class HomeRepoCard extends StatelessWidget {
   }
 }
 
-/// 本地文件夹白卡：绿 tint 图标章 + ⋮（刷新/移除）+ 箭头。
+/// 本地文件夹白卡：绿 tint 图标章 + ⋮（刷新/移除）。
 class HomeLocalCard extends StatelessWidget {
   const HomeLocalCard({
     super.key,
     required this.name,
     required this.onTap,
-    required this.onRefresh,
-    required this.onRemove,
+    required this.actions,
+    required this.onAction,
     this.fileCount,
   });
 
   final String name;
   final VoidCallback onTap;
-  final VoidCallback onRefresh;
-  final VoidCallback onRemove;
+  final List<HomeActionItem> actions;
+  final ValueChanged<String> onAction;
   final int? fileCount;
 
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
     final strings = context.strings;
+    Future<void> showActions() async {
+      final value = await showHomeActionSheet(
+        context,
+        title: name,
+        actions: actions,
+      );
+      if (value != null) onAction(value);
+    }
+
     return Material(
       color: tokens.card,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
+        onLongPress: actions.isEmpty ? null : showActions,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           decoration: BoxDecoration(
@@ -693,45 +766,13 @@ class HomeLocalCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              PopupMenuButton<String>(
-                tooltip: strings('common.moreActions'),
-                icon: Icon(Icons.more_vert, size: 20, color: tokens.section),
-                onSelected: (value) {
-                  switch (value) {
-                    case 'refresh':
-                      onRefresh();
-                    case 'remove':
-                      onRemove();
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'refresh',
-                    child: Row(
-                      children: [
-                        Icon(Icons.sync, size: 20),
-                        SizedBox(width: 12),
-                        Text(strings('home.refreshMirror')),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'remove',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_outline, size: 20, color: tokens.red),
-                        SizedBox(width: 12),
-                        Text(
-                          strings('home.removeFolder'),
-                          style: TextStyle(color: tokens.red),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              Icon(Icons.chevron_right, size: 17, color: tokens.chevron),
+              if (actions.isNotEmpty)
+                IconButton(
+                  tooltip: strings('common.moreActions'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.more_vert, size: 20, color: tokens.section),
+                  onPressed: showActions,
+                ),
             ],
           ),
         ),
@@ -746,21 +787,35 @@ class HomeOpenedFilesCard extends StatelessWidget {
     super.key,
     required this.fileCount,
     required this.onTap,
+    required this.actions,
+    required this.onAction,
   });
 
   final int fileCount;
   final VoidCallback onTap;
+  final List<HomeActionItem> actions;
+  final ValueChanged<String> onAction;
 
   @override
   Widget build(BuildContext context) {
     final tokens = HomeTokens.of(context);
     final strings = context.strings;
+    Future<void> showActions() async {
+      final value = await showHomeActionSheet(
+        context,
+        title: strings('loose.folderTitle'),
+        actions: actions,
+      );
+      if (value != null) onAction(value);
+    }
+
     return Material(
       color: tokens.card,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
+        onLongPress: actions.isEmpty ? null : showActions,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           decoration: BoxDecoration(
@@ -813,8 +868,13 @@ class HomeOpenedFilesCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 17, color: tokens.chevron),
+              if (actions.isNotEmpty)
+                IconButton(
+                  tooltip: strings('common.moreActions'),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.more_vert, size: 20, color: tokens.section),
+                  onPressed: showActions,
+                ),
             ],
           ),
         ),

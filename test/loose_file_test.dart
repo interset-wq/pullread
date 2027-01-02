@@ -223,6 +223,97 @@ void main() {
       },
     );
 
+    test('prunes oldest opened files and honors the protected file', () {
+      final opened = ensureOpenedFilesDir(docs);
+      final base = DateTime(2026, 1, 1);
+      final oldest = File(p.join(opened.path, 'oldest.md'))
+        ..writeAsStringSync('a');
+      oldest.setLastModifiedSync(base);
+      final middle = File(p.join(opened.path, 'middle.md'))
+        ..writeAsStringSync('bb');
+      middle.setLastModifiedSync(base.add(const Duration(minutes: 1)));
+      final newest = File(p.join(opened.path, 'newest.md'))
+        ..writeAsStringSync('ccc');
+      newest.setLastModifiedSync(base.add(const Duration(minutes: 2)));
+
+      final removed = pruneOpenedFiles(
+        opened,
+        maxCount: 2,
+        maxTotalBytes: 1024,
+        keepFileName: 'oldest.md',
+      );
+
+      expect(removed, 1);
+      expect(oldest.existsSync(), isTrue, reason: 'protected file kept');
+      expect(newest.existsSync(), isTrue, reason: 'newest file kept');
+      expect(middle.existsSync(), isFalse, reason: 'oldest unprotected pruned');
+
+      // Total size limit prunes additional old files even under maxCount.
+      final tiny = Directory(p.join(temp.path, 'tiny-opened'))..createSync();
+      for (final (name, time, content) in [
+        ('a.md', base, 'aaaa'),
+        ('b.md', base.add(const Duration(minutes: 1)), 'bbbb'),
+        ('c.md', base.add(const Duration(minutes: 2)), 'cccc'),
+      ]) {
+        final file = File(p.join(tiny.path, name))..writeAsStringSync(content);
+        file.setLastModifiedSync(time);
+      }
+      final removedBySize = pruneOpenedFiles(
+        tiny,
+        maxCount: 10,
+        maxTotalBytes: 8,
+      );
+      expect(removedBySize, 1);
+      expect(File(p.join(tiny.path, 'a.md')).existsSync(), isFalse);
+      expect(File(p.join(tiny.path, 'b.md')).existsSync(), isTrue);
+      expect(File(p.join(tiny.path, 'c.md')).existsSync(), isTrue);
+    });
+
+    test(
+      'storing a new file prunes beyond the default retained count',
+      () async {
+        final opened = ensureOpenedFilesDir(docs);
+        final oldTime = DateTime(2020, 1, 1);
+        for (var i = 0; i < kLooseFileMaxStoredCount; i++) {
+          final file = File(
+            p.join(opened.path, 'old-${i.toString().padLeft(2, '0')}.md'),
+          )..writeAsStringSync('# old $i');
+          file.setLastModifiedSync(oldTime.add(Duration(seconds: i)));
+        }
+        final incoming = File(p.join(temp.path, 'incoming-new'))
+          ..writeAsStringSync('# newest');
+        final stored = await storeIncomingLooseFile(
+          IncomingLooseFile(path: incoming.path, name: 'newest.md'),
+          docsBase: docs,
+        );
+
+        expect(countOpenedFiles(opened), kLooseFileMaxStoredCount);
+        expect(
+          File(p.join(opened.path, 'old-00.md')).existsSync(),
+          isFalse,
+          reason: 'oldest saved copy is pruned first',
+        );
+        expect(File(stored.note.absolutePath).existsSync(), isTrue);
+      },
+    );
+
+    test('clearOpenedFiles removes saved files but keeps markers', () {
+      final opened = ensureOpenedFilesDir(docs);
+      File(p.join(opened.path, 'one.md')).writeAsStringSync('# one');
+      File(p.join(opened.path, 'two.txt')).writeAsStringSync('two');
+      File(p.join(opened.path, '.hidden.md')).writeAsStringSync('# hidden');
+
+      final removed = clearOpenedFiles(opened);
+
+      expect(removed, 2);
+      expect(countOpenedFiles(opened), 0);
+      expect(File(p.join(opened.path, '.hidden.md')).existsSync(), isTrue);
+      expect(
+        File(p.join(opened.path, openedFilesMarkerName)).existsSync(),
+        isTrue,
+      );
+    });
+
     test(
       'localizes failure messages and cleans legacy temp sessions',
       () async {
@@ -524,6 +615,45 @@ void main() {
         () => find.text('saved.md').evaluate().isNotEmpty,
       );
       expect(find.text('saved.md'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    });
+
+    testWidgets('Opened files card clears saved files from its action sheet', (
+      tester,
+    ) async {
+      final opened = ensureOpenedFilesDir(docs);
+      File(p.join(opened.path, 'saved.md')).writeAsStringSync('# Saved\n');
+      File(p.join(opened.path, 'more.txt')).writeAsStringSync('more\n');
+      PathProviderPlatform.instance = _FakePathProvider(docs.path);
+
+      await tester.pumpWidget(const ReaderApp());
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.text('Local folders'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('2 saved · tap to view'), findsOneWidget);
+      final more = find.byTooltip('More actions');
+      expect(more, findsOneWidget);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear opened files'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clear opened files?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Clear'));
+      await tester.pumpAndSettle();
+
+      expect(countOpenedFiles(opened), 0);
+      expect(
+        find.text('No files yet · files opened from other apps are saved here'),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(

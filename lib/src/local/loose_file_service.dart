@@ -15,6 +15,11 @@ const MethodChannel looseFileChannel = MethodChannel('pullread/loose_file');
 /// Maximum incoming copy accepted from the system share sheet / Files app.
 const int kLooseFileMaxBytes = 20 * 1024 * 1024;
 
+/// Retention limits for the persistent Opened files folder so repeated
+/// shares cannot grow storage without bound.
+const int kLooseFileMaxStoredCount = 50;
+const int kLooseFileMaxStoredBytes = 100 * 1024 * 1024;
+
 /// Extensions accepted for repository-free reading.
 const Set<String> kLooseFileExtensions = {
   '.md',
@@ -229,23 +234,104 @@ Directory ensureOpenedFilesDir(Directory docsRoot) {
 bool isOpenedFilesFolder(String path) =>
     File(p.join(path, openedFilesMarkerName)).existsSync();
 
-/// Counts readable files currently stored in the opened-files folder.
-int countOpenedFiles(Directory dir) {
-  if (!dir.existsSync()) return 0;
-  var count = 0;
+List<File> _openedLooseFiles(Directory dir) {
+  final files = <File>[];
+  if (!dir.existsSync()) return files;
   try {
     for (final entity in dir.listSync(followLinks: false)) {
       if (entity is! File) continue;
       final name = p.basename(entity.path);
       if (name.startsWith('.')) continue;
       if (kLooseFileExtensions.contains(p.extension(name).toLowerCase())) {
-        count++;
+        files.add(entity);
       }
     }
   } on Object {
-    return count;
+    // Keep whatever was readable; cleanup is best-effort.
   }
-  return count;
+  return files;
+}
+
+/// Counts readable files currently stored in the opened-files folder.
+int countOpenedFiles(Directory dir) => _openedLooseFiles(dir).length;
+
+/// Removes oldest opened files beyond [maxCount] or [maxTotalBytes].
+///
+/// [keepFileName] is protected even if it is older than the other retained
+/// files, so a freshly stored incoming file is never pruned immediately.
+int pruneOpenedFiles(
+  Directory dir, {
+  int maxCount = kLooseFileMaxStoredCount,
+  int maxTotalBytes = kLooseFileMaxStoredBytes,
+  String? keepFileName,
+}) {
+  final entries = <({File file, String name, DateTime modified, int size})>[];
+  for (final file in _openedLooseFiles(dir)) {
+    try {
+      final stat = file.statSync();
+      entries.add((
+        file: file,
+        name: p.basename(file.path),
+        modified: stat.modified,
+        size: stat.size,
+      ));
+    } on Object {
+      // Skip files that disappeared or cannot be stat'ed.
+    }
+  }
+  if (entries.isEmpty) return 0;
+  entries.sort((a, b) {
+    final byTime = b.modified.compareTo(a.modified);
+    return byTime != 0 ? byTime : a.name.compareTo(b.name);
+  });
+  final protectedName = keepFileName;
+  ({File file, String name, DateTime modified, int size})? protected;
+  if (protectedName != null) {
+    for (final entry in entries) {
+      if (entry.name == protectedName) {
+        protected = entry;
+        break;
+      }
+    }
+  }
+  var keptCount = 0;
+  var keptBytes = 0;
+  if (protected != null) {
+    keptCount = 1;
+    keptBytes = protected.size;
+  }
+  var removed = 0;
+  for (final entry in entries) {
+    if (entry.name == protectedName) continue;
+    final fits =
+        keptCount < maxCount && keptBytes + entry.size <= maxTotalBytes;
+    if (fits) {
+      keptCount++;
+      keptBytes += entry.size;
+      continue;
+    }
+    try {
+      if (entry.file.existsSync()) entry.file.deleteSync();
+      removed++;
+    } on Object {
+      // Leave undeletable files; the next cleanup pass will retry.
+    }
+  }
+  return removed;
+}
+
+/// Deletes every saved opened file but keeps folder markers and metadata.
+int clearOpenedFiles(Directory dir) {
+  var removed = 0;
+  for (final file in _openedLooseFiles(dir)) {
+    try {
+      file.deleteSync();
+      removed++;
+    } on Object {
+      // Best-effort cleanup; report only files actually removed.
+    }
+  }
+  return removed;
 }
 
 void _writeMarker(Directory dir, String name, String content) {
@@ -348,6 +434,11 @@ Future<StoredLooseFile> storeIncomingLooseFile(
     source.copySync(temp.path);
     temp.renameSync(target.path);
     partial = null;
+    try {
+      pruneOpenedFiles(folder, keepFileName: targetName);
+    } on Object {
+      // Pruning must never discard the incoming file or fail the open.
+    }
     final stat = target.statSync();
     return StoredLooseFile(
       repoRoot: folder.path,

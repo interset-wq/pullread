@@ -305,6 +305,8 @@ extension _HomePageLayout on _HomePageState {
       HomeOpenedFilesCard(
         fileCount: _openedFilesCount,
         onTap: _openOpenedFiles,
+        actions: _openedFilesCardActions(),
+        onAction: _onOpenedFilesCardAction,
       ),
       const SizedBox(height: 10),
     ];
@@ -356,12 +358,13 @@ extension _HomePageLayout on _HomePageState {
     final name = repo.path.split(Platform.pathSeparator).last;
     final meta = RepoMeta.read(repo.path);
     final issue = meta?.syncIssue;
+    final pinned = RepoMeta.isPinned(repo.path);
     return HomeRepoCard(
       name: name,
       source: meta?.source,
       lastOpened: meta?.lastOpened,
       syncedAt: meta?.syncedAt,
-      pinned: RepoMeta.isPinned(repo.path),
+      pinned: pinned,
       fileCount: large ? NoteIndexCache.read(repo.path)?.length : null,
       large: large,
       syncIssue: issue == null
@@ -371,11 +374,8 @@ extension _HomePageLayout on _HomePageState {
             ),
       syncIssueConflict: issue?.diverged ?? false,
       onTap: () => _openRepo(repo),
-      onTogglePin: () {
-        RepoMeta.togglePin(repo.path);
-        _loadRepos();
-      },
-      onDelete: () => _confirmDelete(repo),
+      actions: _repoCardActions(pinned: pinned),
+      onAction: (action) => _onRepoCardAction(repo, action),
     );
   }
 
@@ -387,8 +387,8 @@ extension _HomePageLayout on _HomePageState {
           ? null
           : NoteIndexCache.read(mirror.path)?.length,
       onTap: () => _openLocal(folder),
-      onRefresh: () => _syncLocal(folder),
-      onRemove: () => _confirmRemoveLocal(folder),
+      actions: _localCardActions(),
+      onAction: (action) => _onLocalCardAction(folder, action),
     );
   }
 

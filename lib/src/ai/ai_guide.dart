@@ -21,6 +21,11 @@ kept outside the repository in `.meta`.
   theme).
 - Pull to refresh a repository to sync updates. Update markers show files that
   arrived in the latest sync.
+- Repository cards open on tap; More or a long press offers pin, create ebook,
+  pre-cache images, check broken links, switch branch, remote address, commit
+  history, convert to local folder and delete. Local-folder cards use More or a
+  long press for refresh and remove. The Opened files folder keeps the newest 50
+  files (up to 100 MB) and can be cleared from its card menu.
 
 ## Reading
 - Tap a note to open the reader. The reader is an offline WebView renderer with

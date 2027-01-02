@@ -6,6 +6,17 @@ body.
 
 ## v4.1.1 (2027-01-02)
 
+### Added
+
+- Home repository cards now expose management actions from their More button or
+  a long press: pin, create ebook, pre-cache network images, check broken links,
+  switch branch, edit the remote address, open commit history, convert to a
+  local folder and delete. Local-folder cards open refresh and remove from a
+  long press as well.
+- The Opened files folder now automatically prunes the oldest saved copies
+  beyond 50 files or 100 MB, and its card offers **Clear opened files** to remove
+  all saved copies without touching the original files.
+
 ### Fixed
 
 - Android 4.0.0 → 4.1.0 in-app or manual updates no longer fail with `-25`
@@ -26,6 +37,11 @@ body.
 - Settings is now always the last tab in the bottom navigation bar and
   navigation rail, including when the Bookshelf tab is hidden or the optional
   Lumi tab is enabled.
+
+### Changed
+
+- Home repository, local-folder and opened-files cards no longer show a trailing
+  chevron.
 
 ## v4.1.0 (2027-01-02)
 

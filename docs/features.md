@@ -83,8 +83,11 @@ surface.
   HTML preview (JavaScript remains disabled by default), and kept there for
   later reading; progress, bookmarks and annotations use the same metadata
   pipeline as other local sources. Opening a file with the same name keeps both
-  copies. Unsupported files, multiple files and read failures show localized
-  English/Simplified Chinese notices.
+  copies, while the folder retains at most 50 newest files or 100 MB in total
+  and prunes the oldest copies automatically. The **Opened files** card offers
+  **Clear opened files** from its More button or long press without touching
+  the original files. Unsupported files, multiple files and read failures show
+  localized English/Simplified Chinese notices.
 - **Obsidian compatibility (optional)**: enable **Settings → Reading & Display
   → Reading behaviour** to render `[[note]]`, `[[note|alias]]` and
   `[[note#heading]]` links, `![[image]]` embeds and inline `#tags` in the WebView
@@ -227,6 +230,12 @@ same WebView.
 - **Startup splash**: the animated Lottie PullRead logo plays once, reveals the
   app name beneath it, and settles into a static final logo while the home page
   finishes loading so startup does not flicker or loop.
+- **Home cards**: repository cards open on tap, and their More button or a long
+  press exposes pin, create ebook, pre-cache network images, check broken links,
+  switch branch, edit the remote address, open commit history, convert to a
+  local folder and delete. Local-folder cards use the same action sheet for
+  refresh and remove. Home repository, local-folder and opened-files cards omit
+  the trailing chevron.
 - **Multi-tab reading**: the **Tabs** destination keeps several complete
   repository or local-folder sessions open at once, including multiple tabs for
   the same source. Each tab keeps its own navigation stack while you move
