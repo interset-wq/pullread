@@ -18,6 +18,7 @@
  *   -> {type:"annotationsAnchored", anchored, missing, total}
  *   -> {type:"bookmarkExcerpt", requestId, excerpt}
  *   -> {type:"error", message}
+ *   -> {type:"contentHeight", height}  snippet=1 模式下正文实际高度（CSS px）
  *   -> book 模式按需返回 {type:"pageMarkdown", path, title, markdown}
  * Flutter -> JS：
  *   window.reader.setTheme(bool) / setFontSize(px) / setLineHeight(倍数)
@@ -44,6 +45,10 @@
   var params = new URLSearchParams(location.search);
   var appUi = window.__PULLREAD_UI__ || {};
   var siteMode = params.get('site') === '1';
+  var snippetMode = params.get('snippet') === '1';
+  if (snippetMode && document.body) {
+    document.body.classList.add('reader-snippet');
+  }
   var notePath = params.get('path') || '';
   var initialRoute = params.get('page') || '';
   var initialTheme = params.get('theme') === 'dark';
@@ -2711,8 +2716,55 @@
     ready.mode = 'note';
     document.title = doc.title || 'PullRead';
     post(ready);
+    if (snippetMode) {
+      scheduleSnippetHeight();
+      setTimeout(scheduleSnippetHeight, 80);
+    }
     setTimeout(function () { sendScroll(true); }, 200);
     scheduleRestore();
+  }
+
+  /* ---------- AI 回复内嵌渲染：测量正文实际高度 ---------- */
+
+  var snippetResizeObserver = null;
+  var snippetFrame = 0;
+  var lastSnippetHeight = 0;
+
+  function measureSnippetHeight() {
+    if (!renderSettled || !content.firstElementChild) return 0;
+    var rect = content.getBoundingClientRect();
+    var scrollY = window.scrollY || window.pageYOffset || 0;
+    var bodyStyle = window.getComputedStyle(document.body);
+    var padBottom = parseFloat(bodyStyle.paddingBottom) || 0;
+    // 加 1px 防止 CSS 小数像素取整裁掉最后一行。
+    return Math.ceil(rect.bottom + scrollY + padBottom + 1);
+  }
+
+  function postSnippetHeight() {
+    snippetFrame = 0;
+    if (!snippetMode) return;
+    var height = measureSnippetHeight();
+    if (!isFinite(height) || height <= 0) return;
+    if (Math.abs(height - lastSnippetHeight) < 0.5) return;
+    lastSnippetHeight = height;
+    post({ type: 'contentHeight', height: height });
+  }
+
+  function scheduleSnippetHeight() {
+    if (!snippetMode || snippetFrame) return;
+    snippetFrame = requestAnimationFrame(postSnippetHeight);
+  }
+
+  function initSnippetMeasurement() {
+    if (!snippetMode) return;
+    if (window.ResizeObserver) {
+      snippetResizeObserver = new ResizeObserver(scheduleSnippetHeight);
+      snippetResizeObserver.observe(content);
+    }
+    window.addEventListener('load', scheduleSnippetHeight);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(scheduleSnippetHeight).catch(function () {});
+    }
   }
 
   function reflowAfterMath() {
@@ -2904,6 +2956,7 @@
   applyStaticUi();
   initBridge();
   initKitReader();
+  initSnippetMeasurement();
   if (siteMode) {
     bootBook();
   } else {

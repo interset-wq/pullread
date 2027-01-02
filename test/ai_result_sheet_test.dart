@@ -312,6 +312,27 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('streaming output follows the bottom while growing', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    final lines = List.generate(120, (i) => 'line $i').join('\n');
+    provider.streams.single.add(lines);
+    await tester.pump();
+    await tester.pump();
+
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    final position = scroll.controller!.position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    expect(position.maxScrollExtent - position.pixels, lessThan(1));
+
+    await provider.streams.single.close();
+    await tester.pump();
+    await tester.pump();
+  });
+
   testWidgets('follows Simplified Chinese locale', (tester) async {
     await openSheet(tester, locale: const Locale('zh', 'CN'));
     expect(find.text('解释'), findsOneWidget);

@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../ai/ai_client.dart';
 import '../../ai/ai_error_messages.dart';
@@ -89,6 +87,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
   final StringBuffer _buffer = StringBuffer();
   final List<_AiTurn> _history = [];
   final TextEditingController _followUpController = TextEditingController();
+  final ScrollController _scroll = ScrollController();
   StreamSubscription<String>? _subscription;
   AiCancellation? _cancellation;
   Timer? _copiedTimer;
@@ -97,6 +96,8 @@ class _AiResultSheetState extends State<AiResultSheet> {
   bool _streaming = false;
   bool _stopped = false;
   bool _copied = false;
+  bool _followBottom = true;
+  bool _followScheduled = false;
 
   @override
   void initState() {
@@ -109,7 +110,41 @@ class _AiResultSheetState extends State<AiResultSheet> {
     _copiedTimer?.cancel();
     _cancelCurrent();
     _followUpController.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  bool get _nearBottom {
+    if (!_scroll.hasClients) return true;
+    final position = _scroll.position;
+    return position.maxScrollExtent - position.pixels <= 96;
+  }
+
+  void _onScrollActivity(ScrollNotification notification) {
+    if (notification is UserScrollNotification ||
+        (notification is ScrollUpdateNotification &&
+            notification.dragDetails != null) ||
+        notification is ScrollEndNotification) {
+      _followBottom = _nearBottom;
+    }
+  }
+
+  bool _onScrollMetrics(ScrollMetricsNotification notification) {
+    if (_followBottom) _scheduleFollowBottom();
+    return false;
+  }
+
+  void _scheduleFollowBottom() {
+    if (_followScheduled) return;
+    _followScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _followScheduled = false;
+      if (!mounted || !_scroll.hasClients || !_followBottom) return;
+      final position = _scroll.position;
+      if (position.maxScrollExtent - position.pixels > 0.5) {
+        position.jumpTo(position.maxScrollExtent);
+      }
+    });
   }
 
   void _cancelCurrent() {
@@ -138,6 +173,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
     _cancelCurrent();
     final cancellation = AiCancellation();
     _cancellation = cancellation;
+    _followBottom = true;
     void reset() {
       _buffer.clear();
       _error = null;
@@ -148,6 +184,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
 
     if (notify) {
       setState(reset);
+      _scheduleFollowBottom();
     } else {
       reset();
     }
@@ -206,6 +243,7 @@ class _AiResultSheetState extends State<AiResultSheet> {
     if (prompt.isEmpty || _streaming) return;
     final answer = _buffer.toString().trim();
     if (answer.isEmpty) return;
+    _followBottom = true;
     setState(() {
       _history.add(_AiTurn(user: _currentPrompt, assistant: answer));
       _currentPrompt = prompt;
@@ -260,21 +298,14 @@ class _AiResultSheetState extends State<AiResultSheet> {
     EdgeInsets padding = EdgeInsets.zero,
     bool renderMarkdown = true,
   }) {
-    final webSupported =
-        Platform.isAndroid ||
-        Platform.isIOS ||
-        WebViewPlatform.instance != null;
-    final estimatedHeight = (text.length * 0.55).clamp(140.0, 420.0);
-    final Widget child = renderMarkdown && webSupported
-        ? SizedBox(
-            height: estimatedHeight,
-            child: MarkdownSnippet(markdown: text),
-          )
-        : SelectableText(
-            text,
-            key: key,
-            style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
-          );
+    final fallback = SelectableText(
+      text,
+      key: key,
+      style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
+    );
+    final Widget child = renderMarkdown
+        ? MarkdownSnippet(markdown: text, fallback: fallback)
+        : fallback;
     return Padding(padding: padding, child: child);
   }
 
@@ -342,79 +373,90 @@ class _AiResultSheetState extends State<AiResultSheet> {
               ),
               const Divider(height: 20),
               Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < _history.length; i++) ...[
-                        if (_history[i].user != null)
-                          _userBubble(theme, _history[i].user!),
-                        _assistantText(
-                          theme,
-                          _history[i].assistant,
-                          key: ValueKey('ai-history-text-$i'),
-                          padding: EdgeInsets.only(
-                            top: _history[i].user == null ? 0 : 2,
-                            bottom: 8,
-                          ),
-                        ),
-                      ],
-                      if (_currentPrompt != null)
-                        _userBubble(theme, _currentPrompt!),
-                      if (hasText)
-                        _assistantText(
-                          theme,
-                          text,
-                          key: const ValueKey('ai-result-text'),
-                          renderMarkdown: !_streaming,
-                        )
-                      else if (_streaming)
-                        Row(
-                          children: [
-                            const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              strings('ai.result.thinking'),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                child: NotificationListener<ScrollMetricsNotification>(
+                  onNotification: _onScrollMetrics,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      _onScrollActivity(notification);
+                      return false;
+                    },
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < _history.length; i++) ...[
+                            if (_history[i].user != null)
+                              _userBubble(theme, _history[i].user!),
+                            _assistantText(
+                              theme,
+                              _history[i].assistant,
+                              key: ValueKey('ai-history-text-$i'),
+                              padding: EdgeInsets.only(
+                                top: _history[i].user == null ? 0 : 2,
+                                bottom: 8,
                               ),
                             ),
                           ],
-                        ),
-                      if (_stopped)
-                        Padding(
-                          padding: EdgeInsets.only(top: hasText ? 10 : 0),
-                          child: Text(
-                            strings('ai.result.stopped'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                          if (_currentPrompt != null)
+                            _userBubble(theme, _currentPrompt!),
+                          if (hasText)
+                            _assistantText(
+                              theme,
+                              text,
+                              key: const ValueKey('ai-result-text'),
+                              renderMarkdown: !_streaming,
+                            )
+                          else if (_streaming)
+                            Row(
+                              children: [
+                                const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  strings('ai.result.thinking'),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ),
-                      if (_error != null) ...[
-                        if (hasText) const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.errorContainer.withAlpha(
-                              140,
+                          if (_stopped)
+                            Padding(
+                              padding: EdgeInsets.only(top: hasText ? 10 : 0),
+                              child: Text(
+                                strings('ai.result.stopped'),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            _error!,
-                            key: const ValueKey('ai-result-error'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onErrorContainer,
+                          if (_error != null) ...[
+                            if (hasText) const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.errorContainer
+                                    .withAlpha(140),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                _error!,
+                                key: const ValueKey('ai-result-error'),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ],
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

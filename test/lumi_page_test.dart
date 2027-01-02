@@ -286,6 +286,30 @@ void main() {
     );
   });
 
+  testWidgets('long replies follow the bottom while streaming', (tester) async {
+    final provider = _ControllableProvider();
+    await pumpLumi(tester, provider: provider);
+    await tester.enterText(
+      find.byKey(const ValueKey('lumi-input')),
+      'Long answer',
+    );
+    await tester.tap(find.byKey(const ValueKey('lumi-send')));
+    await settle(tester, rounds: 8);
+
+    final lines = List.generate(160, (i) => 'row $i').join('\n');
+    provider.streams.single.add(lines);
+    await tester.pump();
+    await tester.pump();
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final position = list.controller!.position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    expect(position.maxScrollExtent - position.pixels, lessThan(1));
+
+    await provider.streams.single.close();
+    await settle(tester);
+  });
+
   testWidgets('stops generation and offers retry after an error', (
     tester,
   ) async {

@@ -172,6 +172,7 @@ class LocalReaderServer {
     String? textAlign,
     double? paragraphSpacing,
     double? paragraphIndent,
+    bool snippet = false,
   }) {
     return _server.mountUri(
       'reader',
@@ -189,6 +190,7 @@ class LocalReaderServer {
         'progress': fraction.clamp(0.0, 1.0).toStringAsFixed(4),
         'heading': '$heading',
         if (anchor != null && anchor.isNotEmpty) 'anchor': anchor,
+        if (snippet) 'snippet': '1',
       },
     );
   }
@@ -200,9 +202,7 @@ class LocalReaderServer {
   /// Standalone HTML/SVG preview document URL.
   Uri standalonePreviewUri({required bool allowScripts}) {
     final relative = _standaloneRelativePath;
-    if (relative == null) {
-      throw StateError('Not a standalone preview server');
-    }
+    if (relative == null) throw StateError('Not a standalone preview server');
     return _server.mountUri(
       'preview',
       relative,

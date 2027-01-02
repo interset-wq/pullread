@@ -601,6 +601,38 @@ void main() {
     expect(query['pi'], '1.50');
   });
 
+  test('snippet 模式携带参数并上报正文实际高度', () async {
+    final uri = server.documentUri(
+      dark: false,
+      fontSize: 16,
+      lineHeight: 1.75,
+      pageMargin: 16,
+      fraction: 0,
+      heading: -1,
+      snippet: true,
+    );
+    expect(uri.queryParameters['snippet'], '1');
+    final normal = server.documentUri(
+      dark: false,
+      fontSize: 16,
+      lineHeight: 1.75,
+      pageMargin: 16,
+      fraction: 0,
+      heading: -1,
+    );
+    expect(normal.queryParameters.containsKey('snippet'), isFalse);
+
+    final script = await _get(Uri.parse('${server.origin}/reader/reader.js'));
+    expect(
+      script.body,
+      contains("document.body.classList.add('reader-snippet')"),
+    );
+    expect(script.body, contains('function measureSnippetHeight'));
+    expect(script.body, contains("type: 'contentHeight'"));
+    final css = await _get(Uri.parse('${server.origin}/reader/reader.css'));
+    expect(css.body, contains('body.reader-snippet'));
+  });
+
   test('样式表用变量承接行距与页边距', () async {
     final response = await _get(
       Uri.parse('${server.origin}/reader/reader.css'),
