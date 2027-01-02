@@ -14,8 +14,9 @@ body.
 
 ### Fixed
 
-- Starting read-aloud on Android no longer crashes with a foreground-service
-  timeout when the system TTS engine is slow to initialize.
+- Starting read-aloud on Android now enters the foreground service before
+  initializing the system TTS engine and declares the TTS service query, so
+  narration starts instead of failing or crashing on Android 11+ devices.
 
 ## v4.1.1 (2027-01-02)
 
