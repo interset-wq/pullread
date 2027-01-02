@@ -172,15 +172,26 @@ class _BrandSplashState extends State<BrandSplash>
             errorBuilder: (context, error, stackTrace) => staticLogo,
           )
         : staticLogo;
+    // Resolve the platform font from the theme explicitly: before MaterialApp
+    // exists the splash gets the engine default font, while inside MaterialApp
+    // without a Material ancestor it would inherit the fallback error text
+    // style (monospace). Keeping the wordmark isolated prevents a visible font
+    // jump when the animated splash hands over to the home placeholder.
+    final wordmarkFontFamily = Theme.of(context)
+        .textTheme
+        .bodyMedium
+        ?.fontFamily;
     final nameText = Text(
       strings.get('about.appName'),
       textAlign: TextAlign.center,
-      style: const TextStyle(
+      style: TextStyle(
+        inherit: false,
+        fontFamily: wordmarkFontFamily,
         fontSize: 24,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.3,
         height: 1.2,
-        color: Color(0xFF1F6F54),
+        color: const Color(0xFF1F6F54),
         decoration: TextDecoration.none,
       ),
     );
