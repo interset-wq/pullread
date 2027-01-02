@@ -203,23 +203,41 @@ same WebView.
   the local Git history without network access: branch or detached-HEAD header,
   commit rows with author, relative time, short SHA and merge markers, load more
   and pull-to-refresh, commit details with message, parents and first-parent
-  changed files, and per-file unified diffs with binary/truncation notices and
-  copy full SHA. The entry is hidden for local folder mirrors and opened files;
-  history stays read-only.
+  changed files, and per-file unified diffs with compact GitHub-style
+  line-number gutters, binary/truncation notices and copy full SHA. The entry is
+  hidden for local folder mirrors and opened files; history stays read-only.
 - **Visible sync**: repository cards show the last sync time; files added,
   updated or deleted by a pull are badged, and the "update inbox" collects unread
   changes on a single page. Each source in the inbox shows changed-line totals
   and links to an offline **Review changes** page with a unified diff view,
-  previous/next change jumps, deleted/binary/truncated states and local
-  reviewed markers stored in `.meta`.
+  compact GitHub-style line-number gutters, previous/next change jumps,
+  deleted/binary/truncated states and local reviewed markers stored in `.meta`.
 - **Diverged history**: if the remote rewrote history and a fast-forward is
   impossible, PullRead asks you to re-clone instead of overwriting local
   progress and favourites.
+- **Convert to local folder**: **Repository page → More → Convert to local
+  folder** removes Git history and sync from a clone and keeps its files as a
+  managed local folder. The conversion is irreversible and asks for
+  confirmation first; local folders and opened files do not offer this action.
 
 ## Browsing and retrieval
 
 - Browse the original directory structure (never flattened). Sort files by name
   or modification time and see reading status at a glance.
+- **Startup splash**: the animated Lottie PullRead logo plays once, reveals the
+  app name beneath it, and settles into a static final logo while the home page
+  finishes loading so startup does not flicker or loop.
+- **Multi-tab reading**: the **Tabs** destination keeps several complete
+  repository or local-folder sessions open at once, including multiple tabs for
+  the same source. Each tab keeps its own navigation stack while you move
+  between its file tree, search, commits and reader pages; a floating tab-count
+  button opens a grid overview for switching, adding, closing or exiting tabs.
+  Tab sessions last for the current app run and are not persisted.
+- **Tablet and wide-screen layouts**: at tablet widths the main destinations
+  move from the bottom navigation bar to a navigation rail. Wide repository
+  pages use a split list/preview layout, the article table of contents docks as
+  a right-side panel, reader sheets become centered constrained dialogs, book
+  details open as a dialog and the bookshelf grid expands to more columns.
 - **Bookshelf tab (optional)**: the Bookshelf tab can be hidden from **Settings
   → Appearance → Navigation** when it is not used, shortening the bottom bar
   and removing its launcher shortcut; existing books and reading progress stay
@@ -293,7 +311,9 @@ same WebView.
 ## Reading and annotations
 
 - A floating article table of contents (TOC) supports keyword filtering and
-  hierarchical numbering.
+  hierarchical numbering, highlights and scrolls to the current heading, and
+  lets you temporarily toggle heading numbering while reading. On wide screens
+  it opens as a right-side panel instead of a bottom sheet.
 - Reading progress is saved per file and restored automatically.
 - Previous/next file in the same directory uses one ordering across modes, with
   a persistent pager at the bottom. Enable **Chapter paging** in reading

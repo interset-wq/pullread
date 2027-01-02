@@ -66,7 +66,14 @@ engineering rules for changing the code live in
   through `TextToSpeech` in a foreground `mediaPlayback` service with a wake
   lock and notification controls, and iOS uses `AVSpeechSynthesizer` with a
   playback audio session and the `audio` background mode. Repository files stay
-  read-only, and `HexView` provides a paginated fallback.
+  read-only, and `HexView` provides a paginated fallback. Update checks and APK
+  downloads live in `lib/src/update/`; `pullread/updater` opens the unknown-apps
+  permission screen and hands the cached APK to the system package installer
+  through the app's FileProvider. The `app_icon` channel reports version and
+  package info and switches launcher-icon aliases, `app_feedback` plays tap
+  sound/vibration, `app_clone` mirrors clone progress into Android foreground
+  notifications with cancel actions, and iOS local-folder grants use the
+  `pullread/folder` security-scoped bookmark channel.
 - **Localization**: all user-facing strings go through the in-app `AppStrings`
   layer in `lib/src/i18n/` (English and Simplified Chinese, following the system
   language by default). New UI must not hardcode display text.
@@ -153,6 +160,9 @@ engineering rules for changing the code live in
   omitted from the system prompt, and the toolbox re-checks permissions before
   executing any read or write. Each request carries only the current
   conversation, prompt context and the tool results needed for that turn.
+- The in-app diagnostics log is stored in app-private support storage under
+  `logs/`, bounded by entry count and excluded from `.meta`, backups and
+  repository files; credentials and secrets are redacted before logging.
 - The remote image cache lives in app-private storage with a 200 MB
   least-recently-used limit; metadata backups are `.zip` archives validated on
   import.
@@ -163,21 +173,31 @@ engineering rules for changing the code live in
 lib/
 ├── main.dart               # entry point (libgit2 / CA init order: see AGENTS.md)
 └── src/
+    ├── annotations/        # annotation storage, search and export
+    ├── ai/                 # opt-in OpenAI-compatible client, prompts, Lumi and secret storage
+    ├── backup/             # metadata backup and restore
+    ├── books/              # book outline parsing, EPUB export and user book lists
+    ├── diagnostics/        # bounded in-app diagnostics log
+    ├── export/             # PDF export orchestration and print bridge
     ├── git/                # clone / pull / branch switching, repository metadata (.meta/)
-    ├── platforms/          # platform detection and repository source display
-    ├── notes/              # scanning and artifact classification, TOC, ipynb, tags, broken links
-    ├── local/              # SAF / security-scoped bookmarks, incremental mirror, loose-file intake, write-back queue
-    ├── search/             # in-repository and cross-repository body search
-    ├── ai/                 # opt-in OpenAI-compatible client, prompts and secret storage
-    ├── books/              # book outline parsing and user book lists
     ├── i18n/               # AppStrings, locale resolution and localization delegate
+    ├── local/              # SAF / security-scoped bookmarks, incremental mirror, loose-file
+    │                       # intake, repo-to-local conversion and write-back queue
+    ├── notes/              # scanning and artifact classification, TOC, ipynb, tags, broken links
+    ├── platforms/          # platform detection, repository source display and native integration
+    ├── reader/             # chapter paging, typography and read-aloud controller
+    ├── review/             # pull change review snapshots and unified diff parsing
+    ├── search/             # in-repository and cross-repository body search
+    ├── share/              # original-file share sheet integration
+    ├── theme/              # theme and AppPrefs
     ├── ui/
     │   ├── reader/         # WebReaderPage (default + Pages mode), shared immersive chrome,
-    │   │                   # BookReaderPage library, loopback server, wakelock, split view
+    │   │                   # BookReaderPage library, tabs, loopback server, wakelock, split view
     │   ├── books/          # ebook tab and book editor
-    │   └── …               # home, repository page, editor, code viewer, settings
-    ├── theme/              # theme and AppPrefs
-    ├── backup/             # metadata backup and restore
+    │   ├── settings/       # settings pages and search index
+    │   ├── update/         # update check/download and update dialog
+    │   └── …               # home, repository page, Lumi, editor, code viewer, annotations
+    ├── update/             # GitHub Releases check, APK download and installer bridge
     └── utils/              # sorting, text encoding, directory size, …
 assets/reader/              # offline web frontend (index.html / reader.js / print.* / vendor/ / viewer/)
 ```

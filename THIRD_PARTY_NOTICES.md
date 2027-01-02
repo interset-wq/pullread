@@ -42,7 +42,7 @@ straightforward.
 | [`gal`](https://pub.dev/packages/gal) | 2.3.3 | BSD-3-Clause | Save images to the gallery |
 | [`url_launcher`](https://pub.dev/packages/url_launcher) | 6.3.3 | BSD-3-Clause | Open external links |
 | [`webview_content_kit`](https://pub.dev/packages/webview_content_kit) | 1.0.0 | MIT | Token-guarded loopback server, mounted content policies, JSON/raw routes and JSON bridge runtime for the WebView reader |
-| [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | Experimental WebView reader (Android/iOS) |
+| [`webview_flutter`](https://pub.dev/packages/webview_flutter) | 4.14.1 | BSD-3-Clause | Platform WebView hosting the bundled offline reader frontend (Android/iOS) |
 | [`path`](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | Repository link and local path normalisation |
 | [`wakelock_plus`](https://pub.dev/packages/wakelock_plus) | 1.8.2 | BSD-3-Clause | Keep the screen on while reading |
 
