@@ -333,6 +333,38 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('completed long output can be dragged away from the bottom', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    final lines = List.generate(120, (i) => 'line $i').join('\n');
+    provider.streams.single.add(lines);
+    await tester.pump();
+    await tester.pump();
+    await provider.streams.single.close();
+    await tester.pump();
+    await tester.pump();
+
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView),
+    );
+    final position = scroll.controller!.position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.maxScrollExtent - position.pixels, lessThan(1));
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SingleChildScrollView)),
+    );
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(position.maxScrollExtent - position.pixels, greaterThan(50));
+  });
+
   testWidgets('follows Simplified Chinese locale', (tester) async {
     await openSheet(tester, locale: const Locale('zh', 'CN'));
     expect(find.text('解释'), findsOneWidget);

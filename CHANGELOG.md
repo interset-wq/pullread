@@ -19,6 +19,12 @@ body.
   Bookshelf AI action opens Lumi with a prepared prompt. Previously generated
   virtual chapters in `.meta` remain readable.
 
+### Fixed
+
+- AI replies in the Lumi conversation and the AI result sheet can now be
+  dragged up and down freely; auto-follow pauses during user scrolling instead
+  of snapping back to the bottom.
+
 ## v4.1.1 (2027-01-02)
 
 ### Added
