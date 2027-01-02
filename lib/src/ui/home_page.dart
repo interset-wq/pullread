@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../ai/ai_settings.dart';
 import '../books/book_index.dart';
 import '../diagnostics/app_log.dart';
 import '../git/git_credentials.dart';
@@ -33,6 +34,7 @@ import 'desktop_shortcuts.dart';
 import 'dialog_lifecycle_scope.dart';
 import 'global_search_page.dart';
 import 'home_feed.dart';
+import 'lumi_page.dart';
 import 'books/books_home_page.dart';
 import 'clone_credential_hint.dart';
 import 'clone_task.dart';
@@ -100,8 +102,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 仓库 / 本地文件夹互斥切换（默认仓库）。
   _HomeTab _tab = _HomeTab.repos;
 
-  /// 底部导航：0 = 仓库（原有首页），1 = 书架（用户书单）。
+  /// 底部导航：0 = 仓库（原有首页），1 = 书架（用户书单），2 = 多开，
+  /// 3 = 设置，4 = Lumi（仅在启用 AI 时显示）。
   int _footerTab = 0;
+  AiSettings? _aiSettings;
 
   /// 进入「多开」前的底部 tab，退出多开时恢复。
   int _previousFooterTab = 0;
@@ -141,6 +145,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _looseCleanup = cleanupStaleLooseFileSessions();
     NativeIntegration.instance.attach();
     AppPrefs.instance?.addListener(_onPrefsChanged);
+    unawaited(_loadAiSettings());
     _nativeActionSub = NativeIntegration.instance.actions.listen(
       _onNativeShortcut,
     );
@@ -312,6 +317,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _loadAiSettings() async {
+    final settings = AiSettings.instance ?? await AiSettings.load();
+    if (!mounted) return;
+    settings.addListener(_onAiSettingsChanged);
+    setState(() => _aiSettings = settings);
+  }
+
+  void _onAiSettingsChanged() {
+    if (!mounted) return;
+    final enabled = _aiSettings?.enabled ?? false;
+    setState(() {
+      if (!enabled && _footerTab == 4) _footerTab = 0;
+    });
+  }
+
   void _onCloneTaskChanged() {
     if (!mounted) return;
     final cloneTasks = CloneTaskController.instance;
@@ -338,6 +358,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     CloneTaskController.instance.removeListener(_onCloneTaskChanged);
     ReaderTabController.instance.removeListener(_onTabControllerChanged);
     AppPrefs.instance?.removeListener(_onPrefsChanged);
+    _aiSettings?.removeListener(_onAiSettingsChanged);
     _nativeActionSub?.cancel();
     _looseInbox.cancel();
     super.dispose();
@@ -1012,10 +1033,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final width = MediaQuery.sizeOf(context).width;
     final isLandscape = width >= 1000;
     final showBooksTab = AppPrefs.instance?.showBooksTab ?? true;
-    final footerTab = !showBooksTab && _footerTab == 1 ? 0 : _footerTab;
+    final aiEnabled = _aiSettings?.enabled ?? false;
+    var footerTab = _footerTab;
+    if (!showBooksTab && footerTab == 1) footerTab = 0;
+    if (!aiEnabled && footerTab == 4) footerTab = 0;
     final useRail = width >= 720 && footerTab != 2;
 
-    Widget content = footerTab == 3
+    Widget content = footerTab == 4
+        ? const LumiPage()
+        : footerTab == 3
         ? AppPrefs.instance != null
               ? SettingsPage(prefs: AppPrefs.instance!)
               : const SizedBox.shrink()
@@ -1082,6 +1108,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 selectedIcon: const Icon(Icons.settings),
                 label: Text(context.s('nav.settings')),
               ),
+              if (aiEnabled)
+                NavigationRailDestination(
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  selectedIcon: const Icon(Icons.auto_awesome),
+                  label: Text(context.s('nav.lumi')),
+                ),
             ],
           ),
           VerticalDivider(width: 1, thickness: 1, color: tokens.heroDivider),
@@ -1157,6 +1189,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     selectedIcon: const Icon(Icons.settings),
                     label: context.s('nav.settings'),
                   ),
+                  if (aiEnabled)
+                    NavigationDestination(
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      selectedIcon: const Icon(Icons.auto_awesome),
+                      label: context.s('nav.lumi'),
+                    ),
                 ],
                 onDestinationSelected: (index) => setState(() {
                   final logical = showBooksTab

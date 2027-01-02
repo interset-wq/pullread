@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:pullread/src/ai/ai_permissions.dart';
 import 'package:pullread/src/ai/ai_secret_store.dart';
 import 'package:pullread/src/ai/ai_settings.dart';
 import 'package:pullread/src/ai/ai_types.dart';
@@ -40,6 +41,10 @@ void main() {
       expect(settings.baseUrl, AiSettings.defaultBaseUrl);
       expect(settings.model, AiSettings.defaultModel);
       expect(settings.allowInsecureHttp, isFalse);
+      expect(settings.allowMetaWrite, isFalse);
+      expect(settings.allowLocalWrite, isFalse);
+      expect(settings.allowDiagnostics, isFalse);
+      expect(settings.permissions.any, isFalse);
       expect(settings.validate(apiKey: ''), isNotNull);
       expect(settings.validate(apiKey: '')!.kind, AiErrorKind.missingApiKey);
 
@@ -47,6 +52,9 @@ void main() {
       await settings.setBaseUrl('https://api.example.com/v1/');
       await settings.setModel('demo-model');
       await settings.setAllowInsecureHttp(true);
+      await settings.setAllowMetaWrite(true);
+      await settings.setAllowLocalWrite(true);
+      await settings.setAllowDiagnostics(true);
       await AiSecretStore.write('sk-super-secret');
 
       expect(memory.values[AiSecretStore.storageKey], 'sk-super-secret');
@@ -64,6 +72,17 @@ void main() {
       expect(reloaded.baseUrl, 'https://api.example.com/v1/');
       expect(reloaded.model, 'demo-model');
       expect(reloaded.allowInsecureHttp, isTrue);
+      expect(reloaded.allowMetaWrite, isTrue);
+      expect(reloaded.allowLocalWrite, isTrue);
+      expect(reloaded.allowDiagnostics, isTrue);
+      expect(
+        reloaded.permissions,
+        const AiPermissions(
+          metaWrite: true,
+          localWrite: true,
+          diagnosticsRead: true,
+        ),
+      );
       expect(await AiSecretStore.read(), 'sk-super-secret');
 
       await AiSecretStore.write('   ');

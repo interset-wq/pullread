@@ -377,6 +377,25 @@ same WebView.
   never created or modified. Generated ebooks render in the book reader, appear
   in full-text book search, edit in the book editor, and export through EPUB/PDF
   like other user books.
+- **Lumi assistant tab.** When AI is enabled, a **Lumi** tab appears in the
+  bottom navigation bar (or navigation rail). Lumi keeps persistent
+  on-device conversations in app-private storage outside `.meta`, with
+  history, new chat, delete, streaming replies, stop, retry and compact tool
+  activity chips. It answers PullRead usage and settings questions from an
+  offline guide and can read basic app info without extra permissions.
+- **Explicit permissions.** **Settings → AI Assistant → Permissions** has
+  three independent switches, all off by default: write metadata to `.meta`
+  (annotations and bookmarks), read/create/update Markdown notes in
+  authorized local folders, and read the redacted diagnostics log. The
+  permission set is validated again in the tool layer before every action;
+  repository files, `.git` and hidden paths are read-only, local writes are
+  limited to `.md`/`.markdown`/`.mdx`, and the system prompt only lists tools
+  the user enabled.
+- **Bug reports and diagnostics.** With diagnostics access enabled, Lumi can
+  inspect recent redacted log entries, identify concrete errors with
+  timestamps and tags, and draft a precise GitHub issue from app version,
+  platform, reproduction steps and relevant excerpts. Conversations and
+  tool results are never included in diagnostics exports.
 - **Limitations.** Output quality and privacy depend on the configured provider;
   very long notes are truncated, prompts are not a security boundary, and the
   assistant is unavailable when no key/endpoint is configured. A real-provider

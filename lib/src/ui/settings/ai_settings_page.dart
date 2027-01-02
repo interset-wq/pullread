@@ -600,6 +600,75 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 ),
             ],
           ),
+          SettingsSection(
+            title: strings('settings.ai.permissions.section'),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                child: Text(
+                  strings('settings.ai.permissions.help'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+              SettingsAnchor(
+                id: 'aiPermMeta',
+                child: SwitchListTile(
+                  key: const ValueKey('ai-perm-meta'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.bookmark_add_outlined),
+                  title: Text(strings('settings.ai.perm.meta.title')),
+                  subtitle: Text(
+                    strings('settings.ai.perm.meta.subtitle'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  value: settings.allowMetaWrite,
+                  onChanged: (value) async {
+                    await settings.setAllowMetaWrite(value);
+                  },
+                ),
+              ),
+              SettingsAnchor(
+                id: 'aiPermLocal',
+                child: SwitchListTile(
+                  key: const ValueKey('ai-perm-local'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.edit_note_outlined),
+                  title: Text(strings('settings.ai.perm.local.title')),
+                  subtitle: Text(
+                    strings('settings.ai.perm.local.subtitle'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  value: settings.allowLocalWrite,
+                  onChanged: (value) async {
+                    await settings.setAllowLocalWrite(value);
+                  },
+                ),
+              ),
+              SettingsAnchor(
+                id: 'aiPermDiagnostics',
+                child: SwitchListTile(
+                  key: const ValueKey('ai-perm-diagnostics'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.bug_report_outlined),
+                  title: Text(strings('settings.ai.perm.diagnostics.title')),
+                  subtitle: Text(
+                    strings('settings.ai.perm.diagnostics.subtitle'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  value: settings.allowDiagnostics,
+                  onChanged: (value) async {
+                    await settings.setAllowDiagnostics(value);
+                  },
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

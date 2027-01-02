@@ -138,14 +138,21 @@ engineering rules for changing the code live in
   passphrases), along with pinned SSH host keys, are stored through
   `flutter_secure_storage` in the platform Keychain / Keystore and are excluded
   from repository files, `.meta/` and backups.
-- Optional AI assistant configuration (enabled flag, base URL, model and HTTP
-  opt-in) uses dedicated `pullread.ai.*` `shared_preferences` keys that are not
-  in the backup allowlist. The AI API key is stored separately through
+- Optional AI assistant configuration (enabled flag, base URL, model, HTTP
+  opt-in and the `.meta`/local-folder/diagnostics permission switches) uses
+  dedicated `pullread.ai.*` `shared_preferences` keys that are not in the
+  backup allowlist. The AI API key is stored separately through
   `flutter_secure_storage` under `pullread.ai.apiKey.v1`; AI configuration and
   keys are excluded from `.meta/`, backups, exports, logs and diagnostics. The
   `lib/src/ai/` module owns the OpenAI-compatible streaming client, prompt
-  boundary builder, redaction and localized error mapping; each request carries
-  only the context needed for that action.
+  boundary builder, redaction, localized error mapping, the offline app guide
+  and Lumi's tool loop. Lumi conversations are stored in app-private support
+  storage (`ai/assistant/conversations.json`) with atomic writes and bounded
+  message count/size, outside `.meta` and excluded from backups, exports and
+  diagnostics. Local tool calls are validated twice: unavailable tools are
+  omitted from the system prompt, and the toolbox re-checks permissions before
+  executing any read or write. Each request carries only the current
+  conversation, prompt context and the tool results needed for that turn.
 - The remote image cache lives in app-private storage with a 200 MB
   least-recently-used limit; metadata backups are `.zip` archives validated on
   import.

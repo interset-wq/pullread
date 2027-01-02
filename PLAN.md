@@ -309,6 +309,10 @@ assistant without adding hosted services, indexing or provider tool-calling.
       editor, shelf and EPUB export without modifying repository files.
 - [x] English/Simplified Chinese strings and tests for chat, code explanation,
       generated chapters, search/EPUB and privacy boundaries.
+- [x] Lumi assistant tab with persistent on-device conversations, offline app
+      guide, diagnostics/bug-report support and explicit per-tool permissions
+      (default off) for `.meta` writes, local Markdown notes and redacted
+      diagnostics, enforced again in the tool layer.
 
 #### Offline commit history (GitHub Mobile-style)
 

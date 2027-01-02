@@ -6,6 +6,20 @@ body.
 
 ## Unreleased
 
+### Added
+
+- **Lumi**, the built-in AI assistant tab (shown automatically when AI is
+  enabled): persistent on-device conversations with history, new chat, delete,
+  streaming replies, stop/retry and tool activity chips. Lumi answers app and
+  settings questions from an offline guide and has explicit per-tool
+  permissions under **Settings → AI Assistant → Permissions** (all off by
+  default): read redacted diagnostics to diagnose bugs and draft GitHub
+  issues, write annotations and bookmarks to `.meta`, and read/create/update
+  Markdown notes in authorized local folders. Every write is checked again at
+  execution time; repository files, `.git` and hidden paths are never modified.
+  Conversations are stored in app-private storage and stay excluded from
+  `.meta`, backups, exports and diagnostics.
+
 ### Fixed
 
 - Reloading a web reader page now performs a full bootstrap so the page no
