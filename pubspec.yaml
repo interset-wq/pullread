@@ -20,7 +20,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # arm64 使用主包名，通用 APK 使用专属包名 .universal。
 # 历史 v4.1.0 及更早的 arm64 split APK 使用过 +2000 偏移（最大 2057），
 # 所以从 2058 起继续递增，保证旧安装包可以升级到新版本。
-version: 4.1.1+2058
+version: 4.2.0+2059
 
 environment:
   sdk: ^3.13.3

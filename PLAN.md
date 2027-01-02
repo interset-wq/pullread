@@ -1,6 +1,6 @@
 # PullRead Development Plan
 
-Status: current release **v4.1.1** (2027-01-02); active development on `main`.
+Status: current release **v4.2.0** (2027-01-02); active development on `main`.
 
 This document keeps the product direction, current baseline and open backlog.
 Shipped history lives in [`CHANGELOG.md`](CHANGELOG.md), the engineering contract
@@ -32,7 +32,7 @@ focuses on reading repository content well on a phone or tablet.
   requests, local persistent Lumi conversations, opt-in permissions, no hosted
   account and no background indexing.
 
-## Current baseline (v4.1.1)
+## Current baseline (v4.2.0)
 
 - **Repositories and sync**: clone with optional branch, private HTTPS/SSH
   credentials in secure storage, background clone with progress/cancel, pull
