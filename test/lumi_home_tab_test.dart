@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -65,7 +66,15 @@ void main() {
     await settleAsync(tester, rounds: 80);
   }
 
+  void usePhoneSize(WidgetTester tester) {
+    tester.view.physicalSize = const Size(500, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   testWidgets('Lumi tab appears only when AI is enabled', (tester) async {
+    usePhoneSize(tester);
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await pumpApp(tester);
     expect(find.text('Lumi'), findsNothing);
@@ -78,6 +87,13 @@ void main() {
     expect(find.text('Lumi'), findsOneWidget);
     expect(find.text('Repositories'), findsWidgets);
 
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final labels = bar.destinations
+        .cast<NavigationDestination>()
+        .map((destination) => destination.label)
+        .toList();
+    expect(labels, ['Repositories', 'Bookshelf', 'Tabs', 'Lumi', 'Settings']);
+
     await tester.tap(find.text('Lumi'));
     await settleAsync(tester);
     // No API key is stored in this test, so Lumi asks for configuration.
@@ -89,5 +105,86 @@ void main() {
     await settleAsync(tester, rounds: 8);
     expect(find.text('Lumi'), findsNothing);
     expect(find.text('Repositories'), findsWidgets);
+  });
+
+  testWidgets('Settings stays last when bookshelf is hidden', (tester) async {
+    usePhoneSize(tester);
+    SharedPreferences.setMockInitialValues({'showBooksTab': false});
+    await pumpApp(tester);
+    final settings = await AiSettings.load();
+    await settings.setEnabled(true);
+    await tester.pumpAndSettle();
+
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final labels = bar.destinations
+        .cast<NavigationDestination>()
+        .map((destination) => destination.label)
+        .toList();
+    expect(labels, ['Repositories', 'Tabs', 'Lumi', 'Settings']);
+  });
+
+  testWidgets('Settings stays last and selectable with Lumi enabled', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await pumpApp(tester);
+    final settings = await AiSettings.load();
+    await settings.setEnabled(true);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(bar.selectedIndex, 4);
+
+    // Let the settings version lookup timeout finish before teardown.
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('Disabling AI clears a hidden previous Lumi tab', (tester) async {
+    usePhoneSize(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await pumpApp(tester);
+    final settings = await AiSettings.load();
+    await settings.setEnabled(true);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lumi'));
+    await settleAsync(tester, rounds: 8);
+    await tester.tap(find.text('Tabs'));
+    await settleAsync(tester, rounds: 8);
+
+    await settings.setEnabled(false);
+    await settleAsync(tester, rounds: 8);
+    await tester.tap(find.byTooltip('Exit tabs'));
+    await settleAsync(tester, rounds: 8);
+
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(bar.selectedIndex, 0);
+    expect(find.text('Lumi'), findsNothing);
+  });
+
+  testWidgets('Settings stays last in the tablet navigation rail', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await pumpApp(tester);
+    final settings = await AiSettings.load();
+    await settings.setEnabled(true);
+    await tester.pumpAndSettle();
+
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    final labels = rail.destinations
+        .cast<NavigationRailDestination>()
+        .map((destination) => (destination.label as Text).data)
+        .toList();
+    expect(labels, ['Repositories', 'Bookshelf', 'Tabs', 'Lumi', 'Settings']);
   });
 }
