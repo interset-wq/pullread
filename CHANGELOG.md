@@ -12,6 +12,12 @@ body.
   front-matter tags, removing repeated disk reads when filtering and sorting
   large libraries.
 
+### Fixed
+
+- AI replies in the Lumi conversation and the AI result sheet can now be
+  dragged up and down freely; auto-follow pauses during user scrolling instead
+  of snapping back to the bottom.
+
 ## v4.1.1 (2027-01-02)
 
 ### Added

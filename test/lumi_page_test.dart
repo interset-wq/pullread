@@ -310,6 +310,38 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('completed long replies can be dragged away from the bottom', (
+    tester,
+  ) async {
+    final provider = _ScriptedProvider([
+      List.generate(80, (i) => 'row $i content').join('\n\n'),
+    ]);
+    await pumpLumi(tester, provider: provider);
+    await tester.enterText(
+      find.byKey(const ValueKey('lumi-input')),
+      'Long answer',
+    );
+    await tester.tap(find.byKey(const ValueKey('lumi-send')));
+    await settle(tester, rounds: 40);
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final position = list.controller!.position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.maxScrollExtent - position.pixels, lessThan(1));
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(ListView)),
+    );
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(position.maxScrollExtent - position.pixels, greaterThan(100));
+  });
+
   testWidgets('stops generation and offers retry after an error', (
     tester,
   ) async {
