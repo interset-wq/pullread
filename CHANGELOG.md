@@ -16,6 +16,10 @@ body.
   `versionCode` and in-app updates select the asset matching the installed
   package. Non-arm64 devices using the old universal package need to install
   the new universal package and restore a backup if they want to move data.
+- AI streaming replies no longer flash or jump in height when a finished
+  message switches to rendered Markdown. The WebView snippet measures its
+  actual height, crossfades in only when ready, and follows the bottom of the
+  conversation only when the user is already near it.
 
 ## v4.1.0 (2027-01-02)
 
