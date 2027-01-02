@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pullread/src/i18n/app_strings.dart';
 import 'package:pullread/src/ui/markdown_preview.dart';
