@@ -27,9 +27,9 @@ them. Repository files stay read-only; your reading progress, bookmarks and
 annotations live in local `.meta/`.
 
 <p align="center">
-  <img src="website/screenshots/home.png" width="31%" alt="PullRead home screen with cloned repositories"/>
-  <img src="website/screenshots/reader.png" width="31%" alt="PullRead reading a Markdown book offline"/>
-  <img src="website/screenshots/bookshelf.png" width="31%" alt="PullRead bookshelf with detected books"/>
+  <img src="website/screenshots/home.png" width="240" alt="PullRead home screen with cloned repositories"/>
+  <img src="website/screenshots/reader.png" width="240" alt="PullRead reading a Markdown book offline"/>
+  <img src="website/screenshots/bookshelf.png" width="240" alt="PullRead bookshelf with detected books"/>
 </p>
 
 Works with real repositories like `sindresorhus/awesome`, `rust-lang/book`,

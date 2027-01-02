@@ -27,9 +27,9 @@ PullRead 把 Git 仓库变成手机或平板上的安静离线书库。克隆一
 保持只读，阅读进度、书签和批注保存在本地 `.meta/` 中。
 
 <p align="center">
-  <img src="website/screenshots/home.png" width="31%" alt="PullRead 首页：已克隆的著名仓库"/>
-  <img src="website/screenshots/reader.png" width="31%" alt="PullRead 离线阅读 Markdown 书籍"/>
-  <img src="website/screenshots/bookshelf.png" width="31%" alt="PullRead 书架：自动识别的电子书"/>
+  <img src="website/screenshots/home.png" width="240" alt="PullRead 首页：已克隆的著名仓库"/>
+  <img src="website/screenshots/reader.png" width="240" alt="PullRead 离线阅读 Markdown 书籍"/>
+  <img src="website/screenshots/bookshelf.png" width="240" alt="PullRead 书架：自动识别的电子书"/>
 </p>
 
 支持 `sindresorhus/awesome`、`rust-lang/book`、`docsifyjs/docsify`、
