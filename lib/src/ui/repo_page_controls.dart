@@ -221,42 +221,19 @@ extension _RepoPageControls on _RepoPageState {
   /// 从仓库目录树创建电子书：勾选文章/目录生成用户书单，
   /// 创建后进入书籍详情页继续调整层级与顺序。
   Future<void> _createBookFromTree() async {
-    final files = _allNotes ?? const <NoteFile>[];
-    await Navigator.push<void>(
+    await createBookFromRepo(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            BookCreateFromTreePage(repoRoot: widget.repoDir, files: files),
-      ),
+      widget.repoDir,
+      files: _allNotes ?? const <NoteFile>[],
     );
-    _refresh();
+    await _refresh();
   }
 
   Future<void> _checkLinks() async {
     if (_linkChecking) return;
     _setStateInPart(() => _linkChecking = true);
     try {
-      final broken = await LinkChecker.check(
-        repoRoot: widget.repoDir.path,
-        files: _allNotes,
-        useDefaults: _scanner.useDefaults,
-        customRules: _scanner.customRules,
-      );
-      if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => _BrokenLinksSheet(broken: broken),
-      );
-    } on Object catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(context.s('repo.checkFailed', args: {'error': e})),
-          ),
-        );
-      }
+      await checkRepoLinks(context, widget.repoDir, files: _allNotes);
     } finally {
       if (mounted) _setStateInPart(() => _linkChecking = false);
     }

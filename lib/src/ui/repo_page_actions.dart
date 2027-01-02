@@ -204,42 +204,8 @@ extension _RepoPageActions on _RepoPageState {
   }
 
   Future<void> _convertToLocalFolder() async {
-    final strings = context.strings;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(strings('repo.convertToLocalTitle')),
-        content: Text(strings('repo.convertToLocalBody')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(strings('common.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(strings('repo.convertToLocalConfirm')),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    try {
-      await LocalFolderService.convertRepoToLocalFolder(widget.repoDir);
-    } on Object catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            strings('repo.convertToLocalFailed', args: {'error': '$e'}),
-          ),
-        ),
-      );
-      return;
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(strings('repo.convertToLocalDone'))));
+    final converted = await convertRepoToLocalFolder(context, widget.repoDir);
+    if (!converted || !mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
