@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PullRead — Offline Git Reader</title>
+  <meta name="description" content="PullRead clones Git knowledge repositories to your device and turns them into a calm offline reading library for Android and iPadOS.">
+  <meta name="theme-color" content="#1F6F54">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@500;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="grid"></span>
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="PullRead home">
+      <img src="./mark.svg" alt="" width="32" height="32">
+      <span>PullRead</span>
+    </a>
+    <nav class="nav">
+      <a href="#features" data-i18n="nav.features">Features</a>
+      <a href="#workflow" data-i18n="nav.workflow">Workflow</a>
+      <a href="#sources" data-i18n="nav.sources">Sources</a>
+      <a class="nav-gh" href="https://github.com/interset-wq/pullread" target="_blank" rel="noreferrer">GitHub</a>
+      <button class="lang-btn" id="langBtn" type="button" aria-label="Switch language">中文</button>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow" data-i18n="hero.eyebrow">Mobile offline reader for Git knowledge repositories</p>
+        <h1>
+          <span class="hero-title-main">PullRead</span>
+          <span class="hero-title-sub" data-i18n="hero.title">Clone once. Read, pull, repeat.</span>
+        </h1>
+        <p class="lead" data-i18n="hero.lead">
+          Turn Git repositories into a calm reading library on your phone or tablet.
+          Pull updates when they arrive. Keep progress, bookmarks, and annotations local.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/interset-wq/pullread/releases" target="_blank" rel="noreferrer">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14"/></svg>
+            <span data-i18n="hero.download">Download</span>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/interset-wq/pullread" target="_blank" rel="noreferrer">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49v-1.72c-2.78.62-3.37-1.21-3.37-1.21-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .08 1.53 1.06 1.53 1.06.9 1.57 2.36 1.12 2.94.86.09-.67.35-1.12.64-1.38-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.95c.85 0 1.71.12 2.51.35 1.9-1.33 2.74-1.05 2.74-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9v2.82c0 .27.18.59.69.49A10.02 10.02 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></svg>
+            <span data-i18n="hero.source">Source code</span>
+          </a>
+        </div>
+        <div class="meta-pills">
+          <span data-i18n="hero.pill1">Android / iPadOS</span>
+          <span data-i18n="hero.pill2">Offline-first</span>
+          <span data-i18n="hero.pill3">Read-only repos</span>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="device-card">
+          <div class="device-top">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="device-title">PullRead</span>
+          </div>
+          <div class="device-body device-body-shot">
+            <img class="screen-shot" src="./screen-home.png" alt="PullRead app home screen screenshot">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features section" id="features">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="features.eyebrow">Built for reading, not editing</p>
+        <h2 data-i18n="features.title">Everything a Git reading library needs.</h2>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h9a3 3 0 0 1 3 3v9H7a3 3 0 0 1-3-3V6Z"/><path d="M7 4h10a3 3 0 0 1 3 3v11"/></svg>
+          </div>
+          <h3 data-i18n="f1.t">Git-first library</h3>
+          <p data-i18n="f1.d">Clone repos, pull updates, switch branches, view commit history and diffs.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v11H4z"/><path d="m8 9 2 2-2 2M12 13h3"/></svg>
+          </div>
+          <h3 data-i18n="f2.t">Browser-grade rendering</h3>
+          <p data-i18n="f2.d">Markdown, GFM, HTML, notebooks, KaTeX, code highlighting and Mermaid — all bundled offline.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 4h9l3 3v13H6z"/><path d="M15 4v4h3M9 13h6M9 17h4"/></svg>
+          </div>
+          <h3 data-i18n="f3.t">Real reading tools</h3>
+          <p data-i18n="f3.d">TOC, search, bookmarks, annotations, collections, queue, read-aloud and export.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10v10H7z"/><path d="M4 4h3v3H4zM17 4h3v3h-3zM4 17h3v3H4zM17 17h3v3h-3z"/></svg>
+          </div>
+          <h3 data-i18n="f4.t">More than Markdown</h3>
+          <p data-i18n="f4.d">PDF and Office files, code/text previews, and safe standalone HTML/SVG viewing.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v3M12 18v3M4.2 7.2l2.1 1.2M17.7 15.6l2.1 1.2M3 12h3M18 12h3M4.2 16.8l2.1-1.2M17.7 8.4l2.1-1.2"/><circle cx="12" cy="12" r="3.5"/></svg>
+          </div>
+          <h3 data-i18n="f5.t">Optional AI, BYOK</h3>
+          <p data-i18n="f5.d">Bring your own OpenAI-compatible endpoint. Explain, summarize, or draft — only when you ask.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 20 7v5c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4Z"/><path d="m9 12 2 2 4-5"/></svg>
+          </div>
+          <h3 data-i18n="f6.t">Offline & private</h3>
+          <p data-i18n="f6.d">Assets bundled in-app. Metadata stays local. Back up and restore your reading data.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="workflow section" id="workflow">
+      <div class="section-head">
+        <p class="eyebrow" data-i18n="workflow.eyebrow">Simple by design</p>
+        <h2 data-i18n="workflow.title">From repository to reading in three steps.</h2>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-no">01</div>
+          <h3 data-i18n="s1.t">Add a source</h3>
+          <p data-i18n="s1.d">Clone a Git repo, open a local folder, or import a single file.</p>
+        </div>
+        <div class="step">
+          <div class="step-no">02</div>
+          <h3 data-i18n="s2.t">Read offline</h3>
+          <p data-i18n="s2.d">Browse the original structure and read with a browser-quality renderer.</p>
+        </div>
+        <div class="step">
+          <div class="step-no">03</div>
+          <h3 data-i18n="s3.t">Pull and continue</h3>
+          <p data-i18n="s3.d">Sync new commits anytime. Your notes, progress and bookmarks stay put.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sources section" id="sources">
+      <div class="sources-card">
+        <div>
+          <p class="eyebrow" data-i18n="sources.eyebrow">Flexible sources</p>
+          <h2 data-i18n="sources.title">Bring the content you already have.</h2>
+          <p class="sources-lead" data-i18n="sources.lead">Public repos, private repos with HTTPS/SSH credentials, local folders, and files shared from other apps.</p>
+        </div>
+        <div class="source-tags">
+          <span>GitHub / GitLab / Gitee</span>
+          <span data-i18n="sources.tag1">Self-hosted Git</span>
+          <span data-i18n="sources.tag2">SSH keys</span>
+          <span data-i18n="sources.tag3">Local folders (SAF)</span>
+          <span data-i18n="sources.tag4">Markdown / Notebook / HTML</span>
+          <span data-i18n="sources.tag5">PDF / Office</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta section">
+      <div class="cta-inner">
+        <img src="./mark.svg" alt="" width="44" height="44">
+        <h2 data-i18n="cta.title">Read your repos like a library.</h2>
+        <p data-i18n="cta.lead">Free, open source, and built for offline reading.</p>
+        <div class="actions actions-center">
+          <a class="btn btn-primary" href="https://github.com/interset-wq/pullread/releases" target="_blank" rel="noreferrer" data-i18n="hero.download">Download</a>
+          <a class="btn btn-secondary" href="https://github.com/interset-wq/pullread" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-left">
+      <img src="./mark.svg" alt="" width="24" height="24">
+      <span>PullRead</span>
+    </div>
+    <div class="footer-right">
+      <a href="https://github.com/interset-wq/pullread/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>
+      <a href="https://github.com/interset-wq/pullread" target="_blank" rel="noreferrer">GitHub</a>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
