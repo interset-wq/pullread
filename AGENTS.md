@@ -20,7 +20,8 @@ the same commit.
 
 - **Framework**: Flutter, Dart 3 / Flutter 3.47+. Android and iOS is the release target;
 - **Package id**: `com.intersetwq.pullread` for Android `applicationId`/`namespace`
-  and the iOS bundle id. Kotlin `MainActivity` lives in
+  and the iOS bundle id. The dedicated universal Android release APK uses
+  `com.intersetwq.pullread.universal`. Kotlin `MainActivity` lives in
   `android/app/src/main/kotlin/com/intersetwq/pullread/`.
 - The Git layer (`git2dart`) is the riskiest part; the reader frontend is vendored,
   not fetched at runtime.
@@ -66,10 +67,17 @@ the same commit.
   release workflow extracts that section for the GitHub Release body and fails
   if it is missing; do not rely on GitHub's auto-generated "Full Changelog" link.
 - Every release **must** publish the two Android assets: arm64-v8a (`v8a`)
-  and universal Android APK. The unsigned iOS IPA is optional because
-  GitHub-hosted macOS runners are not guaranteed for free accounts; when the
-  iOS job succeeds it is attached to the same release, and a cancelled or
-  failed iOS job must not block the Android release.
+  and universal Android APK. The arm64 asset keeps the main package
+  `com.intersetwq.pullread`; the universal asset is named
+  `app-universal-release.apk` and uses the dedicated package
+  `com.intersetwq.pullread.universal`. Both APKs **must** share the same
+  monotonic `versionCode` from the `pubspec.yaml` build number; never build
+  the arm64 asset with `--split-per-abi`, because Flutter adds a `+2000` ABI
+  offset that makes upgrades fail (`-25`). The unsigned
+  iOS IPA is optional because GitHub-hosted macOS runners are not guaranteed
+  for free accounts; when the iOS job succeeds it is attached to the same
+  release, and a cancelled or failed iOS job must not block the Android
+  release.
 - No Dart source file may exceed 1500 lines; split before growing. Existing
   oversized files must shrink when touched.
 - The WebView frontend is the only Markdown renderer; do not reintroduce a

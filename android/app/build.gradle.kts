@@ -15,18 +15,54 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.intersetwq.pullread"
+        // The arm64-only release keeps the original application ID so existing
+        // installs upgrade in place. The universal (all-ABI) fallback uses its
+        // own package so the two APKs never collide on versionCode/ABI checks.
+        // CI sets PULLREAD_UNIVERSAL_APK=true only for the universal build.
+        val universalApk =
+            System.getenv("PULLREAD_UNIVERSAL_APK")
+                ?.lowercase()
+                ?.let { it == "1" || it == "true" } == true
+        applicationId =
+            if (universalApk) "com.intersetwq.pullread.universal"
+            else "com.intersetwq.pullread"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
+        // Uses the version code from pubspec.yaml. Release builds never use
+        // --split-per-abi, so the arm64 and universal APKs share this
+        // versionCode (Flutter would otherwise add a +2000 ABI offset).
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Flutter's Gradle plugin only filters ABIs by the default platform
+        // list when --split-per-abi is off, so --target-platform android-arm64
+        // alone still packages plugins' 32-bit/x86 .so files into the APK and
+        // makes it installable on devices that lack libflutter.so for that ABI.
+        // Filter explicitly to the requested Flutter target platforms while
+        // leaving the universal build (PULLREAD_UNIVERSAL_APK=true) all-ABI.
+        val requestedPlatforms =
+            (project.findProperty("target-platform") as? String)
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                .orEmpty()
+        val requestedAbis =
+            requestedPlatforms.mapNotNull { platform ->
+                when (platform) {
+                    "android-arm" -> "armeabi-v7a"
+                    "android-arm64" -> "arm64-v8a"
+                    "android-x64" -> "x86_64"
+                    else -> null
+                }
+            }
+        if (!universalApk && requestedAbis.isNotEmpty()) {
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(requestedAbis)
+            }
+        }
     }
 
     buildTypes {

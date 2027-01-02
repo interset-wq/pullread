@@ -16,7 +16,11 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 4.1.0+57
+# Android 构建号即 versionCode，两个发布 APK 共用且必须单调递增。
+# arm64 使用主包名，通用 APK 使用专属包名 .universal。
+# 历史 v4.1.0 及更早的 arm64 split APK 使用过 +2000 偏移（最大 2057），
+# 所以从 2058 起继续递增，保证旧安装包可以升级到新版本。
+version: 4.1.1+2058
 
 environment:
   sdk: ^3.13.3

@@ -319,8 +319,11 @@ class MainActivity : FlutterActivity() {
     /// 启用选中的 alias、停用其余；重启 launcher 后桌面图标生效。
     private fun setLauncherAlias(selected: String) {
         val pm = applicationContext.packageManager
+        // Alias component names are resolved against the Kotlin namespace, not
+        // the runtime applicationId (which differs for the universal APK).
+        val aliasNamespace = MainActivity::class.java.name.substringBeforeLast('.')
         for ((key, suffix) in aliases) {
-            val component = ComponentName(applicationContext, packageName + suffix)
+            val component = ComponentName(applicationContext, aliasNamespace + suffix)
             val state =
                 if (key == selected) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 else PackageManager.COMPONENT_ENABLED_STATE_DISABLED

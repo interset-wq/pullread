@@ -20,6 +20,13 @@ const String kReleasesPageUrl =
 /// Maximum accepted APK download size (guards against runaway downloads).
 const int kMaxUpdateApkBytes = 300 * 1024 * 1024;
 
+/// Application ID suffix used by the universal (all-ABI) Android APK.
+const String kUniversalApplicationIdSuffix = '.universal';
+
+/// Whether [packageName] belongs to the dedicated universal Android build.
+bool isUniversalAppPackage(String? packageName) =>
+    packageName != null && packageName.endsWith(kUniversalApplicationIdSuffix);
+
 /// Public GitHub proxy prefixes used as fallback download/check channels when
 /// the release asset is hosted on GitHub. Probed concurrently so the fastest
 /// working channel is used first; the official GitHub URL remains the final
@@ -51,7 +58,8 @@ class AppRelease {
   final Uri releaseUri;
   final String notes;
 
-  /// Universal release APK asset, when the release includes one.
+  /// Release APK asset matching this build's application package, when the
+  /// release includes one.
   final Uri? apkUri;
   final int? apkSize;
 
@@ -100,6 +108,8 @@ class AppUpdateService {
     http.Client? client,
     String? currentVersion,
     Future<String?> Function()? versionLoader,
+    String? currentPackageName,
+    Future<String?> Function()? packageNameLoader,
     Uri? latestReleaseUri,
     List<String>? mirrorPrefixes,
     Duration timeout = const Duration(seconds: 12),
@@ -109,6 +119,8 @@ class AppUpdateService {
          client,
          currentVersion,
          versionLoader ?? _defaultVersionLoader,
+         currentPackageName,
+         packageNameLoader ?? _defaultPackageNameLoader,
          latestReleaseUri ?? Uri.parse(kLatestReleaseApiUrl),
          mirrorPrefixes ?? kDefaultUpdateMirrorPrefixes,
          timeout,
@@ -120,6 +132,8 @@ class AppUpdateService {
     this._client,
     this._currentVersion,
     this._versionLoader,
+    this._currentPackageName,
+    this._packageNameLoader,
     this._latestReleaseUri,
     this._mirrorPrefixes,
     this._timeout,
@@ -130,6 +144,8 @@ class AppUpdateService {
   final http.Client? _client;
   final String? _currentVersion;
   final Future<String?> Function() _versionLoader;
+  final String? _currentPackageName;
+  final Future<String?> Function() _packageNameLoader;
   final Uri _latestReleaseUri;
   final List<String> _mirrorPrefixes;
   final Duration _timeout;
@@ -138,6 +154,9 @@ class AppUpdateService {
 
   static Future<String?> _defaultVersionLoader() async =>
       (await readAppVersionInfo())?.versionName;
+
+  static Future<String?> _defaultPackageNameLoader() async =>
+      (await readAppVersionInfo())?.packageName;
 
   Future<UpdateCheckResult> check() async {
     final rawVersion = _currentVersion ?? await _versionLoader();
@@ -148,11 +167,13 @@ class AppUpdateService {
         'The running app version could not be determined',
       );
     }
+    final packageName = _currentPackageName ?? await _packageNameLoader();
+    final universalBuild = isUniversalAppPackage(packageName);
     final candidates = _releaseCheckCandidates();
     if (candidates.length == 1) {
-      return _checkFromUri(candidates.single, current);
+      return _checkFromUri(candidates.single, current, universalBuild);
     }
-    return _raceCheck(candidates, current);
+    return _raceCheck(candidates, current, universalBuild);
   }
 
   List<Uri> _releaseCheckCandidates() {
@@ -173,6 +194,7 @@ class AppUpdateService {
   Future<UpdateCheckResult> _raceCheck(
     List<Uri> candidates,
     AppVersion current,
+    bool universalBuild,
   ) {
     final completer = Completer<UpdateCheckResult>();
     var remaining = candidates.length;
@@ -180,7 +202,7 @@ class AppUpdateService {
     StackTrace? firstStack;
     for (final uri in candidates) {
       unawaited(
-        _checkFromUri(uri, current).then(
+        _checkFromUri(uri, current, universalBuild).then(
           (result) {
             if (!completer.isCompleted) completer.complete(result);
           },
@@ -198,7 +220,11 @@ class AppUpdateService {
     return completer.future;
   }
 
-  Future<UpdateCheckResult> _checkFromUri(Uri uri, AppVersion current) async {
+  Future<UpdateCheckResult> _checkFromUri(
+    Uri uri,
+    AppVersion current,
+    bool universalBuild,
+  ) async {
     final client = _client ?? http.Client();
     final ownsClient = _client == null;
     try {
@@ -233,7 +259,10 @@ class AppUpdateService {
           'Release response is not an object',
         );
       }
-      final release = _parseRelease(decoded.cast<Object?, Object?>());
+      final release = _parseRelease(
+        decoded.cast<Object?, Object?>(),
+        universalBuild: universalBuild,
+      );
       return UpdateCheckResult(
         currentVersion: current,
         release: release.version > current ? release : null,
@@ -260,7 +289,10 @@ class AppUpdateService {
     }
   }
 
-  AppRelease _parseRelease(Map<Object?, Object?> json) {
+  AppRelease _parseRelease(
+    Map<Object?, Object?> json, {
+    required bool universalBuild,
+  }) {
     if (json['draft'] == true || json['prerelease'] == true) {
       throw const UpdateCheckException(
         UpdateCheckError.invalidPayload,
@@ -292,11 +324,13 @@ class AppUpdateService {
     String? apkSha256;
     final assets = json['assets'];
     if (assets is List) {
-      // Prefer the universal APK; fall back to the arm64 split when needed.
-      for (final wanted in const [
-        'app-release.apk',
-        'app-arm64-v8a-release.apk',
-      ]) {
+      // The arm64 build and the universal fallback have different application
+      // IDs, so each build must download the matching asset. The legacy
+      // app-release.apk fallback keeps older main-package releases readable.
+      final wantedAssets = universalBuild
+          ? const ['app-universal-release.apk']
+          : const ['app-arm64-v8a-release.apk', 'app-release.apk'];
+      for (final wanted in wantedAssets) {
         for (final asset in assets) {
           if (asset is! Map) continue;
           if (asset['name'] != wanted) continue;
