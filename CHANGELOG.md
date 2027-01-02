@@ -6,8 +6,6 @@ body.
 
 ## v4.2.0 (2027-01-02)
 
-![PullRead v4.2.0](https://raw.githubusercontent.com/interset-wq/pullread/v4.2.0/docs/releases/v4.2.0-hero.png)
-
 ### Changed
 
 - Repository and title-only search now reuse cached file metadata and
