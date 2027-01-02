@@ -4,7 +4,7 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
-## Unreleased
+## v4.1.0 (2027-01-02)
 
 ### Added
 
@@ -25,7 +25,10 @@ body.
 - Reloading a web reader page now performs a full bootstrap so the page no
   longer hangs on the loading spinner.
 - AI result messages render Markdown on supported platforms instead of showing
-  raw Markdown text after completion.
+  raw Markdown text after completion, and size their block height adaptively
+  so short and medium replies are neither cramped nor oversized.
+- Unified diff line numbers use compact GitHub-style gutters with a subtle
+  separator before the change marker.
 - Opening the annotations page no longer crashes when a repository or local
   folder has no annotation entries.
 - The clear reading history action now lives on the Recent reading settings
@@ -36,6 +39,9 @@ body.
 
 ### Changed
 
+- The startup splash now reveals the PullRead name below the animated logo
+  after the entrance animation settles, and keeps the same static logo and
+  name while the home page finishes loading.
 - Credentials settings now show host, credential kind, username and which
   local repositories use each saved credential, making HTTPS tokens and SSH
   keys easier to distinguish. Repository sync now falls back to a
