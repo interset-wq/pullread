@@ -32,6 +32,7 @@ body.
   page instead of Data settings.
 - The reader table of contents highlights the current heading, scrolls to it
   when opened, and allows temporarily toggling heading numbering.
+- Task-list checkboxes now stay aligned and scale with the reading font size.
 
 ### Changed
 
