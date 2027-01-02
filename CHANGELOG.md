@@ -11,6 +11,24 @@ body.
 - Repository and title-only search now reuse cached file metadata and
   front-matter tags, removing repeated disk reads when filtering and sorting
   large libraries.
+- AI ebook generation is now part of Lumi and builds a docsify-style
+  `_sidebar.md` index for existing repository documents instead of drafting
+  new chapters. Lumi explores repositories/local folders through bounded
+  read-only directory listing and file-reading tools, saves validated indexes
+  as user books in `.meta` while leaving repository files unchanged, and the
+  Bookshelf AI action opens Lumi with a prepared prompt. Previously generated
+  virtual chapters in `.meta` remain readable.
+
+### Fixed
+
+- AI replies in the Lumi conversation and the AI result sheet can now be
+  dragged up and down freely; auto-follow pauses during user scrolling instead
+  of snapping back to the bottom.
+
+### Fixed
+
+- The PullRead wordmark on the startup splash now keeps the same font when the
+  animated splash hands over to the home page.
 
 ### Fixed
 

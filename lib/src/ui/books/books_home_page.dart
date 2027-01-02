@@ -11,19 +11,19 @@ import '../../books/book_index.dart';
 import '../../books/book_outline.dart';
 import '../../books/book_shelf.dart';
 import '../../books/book_site.dart';
-import '../../books/user_books.dart';
 import '../../diagnostics/app_log.dart';
 import '../../git/repo_meta.dart';
 import '../../i18n/app_strings.dart';
+import '../../local/local_folder_service.dart';
 import '../../notes/note_index.dart';
 import '../../theme/app_prefs.dart';
 import '../home_feed.dart';
+import '../lumi_page.dart';
 import '../pdf_export_task.dart';
 import '../reader/book_pages_page.dart';
 import '../reader/book_reader_page.dart';
 import '../reader/local_reader_server.dart';
 import '../reader/web_reader_labels.dart';
-import 'ai_ebook_builder_page.dart';
 import 'book_candidate_card.dart';
 import 'book_create_from_tree_page.dart';
 import 'book_detail_sheet.dart';
@@ -41,6 +41,7 @@ class BooksHomePage extends StatefulWidget {
     required this.sources,
     this.onOpenRepository,
     this.onOpenChapter,
+    this.onEbookIndexWithLumi,
     super.key,
   });
 
@@ -48,6 +49,9 @@ class BooksHomePage extends StatefulWidget {
 
   /// Optional cross-link used by book details to open the source repository.
   final Future<void> Function(Directory repo)? onOpenRepository;
+
+  /// Optional hook that opens Lumi with a prepared ebook-index prompt.
+  final Future<void> Function(Directory source)? onEbookIndexWithLumi;
 
   /// Optional hook that opens a chapter; defaults to pushing Pages mode.
   final Future<void> Function(
@@ -295,7 +299,7 @@ class _BooksHomePageState extends State<BooksHomePage>
               key: const ValueKey('books-ai-ebook'),
               tooltip: context.s('books.aiEbook'),
               icon: const Icon(Icons.auto_awesome_outlined),
-              onPressed: _openAiEbookBuilder,
+              onPressed: _openEbookIndexWithLumi,
             ),
           if (shelf.isNotEmpty)
             PopupMenuButton<_ShelfSort>(
@@ -648,7 +652,7 @@ class _BooksHomePageState extends State<BooksHomePage>
     _reloadFromDisk();
   }
 
-  Future<void> _openAiEbookBuilder() async {
+  Future<void> _openEbookIndexWithLumi() async {
     Directory? source;
     if (widget.sources.length == 1) {
       source = widget.sources.first;
@@ -672,25 +676,23 @@ class _BooksHomePageState extends State<BooksHomePage>
       );
     }
     if (!mounted || source == null) return;
-    final created = await Navigator.push<UserBook>(
-      context,
-      MaterialPageRoute<UserBook>(
-        builder: (_) =>
-            AiEbookBuilderPage(sources: widget.sources, initialSource: source),
-      ),
-    );
-    if (!mounted) return;
-    if (created != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 2),
-          content: Text(
-            context.s('books.aiSaved', args: {'title': created.title}),
-          ),
-        ),
-      );
+    final callback = widget.onEbookIndexWithLumi;
+    if (callback != null) {
+      await callback(source);
+      if (mounted) _reloadFromDisk();
+      return;
     }
-    _reloadFromDisk();
+    final isLocal = LocalFolderService.isLocalMirror(source.path);
+    final name = source.path.split(RegExp(r'[\\/]')).last;
+    final draft = context.s(
+      isLocal ? 'books.aiIndexPromptLocal' : 'books.aiIndexPromptRepo',
+      args: {'name': name},
+    );
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => LumiPage(initialDraft: draft)),
+    );
+    if (mounted) _reloadFromDisk();
   }
 
   Future<void> _create() async {

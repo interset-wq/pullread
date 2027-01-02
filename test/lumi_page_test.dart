@@ -150,6 +150,7 @@ void main() {
     AiAgentToolExecutor? tools,
     AiSettings? overrideSettings,
     Locale? locale,
+    String? initialDraft,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -161,6 +162,7 @@ void main() {
           client: provider,
           tools: tools ?? _FakeTools(),
           store: store,
+          initialDraft: initialDraft,
         ),
       ),
     );
@@ -188,6 +190,21 @@ void main() {
     );
     expect(find.text('Connect a provider'), findsOneWidget);
     expect(find.text('Enter an API key in AI settings.'), findsOneWidget);
+  });
+
+  testWidgets('prefills a draft handed over from the bookshelf', (
+    tester,
+  ) async {
+    await pumpLumi(
+      tester,
+      provider: _ScriptedProvider(const []),
+      initialDraft: 'Build an ebook index for "math".',
+    );
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('lumi-input')),
+    );
+    expect(field.controller?.text, 'Build an ebook index for "math".');
+    expect(find.text('Build an ebook index for "math".'), findsOneWidget);
   });
 
   testWidgets('streams a reply and persists the conversation', (tester) async {
@@ -308,6 +325,38 @@ void main() {
 
     await provider.streams.single.close();
     await settle(tester);
+  });
+
+  testWidgets('completed long replies can be dragged away from the bottom', (
+    tester,
+  ) async {
+    final provider = _ScriptedProvider([
+      List.generate(80, (i) => 'row $i content').join('\n\n'),
+    ]);
+    await pumpLumi(tester, provider: provider);
+    await tester.enterText(
+      find.byKey(const ValueKey('lumi-input')),
+      'Long answer',
+    );
+    await tester.tap(find.byKey(const ValueKey('lumi-send')));
+    await settle(tester, rounds: 40);
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final position = list.controller!.position;
+    expect(position.maxScrollExtent, greaterThan(100));
+    expect(position.maxScrollExtent - position.pixels, lessThan(1));
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(ListView)),
+    );
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(position.maxScrollExtent - position.pixels, greaterThan(100));
   });
 
   testWidgets('stops generation and offers retry after an error', (

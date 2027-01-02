@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/ai_agent.dart';
@@ -23,6 +24,7 @@ class LumiPage extends StatefulWidget {
     this.tools,
     this.store,
     this.documentBaseDirectory,
+    this.initialDraft,
     super.key,
   });
 
@@ -30,6 +32,10 @@ class LumiPage extends StatefulWidget {
   final AiProvider? client;
   final AiAgentToolExecutor? tools;
   final AiConversationStore? store;
+
+  /// Optional prompt text prefilled in the composer, e.g. when opening Lumi
+  /// from a bookshelf action.
+  final String? initialDraft;
 
   /// Test hook forwarded to the default toolbox.
   final Future<Directory> Function()? documentBaseDirectory;
@@ -61,10 +67,16 @@ class _LumiPageState extends State<LumiPage> {
   int _runId = 0;
   bool _followBottom = true;
   bool _followScheduled = false;
+  bool _userScrolling = false;
 
   @override
   void initState() {
     super.initState();
+    final draft = widget.initialDraft?.trim() ?? '';
+    if (draft.isNotEmpty) {
+      _input.text = draft;
+      _input.selection = TextSelection.collapsed(offset: draft.length);
+    }
     _store = widget.store ?? AiConversationStore();
     final injected = widget.settings;
     if (injected != null) {
@@ -224,16 +236,26 @@ class _LumiPageState extends State<LumiPage> {
   }
 
   void _onScrollActivity(ScrollNotification notification) {
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _userScrolling = true;
+    } else if (notification is UserScrollNotification &&
+        notification.direction != ScrollDirection.idle) {
+      _userScrolling = true;
+    }
     if (notification is UserScrollNotification ||
         (notification is ScrollUpdateNotification &&
             notification.dragDetails != null) ||
         notification is ScrollEndNotification) {
       _followBottom = _nearBottom;
     }
+    if (notification is ScrollEndNotification) {
+      _userScrolling = false;
+    }
   }
 
   bool _onScrollMetrics(ScrollMetricsNotification notification) {
-    if (_followBottom) _scheduleFollowBottom();
+    if (_followBottom && !_userScrolling) _scheduleFollowBottom();
     return false;
   }
 
@@ -242,7 +264,9 @@ class _LumiPageState extends State<LumiPage> {
     _followScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _followScheduled = false;
-      if (!mounted || !_scroll.hasClients || !_followBottom) return;
+      if (!mounted || !_scroll.hasClients || !_followBottom || _userScrolling) {
+        return;
+      }
       final position = _scroll.position;
       if (position.maxScrollExtent - position.pixels > 0.5) {
         position.jumpTo(position.maxScrollExtent);

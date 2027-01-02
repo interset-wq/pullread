@@ -73,6 +73,24 @@ void main() {
     expect(completed, 1);
   });
 
+  testWidgets('brand splash wordmark keeps one font outside and inside '
+      'MaterialApp', (tester) async {
+    await tester.pumpWidget(const BrandSplash(animate: false));
+    final outside = tester.widget<Text>(find.textContaining('PullRead')).style;
+    await tester.pumpWidget(
+      const MaterialApp(home: BrandSplash(animate: false)),
+    );
+    final inside = tester.widget<Text>(find.textContaining('PullRead')).style;
+
+    expect(outside, isNotNull);
+    expect(inside, isNotNull);
+    expect(outside!.inherit, isFalse);
+    expect(inside!.inherit, isFalse);
+    expect(outside.fontFamily, isNotNull);
+    expect(outside.fontFamily, isNot('monospace'));
+    expect(outside.fontFamily, inside.fontFamily);
+  });
+
   testWidgets('brand splash animation duration matches bundled Lottie', (
     tester,
   ) async {

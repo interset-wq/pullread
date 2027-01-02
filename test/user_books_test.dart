@@ -129,6 +129,27 @@ void main() {
     expect(books.first.id, '2');
   });
 
+  test('origin marker round-trips and legacy books default to empty', () {
+    final root = sourceRoot('origin');
+    UserBookStore.save(root, [
+      UserBook(
+        id: 'ai',
+        title: 'AI Index',
+        origin: 'ai-index',
+        chapters: const [UserChapter(path: 'docs/a.md', title: 'A')],
+      ),
+      UserBook(
+        id: 'manual',
+        title: 'Manual',
+        chapters: const [UserChapter(path: 'docs/b.md', title: 'B')],
+      ),
+    ]);
+    final books = UserBookStore.read(root);
+    expect(books.firstWhere((b) => b.id == 'ai').isAiIndex, isTrue);
+    expect(books.firstWhere((b) => b.id == 'manual').isAiIndex, isFalse);
+    expect(books.firstWhere((b) => b.id == 'manual').origin, isEmpty);
+  });
+
   test('read returns empty for missing store', () {
     expect(UserBookStore.read(sourceRoot('nothing')), isEmpty);
   });

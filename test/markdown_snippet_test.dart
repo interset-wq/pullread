@@ -121,6 +121,70 @@ void main() {
     },
   );
 
+  testWidgets('MarkdownSnippet drags scroll the enclosing scroll view', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: AppStrings.localizationsDelegates,
+        home: Scaffold(
+          body: ListView(
+            controller: controller,
+            children: const [
+              SizedBox(height: 100),
+              MarkdownSnippet(
+                markdown: '# Title\n\nLong **markdown** body',
+                fallback: SelectableText('fallback text'),
+              ),
+              SizedBox(height: 600),
+            ],
+          ),
+        ),
+      ),
+    );
+    await waitForWebView(tester);
+    final controllerWeb = fakeWebView.controllers.single;
+    final channel = controllerWeb.channels['Reader']!;
+    channel.onMessageReceived(JavaScriptMessage(message: bridgeHelloMessage()));
+    await tester.pump();
+    channel.onMessageReceived(
+      JavaScriptMessage(
+        message: bridgeEventMessage('ready', {
+          'title': '',
+          'toc': const <Object?>[],
+        }),
+      ),
+    );
+    channel.onMessageReceived(
+      JavaScriptMessage(
+        message: bridgeEventMessage('contentHeight', {'height': 300}),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 170));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
+    await tester.pump();
+
+    expect(controller.position.maxScrollExtent, greaterThan(0));
+    final before = controller.offset;
+    await tester.dragFrom(
+      tester.getCenter(find.byType(MarkdownSnippet)),
+      const Offset(0, -200),
+    );
+    await tester.pump();
+    expect(controller.offset, greaterThan(before));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+  });
+
   testWidgets('MarkdownSnippet falls back to plain text when the page fails', (
     tester,
   ) async {

@@ -83,6 +83,7 @@ class UserBook {
     required this.title,
     this.rootPath = '',
     this.description = '',
+    this.origin = '',
     required this.chapters,
   });
 
@@ -94,13 +95,19 @@ class UserBook {
 
   /// Optional description shown on the shelf and in EPUB metadata.
   final String description;
+
+  /// Optional creator marker, e.g. `ai-index` for Lumi-generated indexes.
+  final String origin;
   final List<UserChapter> chapters;
+
+  bool get isAiIndex => origin == 'ai-index';
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
     'root': rootPath,
     if (description.trim().isNotEmpty) 'description': description.trim(),
+    if (origin.isNotEmpty) 'origin': origin,
     'chapters': [for (final c in chapters) c.toJson()],
   };
 
@@ -138,11 +145,13 @@ class UserBook {
     ];
     if (parsed.isEmpty) return null;
     final description = raw['description'];
+    final rawOrigin = raw['origin'];
     return UserBook(
       id: id,
       title: title is String && title.isNotEmpty ? title : id,
       rootPath: root is String ? root.replaceAll('\\', '/') : '',
       description: description is String ? description.trim() : '',
+      origin: rawOrigin is String ? rawOrigin.trim() : '',
       chapters: parsed,
     );
   }

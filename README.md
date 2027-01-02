@@ -45,8 +45,9 @@ new commits while reading progress, bookmarks and annotations stay in local
 - **Local & loose files**: Read Android SAF folders and keep files opened from
   other apps in a persistent “Opened files” folder with automatic retention
   limits and one-tap cleanup.
-- **Optional AI, BYOK**: Explain/summarize or draft ebook chapters with your
-  own OpenAI-compatible endpoint. Enabling AI adds a **Lumi** tab with
+- **Optional AI, BYOK**: Explain/summarize or ask Lumi to build a docsify-style
+  ebook index from existing repository notes with your own OpenAI-compatible
+  endpoint. Enabling AI adds a **Lumi** tab with
   persistent on-device conversations, app/settings help, diagnostics-based bug
   reports and explicit permission switches (all off by default) for `.meta`
   writes, authorized local-folder notes and redacted diagnostics. Requests are
