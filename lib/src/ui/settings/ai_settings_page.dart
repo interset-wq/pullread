@@ -47,6 +47,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   bool _loadingModels = false;
   String? _modelsMessage;
   bool _modelsError = false;
+  bool _lastUsesPlainHttp = false;
 
   @override
   void initState() {
@@ -92,8 +93,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   void _onFieldChanged() {
     if (!mounted) return;
     final baseChanged = _baseUrl.text.trim() != _modelsBaseUrl;
+    final usesHttp = _usesPlainHttp;
+    final httpChanged = usesHttp != _lastUsesPlainHttp;
+    _lastUsesPlainHttp = usesHttp;
+    if (_apiKeyFocus.hasFocus) _keyTouched = true;
     if (_testMessage != null ||
-        (baseChanged && (_models.isNotEmpty || _modelsMessage != null))) {
+        (baseChanged && (_models.isNotEmpty || _modelsMessage != null)) ||
+        httpChanged) {
       setState(() {
         _testMessage = null;
         if (baseChanged) {
@@ -104,21 +110,18 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
         }
       });
     }
-    if (_apiKeyFocus.hasFocus) _keyTouched = true;
   }
 
   void _onFocusChange() {
     if (!mounted) return;
-    if (!_baseUrlFocus.hasFocus) {
-      unawaited(_commitBaseUrl());
-    }
-    if (!_modelFocus.hasFocus) {
-      unawaited(_commitModel());
-    }
-    if (!_apiKeyFocus.hasFocus) {
-      unawaited(_commitKey());
-    }
-    setState(() {});
+    final lostBase = !_baseUrlFocus.hasFocus;
+    final lostModel = !_modelFocus.hasFocus;
+    final lostKey = !_apiKeyFocus.hasFocus;
+    if (lostBase) unawaited(_commitBaseUrl());
+    if (lostModel) unawaited(_commitModel());
+    if (lostKey) unawaited(_commitKey());
+    // Avoid rebuilding during a focus gain transition: it can dismiss the IME
+    // on Android. Commits above notify settings when values actually changed.
   }
 
   Future<void> _commitBaseUrl() async {
