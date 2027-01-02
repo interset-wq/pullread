@@ -34,6 +34,7 @@ import 'desktop_shortcuts.dart';
 import 'dialog_lifecycle_scope.dart';
 import 'global_search_page.dart';
 import 'home_feed.dart';
+import 'home_footer_nav.dart';
 import 'lumi_page.dart';
 import 'books/books_home_page.dart';
 import 'clone_credential_hint.dart';
@@ -328,7 +329,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!mounted) return;
     final enabled = _aiSettings?.enabled ?? false;
     setState(() {
-      if (!enabled && _footerTab == 4) _footerTab = 0;
+      if (!enabled) {
+        if (_footerTab == 3) _footerTab = 0;
+        if (_previousFooterTab == 3) _previousFooterTab = 0;
+      }
     });
   }
 
@@ -1036,12 +1040,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final aiEnabled = _aiSettings?.enabled ?? false;
     var footerTab = _footerTab;
     if (!showBooksTab && footerTab == 1) footerTab = 0;
-    if (!aiEnabled && footerTab == 4) footerTab = 0;
+    if (!aiEnabled && footerTab == 3) footerTab = 0;
     final useRail = width >= 720 && footerTab != 2;
 
-    Widget content = footerTab == 4
+    Widget content = footerTab == 3
         ? const LumiPage()
-        : footerTab == 3
+        : footerTab == 4
         ? AppPrefs.instance != null
               ? SettingsPage(prefs: AppPrefs.instance!)
               : const SizedBox.shrink()
@@ -1060,13 +1064,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       content = Row(
         children: [
           NavigationRail(
-            selectedIndex: showBooksTab
-                ? footerTab
-                : (footerTab == 0 ? 0 : footerTab - 1),
+            selectedIndex: footerDestinationIndex(
+              footerTab,
+              showBooksTab: showBooksTab,
+              aiEnabled: aiEnabled,
+            ),
             onDestinationSelected: (index) => setState(() {
-              final logical = showBooksTab
-                  ? index
-                  : (index == 0 ? 0 : index + 1);
+              final logical = footerLogicalTab(
+                index,
+                showBooksTab: showBooksTab,
+                aiEnabled: aiEnabled,
+              );
               if (logical == 2 && _footerTab != 2) {
                 _previousFooterTab = _footerTab;
               }
@@ -1103,17 +1111,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 selectedIcon: const Icon(Icons.tab),
                 label: Text(context.s('nav.tabs')),
               ),
-              NavigationRailDestination(
-                icon: const Icon(Icons.settings_outlined),
-                selectedIcon: const Icon(Icons.settings),
-                label: Text(context.s('nav.settings')),
-              ),
               if (aiEnabled)
                 NavigationRailDestination(
                   icon: const Icon(Icons.auto_awesome_outlined),
                   selectedIcon: const Icon(Icons.auto_awesome),
                   label: Text(context.s('nav.lumi')),
                 ),
+              NavigationRailDestination(
+                icon: const Icon(Icons.settings_outlined),
+                selectedIcon: const Icon(Icons.settings),
+                label: Text(context.s('nav.settings')),
+              ),
             ],
           ),
           VerticalDivider(width: 1, thickness: 1, color: tokens.heroDivider),
@@ -1164,9 +1172,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         bottomNavigationBar: (footerTab == 2 || useRail)
             ? null
             : NavigationBar(
-                selectedIndex: showBooksTab
-                    ? footerTab
-                    : (footerTab == 0 ? 0 : footerTab - 1),
+                selectedIndex: footerDestinationIndex(
+                  footerTab,
+                  showBooksTab: showBooksTab,
+                  aiEnabled: aiEnabled,
+                ),
                 destinations: [
                   NavigationDestination(
                     icon: const Icon(Icons.menu_book_outlined),
@@ -1184,22 +1194,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     selectedIcon: const Icon(Icons.tab),
                     label: context.s('nav.tabs'),
                   ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.settings_outlined),
-                    selectedIcon: const Icon(Icons.settings),
-                    label: context.s('nav.settings'),
-                  ),
                   if (aiEnabled)
                     NavigationDestination(
                       icon: const Icon(Icons.auto_awesome_outlined),
                       selectedIcon: const Icon(Icons.auto_awesome),
                       label: context.s('nav.lumi'),
                     ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.settings_outlined),
+                    selectedIcon: const Icon(Icons.settings),
+                    label: context.s('nav.settings'),
+                  ),
                 ],
                 onDestinationSelected: (index) => setState(() {
-                  final logical = showBooksTab
-                      ? index
-                      : (index == 0 ? 0 : index + 1);
+                  final logical = footerLogicalTab(
+                    index,
+                    showBooksTab: showBooksTab,
+                    aiEnabled: aiEnabled,
+                  );
                   if (logical == 2 && _footerTab != 2) {
                     _previousFooterTab = _footerTab;
                   }

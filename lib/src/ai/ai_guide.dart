@@ -13,8 +13,9 @@ kept outside the repository in `.meta`.
 - The Repositories tab lists cloned Git repositories. The Local folders tab lists
   folders mirrored into app storage. Use the `+` button to add either.
 - The Bookshelf tab collects user books and detected ebooks. The Tabs tab keeps
-  several notes open in a reader-like tab strip. Settings is the last tab.
-- When AI is enabled, a Lumi tab appears in the bottom bar / navigation rail.
+  several notes open in a reader-like tab strip. Settings is always the last tab.
+- When AI is enabled, a Lumi tab appears in the bottom bar / navigation rail
+  before Settings.
 - The home app bar has global search, the updates inbox and a More menu
   (tags, starred, bookmarks, reading queue, collections, annotations, update all,
   theme).

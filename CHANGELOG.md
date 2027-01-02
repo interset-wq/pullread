@@ -17,6 +17,12 @@ body.
   package. Non-arm64 devices using the old universal package need to install
   the new universal package and restore a backup if they want to move data.
 
+### Changed
+
+- Settings is now always the last tab in the bottom navigation bar and
+  navigation rail, including when the Bookshelf tab is hidden or the optional
+  Lumi tab is enabled.
+
 ## v4.1.0 (2027-01-02)
 
 ### Added
