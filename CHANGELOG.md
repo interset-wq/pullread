@@ -25,6 +25,11 @@ body.
   dragged up and down freely; auto-follow pauses during user scrolling instead
   of snapping back to the bottom.
 
+### Fixed
+
+- The PullRead wordmark on the startup splash now keeps the same font when the
+  animated splash hands over to the home page.
+
 ## v4.1.1 (2027-01-02)
 
 ### Added
