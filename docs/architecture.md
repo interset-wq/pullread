@@ -154,8 +154,10 @@ engineering rules for changing the code live in
   `flutter_secure_storage` under `pullread.ai.apiKey.v1`; AI configuration and
   keys are excluded from `.meta/`, backups, exports, logs and diagnostics. The
   `lib/src/ai/` module owns the OpenAI-compatible streaming client, prompt
-  boundary builder, redaction, localized error mapping, the offline app guide
-  and Lumi's tool loop. Lumi conversations are stored in app-private support
+  boundary builder, redaction, localized error mapping, the offline app guide,
+  Lumi's tool loop, which includes bounded read-only repository listing/reading
+  tools and a validated docsify-style ebook index save tool. Lumi
+  conversations are stored in app-private support
   storage (`ai/assistant/conversations.json`) with atomic writes and bounded
   message count/size, outside `.meta` and excluded from backups, exports and
   diagnostics. Local tool calls are validated twice: unavailable tools are

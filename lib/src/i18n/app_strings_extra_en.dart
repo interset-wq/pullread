@@ -439,11 +439,13 @@ const _enValuesExtra = <String, String>{
       'Adds Explain to text selection and Summarize to the reader menu',
   'settings.ai.privacy':
       'AI is off by default. When you run an action, only the selected text, '
-      'your message or the current note/chapter context is sent directly to the '
-      'provider you configure. PullRead does not index repositories or upload '
-      'content in the background. Lumi conversations stay on this device in '
-      'app-private storage and are excluded from backups, exports and '
-      'diagnostics. The API key is stored in the device secure storage.',
+      'your message, the current note/chapter context, or repository/local-'
+      'folder documents Lumi reads for an explicit request (such as building '
+      'an ebook index) is sent directly to the provider you configure. '
+      'PullRead does not scan repositories or upload content in the '
+      'background. Lumi conversations stay on this device in app-private '
+      'storage and are excluded from backups, exports and diagnostics. The '
+      'API key is stored in the device secure storage.',
   'settings.ai.provider.section': 'Provider',
   'settings.ai.baseUrl.title': 'Base URL',
   'settings.ai.baseUrl.hint': 'https://api.openai.com/v1',
@@ -526,43 +528,15 @@ const _enValuesExtra = <String, String>{
   'ai.codePreviewFile': '{file} · {count} lines',
   'ai.codePreviewSelection': '{file} · lines {start}–{end}',
   'books.aiGenerated': 'AI-generated',
-  'books.aiEbook': 'Build ebook with AI',
-  'books.aiBuilderTitle': 'Build an ebook with AI',
-  'books.aiBuilderIntro':
-      'Describe the ebook you want and optionally pick repository notes as '
-      'source material. Generated chapters are saved in .meta and never '
-      'change repository files.',
-  'books.aiProviderPrivacy':
-      'Only your instructions and the selected source notes are sent to your '
-      'configured AI provider.',
-  'books.aiTitleLabel': 'Book title',
-  'books.aiTitleHint': 'A shorter guide to this repository',
-  'books.aiTopicLabel': 'Topic and instructions',
-  'books.aiTopicHint':
-      'For example: a practical onboarding guide for new contributors, with '
-      'short chapters and concrete examples.',
-  'books.aiSourcesLabel': 'Source notes (optional)',
-  'books.aiSourcesTitle': 'Select source notes',
-  'books.aiSourcesNone':
-      'No notes selected; the ebook will use your topic '
-      'only.',
-  'books.aiSourcesSelected': '{count} selected',
-  'books.aiSourcesChoose': 'Choose notes',
-  'books.aiSourcesClear': 'Clear',
-  'books.aiSourcesEmpty': 'No Markdown notes found in this repository.',
-  'books.aiSourcesLoading': 'Loading notes…',
-  'books.aiSourcesSearch': 'Search notes',
-  'books.aiSourcesDone': 'Done',
-  'books.aiGenerate': 'Generate ebook',
-  'books.aiCancel': 'Stop',
-  'books.aiPlanning': 'Planning chapters…',
-  'books.aiWriting': 'Writing chapter {index} of {total}: {title}',
-  'books.aiTitleRequired': 'Enter a book title and a topic first.',
-  'books.aiInvalidOutline':
-      'The provider did not return a usable chapter plan. Try again.',
-  'books.aiGenerateFailed': 'Could not build the ebook. Try again.',
-  'books.aiSaved': 'Ebook “{title}” created.',
-  'books.aiCancelled': 'Ebook generation stopped.',
+  'books.aiEbook': 'Build ebook index with Lumi',
+  'books.aiIndexPromptRepo':
+      'Build a docsify-style ebook index for repository "{name}" from its '
+      'existing Markdown documents. Inspect the directory structure and notes '
+      'first, then save the index as a user book.',
+  'books.aiIndexPromptLocal':
+      'Build a docsify-style ebook index for local folder "{name}" from its '
+      'existing Markdown documents. Inspect the directory structure and notes '
+      'first, then save the index as a user book.',
 
   'repo.menuRemoteUrl': 'Remote address',
   'repo.remoteTitle': 'Remote address',
@@ -647,7 +621,7 @@ const _enValuesExtra = <String, String>{
       'All permissions are off by default. Enable only the actions you want '
       'Lumi to perform. Lumi never modifies repository files or Git state.',
   'settings.ai.perm.meta.title': 'Write metadata (.meta)',
-  'settings.ai.perm.meta.subtitle': 'Save annotations and bookmarks in repository metadata outside the repository',
+  'settings.ai.perm.meta.subtitle': 'Save annotations, bookmarks and ebook indexes in .meta, and read repository documents for ebook indexes',
   'settings.ai.perm.local.title': 'Write local folders',
   'settings.ai.perm.local.subtitle':
       'Create or update Markdown notes in your authorized local folders',
@@ -659,9 +633,9 @@ const _enValuesExtra = <String, String>{
   'lumi.settings': 'AI settings',
   'lumi.emptyTitle': 'Ask Lumi',
   'lumi.emptyBody':
-      'Ask about PullRead features, settings or troubleshooting. Lumi can also '
-      'save metadata or notes and inspect diagnostics when you enable those '
-      'permissions in AI settings.',
+      'Ask about PullRead features, settings or troubleshooting. With '
+      'permissions enabled in AI settings, Lumi can save metadata or notes, '
+      'build docsify-style ebook indexes, and inspect diagnostics.',
   'lumi.inputHint': 'Message Lumi',
   'lumi.send': 'Send',
   'lumi.stop': 'Stop',

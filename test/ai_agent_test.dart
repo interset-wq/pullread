@@ -129,6 +129,17 @@ I will inspect the log.
     expect(none, isNot(contains('read_diagnostics')));
     expect(none, isNot(contains('save_annotation')));
     expect(none, isNot(contains('write_local_note')));
+    expect(none, isNot(contains('list_repo_docs')));
+    expect(none, isNot(contains('read_repo_doc')));
+    expect(none, isNot(contains('save_ebook_index')));
+
+    final metaOnly = buildAiAgentSystemPrompt(
+      permissions: const AiPermissions(metaWrite: true),
+    );
+    expect(metaOnly, contains('list_repo_docs'));
+    expect(metaOnly, contains('read_repo_doc'));
+    expect(metaOnly, contains('save_ebook_index'));
+    expect(metaOnly, isNot(contains('read_diagnostics')));
 
     final all = buildAiAgentSystemPrompt(
       permissions: const AiPermissions(
@@ -141,6 +152,10 @@ I will inspect the log.
     expect(all, contains('save_annotation'));
     expect(all, contains('save_bookmark'));
     expect(all, contains('write_local_note'));
+    expect(all, contains('list_repo_docs'));
+    expect(all, contains('read_repo_doc'));
+    expect(all, contains('save_ebook_index'));
+    expect(all, contains('ebook index'));
     expect(all, contains('Lumi'));
     expect(all, contains('pullread-tool'));
   });

@@ -27,6 +27,7 @@ import '../platforms/native_integration.dart';
 import '../platforms/repo_info.dart';
 import '../platforms/repo_url.dart';
 import '../theme/app_prefs.dart';
+import 'ai_access.dart';
 import 'annotations_page.dart';
 import 'bookmarks_page.dart';
 import 'brand_splash.dart';
@@ -98,6 +99,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 受保护成员，extension 不能直接调用。
   void _selectTab(bool local) =>
       setState(() => _tab = local ? _HomeTab.locals : _HomeTab.repos);
+  void _showLumiDraft(String draft) {
+    setState(() {
+      _pendingLumiDraft = draft;
+      _footerTab = 3;
+    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _pendingLumiDraft = null,
+    );
+  }
+
   bool _updatingAll = false;
 
   /// 各仓库/镜像里尚未读的「新增/更新」条目总数（更新收件箱的角标）。
@@ -110,6 +121,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 3 = 设置，4 = Lumi（仅在启用 AI 时显示）。
   int _footerTab = 0;
   AiSettings? _aiSettings;
+  String? _pendingLumiDraft;
 
   /// 进入「多开」前的底部 tab，退出多开时恢复。
   int _previousFooterTab = 0;
@@ -1051,7 +1063,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final useRail = width >= 720 && footerTab != 2;
 
     Widget content = footerTab == 3
-        ? const LumiPage()
+        ? LumiPage(initialDraft: _pendingLumiDraft)
         : footerTab == 4
         ? AppPrefs.instance != null
               ? SettingsPage(prefs: AppPrefs.instance!)
@@ -1062,6 +1074,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ? BooksHomePage(
             sources: [...repos, ..._localMirrors],
             onOpenRepository: _openRepo,
+            onEbookIndexWithLumi: _openEbookIndexWithLumi,
           )
         : isLandscape
         ? _buildLandscape(context, tokens, repos, locals, resume)

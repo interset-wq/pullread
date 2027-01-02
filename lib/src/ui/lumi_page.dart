@@ -23,6 +23,7 @@ class LumiPage extends StatefulWidget {
     this.tools,
     this.store,
     this.documentBaseDirectory,
+    this.initialDraft,
     super.key,
   });
 
@@ -30,6 +31,10 @@ class LumiPage extends StatefulWidget {
   final AiProvider? client;
   final AiAgentToolExecutor? tools;
   final AiConversationStore? store;
+
+  /// Optional prompt text prefilled in the composer, e.g. when opening Lumi
+  /// from a bookshelf action.
+  final String? initialDraft;
 
   /// Test hook forwarded to the default toolbox.
   final Future<Directory> Function()? documentBaseDirectory;
@@ -65,6 +70,11 @@ class _LumiPageState extends State<LumiPage> {
   @override
   void initState() {
     super.initState();
+    final draft = widget.initialDraft?.trim() ?? '';
+    if (draft.isNotEmpty) {
+      _input.text = draft;
+      _input.selection = TextSelection.collapsed(offset: draft.length);
+    }
     _store = widget.store ?? AiConversationStore();
     final injected = widget.settings;
     if (injected != null) {

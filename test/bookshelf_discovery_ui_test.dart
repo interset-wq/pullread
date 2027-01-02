@@ -61,6 +61,25 @@ void main() {
     expect(find.text('Detected in repositories'), findsNothing);
   });
 
+  testWidgets('AI index action hands the selected source to Lumi', (
+    tester,
+  ) async {
+    Directory? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BooksHomePage(
+          sources: [repo],
+          onEbookIndexWithLumi: (source) async => chosen = source,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('books-ai-ebook')));
+    await tester.pumpAndSettle();
+    expect(chosen?.path, repo.path);
+  });
+
   testWidgets('detected book cards avoid overflow on narrow screens', (
     tester,
   ) async {

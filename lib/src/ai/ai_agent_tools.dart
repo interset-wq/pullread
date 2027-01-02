@@ -6,11 +6,16 @@ import 'package:path_provider/path_provider.dart';
 
 import '../annotations/annotation.dart';
 import '../annotations/annotation_store.dart';
+import '../books/book_outline.dart';
+import '../books/user_books.dart';
 import '../diagnostics/app_log.dart';
 import '../git/repo_meta.dart';
 import '../local/local_folder_service.dart';
+import '../notes/note_index.dart';
+import '../notes/note_scanner.dart';
 import '../update/app_version.dart';
 import 'ai_agent.dart';
+import 'ai_ebook.dart';
 import 'ai_guide.dart';
 import 'ai_permissions.dart';
 
@@ -47,6 +52,12 @@ class AiAgentToolBox implements AiAgentToolExecutor {
         'save_bookmark' => await _saveBookmark(call.arguments, permissions),
         'read_local_note' => await _readLocalNote(call.arguments, permissions),
         'write_local_note' => await _writeLocalNote(
+          call.arguments,
+          permissions,
+        ),
+        'list_repo_docs' => await _listRepoDocs(call.arguments, permissions),
+        'read_repo_doc' => await _readRepoDoc(call.arguments, permissions),
+        'save_ebook_index' => await _saveEbookIndex(
           call.arguments,
           permissions,
         ),
@@ -333,6 +344,151 @@ class AiAgentToolBox implements AiAgentToolExecutor {
       'mirror=${result.mirrorOk} source=${result.sourceOk} '
       'pending=${result.pending}.',
     );
+  }
+
+  static AiAgentToolResult _metaPermissionDenied() => AiAgentToolResult.error(
+    'permission_denied: reading repository documents and writing metadata are '
+    'disabled. The user can enable Write metadata (.meta) in Settings -> AI '
+    'Assistant -> Permissions.',
+  );
+
+  Future<AiEbookSource> _ebookSourceFor(Directory root) async {
+    List<NoteFile>? files = NoteIndexCache.read(root.path);
+    if (files == null) {
+      try {
+        files = await scanNotesInBackground(root.path);
+        await NoteIndexCache.write(root.path, files);
+      } on Object {
+        files = const <NoteFile>[];
+      }
+    }
+    return AiEbookSource.fromPaths(root.path, [
+      for (final file in files) file.relativePath,
+    ]);
+  }
+
+  Future<AiAgentToolResult> _listRepoDocs(
+    Map<String, Object?> args,
+    AiPermissions permissions,
+  ) async {
+    if (!permissions.metaWrite) return _metaPermissionDenied();
+    final resolved = await _resolveSource(args);
+    if (resolved.error != null) return AiAgentToolResult.error(resolved.error!);
+    final source = await _ebookSourceFor(resolved.root!);
+    final listing = source.listDirectory(_stringArg(args, 'path'));
+    return listing.ok
+        ? AiAgentToolResult.ok(listing.content)
+        : AiAgentToolResult.error(listing.content);
+  }
+
+  Future<AiAgentToolResult> _readRepoDoc(
+    Map<String, Object?> args,
+    AiPermissions permissions,
+  ) async {
+    if (!permissions.metaWrite) return _metaPermissionDenied();
+    final resolved = await _resolveSource(args);
+    if (resolved.error != null) return AiAgentToolResult.error(resolved.error!);
+    final source = await _ebookSourceFor(resolved.root!);
+    final excerpt = source.readDocument(_stringArg(args, 'path'));
+    return excerpt.ok
+        ? AiAgentToolResult.ok(excerpt.content)
+        : AiAgentToolResult.error(excerpt.content);
+  }
+
+  Future<AiAgentToolResult> _saveEbookIndex(
+    Map<String, Object?> args,
+    AiPermissions permissions,
+  ) async {
+    if (!permissions.metaWrite) return _metaPermissionDenied();
+    final resolved = await _resolveSource(args);
+    if (resolved.error != null) return AiAgentToolResult.error(resolved.error!);
+    final root = resolved.root!;
+    final source = await _ebookSourceFor(root);
+    final rawTitle = _stringArg(args, 'title').trim();
+    final title = rawTitle.isEmpty
+        ? resolved.name
+        : rawTitle.length > 200
+        ? rawTitle.substring(0, 200).trim()
+        : rawTitle;
+    final rawIndexArgument = _stringArg(args, 'index').trim().isNotEmpty
+        ? _stringArg(args, 'index')
+        : _stringArg(args, 'markdown');
+    final rawIndex = rawIndexArgument.trim();
+    if (rawIndex.isEmpty) {
+      return AiAgentToolResult.error('missing_argument: index');
+    }
+    if (rawIndex.length > 120000) {
+      return AiAgentToolResult.error(
+        'content_too_large: keep the ebook index under 120000 characters.',
+      );
+    }
+    final chapters = parseAiEbookIndex(
+      rawIndex,
+      existingPaths: source.documentPaths,
+    );
+    if (chapters.isEmpty) {
+      return AiAgentToolResult.error(
+        'invalid_index: no links matched existing documents. Call '
+        'list_repo_docs for exact repository-relative paths and use docsify '
+        'list syntax such as "- [Title](docs/guide.md)".',
+      );
+    }
+    final rawDescription = _stringArg(args, 'description').trim();
+    final description = rawDescription.length > 600
+        ? rawDescription.substring(0, 600).trim()
+        : rawDescription;
+    final books = [...UserBookStore.read(root.path)];
+    final existingIndex = books.indexWhere(
+      (book) =>
+          book.isAiIndex &&
+          BookOutlineReader.normalizeRoot(book.rootPath) == '',
+    );
+    final String id;
+    if (existingIndex >= 0) {
+      id = books[existingIndex].id;
+      books[existingIndex] = UserBook(
+        id: id,
+        title: title,
+        rootPath: '',
+        description: description,
+        origin: 'ai-index',
+        chapters: chapters,
+      );
+    } else {
+      id = _newEbookBookId(books);
+      books.add(
+        UserBook(
+          id: id,
+          title: title,
+          rootPath: '',
+          description: description,
+          origin: 'ai-index',
+          chapters: chapters,
+        ),
+      );
+    }
+    if (!UserBookStore.save(root.path, books)) {
+      return AiAgentToolResult.error(
+        'write_failed: could not save the ebook index in .meta/user_books.',
+      );
+    }
+    return AiAgentToolResult.ok(
+      'Saved ebook "$title" with ${chapters.length} chapters as a user book '
+      'in ${resolved.kind} "${resolved.name}" (.meta/user_books). Sidebar '
+      'index: .meta/user_books/$id.sidebar.md. Repository files were not '
+      'modified.',
+    );
+  }
+
+  static String _newEbookBookId(List<UserBook> books) {
+    final ids = {for (final book in books) book.id};
+    var stamp = DateTime.now().microsecondsSinceEpoch;
+    var id = stamp.toString();
+    var suffix = 1;
+    while (!ids.add(id)) {
+      id = '$stamp-${suffix++}';
+    }
+    return id;
   }
 
   Future<List<Directory>> _repos() async {

@@ -402,13 +402,17 @@ same WebView.
   an AI action in the line-selection toolbar for selected lines. Prompts include
   a bounded file or selection excerpt with surrounding lines and keep the same
   Stop/Retry/Copy/follow-up workflow.
-- **AI ebook builder.** From the bookshelf, describe an ebook and optionally
-  select repository notes as source material. The assistant plans a chapter
-  list, drafts each chapter as Markdown, and saves the result as a user book
-  whose virtual chapters live only in `.meta/user_books/`; repository files are
-  never created or modified. Generated ebooks render in the book reader, appear
-  in full-text book search, edit in the book editor, and export through EPUB/PDF
-  like other user books.
+- **AI ebook index builder in Lumi.** Ask Lumi to build an ebook index, or use
+  **Bookshelf → Build ebook index with Lumi**, which opens Lumi with a prepared
+  prompt for the selected source. With metadata writes enabled, Lumi explores
+  the repository/local-folder directory structure and reads existing
+  Markdown/Notebook notes through bounded read-only listing and file-reading
+  tools, then saves a validated docsify-style `_sidebar.md` index as a user
+  book in `.meta/user_books/`; repository files are never created or modified.
+  Saved indexes open in the book reader, appear in full-text book search, edit
+  in the book editor, and export through EPUB/PDF like other user books.
+  Repeated saves update the Lumi-created index for that source. Legacy
+  AI-generated virtual chapters already stored in `.meta` remain readable.
 - **Lumi assistant tab.** When AI is enabled, a **Lumi** tab appears in the
   bottom navigation bar (or navigation rail). Lumi keeps persistent
   on-device conversations in app-private storage outside `.meta`, with
@@ -417,9 +421,10 @@ same WebView.
   offline guide and can read basic app info without extra permissions.
 - **Explicit permissions.** **Settings → AI Assistant → Permissions** has
   three independent switches, all off by default: write metadata to `.meta`
-  (annotations and bookmarks), read/create/update Markdown notes in
-  authorized local folders, and read the redacted diagnostics log. The
-  permission set is validated again in the tool layer before every action;
+  (annotations, bookmarks and ebook indexes; also allows reading repository/
+  local-folder documents with the index tools), read/create/update Markdown
+  notes in authorized local folders, and read the redacted diagnostics log.
+  The permission set is validated again in the tool layer before every action;
   repository files, `.git` and hidden paths are read-only, local writes are
   limited to `.md`/`.markdown`/`.mdx`, and the system prompt only lists tools
   the user enabled.

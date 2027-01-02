@@ -53,8 +53,8 @@ focuses on reading repository content well on a phone or tablet.
   folder (automatically trimmed to the newest 50 files / 100 MB with a card
   cleanup action), and repository-to-local-folder conversion.
 - **AI and Lumi**: opt-in provider settings with HTTPS enforcement, model
-  discovery, connection test, Explain/Summarize, code explanation, AI ebook
-  builder, persistent Lumi conversations, offline app guide and permissioned
+  discovery, connection test, Explain/Summarize, code explanation, Lumi ebook
+  index tools, persistent Lumi conversations, offline app guide and permissioned
   local tools (`metaWrite`, `localWrite`, `diagnosticsRead`; all off by default),
   with stable streaming Markdown sizing and scroll following.
 - **Platform and data**: Android widget and launcher shortcuts, tablet/wide
@@ -75,7 +75,7 @@ focuses on reading repository content well on a phone or tablet.
       write-back, source rename rollback, PDF/EPUB export, read-aloud background
       playback and Android notification controls.
 - [ ] Manual real-provider smoke test for AI/Lumi: Explain/Summarize, code
-      explanation, AI ebook builder, persistent conversations, diagnostics-based
+      explanation, Lumi ebook index tools, persistent conversations, diagnostics-based
       bug-report drafting and each permission-gated tool, using temporary test
       credentials that are never committed.
 - [ ] Physical iOS/iPadOS pass on the unsigned macOS CI build (no local iOS

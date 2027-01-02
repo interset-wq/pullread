@@ -28,6 +28,66 @@ abstract class AiProvider {
   });
 }
 
+/// Collects one streaming chat reply into a string.
+///
+/// Cancellation closes the subscription promptly even when the provider (or a
+/// test double) never closes its stream. A cancelled request completes with
+/// the partial reply collected so far instead of hanging the caller.
+Future<String> collectAiStream(
+  AiProvider client, {
+  required AiProviderConfig config,
+  required String apiKey,
+  required List<AiChatMessage> messages,
+  required AiCancellation cancellation,
+  String? sessionId,
+  void Function(String soFar)? onChunk,
+}) {
+  final completer = Completer<String>();
+  final buffer = StringBuffer();
+  StreamSubscription<String>? subscription;
+  void Function()? removeCancelListener;
+
+  void finish([Object? error]) {
+    removeCancelListener?.call();
+    removeCancelListener = null;
+    if (completer.isCompleted) return;
+    if (error != null) {
+      completer.completeError(error);
+    } else {
+      completer.complete(buffer.toString());
+    }
+  }
+
+  final stream = client.streamChat(
+    config: config,
+    apiKey: apiKey,
+    messages: messages,
+    cancellation: cancellation,
+    sessionId: sessionId,
+  );
+  subscription = stream.listen(
+    (chunk) {
+      if (cancellation.isCancelled || completer.isCompleted) return;
+      buffer.write(chunk);
+      onChunk?.call(buffer.toString());
+    },
+    onError: (Object error) {
+      if (cancellation.isCancelled) {
+        finish();
+        return;
+      }
+      finish(error);
+    },
+    onDone: finish,
+    cancelOnError: true,
+  );
+  removeCancelListener = cancellation.addListener(() {
+    unawaited(subscription?.cancel());
+    finish();
+  });
+  return completer.future;
+}
+
 /// Minimal OpenAI-compatible chat-completions client built on `package:http`.
 ///
 /// Supports SSE streaming, cancellation, timeouts, bounded retries before any
