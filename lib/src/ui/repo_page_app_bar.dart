@@ -271,7 +271,11 @@ extension _RepoPageAppBar on _RepoPageState {
             onPressed: _toggleContentMode,
           ),
           if (searching)
-            IconButton(icon: const Icon(Icons.close), onPressed: _clearSearch),
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: strings('common.clear'),
+              onPressed: _clearSearch,
+            ),
         ],
         onChanged: _onQueryChanged,
       ),
