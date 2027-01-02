@@ -466,8 +466,11 @@ const _enValues = <String, String>{
   'settings.repo.subtitle': 'Platform, username & sync',
   'settings.repo.credentials.title': 'Saved private repository credentials',
   'settings.repo.credentials.help':
-      'Used for private repository clone, pull and update checks. Tokens and '
-      'SSH keys are stored in system secure storage and never shown again.',
+      'Used for private repository clone, pull and update checks. Each '
+      'credential is matched by host (and port/username). Repositories on the '
+      'same host reuse the same credential; use separate credentials for '
+      'different hosts or accounts. Tokens and SSH keys are stored in system '
+      'secure storage and never shown again.',
   'settings.repo.credentials.empty': 'No saved credentials',
   'settings.repo.credentials.add': 'Add credential',
   'settings.repo.credentials.addTitle': 'Add or update credential',

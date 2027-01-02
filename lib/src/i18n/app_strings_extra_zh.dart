@@ -264,7 +264,12 @@ const _zhValuesExtra = <String, String>{
   'settings.repo.credentials.deleteBodySsh':
       '删除 {host} 上用户 {user} 的已保存 SSH 密钥？之后同步现有私有仓库时需要重新填写 SSH 密钥。',
   'settings.repo.credentials.sshKeyInvalid': '内容看起来不是完整的 SSH 私钥',
-  'settings.repo.credentials.sshKind': 'SSH',
+  'settings.repo.credentials.sshKind': 'SSH 密钥',
+  'settings.repo.credentials.tokenKind': 'HTTPS Token',
+  'settings.repo.credentials.usedBy': '本地仓库使用：{repos}',
+  'settings.repo.credentials.usedByNone': '尚未被本地仓库使用',
+  'settings.repo.credentials.githubAlias':
+      '同时适用于 github.com 与 ssh.github.com:443',
   'settings.repo.credentials.sshHosts.title': '已信任的 SSH 主机密钥',
   'settings.repo.credentials.sshHosts.help':
       '首次连接时接受并固定服务器主机密钥；若服务器密钥意外变化，同步会失败，'

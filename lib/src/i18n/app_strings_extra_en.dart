@@ -362,7 +362,12 @@ const _enValuesExtra = <String, String>{
       'repositories will need a new SSH key for future sync.',
   'settings.repo.credentials.sshKeyInvalid':
       'That does not look like a complete SSH private key',
-  'settings.repo.credentials.sshKind': 'SSH',
+  'settings.repo.credentials.sshKind': 'SSH key',
+  'settings.repo.credentials.tokenKind': 'HTTPS token',
+  'settings.repo.credentials.usedBy': 'Used by local repos: {repos}',
+  'settings.repo.credentials.usedByNone': 'Not used by local repositories',
+  'settings.repo.credentials.githubAlias':
+      'Also applies to github.com and ssh.github.com:443',
   'settings.repo.credentials.sshHosts.title': 'Trusted SSH host keys',
   'settings.repo.credentials.sshHosts.help':
       'Server host keys are accepted on first connection and pinned. If a '

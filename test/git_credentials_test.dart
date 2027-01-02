@@ -213,6 +213,38 @@ void main() {
     expect(resolved?.secret, 'ghp_secret');
   });
 
+  test(
+    'credentialForRepo falls back to URL-matched saved credential',
+    () async {
+      final root = Directory.systemTemp.createTempSync(
+        'pullread-meta-cred-fallback-',
+      );
+      addTearDown(() {
+        if (root.existsSync()) root.deleteSync(recursive: true);
+      });
+      final repo = Directory('${root.path}${Platform.pathSeparator}repo')
+        ..createSync();
+      RepoMeta.writeClone(
+        repo.path,
+        url: 'https://github.com/owner/private-repo.git',
+        branch: 'main',
+      );
+      final backend = MemoryCredentialBackend();
+      GitCredentialStore.setBackendForTest(backend);
+      await GitCredentialStore.remember(
+        const GitCredential(
+          host: 'github.com',
+          username: 'x-access-token',
+          secret: 'ghp_secret',
+        ),
+        persist: true,
+      );
+
+      final resolved = await credentialForRepo(repo.path);
+      expect(resolved?.secret, 'ghp_secret');
+    },
+  );
+
   test('friendly auth errors mention tokens and redact URL credentials', () {
     final auth = GitSyncService.friendlyErrorMessage(
       'authentication required',
