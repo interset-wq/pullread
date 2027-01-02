@@ -177,6 +177,7 @@ class RepoSearchService {
         ).scan(repoRoot);
     final results = <FileSearchResult>[];
     if (titleOnly) {
+      final scored = <({FileSearchResult result, int score})>[];
       for (final note in candidates) {
         final tags = parsed.hasTagTerms
             ? _readFrontMatterTags(note.absolutePath)
@@ -184,35 +185,24 @@ class RepoSearchService {
         if (!searchQueryMatchesPath(parsed, note.relativePath, tags: tags)) {
           continue;
         }
-        results.add(
-          FileSearchResult(
+        scored.add((
+          result: FileSearchResult(
             relativePath: note.relativePath,
             matches: 1,
             snippets: const [],
           ),
-        );
+          score: searchQueryPathScore(parsed, note.relativePath, tags: tags),
+        ));
       }
-      results.sort((a, b) {
-        final scoreA = searchQueryPathScore(
-          parsed,
-          a.relativePath,
-          tags: parsed.hasTagTerms
-              ? _readFrontMatterTags(_absoluteFor(candidates, a.relativePath))
-              : const [],
-        );
-        final scoreB = searchQueryPathScore(
-          parsed,
-          b.relativePath,
-          tags: parsed.hasTagTerms
-              ? _readFrontMatterTags(_absoluteFor(candidates, b.relativePath))
-              : const [],
-        );
-        final byScore = scoreB.compareTo(scoreA);
+      scored.sort((a, b) {
+        final byScore = b.score.compareTo(a.score);
         return byScore != 0
             ? byScore
-            : a.relativePath.compareTo(b.relativePath);
+            : a.result.relativePath.compareTo(b.result.relativePath);
       });
+      results.addAll(scored.map((entry) => entry.result));
     } else {
+      final tagsByPath = <String, List<String>>{};
       for (final note in candidates) {
         if (!_isSearchable(note)) continue;
         if (!parsed.hasTagTerms &&
@@ -245,6 +235,7 @@ class RepoSearchService {
           // 读不了的文件跳过（权限/编码/正在写入）
           continue;
         }
+        if (parsed.hasTagTerms) tagsByPath[note.relativePath] = tags;
         final hit = searchInParsedQuery(
           relativePath: note.relativePath,
           content: content,
@@ -260,12 +251,21 @@ class RepoSearchService {
           results: results,
         );
       }
+      final absoluteByPath = parsed.hasTagTerms
+          ? {
+              for (final note in candidates)
+                note.relativePath: note.absolutePath,
+            }
+          : const <String, String>{};
       final scores = <String, int>{};
       for (final result in results) {
         final tags = parsed.hasTagTerms
-            ? _readFrontMatterTags(
-                _absoluteFor(candidates, result.relativePath),
-              )
+            ? tagsByPath[result.relativePath] ??
+                  _readFrontMatterTags(
+                    absoluteByPath[result.relativePath] ??
+                        '$repoRoot${Platform.pathSeparator}'
+                            '${result.relativePath.replaceAll('/', Platform.pathSeparator)}',
+                  )
             : const <String>[];
         scores[result.relativePath] = searchQueryPathScore(
           parsed,
@@ -390,13 +390,6 @@ class RepoSearchService {
       note.extension == '.markdown' ||
       note.extension == '.mdx' ||
       note.extension == '.ipynb';
-
-  static String _absoluteFor(List<NoteFile> notes, String relativePath) {
-    for (final note in notes) {
-      if (note.relativePath == relativePath) return note.absolutePath;
-    }
-    return relativePath;
-  }
 
   /// 只读文件头解析 front-matter 标签（`tag:` 过滤与标题模式复用）。
   static List<String> _readFrontMatterTags(String path) {
