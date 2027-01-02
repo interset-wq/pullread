@@ -2,7 +2,8 @@
 
 This reference expands the summary in the [README](../README.md). It covers the
 reader, synchronization, local-folder and storage workflows supported by
-PullRead.
+PullRead. For screenshots and a quick tour, visit the
+[website](https://interset-wq.github.io/pullread/).
 
 ## Why PullRead
 
@@ -377,12 +378,16 @@ same WebView.
   non-streaming request to verify the endpoint and key. Requests identify
   themselves with a `PullRead` User-Agent, and OpenCode Go gateway requests
   include the per-conversation `x-opencode-session` header the gateway
-  requires. Copied API keys have whitespace removed, and malformed values such
-  as pasted `NAME=value` assignments or quoted strings are rejected with a
-  localized error. The API key is stored in `flutter_secure_storage`, while AI
-  settings use dedicated preference keys. AI configuration and keys are
-  excluded from `.meta/`, backups, exports, diagnostics and logs; credentials
-  are redacted before logging.
+  requires. Base URL and API key fields offer clipboard paste and clear
+  actions; focusing an empty field auto-fills from the clipboard when the
+  content is a valid HTTP/HTTPS base URL or a non-empty single-line key.
+  Existing content is never overwritten, and auto-filled API keys have
+  whitespace removed. Copied API keys also have whitespace removed, and
+  malformed values such as pasted `NAME=value` assignments or quoted strings
+  are rejected with a localized error. The API key is stored in
+  `flutter_secure_storage`, while AI settings use dedicated preference keys. AI
+  configuration and keys are excluded from `.meta/`, backups, exports,
+  diagnostics and logs; credentials are redacted before logging.
 - **HTTPS by default.** Plain HTTP is rejected unless the user enables the
   insecure-HTTP switch after seeing a warning, intended for localhost or LAN
   endpoints. URLs with embedded credentials, queries or fragments are rejected.
