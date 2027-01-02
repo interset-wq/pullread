@@ -13,6 +13,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: BrandSplash()));
     expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.textContaining('PullRead'), findsOneWidget);
 
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
@@ -20,7 +21,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('brand splash plays once and reports completion', (tester) async {
+  testWidgets('brand splash plays the logo then reveals the app name', (
+    tester,
+  ) async {
     var completed = 0;
     await tester.pumpWidget(
       MaterialApp(home: BrandSplash(onCompleted: () => completed++)),
@@ -31,11 +34,40 @@ void main() {
     final controller = lottie.controller;
     expect(controller, isNotNull);
     final before = controller!.value;
+    FadeTransition nameFade() => tester.widget<FadeTransition>(
+      find.descendant(
+        of: find.byType(BrandSplash),
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(nameFade().opacity.value, 0);
+
     await tester.pump(const Duration(milliseconds: 400));
     expect(controller.value, greaterThan(before));
+    expect(nameFade().opacity.value, 0);
     expect(completed, 0);
-    await tester.pump(const Duration(milliseconds: 1400));
+
+    // Finish the logo animation; the wordmark starts hidden.
+    await tester.pump(
+      BrandSplash.animationDuration - const Duration(milliseconds: 450),
+    );
     expect(controller.value, 1.0);
+    expect(nameFade().opacity.value, 0);
+    expect(completed, 0);
+
+    // Wordmark fades/slides in below the mark, then holds briefly before the
+    // startup gate is released.
+    // Let the logo controller report completion and start the wordmark ticker.
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(nameFade().opacity.value, lessThan(0.05));
+    expect(completed, 0);
+
+    await tester.pump(BrandSplash.nameRevealDuration);
+    expect(nameFade().opacity.value, 1.0);
+    expect(completed, 0);
+
+    await tester.pump(BrandSplash.nameHoldDuration);
     expect(completed, 1);
     await tester.pump(const Duration(milliseconds: 500));
     expect(completed, 1);
@@ -51,11 +83,16 @@ void main() {
         (json['op'] as num).toDouble() - (json['ip'] as num).toDouble();
     final durationMs = (frames / fps * 1000).round();
     expect(durationMs, BrandSplash.animationDuration.inMilliseconds);
+    expect(
+      BrandSplash.totalDuration,
+      BrandSplash.animationDuration +
+          BrandSplash.nameRevealDuration +
+          BrandSplash.nameHoldDuration,
+    );
   });
 
-  testWidgets('brand splash keeps the static mark when animations are off', (
-    tester,
-  ) async {
+  testWidgets('brand splash keeps the static mark and name when animations '
+      'are off', (tester) async {
     final data = MediaQueryData(disableAnimations: true);
     await tester.pumpWidget(
       MaterialApp(
@@ -65,6 +102,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(find.byType(Lottie), findsNothing);
+    expect(find.textContaining('PullRead'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BrandSplash),
+        matching: find.byType(FadeTransition),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('brand splash can opt out of the entrance animation', (
@@ -76,5 +121,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(find.byType(Lottie), findsNothing);
+    expect(find.textContaining('PullRead'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BrandSplash),
+        matching: find.byType(FadeTransition),
+      ),
+      findsNothing,
+    );
   });
 }

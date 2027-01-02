@@ -124,7 +124,7 @@ void main() {
 
   Future<void> pumpHome(WidgetTester tester) async {
     await tester.pumpWidget(const ReaderApp());
-    for (var i = 0; i < 45; i++) {
+    for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
   }

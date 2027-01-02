@@ -376,7 +376,7 @@ void main() {
       });
 
       await tester.pumpWidget(const ReaderApp());
-      for (var i = 0; i < 40; i++) {
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await pumpUntil(
@@ -413,7 +413,7 @@ void main() {
       });
 
       await tester.pumpWidget(const ReaderApp());
-      for (var i = 0; i < 40; i++) {
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await pumpUntil(
@@ -446,7 +446,7 @@ void main() {
       });
 
       await tester.pumpWidget(const ReaderApp());
-      for (var i = 0; i < 40; i++) {
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await pumpUntil(
@@ -504,7 +504,7 @@ void main() {
       PathProviderPlatform.instance = _FakePathProvider(docs.path);
 
       await tester.pumpWidget(const ReaderApp());
-      for (var i = 0; i < 40; i++) {
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.tap(find.text('Local folders'));
