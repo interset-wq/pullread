@@ -1,6 +1,6 @@
 # PullRead Development Plan
 
-Status: current release **v4.1.0** (2027-01-02); active development on `main`.
+Status: current release **v4.1.1** (2027-01-02); active development on `main`.
 
 This document keeps the product direction, current baseline and open backlog.
 Shipped history lives in [`CHANGELOG.md`](CHANGELOG.md), the engineering contract
@@ -32,7 +32,7 @@ focuses on reading repository content well on a phone or tablet.
   requests, local persistent Lumi conversations, opt-in permissions, no hosted
   account and no background indexing.
 
-## Current baseline (v4.1.0)
+## Current baseline (v4.1.1)
 
 - **Repositories and sync**: clone with optional branch, private HTTPS/SSH
   credentials in secure storage, background clone with progress/cancel, pull
@@ -50,15 +50,19 @@ focuses on reading repository content well on a phone or tablet.
   bookmarks, collections, reading queue and broken-link checks.
 - **Local content**: Android SAF local-folder mirroring with editable Markdown,
   pending write-back, loose-file intake into the persistent **Opened files**
-  folder, and repository-to-local-folder conversion.
+  folder (automatically trimmed to the newest 50 files / 100 MB with a card
+  cleanup action), and repository-to-local-folder conversion.
 - **AI and Lumi**: opt-in provider settings with HTTPS enforcement, model
   discovery, connection test, Explain/Summarize, code explanation, AI ebook
   builder, persistent Lumi conversations, offline app guide and permissioned
-  local tools (`metaWrite`, `localWrite`, `diagnosticsRead`; all off by default).
+  local tools (`metaWrite`, `localWrite`, `diagnosticsRead`; all off by default),
+  with stable streaming Markdown sizing and scroll following.
 - **Platform and data**: Android widget and launcher shortcuts, tablet/wide
-  layouts with navigation rail and split views, metadata backup/restore with
-  weekly local auto-backup, image cache, diagnostics export, in-app updates with
-  mirror fallback and SHA-256 verification, English/Simplified Chinese UI.
+  layouts with navigation rail and split views, home card action sheets with
+  shared repository management actions, Settings always last across navigation
+  layouts, metadata backup/restore with weekly local auto-backup, image cache,
+  diagnostics export, package-aware in-app updates with mirror fallback and
+  SHA-256 verification, English/Simplified Chinese UI.
 
 ## Open backlog
 

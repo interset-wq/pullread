@@ -4,6 +4,14 @@ Official release notes for PullRead. Add entries under the matching version
 heading before releasing; CI extracts the `vX.Y.Z` section as the GitHub Release
 body.
 
+## v4.2.0 (2027-01-02)
+
+### Changed
+
+- Repository and title-only search now reuse cached file metadata and
+  front-matter tags, removing repeated disk reads when filtering and sorting
+  large libraries.
+
 ## v4.1.1 (2027-01-02)
 
 ### Added
