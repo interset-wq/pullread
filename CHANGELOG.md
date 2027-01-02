@@ -12,6 +12,11 @@ body.
   front-matter tags, removing repeated disk reads when filtering and sorting
   large libraries.
 
+### Fixed
+
+- Starting read-aloud on Android no longer crashes with a foreground-service
+  timeout when the system TTS engine is slow to initialize.
+
 ## v4.1.1 (2027-01-02)
 
 ### Added
