@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/ai_client.dart';
@@ -79,51 +77,12 @@ Future<String> collectAiText(
   required AiCancellation cancellation,
   String? sessionId,
   void Function(String soFar)? onChunk,
-}) {
-  final completer = Completer<String>();
-  final buffer = StringBuffer();
-  StreamSubscription<String>? subscription;
-  void Function()? removeCancelListener;
-
-  void finish([Object? error]) {
-    removeCancelListener?.call();
-    removeCancelListener = null;
-    if (completer.isCompleted) return;
-    if (error != null) {
-      completer.completeError(error);
-    } else {
-      completer.complete(buffer.toString());
-    }
-  }
-
-  final stream = client.streamChat(
-    config: config,
-    apiKey: apiKey,
-    messages: messages,
-    cancellation: cancellation,
-    sessionId: sessionId,
-  );
-  subscription = stream.listen(
-    (chunk) {
-      if (cancellation.isCancelled || completer.isCompleted) return;
-      buffer.write(chunk);
-      onChunk?.call(buffer.toString());
-    },
-    onError: (Object error) {
-      if (cancellation.isCancelled) {
-        finish();
-        return;
-      }
-      finish(error);
-    },
-    onDone: () {
-      finish();
-    },
-    cancelOnError: true,
-  );
-  removeCancelListener = cancellation.addListener(() {
-    unawaited(subscription?.cancel());
-    finish();
-  });
-  return completer.future;
-}
+}) => collectAiStream(
+  client,
+  config: config,
+  apiKey: apiKey,
+  messages: messages,
+  cancellation: cancellation,
+  sessionId: sessionId,
+  onChunk: onChunk,
+);

@@ -44,8 +44,10 @@ kept outside the repository in `.meta`.
 ## Books and ebooks
 - Bookshelf shows user books and detected ebooks. Detected books can be bookmarked
   or exported as EPUB/PDF.
-- With AI enabled, Bookshelf → Build ebook with AI plans chapters and drafts
-  Markdown into `.meta/user_books` without changing repository files.
+- With AI enabled, Bookshelf → Build ebook index asks Lumi to inspect the
+  source directory and existing Markdown notes, then generate a docsify-style
+  `_sidebar.md` index saved as a user book in `.meta/user_books` without
+  changing repository files. Lumi can also do this from a normal chat message.
 - Book detail shows progress, reading status, chapters and export actions.
 
 ## Organization
@@ -73,10 +75,13 @@ kept outside the repository in `.meta`.
 - Lumi is the built-in assistant. It can explain text/code, summarize, keep
   persistent local conversations, answer app usage and settings questions,
   inspect the redacted diagnostics log, help draft GitHub issues and (when the
-  related permission is enabled) save annotations/bookmarks in `.meta` or create
-  and update notes in authorized local folders.
+  related permission is enabled) save annotations/bookmarks or ebook indexes
+  in `.meta`, read repository/local-folder documents for ebook indexes, or
+  create and update notes in authorized local folders.
 - AI permissions are separate switches in Settings → AI Assistant: write
   metadata (`.meta`), write local folders, and read diagnostics. All default off.
+  The metadata permission also lets Lumi read repository/local-folder documents
+  and save ebook indexes.
 - Conversations are stored locally in app-private storage, not `.meta`, and are
   excluded from backups and exports. Use the history button in Lumi to reopen or
   delete them.

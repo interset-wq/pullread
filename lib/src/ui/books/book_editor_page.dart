@@ -228,6 +228,7 @@ class _BookEditorPageState extends State<BookEditorPage> {
       // 编辑时保留原书根；新建沿用进入时的书根，避免保存后书单被移走。
       rootPath: widget.book?.rootPath ?? widget.initialRootPath,
       description: widget.book?.description ?? '',
+      origin: widget.book?.origin ?? '',
       chapters: chapters,
     );
     books.removeWhere((b) => b.id == book.id);

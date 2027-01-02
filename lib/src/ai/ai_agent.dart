@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import '../diagnostics/app_log.dart';
@@ -9,7 +8,7 @@ import 'ai_permissions.dart';
 import 'ai_prompt.dart';
 import 'ai_types.dart';
 
-const int kAiAgentMaxToolRounds = 6;
+const int kAiAgentMaxToolRounds = 10;
 const int kAiAgentHistoryChars = 18000;
 
 /// A parsed tool request emitted by the model.
@@ -205,6 +204,23 @@ String _availableToolDocs(AiPermissions permissions) {
       '{"source": "name", "kind": "repository|local", "path": "note.md", '
       '"title": "...", "fraction": 0.0, "excerpt": "..."}',
     );
+    buffer.writeln(
+      '- `list_repo_docs`: list directories and Markdown/Notebook documents in '
+      'a repository or local folder. Arguments: {"source": "name", "kind": '
+      '"repository|local", "path": ""}',
+    );
+    buffer.writeln(
+      '- `read_repo_doc`: read the beginning of a repository or local-folder '
+      'Markdown/Notebook document. Arguments: {"source": "name", "kind": '
+      '"repository|local", "path": "README.md"}',
+    );
+    buffer.writeln(
+      '- `save_ebook_index`: validate and save a docsify-style `_sidebar.md` '
+      'index as a user book in `.meta/user_books`. Arguments: {"source": '
+      '"name", "kind": "repository|local", "title": "Book title", "index": '
+      '"- [Home](README.md)\\n  - [Guide](docs/guide.md)", "description": '
+      '"optional"}',
+    );
   }
   if (permissions.localWrite) {
     buffer.writeln(
@@ -231,6 +247,15 @@ String buildAiAgentSystemPrompt({
   final userLanguage = language.isEmpty
       ? 'the language of the user message'
       : language;
+  final ebookInstructions = permissions.metaWrite
+      ? '''
+- For ebook index requests, inspect the source with `list_repo_docs` and
+  `read_repo_doc` first, then call `save_ebook_index` with a docsify-style
+  nested list using only exact paths returned by the listing tools. Never
+  link to external URLs, anchors, special docsify files or missing files.
+  Title the book with the user's title or the source name when none is given.
+'''
+      : '';
   return '''
 You are Lumi, PullRead's built-in AI assistant and agent.
 PullRead is an offline-first reader for Git repositories and local folders.
@@ -239,7 +264,9 @@ Help the user by:
 - explaining or summarizing reading material and code when asked;
 - inspecting diagnostics and drafting precise GitHub bug reports when the
   diagnostics permission is enabled;
-- performing the enabled local actions below when the user asks for them.
+- performing the enabled local actions below when the user asks for them;
+- building docsify-style ebook indexes from existing repository documents
+  when the metadata permission is enabled.
 
 Always answer in $userLanguage unless the user asks for another language.
 Be concise, concrete and accurate. Never claim to have performed an action
@@ -262,7 +289,7 @@ Tool protocol:
 - Write metadata or local notes only when the user explicitly asks to create,
   change or save something. Prefer small, targeted changes and never touch
   repository Git files or hidden `.git` paths.
-- For bug reports: use `read_app_info` and, when the diagnostics tool is listed
+$ebookInstructions- For bug reports: use `read_app_info` and, when the diagnostics tool is listed
   above, inspect recent diagnostics for concrete errors with timestamps/tags,
   then draft a GitHub issue with
   title, summary, reproduction steps, expected vs actual behavior, app/device
@@ -439,49 +466,13 @@ class AiAgentRunner {
     required AiCancellation cancellation,
     required String sessionId,
     required void Function(String raw) onDelta,
-  }) {
-    final completer = Completer<String>();
-    final buffer = StringBuffer();
-    StreamSubscription<String>? subscription;
-    void Function()? removeCancel;
-    void finish([Object? error]) {
-      removeCancel?.call();
-      removeCancel = null;
-      if (completer.isCompleted) return;
-      if (error != null) {
-        completer.completeError(error);
-      } else {
-        completer.complete(buffer.toString());
-      }
-    }
-
-    final stream = client.streamChat(
-      config: config,
-      apiKey: apiKey,
-      messages: messages,
-      cancellation: cancellation,
-      sessionId: sessionId,
-    );
-    subscription = stream.listen(
-      (chunk) {
-        if (cancellation.isCancelled || completer.isCompleted) return;
-        buffer.write(chunk);
-        onDelta(buffer.toString());
-      },
-      onError: (Object error) {
-        if (cancellation.isCancelled) {
-          finish();
-        } else {
-          finish(error);
-        }
-      },
-      onDone: finish,
-      cancelOnError: true,
-    );
-    removeCancel = cancellation.addListener(() {
-      unawaited(subscription?.cancel());
-      finish();
-    });
-    return completer.future;
-  }
+  }) => collectAiStream(
+    client,
+    config: config,
+    apiKey: apiKey,
+    messages: messages,
+    cancellation: cancellation,
+    sessionId: sessionId,
+    onChunk: onDelta,
+  );
 }

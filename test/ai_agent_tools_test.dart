@@ -9,9 +9,12 @@ import 'package:pullread/src/ai/ai_agent.dart';
 import 'package:pullread/src/ai/ai_agent_tools.dart';
 import 'package:pullread/src/ai/ai_permissions.dart';
 import 'package:pullread/src/annotations/annotation_store.dart';
+import 'package:pullread/src/books/user_books.dart';
 import 'package:pullread/src/diagnostics/app_log.dart';
 import 'package:pullread/src/git/repo_meta.dart';
 import 'package:pullread/src/local/local_folder_service.dart';
+import 'package:pullread/src/notes/note_index.dart';
+import 'package:pullread/src/notes/note_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakePathProvider extends PathProviderPlatform
@@ -279,6 +282,128 @@ void main() {
       'path': '../secret.md',
     });
     expect(unicode.ok, isFalse);
+  });
+
+  test('Lumi explores repo docs and saves a validated ebook index', () async {
+    File(p.join(repo.path, 'README.md')).writeAsStringSync('# Math\n');
+    final docsDir = Directory(p.join(repo.path, 'docs'))
+      ..createSync(recursive: true);
+    File(p.join(docsDir.path, 'guide.md'))
+        .writeAsStringSync('# Guide\n\nDetails.');
+    await NoteIndexCache.write(repo.path, NoteScanner().scan(repo.path));
+    await NoteIndexCache.write(mirror.path, NoteScanner().scan(mirror.path));
+
+    final denied = await call('list_repo_docs', {
+      'source': 'math',
+      'kind': 'repository',
+      'path': '',
+    }, const AiPermissions(localWrite: true));
+    expect(denied.ok, isFalse);
+    expect(denied.content, contains('permission_denied'));
+    final deniedSave = await call('save_ebook_index', {
+      'source': 'math',
+      'title': 'Math Guide',
+      'index': '- [Home](README.md)',
+    }, const AiPermissions());
+    expect(deniedSave.ok, isFalse);
+
+    final rootList = await call('list_repo_docs', {
+      'source': 'math',
+      'kind': 'repository',
+      'path': '',
+    });
+    expect(rootList.ok, isTrue);
+    expect(rootList.content, contains('docs/ (1 documents)'));
+    expect(rootList.content, contains('README.md'));
+    expect(rootList.content, contains('note.md'));
+
+    final subList = await call('list_repo_docs', {
+      'source': 'math',
+      'kind': 'repository',
+      'path': 'docs',
+    });
+    expect(subList.ok, isTrue);
+    expect(subList.content, contains('docs/guide.md'));
+
+    final read = await call('read_repo_doc', {
+      'source': 'math',
+      'kind': 'repository',
+      'path': 'docs/guide.md',
+    });
+    expect(read.ok, isTrue);
+    expect(read.content, contains('# Guide'));
+    final escaped = await call('read_repo_doc', {
+      'source': 'math',
+      'kind': 'repository',
+      'path': '../outside.md',
+    });
+    expect(escaped.ok, isFalse);
+
+    final localList = await call('list_repo_docs', {
+      'source': 'notes',
+      'kind': 'local',
+      'path': '',
+    });
+    expect(localList.ok, isTrue);
+    expect(localList.content, contains('existing.md'));
+
+    final save = await call('save_ebook_index', {
+      'source': 'math',
+      'kind': 'repository',
+      'title': 'Math Guide',
+      'description': 'Generated from Lumi.',
+      'index':
+          '- [Home](README.md)\n'
+          '- [Guide](docs/guide.md)\n'
+          '- [Missing](docs/missing.md)\n'
+          '- [Sidebar](_sidebar.md)\n',
+    });
+    expect(save.ok, isTrue, reason: save.content);
+    expect(save.content, contains('with 2 chapters'));
+    expect(save.content, contains('.meta/user_books'));
+    final stored = UserBookStore.read(repo.path);
+    expect(stored, hasLength(1));
+    expect(stored.single.title, 'Math Guide');
+    expect(stored.single.rootPath, '');
+    expect(stored.single.description, 'Generated from Lumi.');
+    expect(stored.single.isAiIndex, isTrue);
+    expect(stored.single.chapters.map((c) => c.path).toList(), [
+      'README.md',
+      'docs/guide.md',
+    ]);
+    expect(
+      UserBookStore.sidebarFileFor(
+        repo.path,
+        stored.single.id,
+      ).readAsStringSync(),
+      '- [Home](README.md)\n- [Guide](docs/guide.md)\n',
+    );
+    expect(
+      File(p.join(repo.path, 'docs', 'guide.md')).readAsStringSync(),
+      '# Guide\n\nDetails.',
+    );
+
+    // Repeated saves replace the AI index instead of duplicating it.
+    final updated = await call('save_ebook_index', {
+      'source': 'math',
+      'title': 'Math Guide 2',
+      'index': '- [Guide](docs/guide.md)\n',
+    });
+    expect(updated.ok, isTrue);
+    final afterUpdate = UserBookStore.read(repo.path);
+    expect(afterUpdate, hasLength(1));
+    expect(afterUpdate.single.id, stored.single.id);
+    expect(afterUpdate.single.title, 'Math Guide 2');
+    expect(afterUpdate.single.chapters.single.path, 'docs/guide.md');
+
+    final invalid = await call('save_ebook_index', {
+      'source': 'math',
+      'title': 'Bad',
+      'index': '- [Missing](docs/missing.md)\n',
+    });
+    expect(invalid.ok, isFalse);
+    expect(invalid.content, contains('invalid_index'));
+    expect(UserBookStore.read(repo.path), hasLength(1));
   });
 
   test('normalizes safe paths and rejects reserved segments', () {

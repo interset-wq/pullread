@@ -150,6 +150,7 @@ void main() {
     AiAgentToolExecutor? tools,
     AiSettings? overrideSettings,
     Locale? locale,
+    String? initialDraft,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -161,6 +162,7 @@ void main() {
           client: provider,
           tools: tools ?? _FakeTools(),
           store: store,
+          initialDraft: initialDraft,
         ),
       ),
     );
@@ -188,6 +190,21 @@ void main() {
     );
     expect(find.text('Connect a provider'), findsOneWidget);
     expect(find.text('Enter an API key in AI settings.'), findsOneWidget);
+  });
+
+  testWidgets('prefills a draft handed over from the bookshelf', (
+    tester,
+  ) async {
+    await pumpLumi(
+      tester,
+      provider: _ScriptedProvider(const []),
+      initialDraft: 'Build an ebook index for "math".',
+    );
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('lumi-input')),
+    );
+    expect(field.controller?.text, 'Build an ebook index for "math".');
+    expect(find.text('Build an ebook index for "math".'), findsOneWidget);
   });
 
   testWidgets('streams a reply and persists the conversation', (tester) async {

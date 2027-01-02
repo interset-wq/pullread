@@ -676,3 +676,31 @@ extension _HomePageChrome on _HomePageState {
     );
   }
 }
+
+/// Cross-tab handoff from the bookshelf to Lumi's ebook-index flow.
+extension _HomePageLumi on _HomePageState {
+  Future<void> _openEbookIndexWithLumi(Directory source) async {
+    if (!mounted) return;
+    if (!(_aiSettings?.enabled ?? false)) {
+      showAiIssue(context, context.s('ai.disabled'));
+      return;
+    }
+    final repos = _repos ?? const <Directory>[];
+    final isRepo = repos.any((dir) => dir.path == source.path);
+    var name = source.path.split(RegExp(r'[\\/]')).last;
+    if (!isRepo) {
+      try {
+        final folder = await LocalFolderService.matchMirror(source.path);
+        if (folder != null) name = folder.name;
+      } on Object {
+        // Keep the mirror directory name.
+      }
+    }
+    if (!mounted) return;
+    final draft = context.s(
+      isRepo ? 'books.aiIndexPromptRepo' : 'books.aiIndexPromptLocal',
+      args: {'name': name},
+    );
+    _showLumiDraft(draft);
+  }
+}
