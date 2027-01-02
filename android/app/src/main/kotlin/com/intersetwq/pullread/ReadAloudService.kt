@@ -61,6 +61,22 @@ class ReadAloudService : Service() {
             intent.getStringArrayListExtra(EXTRA_SEGMENTS)
                 ?.filter { it.isNotBlank() }
                 ?: emptyList()
+        labels =
+            ReadAloudLabels(
+                title = intent.getStringExtra(EXTRA_TITLE) ?: "",
+                notificationTitle = intent.getStringExtra(EXTRA_NOTIFICATION_TITLE) ?: "",
+                pausedLabel = intent.getStringExtra(EXTRA_PAUSED_LABEL) ?: "",
+                pauseLabel = intent.getStringExtra(EXTRA_PAUSE_LABEL) ?: "",
+                resumeLabel = intent.getStringExtra(EXTRA_RESUME_LABEL) ?: "",
+                stopLabel = intent.getStringExtra(EXTRA_STOP_LABEL) ?: "",
+                channelName = intent.getStringExtra(EXTRA_CHANNEL_NAME) ?: "",
+            )
+        state = "playing"
+        // The system started this service with startForegroundService() and
+        // requires startForeground() within a few seconds. Binding the TTS
+        // engine can block the main thread on some ROMs, so enter the
+        // foreground before touching TextToSpeech or validating segments.
+        if (!startForegroundNotification()) return
         if (incoming.isEmpty()) {
             stopPlayback(emitStopped = false)
             return
@@ -73,23 +89,11 @@ class ReadAloudService : Service() {
                 .coerceIn(0, segments.lastIndex)
         rate = intent.getDoubleExtra(EXTRA_RATE, 1.0).toFloat().coerceIn(0.5f, 2.0f)
         language = intent.getStringExtra(EXTRA_LANGUAGE) ?: ""
-        labels =
-            ReadAloudLabels(
-                title = intent.getStringExtra(EXTRA_TITLE) ?: "",
-                notificationTitle = intent.getStringExtra(EXTRA_NOTIFICATION_TITLE) ?: "",
-                pausedLabel = intent.getStringExtra(EXTRA_PAUSED_LABEL) ?: "",
-                pauseLabel = intent.getStringExtra(EXTRA_PAUSE_LABEL) ?: "",
-                resumeLabel = intent.getStringExtra(EXTRA_RESUME_LABEL) ?: "",
-                stopLabel = intent.getStringExtra(EXTRA_STOP_LABEL) ?: "",
-                channelName = intent.getStringExtra(EXTRA_CHANNEL_NAME) ?: "",
-            )
-        state = "playing"
         if (tts == null) {
             initTts()
         } else {
             configureTts()
         }
-        startForegroundNotification()
         if (initialized) {
             speakCurrent()
         } else {
@@ -141,7 +145,6 @@ class ReadAloudService : Service() {
                 } else {
                     initialized = true
                     configureTts()
-                    if (!foregroundStarted) startForegroundNotification()
                     if (pendingStart || state == "playing") {
                         pendingStart = false
                         speakCurrent()
@@ -263,9 +266,10 @@ class ReadAloudService : Service() {
         stopSelf()
     }
 
-    private fun startForegroundNotification() {
+    private fun startForegroundNotification(): Boolean {
+        if (foregroundStarted) return true
         val notification = buildNotification()
-        try {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -276,8 +280,10 @@ class ReadAloudService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             foregroundStarted = true
+            true
         } catch (e: Exception) {
             fail("Could not start background read-aloud: ${e.message ?: "denied"}")
+            false
         }
     }
 

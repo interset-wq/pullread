@@ -24,11 +24,11 @@ body.
 - AI replies in the Lumi conversation and the AI result sheet can now be
   dragged up and down freely; auto-follow pauses during user scrolling instead
   of snapping back to the bottom.
-
-### Fixed
-
 - The PullRead wordmark on the startup splash now keeps the same font when the
   animated splash hands over to the home page.
+- Starting read-aloud on Android now enters the foreground service before
+  initializing the system TTS engine and declares the TTS service query, so
+  narration starts instead of failing or crashing on Android 11+ devices.
 
 ## v4.1.1 (2027-01-02)
 
